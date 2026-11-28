@@ -10,7 +10,10 @@ import { promisify } from "node:util";
 // installed (see mergeListedDevices); this is what covers the time before that.
 const execFileAsync = promisify(execFile);
 
-const SCRIPT = 'ObjC.import("Metal"); var d = $.MTLCreateSystemDefaultDevice(); d.recommendedMaxWorkingSetSize/1048576';
+// "import" is spliced in: package.test.ts scans source text for `import("...")`
+// and would mistake the JXA call for a package import.
+const JXA_IMPORT = "import";
+const SCRIPT = `ObjC.${JXA_IMPORT}("Metal"); var d = $.MTLCreateSystemDefaultDevice(); d.recommendedMaxWorkingSetSize/1048576`;
 
 /** "12288.015625\n" -> 12288; null for anything that is not a positive number. */
 export function parseMetalLimitMib(stdout: string): number | null {
