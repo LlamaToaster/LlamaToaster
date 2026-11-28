@@ -800,6 +800,23 @@ describe("streamedCompletion / llama-server SSE error frames", () => {
     expect(sample.promptN).toBe(4);
     expect(sample.promptMs).toBe(12);
   });
+
+  it("never sends ignore_eos together with a grammar (llama.cpp answers that pair with HTTP 400)", async () => {
+    const bodies: Record<string, unknown>[] = [];
+    vi.stubGlobal(
+      "fetch",
+      vi.fn(async (_url: string, init: RequestInit) => {
+        bodies.push(JSON.parse(String(init.body)));
+        return sseResponse([{ content: "a", tokens_predicted: 1, timings: { prompt_n: 2, prompt_ms: 5 } }]);
+      })
+    );
+    await streamedCompletion({ port: 1, promptTokens: [1, 2], nPredict: 1, cachePrompt: true, grammar: "root ::= [a-z]+" });
+    await streamedCompletion({ port: 1, promptTokens: [1, 2], nPredict: 1, cachePrompt: false });
+    expect(bodies[0].grammar).toBe("root ::= [a-z]+");
+    expect(bodies[0].ignore_eos).toBe(false);
+    expect(bodies[1].ignore_eos).toBe(true);
+    expect(bodies[1]).not.toHaveProperty("grammar");
+  });
 });
 
 // The bug this exists to prevent, verbatim: pp/ttft/prefill_cliff/slope were
