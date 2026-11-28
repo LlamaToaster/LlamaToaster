@@ -70,16 +70,17 @@ function mac() {
   const chip = run("sysctl", ["-n", "machdep.cpu.brand_string"]).trim();
   // How much of that pool the GPU may hold (Metal's working-set limit). Apple
   // publishes no formula: iogpu.wired_limit_mb when set (0 = default; before
-  // macOS Sonoma debug.iogpu.wired_limit), else ~75% of RAM (an estimate;
-  // Apple does not publish it) -- same rule as shared/metalBudget.ts.
+  // macOS Sonoma debug.iogpu.wired_limit). Without it gpuLimitMib is null and the
+  // extension estimates it from the RAM size and macosVersion (shared/metalBudget.ts).
   const totalMib = Math.round(total / MIB);
   // The pre-Sonoma name counts bytes, the current one MiB.
   const wired = [Number(run("sysctl", ["-n", "iogpu.wired_limit_mb"]).trim()), Number(run("sysctl", ["-n", "debug.iogpu.wired_limit"]).trim()) / MIB]
     .find((n) => Number.isFinite(n) && n > 0);
-  const gpuLimitMib = totalMib > 0 ? (wired ? Math.min(Math.round(wired), totalMib) : Math.round(totalMib * 0.75)) : null;
+  const gpuLimitMib = totalMib > 0 && wired ? Math.min(Math.round(wired), totalMib) : null;
+  const macosVersion = run("sw_vers", ["-productVersion"]).trim() || null;
   return [{ name: chip || "Apple GPU", vendor: "Apple", vendorId: 0x106b, deviceId: 0, integrated: true,
     dedicatedTotalMib: 0, sharedTotalMib: totalMib, dedicatedUsedMib: null, sharedUsedMib: Math.round((total - free) / MIB),
-    gpuLimitMib, gpuLimitSource: wired ? "sysctl" : "estimate" }];
+    gpuLimitMib, gpuLimitSource: wired ? "sysctl" : "estimate", macosVersion }];
 }
 
 // What llama.cpp processes hold: resident RAM from ps; VRAM only where the driver names processes (nvidia-smi).

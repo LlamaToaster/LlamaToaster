@@ -1,12 +1,34 @@
 import { describe, expect, it } from "vitest";
-import { estimateMetalWorkingSetMib, metalBudgetNote, resolveMetalBudget } from "./metalBudget";
+import { estimateMetalWorkingSetMib, macosMajor, metalBudgetNote, resolveMetalBudget } from "./metalBudget";
 
 const GIB = 1024;
 
+describe("macosMajor", () => {
+  it("reads the major from a version or an OS name", () => {
+    expect(macosMajor("27.2.1")).toBe(27);
+    expect(macosMajor("macOS 14.5 (Sonoma)")).toBe(14);
+    expect(macosMajor(null)).toBeNull();
+    expect(macosMajor("macOS")).toBeNull();
+  });
+});
+
 describe("estimateMetalWorkingSetMib", () => {
-  it("is three quarters of RAM", () => {
-    expect(estimateMetalWorkingSetMib(16 * GIB)).toBe(12 * GIB);
-    expect(estimateMetalWorkingSetMib(64 * GIB)).toBe(48 * GIB);
+  it("before macOS 26: two thirds below 36 GiB, three quarters from there", () => {
+    expect(estimateMetalWorkingSetMib(16 * GIB, 15)).toBe(Math.round((16 * GIB * 2) / 3));
+    expect(estimateMetalWorkingSetMib(32 * GIB, 14)).toBe(21845);
+    expect(estimateMetalWorkingSetMib(36 * GIB, 14)).toBe(27 * GIB);
+    expect(estimateMetalWorkingSetMib(64 * GIB, 14)).toBe(48 * GIB);
+  });
+  it("macOS 26 and up: ~74% / ~78% / ~81% by RAM size, matching the measurements", () => {
+    expect(estimateMetalWorkingSetMib(24 * GIB, 26)).toBeCloseTo(17.76 * GIB, -2);
+    expect(estimateMetalWorkingSetMib(32 * GIB, 27)).toBe(25559);
+    expect(estimateMetalWorkingSetMib(48 * GIB, 26)).toBeCloseTo(37.44 * GIB, -2);
+    expect(estimateMetalWorkingSetMib(64 * GIB, 26)).toBeCloseTo(51.84 * GIB, -2);
+    expect(estimateMetalWorkingSetMib(96 * GIB, 26)).toBeCloseTo(77.76 * GIB, -2);
+  });
+  it("without a version it uses the older, smaller rule", () => {
+    expect(estimateMetalWorkingSetMib(32 * GIB)).toBe(21845);
+    expect(estimateMetalWorkingSetMib(64 * GIB, null)).toBe(48 * GIB);
   });
   it("is 0 for no memory", () => {
     expect(estimateMetalWorkingSetMib(0)).toBe(0);
@@ -14,8 +36,9 @@ describe("estimateMetalWorkingSetMib", () => {
 });
 
 describe("metalBudgetNote", () => {
-  it("flags the estimate and names the override", () => {
-    expect(metalBudgetNote("estimate")).toMatch(/Estimate.*75%.*iogpu\.wired_limit_mb/s);
+  it("flags the estimate, names the basis and the override", () => {
+    expect(metalBudgetNote("estimate", 27)).toMatch(/Estimate from RAM size and macOS 27.*iogpu\.wired_limit_mb/s);
+    expect(metalBudgetNote("estimate", null)).toMatch(/version unknown/);
     expect(metalBudgetNote("listed")).toMatch(/llama\.cpp/);
   });
 });
@@ -30,6 +53,7 @@ describe("resolveMetalBudget", () => {
   });
   it("treats a zero sysctl as the default and falls back to the estimate", () => {
     expect(resolveMetalBudget({ totalMib: 64 * GIB, wiredLimitMib: 0 })).toEqual({ mib: 48 * GIB, source: "estimate" });
+    expect(resolveMetalBudget({ totalMib: 32 * GIB, macosMajor: 27 })).toEqual({ mib: 25559, source: "estimate" });
   });
   it("is null without a RAM total", () => {
     expect(resolveMetalBudget({ totalMib: 0 })).toBeNull();
