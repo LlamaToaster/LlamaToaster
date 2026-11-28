@@ -62,22 +62,23 @@ function nvidia() {
 }
 
 // Metal's own answer to "how much may the GPU hold" (MTLDevice.recommendedMaxWorkingSetSize),
-// read with a one-line Swift script. Chrome starts this host once per request and
-// `swift -e` takes a second or two to compile, so the answer is cached in a temp
-// file keyed by everything that changes it (RAM, macOS version, the wired-limit
-// override); a failure is cached for an hour so a Mac without the Xcode command
-// line tools does not pay the timeout on every poll. Null when unavailable.
+// read through osascript's JavaScript bridge: built into macOS, so no Xcode command
+// line tools are needed. Chrome starts this host once per request, so the answer is
+// cached in a temp file for ten minutes (a sysctl iogpu.wired_limit_mb change shows
+// up after that); a failure is cached for an hour so a Mac where this does not work
+// does not pay for it on every poll. Null when unavailable.
 const METAL_CACHE = join(tmpdir(), "llamatoaster-metal-limit.json");
 function metalLimitMib(key) {
   let cache = null;
   try { cache = JSON.parse(readFileSync(METAL_CACHE, "utf8")); } catch {}
-  if (cache && cache.key === key && (Number.isFinite(cache.mib) || Date.now() - cache.at < 3600_000)) return Number.isFinite(cache.mib) ? cache.mib : null;
-  let mib = null;
-  // `swift` is only a stub without the command line tools and would pop an install dialog.
-  if (run("xcode-select", ["-p"]).trim()) {
-    const bytes = Number(run("swift", ["-e", "import Metal; if let d = MTLCreateSystemDefaultDevice() { print(d.recommendedMaxWorkingSetSize) }"], 25_000).trim());
-    if (Number.isFinite(bytes) && bytes > 0) mib = Math.round(bytes / MIB);
+  if (cache && cache.key === key) {
+    const age = Date.now() - cache.at;
+    if (Number.isFinite(cache.mib) && age < 600_000) return cache.mib;
+    if (!Number.isFinite(cache.mib) && age < 3600_000) return null;
   }
+  const out = run("osascript", ["-l", "JavaScript", "-e", 'ObjC.import("Metal"); var d = $.MTLCreateSystemDefaultDevice(); d.recommendedMaxWorkingSetSize/1048576'], 15_000);
+  const v = Number(out.trim());
+  const mib = Number.isFinite(v) && v > 0 ? Math.round(v) : null;
   try { writeFileSync(METAL_CACHE, JSON.stringify({ key, mib, at: Date.now() })); } catch {}
   return mib;
 }
@@ -92,21 +93,16 @@ function mac() {
   const chip = run("sysctl", ["-n", "machdep.cpu.brand_string"]).trim();
   // How much of that pool the GPU may hold (Metal's working-set limit). Apple
   // publishes no formula, so ask Metal (it already reflects an iogpu.wired_limit_mb
-  // override); failing that, the override itself (0 = default; before macOS Sonoma
-  // debug.iogpu.wired_limit). With neither gpuLimitMib is null and the extension
-  // estimates it from the RAM size and macosVersion (shared/metalBudget.ts).
+  // override). Without an answer gpuLimitMib is null and the extension estimates it
+  // from the RAM size and macosVersion (shared/metalBudget.ts).
   const totalMib = Math.round(total / MIB);
-  // The pre-Sonoma name counts bytes, the current one MiB.
-  const wired = [Number(run("sysctl", ["-n", "iogpu.wired_limit_mb"]).trim()), Number(run("sysctl", ["-n", "debug.iogpu.wired_limit"]).trim()) / MIB]
-    .find((n) => Number.isFinite(n) && n > 0);
   const macosVersion = run("sw_vers", ["-productVersion"]).trim() || null;
-  const metal = totalMib > 0 ? metalLimitMib(`${total}|${macosVersion}|${wired ?? 0}`) : null;
-  const gpuLimitMib = totalMib > 0 ? (metal ?? (wired ? Math.round(wired) : null)) : null;
-  const limit = gpuLimitMib != null ? Math.min(gpuLimitMib, totalMib) : null;
-  const gpuLimitSource = metal != null ? "metal" : wired ? "sysctl" : "estimate";
+  const metal = totalMib > 0 ? metalLimitMib(`${total}|${macosVersion}`) : null;
+  const gpuLimitMib = metal != null ? Math.min(metal, totalMib) : null;
+  const gpuLimitSource = metal != null ? "metal" : "estimate";
   return [{ name: chip || "Apple GPU", vendor: "Apple", vendorId: 0x106b, deviceId: 0, integrated: true,
     dedicatedTotalMib: 0, sharedTotalMib: totalMib, dedicatedUsedMib: null, sharedUsedMib: Math.round((total - free) / MIB),
-    gpuLimitMib: limit, gpuLimitSource, macosVersion }];
+    gpuLimitMib, gpuLimitSource, macosVersion }];
 }
 
 // What llama.cpp processes hold: resident RAM from ps; VRAM only where the driver names processes (nvidia-smi).
