@@ -809,6 +809,35 @@ describe("run lifecycle: repeated reports, requeues, pause, stop (audit N6/N7/N1
     expect(repo.getTestItems(runId)[0].completed_at).toBe(first.completed_at);
   });
 
+  // Audit 2026-11-15 G4: the server recomputes mean and stddev from the samples,
+  // which overflowed to Infinity/NaN on huge readings.
+  it.each([
+    ["negative-speed", { avg_tps: -5 }],
+    ["absurd-speed", { stddev_tps: 1e12 }],
+    ["overflowing-samples", { clean_samples: [0, 1e200] }],
+    ["negative-sample", { suspect_samples: [-1] }],
+    ["too-many-samples", { repeat_samples: Array.from({ length: 1001 }, () => 10) }],
+  ])("G4: refuses %s and stores nothing", async (name, overrides) => {
+    const { worker, runId } = await startRun(`life-bounds-${name}`);
+    repo.queueRepo.claimNextJob(worker.id);
+    const res = await report(runId, 0, { status: "done", results: [minimalResult(overrides)] });
+    expect(res.status).toBe(400);
+    expect(await resultCount(runId)).toBe(0);
+  });
+
+  it("G4: keeps an ordinary row with samples, recomputed", async () => {
+    const { worker, runId } = await startRun("life-bounds-ok");
+    repo.queueRepo.claimNextJob(worker.id);
+    const res = await report(runId, 0, {
+      status: "done",
+      results: [minimalResult({ avg_tps: 50, stddev_tps: 0, clean_samples: [48, 52], repeats_requested: 2 })],
+    });
+    expect(res.status).toBe(200);
+    const stored = repo.getTestWithResults(undefined, runId)!.results[0];
+    expect(stored.avg_tps).toBe(50);
+    expect(stored.stats_mismatch).toBe(true);
+  });
+
   it("N6: a done item stays done when a re-run of it later fails", async () => {
     const { worker, runId } = await startRun("life-done-stays");
     repo.queueRepo.claimNextJob(worker.id);

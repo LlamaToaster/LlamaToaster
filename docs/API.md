@@ -31,5 +31,7 @@ are meant to be driven by the SPA, not called directly).
 | DELETE | `/api/workers/:id/daemon/keys/:keyId` | revoke a key; revoking the last one closes the endpoint to the machine itself |
 | GET \| DELETE | `/api/workers/:id/daemon/usage?model_id=` | usage profile, speed curve and chart points for a model; delete clears them |
 | GET | `/api/results/export` | json \| csv \| md |
+| POST | `/api/device/start` | a worker asks to be enrolled (public, 30/min per IP); 429 while 2,000 first-time enrolments are already waiting for approval |
+| POST | `/api/device/token` | the worker polls with its `device_code` until a person approves it at `/device` |
 | POST | `/api/ai/chat` | AI assistant (SSE streamed) |
 | GET | `/api/auth/status` | who's logged in, and whether login is required at all |

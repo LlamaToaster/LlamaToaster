@@ -1,3 +1,5 @@
+import { isAbsolute, relative, resolve, sep } from "node:path";
+
 // Which file under model_dir a registered Model actually is. Pure, so it can be
 // tested: the caller supplies the cache entries and what exists on disk.
 //
@@ -31,6 +33,19 @@ export type ModelPathChoice =
 
 function baseName(path: string): string {
   return path.split(/[\\/]/).pop() ?? path;
+}
+
+/**
+ * `rel` resolved under `root`, or null when it lands outside it -- or on `root`
+ * itself: "." named the model directory, and a download's ".part" then went next
+ * to it, outside (audit 2026-11-15 G7).
+ */
+export function resolveInsideRoot(root: string, rel: string): string | null {
+  const base = resolve(root);
+  const resolved = resolve(base, rel);
+  const fromRoot = relative(base, resolved);
+  if (fromRoot === "" || fromRoot === ".." || fromRoot.startsWith(`..${sep}`) || isAbsolute(fromRoot)) return null;
+  return resolved;
 }
 
 /**
