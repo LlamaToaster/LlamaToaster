@@ -35,6 +35,7 @@ import { appErrorHandler } from "./error-handler.js";
 import { startHfIndexService, stopHfIndexService } from "./hf-index.js";
 import { startHfHeaderService, stopHfHeaderService } from "./hf-header.js";
 import { startRocmSupportService, stopRocmSupportService } from "./rocm-support.js";
+import { isKnownSpaPath, sitemapXml } from "./seo.js";
 
 const __dirname = dirname(fileURLToPath(import.meta.url));
 const clientDist = join(__dirname, "..", "..", "client", "dist");
@@ -291,12 +292,23 @@ const indexHtmlPath = join(clientDist, "index.html");
 // index.html fallback treatment, just from admin/dist instead.
 const adminIndexHtmlPath = join(adminDist, "index.html");
 
+app.get("/sitemap.xml", (request, reply) => {
+  if (isAdminHost(request)) {
+    reply.code(404);
+    return { error: "not found" };
+  }
+  return reply.type("application/xml").send(sitemapXml());
+});
+
 app.setNotFoundHandler((request, reply) => {
   if (request.method === "GET" && !request.url.startsWith("/api/")) {
     const onAdminHost = isAdminHost(request);
     const path = onAdminHost ? adminIndexHtmlPath : indexHtmlPath;
     try {
       const indexHtml = readFileSync(path, "utf8");
+      // Unknown paths on the public site still get the app shell (so the
+      // router can show its own page) but with a real 404 status.
+      if (!onAdminHost && !isKnownSpaPath(request.url)) reply.code(404);
       return reply.type("text/html").send(indexHtml);
     } catch {
       app.log.warn(`${path} not found -- run "npm run build" to build the frontend before serving it`);
