@@ -11,7 +11,7 @@ import {
 import type { LtIconName } from "../ltIcons";
 import { fmtGb } from "./ui";
 import { ctxLabel } from "../../../../shared/optimizeFlow.js";
-import { metalBudgetNote, resolveMetalBudget, type MetalBudget } from "../../../../shared/metalBudget.js";
+import { macosMajor, metalBudgetNote, resolveMetalBudget, type MetalBudget } from "../../../../shared/metalBudget.js";
 import { simulateFit } from "../../../../shared/fitSimulate.js";
 import { DEFAULT_FIT_MARGIN_MIB } from "../../../../shared/fitParams.js";
 
@@ -37,7 +37,7 @@ export function machineKind(w: Worker): MachineKind {
 // worker has read it, otherwise the default for this much RAM.
 function metalLimitMib(w: Worker, ramMib: number): MetalBudget | null {
   const listed = w.hardware?.gpu.find((g) => g.vram_listed_total_mb != null)?.vram_listed_total_mb;
-  return resolveMetalBudget({ totalMib: ramMib, listedMib: listed });
+  return resolveMetalBudget({ totalMib: ramMib, listedMib: listed, macosMajor: macosMajor(w.hardware?.os?.name) });
 }
 
 export function stateLabel(w: Worker): string {
@@ -163,11 +163,11 @@ export function modelVerdict(model: Model, w: Worker | undefined, ctx: number, f
     // and compute buffer must fit that limit (the CPU-side weights are outside it).
     const metal = w.hardware?.platform === "darwin" && unified ? metalLimitMib(w, ramMib) : null;
     if (metal && need <= ramMib * 0.9 && deviceNeed > metal.mib * 0.95) {
-      const how = metal.source === "estimate" ? " (estimate, ~75% of RAM)" : "";
+      const how = metal.source === "estimate" ? " (estimate)" : "";
       return {
         icon: "spill",
         text: `${fmtGb(deviceNeed)} on the GPU vs Metal's ${fmtGb(metal.mib)} limit at ${ctxLabel(ctx)}${how} · lower the offload, or raise iogpu.wired_limit_mb`,
-        title: metalBudgetNote(metal.source),
+        title: metalBudgetNote(metal.source, macosMajor(w.hardware?.os?.name)),
         tone: "text-warning",
       };
     }

@@ -16,7 +16,7 @@ import { GoalQuestionnaire } from "../components/GoalQuestionnaire";
 import { defaultGoals, goalsEqualDefaults, normalizeGoals, type GoalsConfig, type WorkloadShape } from "../goals";
 import { countSweepItems, expandSweep } from "../../../shared/sweep";
 import { priceMatrix, ETA_UNAVAILABLE } from "../../../shared/pricing";
-import { metalBudgetNote, resolveMetalBudget } from "../../../shared/metalBudget";
+import { macosMajor, metalBudgetNote, resolveMetalBudget } from "../../../shared/metalBudget";
 import type { ModelRatesResponse } from "../types";
 
 type Sweep = Omit<SweepConfig, "model_id">;
@@ -603,7 +603,7 @@ export function CustomTest() {
     if (workerHardware?.platform !== "darwin" || workerHardware.unified_memory !== true) return null;
     const totalMib = liveVram?.gpu_memory_total_mib ?? (workerHardware.mem_total_bytes ? workerHardware.mem_total_bytes / 1048576 : 0);
     const listed = workerHardware.gpu.find((g) => g.vram_listed_total_mb != null)?.vram_listed_total_mb;
-    return resolveMetalBudget({ totalMib, listedMib: listed });
+    return resolveMetalBudget({ totalMib, listedMib: listed, macosMajor: macosMajor(workerHardware.os?.name) });
   }, [workerHardware, liveVram]);
 
   const vramFitEstimate = useMemo(() => {
@@ -953,7 +953,7 @@ export function CustomTest() {
       {metalLimit && (
         <p className="mt-1 max-w-2xl text-sm text-muted">
           GPU memory limit on this Mac: {Math.round(metalLimit.mib / 1024)} GB{metalLimit.source === "estimate" ? " (estimate)" : ""}.{" "}
-          {metalBudgetNote(metalLimit.source)}
+          {metalBudgetNote(metalLimit.source, macosMajor(workerHardware?.os?.name))}
         </p>
       )}
 
