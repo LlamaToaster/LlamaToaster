@@ -4,6 +4,7 @@ import { detectBackend, isSharedMemoryGpu } from "../../shared/types.js";
 import type { ListedDevice } from "./binary-probe.js";
 import { readNvidiaDriverInfo } from "./vram.js";
 import { detectCpuTopology } from "./cpuTopology.js";
+import { readMetalLimitMib } from "./metalLimit.js";
 
 // Re-exported for this file's existing callers (worker/src/index.ts imports
 // both detectHardware and detectBackend from here) -- the implementation
@@ -91,6 +92,10 @@ export async function detectHardware(): Promise<HardwareInfo> {
   });
   // Apple Silicon: CPU and GPU draw from one pool, so there is no separate VRAM.
   const unifiedMemory = osPlatform() === "darwin" && osArch() === "arm64";
+  // The Metal working-set limit, straight from the OS (no llama.cpp build needed);
+  // mergeListedDevices later overwrites it with llama.cpp's own identical figure.
+  const metalLimitMib = unifiedMemory ? await readMetalLimitMib() : null;
+  const memTotalMib = typeof mem.total === "number" && mem.total > 0 ? mem.total / (1024 * 1024) : null;
   // Only boxes that actually have an NVIDIA GPU pay the ~200-500ms nvidia-smi
   // round trip (once per process -- detectHardware runs once at startup).
   // Null on failure (nvidia-smi missing/not on PATH, driver too old to
@@ -117,7 +122,7 @@ export async function detectHardware(): Promise<HardwareInfo> {
       ...(typeof cpu.physicalCores === "number" && cpu.physicalCores > 0 ? { physical_cores: cpu.physicalCores } : {}),
     },
     ...(cpuTopology ? { cpu_topology: cpuTopology } : {}),
-    gpu,
+    gpu: withMetalLimit(gpu, metalLimitMib, memTotalMib),
     os: describeOs(osPlatform(), osInfo),
     mem_type: describeMemType(memLayout),
     unified_memory: unifiedMemory,
@@ -126,6 +131,17 @@ export async function detectHardware(): Promise<HardwareInfo> {
       ? { version: nvidiaDriverInfo.driverVersion, cuda_version: nvidiaDriverInfo.cudaVersion }
       : null,
   };
+}
+
+/**
+ * Records the Metal working-set limit on each GPU of an Apple-silicon Mac as its
+ * listed total (the field llama.cpp's `--list-devices` fills later), capped at the
+ * installed RAM. Unchanged when there is no limit.
+ */
+export function withMetalLimit<G extends object>(gpu: G[], limitMib: number | null, memTotalMib: number | null): (G & { vram_listed_total_mb?: number | null })[] {
+  if (!limitMib || limitMib <= 0) return gpu;
+  const capped = Math.round(memTotalMib != null && memTotalMib > 0 ? Math.min(limitMib, memTotalMib) : limitMib);
+  return gpu.map((g) => ({ ...g, vram_listed_total_mb: capped }));
 }
 
 async function bestEffort<T>(read: () => Promise<T>): Promise<T | null> {

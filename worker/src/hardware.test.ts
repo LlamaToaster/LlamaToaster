@@ -17,12 +17,16 @@ vi.mock("./vram.js", () => ({
 }));
 
 // The real detector spawns powershell.exe / reads sysfs.
+vi.mock("./metalLimit.js", () => ({
+  readMetalLimitMib: vi.fn().mockResolvedValue(null),
+}));
+
 vi.mock("./cpuTopology.js", () => ({
   detectCpuTopology: vi.fn().mockResolvedValue(null),
 }));
 
 import siModule from "systeminformation";
-import { detectHardware, describeOs, describeMemType, mergeListedDevices, type HardwareInfo } from "./hardware.js";
+import { detectHardware, describeOs, describeMemType, mergeListedDevices, withMetalLimit, type HardwareInfo } from "./hardware.js";
 
 const si = vi.mocked(siModule);
 
@@ -185,5 +189,17 @@ describe("mergeListedDevices", () => {
     expect(input.gpu[0].vram_usable_mb).toBeUndefined();
     expect(out.gpu[0].vram_usable_mb).toBe(11000);
     expect(out.gpu[1].vram_usable_mb).toBeUndefined();
+  });
+});
+
+describe("withMetalLimit", () => {
+  const gpu = [{ vendor: "Apple", model: "Apple M5" }];
+  it("records the Metal limit as the listed total, capped at the RAM", () => {
+    expect(withMetalLimit(gpu, 18186, 24576)[0]).toMatchObject({ vram_listed_total_mb: 18186 });
+    expect(withMetalLimit(gpu, 99999, 24576)[0]).toMatchObject({ vram_listed_total_mb: 24576 });
+  });
+  it("leaves the GPUs alone without a limit", () => {
+    expect(withMetalLimit(gpu, null, 24576)).toBe(gpu);
+    expect(withMetalLimit(gpu, 0, 24576)).toBe(gpu);
   });
 });
