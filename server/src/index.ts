@@ -32,6 +32,7 @@ import { runMaintenanceSweep, REAP_INTERVAL_MS } from "./reaper.js";
 import { pruneRunLogs } from "./run-logs.js";
 import { authMiddleware } from "./auth-middleware.js";
 import { appErrorHandler } from "./error-handler.js";
+import { firstValueQuerystring } from "./querystring.js";
 import { startHfIndexService, stopHfIndexService } from "./hf-index.js";
 import { startHfHeaderService, stopHfHeaderService } from "./hf-header.js";
 import { startRocmSupportService, stopRocmSupportService } from "./rocm-support.js";
@@ -69,6 +70,8 @@ const app = Fastify({
   // request that already came from 127.0.0.1/::1 (nginx, by construction --
   // see BIND_HOST) gets its forwarded headers trusted at all.
   trustProxy: ["127.0.0.1", "::1"],
+  // A repeated query parameter keeps its first value -- see querystring.ts.
+  routerOptions: { querystringParser: firstValueQuerystring },
 });
 
 app.register(fastifyStatic, {

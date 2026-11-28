@@ -46,6 +46,19 @@ describe("remote media", () => {
     ["inside a tool result", chat({ type: "tool_result", content: [{ type: "image", source: { type: "url", url: "http://10.0.0.1/x.png" } }] })],
     ["file scheme", chat({ type: "image_url", image_url: { url: "file:///etc/passwd" } })],
     ["other case", chat({ type: "image_url", image_url: { url: "HTTP://10.0.0.1/" } })],
+    // The fields llama-server itself reads for audio and video (audit 2026-11-15 F1).
+    ["input_audio data", chat({ type: "input_audio", input_audio: { data: "http://192.168.1.1/a.wav", format: "wav" } })],
+    ["input_audio url", chat({ type: "input_audio", input_audio: { url: "http://192.168.1.1/a.wav" } })],
+    ["input_video url", chat({ type: "input_video", input_video: { url: "http://192.168.1.1/v.mp4" } })],
+    ["input_video data", chat({ type: "input_video", input_video: { data: "https://192.168.1.1/v.mp4" } })],
+    ["video_url data", chat({ type: "video_url", video_url: { data: "http://192.168.1.1/v.mp4" } })],
+    ["a file path in data", chat({ type: "input_audio", input_audio: { data: "file:///etc/passwd" } })],
+    ["data with leading space", chat({ type: "input_audio", input_audio: { data: "  HTTP://192.168.1.1/a" } })],
+    // llama-server keeps a function_call_output's image parts as image_url ones.
+    [
+      "a function call output's image",
+      { input: [{ type: "function_call_output", call_id: "c1", output: [{ type: "input_image", image_url: "http://192.168.1.1/x.png" }] }] },
+    ],
   ])("finds %s", (_name, body) => {
     expect(findRemoteMedia(body as Record<string, unknown>)).toBeTruthy();
   });
@@ -54,6 +67,15 @@ describe("remote media", () => {
     ["inline image", chat({ type: "image_url", image_url: { url: "data:image/png;base64,AAAA" } })],
     ["inline, upper case", chat({ type: "image_url", image_url: { url: "DATA:image/png;base64,AAAA" } })],
     ["anthropic inline", chat({ type: "image", source: { type: "base64", data: "AAAA" } })],
+    // OpenAI's input_audio format carries raw base64, not a data: URL.
+    ["inline audio, raw base64", chat({ type: "input_audio", input_audio: { data: "UklGRiQAAABXQVZFZm10", format: "wav" } })],
+    ["inline video, data URL", chat({ type: "video_url", video_url: { data: "data:video/mp4;base64,AAAA" } })],
+    ["inline video, url field", chat({ type: "input_video", input_video: { url: "data:video/mp4;base64,AAAA" } })],
+    ["a function call output naming a URL", { input: [{ type: "function_call_output", call_id: "c1", output: "fetched http://example.com" }] }],
+    [
+      "a function call output's text part",
+      { input: [{ type: "function_call_output", call_id: "c1", output: [{ type: "input_text", text: "http://example.com/x.png" }] }] },
+    ],
     ["a URL in plain text", { messages: [{ role: "user", content: "read http://example.com" }] }],
     ["a text part naming a URL", chat({ type: "text", text: "http://example.com/x.png" })],
     // An agent's web_fetch tool: refusing these would break ordinary agents.

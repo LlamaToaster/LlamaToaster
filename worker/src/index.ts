@@ -3,8 +3,9 @@ import { existsSync, rmSync, appendFileSync } from "node:fs";
 import si from "systeminformation";
 import { fileURLToPath } from "node:url";
 import { dirname, join, resolve, relative, isAbsolute, sep, basename } from "node:path";
-import { chooseModelPath } from "./modelPath.js";
-import { dropSetAside, finishPart, keepExistingTarget, restoreSetAside, setAsidePath } from "./downloadVerify.js";
+import { chooseModelPath, resolveInsideRoot } from "./modelPath.js";
+import { KeyedLock } from "./keyedLock.js";
+import { dropSetAside, finishPart, keepExistingTarget, restoreSetAside, setAsidePath, settleSetAsides } from "./downloadVerify.js";
 import {
   readFileSync,
   writeFileSync,
@@ -572,12 +573,8 @@ async function chooseLocalModel(model: Model, opts: { exactOnly?: boolean }) {
 // Same containment rule as resolveModelPath, applied to a raw filename
 // coming from a download/delete job rather than a registered Model.
 function resolveDownloadTarget(hfFile: string): string {
-  const root = resolve(config.model_dir);
-  const resolved = resolve(root, hfFile);
-  const rel = relative(root, resolved);
-  if (rel.startsWith("..") || isAbsolute(rel)) {
-    throw new Error(`hf_file resolves outside model_dir: ${hfFile}`);
-  }
+  const resolved = resolveInsideRoot(config.model_dir, hfFile);
+  if (!resolved) throw new Error(`hf_file must name a file inside model_dir: ${hfFile}`);
   return resolved;
 }
 
@@ -861,8 +858,10 @@ function updateDownloadReport(jobId: string, patch: Partial<Omit<ActiveJobReport
 // requestStop below. No-ops if jobId doesn't name a download this worker is
 // currently tracking (e.g. a stale/duplicate signal after it already
 // finished on its own).
-function requestDownloadStop(jobId: string): void {
-  activeDownloadControllers.get(jobId)?.abort();
+// The reason is what a job stopped while still waiting for another download of
+// its file reports (runDownloadJob); a running one reports its own.
+function requestDownloadStop(jobId: string, reason = "paused by user"): void {
+  activeDownloadControllers.get(jobId)?.abort(new Error(reason));
 }
 
 // Job ids the server has told this worker to discard (Cancel Download,
@@ -875,7 +874,7 @@ const discardRequestedJobIds = new Set<string>();
 
 function requestDownloadDiscard(jobId: string): void {
   discardRequestedJobIds.add(jobId);
-  requestDownloadStop(jobId);
+  requestDownloadStop(jobId, "cancelled by user");
 }
 
 // "Max usable VRAM" per GPU: what the active llama.cpp build's own
@@ -5670,6 +5669,17 @@ function maxConcurrentDownloads(): number {
 // this one only tracks "is a slot occupied."
 const activeDownloadJobs = new Map<string, Promise<void>>();
 
+// One download per target file at a time (audit 2026-11-15 F5): a second job
+// for a file shares its .part and set-aside copy, so it waits for the first --
+// a Resume queued while the paused job is still letting go of the file, or a
+// duplicate from an older server that didn't join them. Keyed by the resolved
+// path, case-folded where the file system is.
+const downloadTargets = new KeyedLock();
+function downloadTargetKey(hfFile: string): string {
+  const path = resolveInsideRoot(config.model_dir, hfFile) ?? hfFile;
+  return process.platform === "win32" || process.platform === "darwin" ? path.toLowerCase() : path;
+}
+
 // Executes one download_model job to completion and reports the outcome --
 // the download equivalent of workerMain's serial try/executeJob/
 // reportJobResult block below, but scoped to this one job's own state
@@ -5684,7 +5694,17 @@ async function runDownloadJob(job: { job_id: string; payload: DownloadModelJobPa
   try {
     let outcome: { ok: true } | { ok: false; error: string };
     try {
-      await executeDownloadModelJob(job.job_id, job.payload, controller.signal);
+      await downloadTargets.run(
+        downloadTargetKey(job.payload.hf_file),
+        () => executeDownloadModelJob(job.job_id, job.payload, controller.signal),
+        {
+          signal: controller.signal,
+          onWait: () => {
+            log.info(`job ${job.job_id}: ${job.payload.hf_file} is already downloading in another job -- waiting for it`);
+            updateDownloadReport(job.job_id, { detail: `waiting for another download of ${job.payload.hf_file}` });
+          },
+        }
+      );
       log.info(`job ${job.job_id} (download_model) completed`);
       outcome = { ok: true };
     } catch (err) {
@@ -5875,6 +5895,16 @@ if (config.debug_port) {
 const RAW_JSON_PRUNE_INTERVAL_MS = 24 * 60 * 60 * 1000;
 pruneRawJson();
 setInterval(pruneRawJson, RAW_JSON_PRUNE_INTERVAL_MS).unref();
+
+// A download that died with a different file set aside (downloadVerify.ts) left
+// it hidden from the scanners; settled before the scan below sees the folder
+// (audit 2026-11-15 F6). Nothing is downloading yet at this point.
+{
+  const settled = settleSetAsides(config.model_dir, resolve(config.raw_json_dir ?? join(config.model_dir, "raw")));
+  for (const path of settled.restored) log.warn(`put back ${path}, set aside by a download that never finished`);
+  for (const path of settled.dropped) log.warn(`removed ${path}: a finished download had already replaced it`);
+  for (const { path, error } of settled.failed) log.warn(`couldn't settle ${path}: ${error}`);
+}
 
 // Run startup reconciliation after authentication is established
 // This runs in the background and doesn't block startup

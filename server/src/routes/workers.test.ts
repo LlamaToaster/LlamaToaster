@@ -434,6 +434,40 @@ describe("download expected_sha256 (server-resolved, callback-enforced)", () => 
     expect(JSON.parse(row.payload_json).expected_sha256).toBe("8".repeat(64));
   });
 
+  // Audit 2026-11-15 F5: two jobs for one file shared its .part on the worker.
+  it("joins a download of the same file already queued, and queues a new one once it is paused", async () => {
+    const id = await heartbeatWorker("dl-join");
+    const { upsertHfGgufEntry } = await import("../hf-index.js");
+    upsertHfGgufEntry({ sha256: "c".repeat(64), repo_id: "org/join", filename: "j.gguf", revision: "main", file_size: 1, last_seen: Date.now(), deleted_at: null });
+    const queue = async (file = "j.gguf") => {
+      const res = await fetch(`${baseUrl}/api/workers/${id}/models/download`, {
+        method: "POST",
+        headers: { "content-type": "application/json" },
+        body: JSON.stringify({ hf_repo: "org/join", hf_file: file }),
+      });
+      expect(res.status).toBe(202);
+      return (await res.json()) as { job_id: string; joined?: boolean };
+    };
+    const jobs = () =>
+      (getDb().prepare(`SELECT COUNT(*) AS n FROM worker_jobs WHERE worker_id = ? AND job_type = 'download_model'`).get(id) as { n: number }).n;
+
+    const first = await queue();
+    const second = await queue();
+    expect(second).toMatchObject({ job_id: first.job_id, joined: true });
+    expect(jobs()).toBe(1);
+
+    // Another file is its own download.
+    upsertHfGgufEntry({ sha256: "d".repeat(64), repo_id: "org/join", filename: "k.gguf", revision: "main", file_size: 1, last_seen: Date.now(), deleted_at: null });
+    expect((await queue("k.gguf")).job_id).not.toBe(first.job_id);
+
+    // Paused (cancel requested): Resume queues a fresh job, which the worker runs
+    // after the paused one has let go of the file.
+    repo.queueRepo.requestCancel(first.job_id);
+    const resumed = await queue();
+    expect(resumed.job_id).not.toBe(first.job_id);
+    expect(resumed.joined).toBeUndefined();
+  });
+
   it("rejects a callback whose sha256 isn't the one the server resolved for that download", async () => {
     const victim = "9".repeat(64);
     repo.registerModel({ id: victim, filename: "v.gguf", size_bytes: 1, source: "huggingface", hf_repo: "good/v", hf_file: "v.gguf", metadata: {} });
@@ -452,9 +486,14 @@ describe("download expected_sha256 (server-resolved, callback-enforced)", () => 
     expect(repo.getModel(victim)?.hf_repo).toBe("good/v");
     expect(repo.getModel(victim)?.hf_identity_locked).toBe(false);
 
-    // The genuine file registers normally.
+    // Not a digest at all (audit 2026-11-15 G6).
+    expect((await post("not-a-hash")).status).toBe(400);
+
+    // The genuine file registers normally, under the lower-case digest the index
+    // and every other registration path use.
     expect((await post("A".repeat(64))).status).toBe(200);
-    expect(repo.getModel("A".repeat(64))?.hf_repo).toBe("mine/r");
+    expect(repo.getModel("a".repeat(64))?.hf_repo).toBe("mine/r");
+    expect(repo.getModel("A".repeat(64))).toBeUndefined();
   });
 });
 

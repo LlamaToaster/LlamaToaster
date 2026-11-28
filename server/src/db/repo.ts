@@ -945,8 +945,14 @@ export function communityMinContributors(): number {
 // Any other row's name is whatever its creator typed, and it would reach other
 // users' AI context as instructions (audit 2026-11-01 E2). This also keeps a private
 // local file's name out of community data.
+//
+// The identity is the file's own sha256 (downloads, scans), or the id the Add Model
+// form derives from that same repo and file (deriveModelId): such a row holds
+// nothing but the repo and file it is named after, so the index vouches for it
+// just as well (audit 2026-11-15 F4). lt_sha256_hex is registered in migrate.ts.
 const COMMUNITY_VERIFIED_MODEL = `EXISTS (SELECT 1 FROM hf_gguf_index i
-               WHERE i.sha256 = m.id AND i.repo_id = m.hf_repo AND i.filename = m.hf_file AND i.deleted_at IS NULL)`;
+               WHERE i.repo_id = m.hf_repo AND i.filename = m.hf_file AND i.deleted_at IS NULL
+                 AND (i.sha256 = m.id OR m.id = lt_sha256_hex('hf:' || m.hf_repo || '/' || m.hf_file)))`;
 
 // A worker reports its own hardware strings. Text fit for another user's assistant
 // is short and looks like a product name; anything else reads as unknown.
@@ -3454,6 +3460,24 @@ export const repo = {
       return rows.length ? rows.map((r) => r.sha) : undefined;
     },
 
+    // A download of this very file still queued or running on this machine, and
+    // not being paused or cancelled -- what a second request for it joins rather
+    // than queuing a copy that would share its .part (audit 2026-11-15 F5).
+    activeDownloadJobId(workerId: string, hfRepo: string, hfFile: string): string | undefined {
+      const row = getDb()
+        .prepare(
+          `SELECT id FROM worker_jobs
+           WHERE worker_id = ? AND job_type = 'download_model' AND status IN ('pending', 'claimed')
+             AND cancel_requested = 0
+             AND json_extract(payload_json, '$.hf_repo') = ?
+             AND json_extract(payload_json, '$.hf_file') = ?
+           ORDER BY created_at
+           LIMIT 1`
+        )
+        .get(workerId, hfRepo, hfFile) as { id: string } | undefined;
+      return row?.id;
+    },
+
     // Looked up by the job-completion endpoint (routes/queue.ts) to verify
     // the reporting worker actually owns this job before trusting its
     // done/failed report -- one worker must never be able to complete or
@@ -4245,11 +4269,13 @@ export const repo = {
         )
         .all(callerId) as { model_id: string; filename: string | null; contributor_count: number }[];
 
+      // Every facet counts only runs on an index-backed model, as the aggregates
+      // do: a label offered as a filter must lead to rows (audit 2026-11-15 F3).
       const backends = db
         .prepare(
           `SELECT r.llama_cpp_backend AS value, COUNT(DISTINCT r.user_id) AS contributor_count
-           FROM runs r JOIN users u ON u.id = r.user_id
-           WHERE ${consentWhere}
+           FROM runs r JOIN users u ON u.id = r.user_id JOIN models m ON m.id = r.model_id
+           WHERE ${consentWhere} AND ${COMMUNITY_VERIFIED_MODEL}
            GROUP BY r.llama_cpp_backend
            HAVING COUNT(DISTINCT r.user_id) >= ${communityMinContributors()}`
         )
@@ -4258,8 +4284,8 @@ export const repo = {
       const platforms = db
         .prepare(
           `SELECT json_extract(w.hardware_json, '$.platform') AS value, COUNT(DISTINCT r.user_id) AS contributor_count
-           FROM runs r JOIN users u ON u.id = r.user_id LEFT JOIN workers w ON w.id = r.worker_id
-           WHERE ${consentWhere} AND json_extract(w.hardware_json, '$.platform') IS NOT NULL
+           FROM runs r JOIN users u ON u.id = r.user_id JOIN models m ON m.id = r.model_id LEFT JOIN workers w ON w.id = r.worker_id
+           WHERE ${consentWhere} AND ${COMMUNITY_VERIFIED_MODEL} AND json_extract(w.hardware_json, '$.platform') IS NOT NULL
            GROUP BY value
            HAVING COUNT(DISTINCT r.user_id) >= ${communityMinContributors()}`
         )
@@ -4268,8 +4294,8 @@ export const repo = {
       const gpuModels = db
         .prepare(
           `SELECT json_extract(w.hardware_json, '$.gpu[0].model') AS value, COUNT(DISTINCT r.user_id) AS contributor_count
-           FROM runs r JOIN users u ON u.id = r.user_id LEFT JOIN workers w ON w.id = r.worker_id
-           WHERE ${consentWhere} AND json_extract(w.hardware_json, '$.gpu[0].model') IS NOT NULL
+           FROM runs r JOIN users u ON u.id = r.user_id JOIN models m ON m.id = r.model_id LEFT JOIN workers w ON w.id = r.worker_id
+           WHERE ${consentWhere} AND ${COMMUNITY_VERIFIED_MODEL} AND json_extract(w.hardware_json, '$.gpu[0].model') IS NOT NULL
            GROUP BY value
            HAVING COUNT(DISTINCT r.user_id) >= ${communityMinContributors()}`
         )

@@ -115,24 +115,33 @@ export function useOptimizeFlow(workerId: string, modelId: string, urlFlowId: st
     }
   }, [flowId]);
 
-  // Fast while anything runs, slow otherwise; immediately on focus.
+  // Fast while anything runs, slow otherwise; immediately on focus. One loop per
+  // effect: a focus while a load is in flight leaves it to that load, which
+  // schedules the next one -- starting another would run two loops side by
+  // side, and every such focus would add one more (audit 2026-11-15 G2).
   const anyActive = runs.some((r) => isActive(r.test));
   useEffect(() => {
     if (!flowId) return;
     let cancelled = false;
+    let running = false;
     let timer: number | undefined;
     const loop = async () => {
+      if (running || cancelled) return;
+      running = true;
+      window.clearTimeout(timer);
+      timer = undefined;
       setLoading(true);
-      await load();
-      setLoading(false);
+      try {
+        await load();
+      } finally {
+        running = false;
+        setLoading(false);
+      }
       if (!cancelled) timer = window.setTimeout(loop, anyActive ? 3000 : 20000);
     };
     void loop();
     const onVisible = () => {
-      if (document.visibilityState === "visible") {
-        if (timer) window.clearTimeout(timer);
-        void loop();
-      }
+      if (document.visibilityState === "visible") void loop();
     };
     document.addEventListener("visibilitychange", onVisible);
     return () => {

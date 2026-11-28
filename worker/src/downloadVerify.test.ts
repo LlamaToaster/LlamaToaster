@@ -1,9 +1,9 @@
 import { describe, expect, it } from "vitest";
-import { existsSync, mkdtempSync, readFileSync, writeFileSync } from "node:fs";
+import { existsSync, mkdirSync, mkdtempSync, readFileSync, writeFileSync } from "node:fs";
 import { createHash } from "node:crypto";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
-import { dropSetAside, finishPart, keepExistingTarget, restoreSetAside, setAsidePath } from "./downloadVerify.js";
+import { dropSetAside, finishPart, keepExistingTarget, restoreSetAside, setAsidePath, settleSetAsides } from "./downloadVerify.js";
 
 const dir = mkdtempSync(join(tmpdir(), "llamatoaster-download-test-"));
 let seq = 0;
@@ -138,5 +138,39 @@ describe("finishPart", () => {
     writeFileSync(part, "x");
     await finishPart(part, target, null, hashFile);
     expect(existsSync(target)).toBe(true);
+  });
+});
+
+// Audit 2026-11-15 F6: a set-aside file left by a crash stayed hidden until a job
+// for that same file ran again.
+describe("settleSetAsides", () => {
+  it("puts back a set-aside file whose name is free, deletes one whose name is taken, and skips the raw dir", () => {
+    const root = mkdtempSync(join(tmpdir(), "llamatoaster-settle-test-"));
+    mkdirSync(join(root, "org", "repo"), { recursive: true });
+    mkdirSync(join(root, "raw"));
+    const free = join(root, "org", "repo", "free.gguf");
+    writeFileSync(setAsidePath(free), "old file");
+    const taken = join(root, "taken.gguf");
+    writeFileSync(taken, "verified replacement");
+    writeFileSync(setAsidePath(taken), "what it replaced");
+    const rawLeft = join(root, "raw", "x.gguf");
+    writeFileSync(setAsidePath(rawLeft), "not ours");
+    writeFileSync(join(root, "resume.gguf.part"), "a paused download");
+
+    const settled = settleSetAsides(root, join(root, "raw"));
+    expect(settled.restored).toEqual([free]);
+    expect(settled.dropped).toEqual([setAsidePath(taken)]);
+    expect(settled.failed).toEqual([]);
+    expect(readFileSync(free, "utf8")).toBe("old file");
+    expect(existsSync(setAsidePath(free))).toBe(false);
+    expect(readFileSync(taken, "utf8")).toBe("verified replacement");
+    expect(existsSync(setAsidePath(taken))).toBe(false);
+    // Left alone: the skipped dir, and a plain .part kept for resume.
+    expect(existsSync(setAsidePath(rawLeft))).toBe(true);
+    expect(existsSync(join(root, "resume.gguf.part"))).toBe(true);
+  });
+
+  it("is a no-op for a missing directory", () => {
+    expect(settleSetAsides(join(tmpdir(), "llamatoaster-no-such-dir-xyz"))).toEqual({ restored: [], dropped: [], failed: [] });
   });
 });

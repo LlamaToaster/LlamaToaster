@@ -67,8 +67,14 @@ export function Serve() {
     setView(null);
     if (!workerId) return;
     let cancelled = false;
+    let running = false;
     let timer: number | undefined;
     const tick = async () => {
+      // A tab shown again while a poll is still out leaves it to that poll: a second
+      // loop would poll, and keep the machine's GPU reads going, twice as often
+      // (audit 2026-11-15 G2).
+      if (running || cancelled) return;
+      running = true;
       window.clearTimeout(timer);
       // Each poll tells the machine someone is watching, which starts GPU memory reads
       // that disturb inference timing. A tab nobody can see must not keep that going.
@@ -80,6 +86,7 @@ export function Serve() {
           // The next tick tries again; a dropped session is handled app-wide.
         }
       }
+      running = false;
       if (!cancelled) timer = window.setTimeout(() => void tick(), POLL_MS);
     };
     const onVisibility = () => {

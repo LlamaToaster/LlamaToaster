@@ -1,4 +1,5 @@
 import Database from "better-sqlite3";
+import { createHash } from "node:crypto";
 import { readFileSync, mkdirSync } from "node:fs";
 import { fileURLToPath } from "node:url";
 import { dirname, join } from "node:path";
@@ -21,6 +22,11 @@ export function getDb(): Database.Database {
   const opened = new Database(path);
   opened.pragma("journal_mode = WAL");
   opened.pragma("foreign_keys = ON");
+  // SQLite has no hash function. repo.ts's community queries recognise a model row
+  // whose id deriveModelId computed from its own repo and file.
+  opened.function("lt_sha256_hex", { deterministic: true }, (value: unknown) =>
+    typeof value === "string" ? createHash("sha256").update(value).digest("hex") : null
+  );
   try {
     migrate(opened);
   } catch (err) {

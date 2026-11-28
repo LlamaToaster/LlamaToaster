@@ -118,6 +118,28 @@ describe("POST /api/worker/queue", () => {
     expect(Date.now() - started).toBeLessThan(2000);
   });
 
+  // Audit 2026-11-15 G1: the claim runs from a timer and from another request's
+  // emit, so a database error there crashed the server or failed that request.
+  it("ends a waiting poll with no job when claiming throws, without throwing into the emitter", async () => {
+    const worker = repo.workerRepo.getOrCreateByMachineId("q-claim-error", "q-claim-error");
+    const pollPromise = postJson("/api/worker/queue", hardwareState("q-claim-error", "idle"));
+    await new Promise((r) => setTimeout(r, 100));
+
+    const original = repo.queueRepo.claimNextJob;
+    repo.queueRepo.claimNextJob = () => {
+      throw new Error("SQLITE_FULL: database or disk is full");
+    };
+    try {
+      expect(() => queueEvents.emit(worker.id)).not.toThrow();
+    } finally {
+      repo.queueRepo.claimNextJob = original;
+    }
+    const started = Date.now();
+    const res = await pollPromise;
+    expect(res.status).toBe(204);
+    expect(Date.now() - started).toBeLessThan(2000);
+  });
+
   // Audit 2026-10-11 N4: the wait listened on the request's 'close', which
   // on Node 22 has already fired by then, so a job enqueued after the worker
   // hung up was claimed onto the dead socket.

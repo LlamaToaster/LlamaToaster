@@ -86,8 +86,10 @@ export function reconcileRowStats(row: RowStatsInput): ReconciledRowStats {
 
   if (clean !== undefined) {
     sampleCount = clean.length + (suspectCount ?? 0);
-    if (clean.length > 0) {
-      const recomputed = meanAndSampleStddev(clean);
+    const recomputed = clean.length > 0 ? meanAndSampleStddev(clean) : null;
+    // Samples near the float range overflow the sums; the server's ingest bounds
+    // rule them out, and a non-finite result is never stored over the worker's.
+    if (recomputed && Number.isFinite(recomputed.mean) && Number.isFinite(recomputed.stddev)) {
       if (statsAgree(recomputed.mean, row.avg_tps) && statsAgree(recomputed.stddev, row.stddev_tps)) {
         mismatch = 0;
       } else {

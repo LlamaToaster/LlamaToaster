@@ -32,7 +32,9 @@ function validateModelDownloadCallback(payload: unknown): string | null {
   if (typeof p.hf_file !== "string" || !p.hf_file) return "hf_file must be a non-empty string";
   if (typeof p.ok !== "boolean") return "ok must be a boolean";
   if (p.ok) {
-    if (typeof p.sha256 !== "string" || !p.sha256) return "sha256 is required when ok is true";
+    // It becomes the catalog row's id, so it must be the file's real digest: an
+    // upper-case one made a second row the index never matches (audit 2026-11-15 G6).
+    if (typeof p.sha256 !== "string" || !/^[0-9a-f]{64}$/i.test(p.sha256)) return "sha256 must be 64 hex characters when ok is true";
     if (p.size_bytes !== undefined && typeof p.size_bytes !== "number") return "size_bytes must be a number";
   } else if (p.error !== undefined && typeof p.error !== "string") {
     return "error must be a string";
@@ -310,6 +312,10 @@ export async function workersRoutes(app: FastifyInstance): Promise<void> {
       const { hf_repo, hf_file } = request.body ?? {};
       if (!hf_repo || !hf_file) throw new BadRequestError("hf_repo and hf_file are required");
       if (!HF_REPO_PATTERN.test(hf_repo)) throw new BadRequestError("invalid hf_repo");
+      // A second click, or another tab, joins the download already under way: two
+      // jobs would share one .part file and one set-aside copy (audit 2026-11-15 F5).
+      const already = repo.queueRepo.activeDownloadJobId(worker.id, hf_repo, hf_file);
+      if (already) return reply.code(202).send({ ok: true, queued: true, job_id: already, joined: true });
       // The server, not the worker, decides which bytes this download is
       // allowed to register: the callback must report exactly this hash
       // (see /api/models/download-callback). Index first (free), HF second.
@@ -453,7 +459,8 @@ export async function workersRoutes(app: FastifyInstance): Promise<void> {
         app.log.warn({ error: validationError }, "model download callback rejected: invalid payload");
         return reply.code(400).send({ error: validationError });
       }
-      const { worker, hf_repo, hf_file, ok, error, sha256, size_bytes } = request.body;
+      const { worker, hf_repo, hf_file, ok, error, size_bytes } = request.body;
+      const sha256 = request.body.sha256?.toLowerCase();
       const {
         n_layer,
         mtp_layers,

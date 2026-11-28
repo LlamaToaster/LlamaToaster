@@ -162,6 +162,20 @@ describe("a hidden tab", () => {
     fireEvent(document, new Event("visibilitychange"));
     await waitFor(() => expect(mocks.getDaemon).toHaveBeenCalled());
   }, 12_000);
+
+  // Audit 2026-11-15 G2: each showing during an unanswered poll started another loop.
+  it("keeps one poll loop when shown while a poll is still out", async () => {
+    let answer!: (v: DaemonView) => void;
+    mocks.getDaemon.mockReturnValueOnce(new Promise<DaemonView>((r) => (answer = r)));
+    renderPage();
+    await waitFor(() => expect(mocks.getDaemon).toHaveBeenCalledTimes(1));
+    fireEvent(document, new Event("visibilitychange"));
+    fireEvent(document, new Event("visibilitychange"));
+    expect(mocks.getDaemon).toHaveBeenCalledTimes(1);
+    await act(async () => answer(view(status())));
+    await nextPoll();
+    expect(mocks.getDaemon).toHaveBeenCalledTimes(2);
+  }, 12_000);
 });
 
 describe("stop strings", () => {

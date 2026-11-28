@@ -1,4 +1,5 @@
-import { existsSync, renameSync, rmSync } from "node:fs";
+import { existsSync, readdirSync, renameSync, rmSync } from "node:fs";
+import { join, resolve } from "node:path";
 
 // Keeps bytes that don't match a download's expected hash away from the model's
 // path. They used to be renamed into place first and checked afterwards, so a
@@ -58,6 +59,51 @@ export function dropSetAside(target: string): boolean {
   if (!existsSync(aside)) return false;
   rmSync(aside, { force: true });
   return true;
+}
+
+const SET_ASIDE_SUFFIX = ".replaced.part";
+
+/**
+ * Finishes what a download that died left undone (audit 2026-11-15 F6): it only
+ * happened when a job for that same file ran again, and until then the file sat
+ * hidden from the scanners. Run at startup, before anything downloads. A
+ * set-aside file whose name is free again goes back; one whose name now holds
+ * another file is what that download replaced, and goes, as it would have once
+ * the replacement verified. Anything that can't be settled is reported and left.
+ */
+export function settleSetAsides(
+  root: string,
+  skipDir?: string
+): { restored: string[]; dropped: string[]; failed: { path: string; error: string }[] } {
+  const out = { restored: [] as string[], dropped: [] as string[], failed: [] as { path: string; error: string }[] };
+  if (!existsSync(root)) return out;
+  const skip = skipDir ? resolve(skipDir) : null;
+  const walk = (dir: string): void => {
+    if (skip && resolve(dir) === skip) return;
+    let entries;
+    try {
+      entries = readdirSync(dir, { withFileTypes: true });
+    } catch {
+      return;
+    }
+    for (const entry of entries) {
+      const full = join(dir, entry.name);
+      if (entry.isDirectory()) {
+        walk(full);
+        continue;
+      }
+      if (!entry.isFile() || !entry.name.endsWith(SET_ASIDE_SUFFIX)) continue;
+      const target = full.slice(0, -SET_ASIDE_SUFFIX.length);
+      try {
+        if (restoreSetAside(target)) out.restored.push(target);
+        else if (dropSetAside(target)) out.dropped.push(full);
+      } catch (err) {
+        out.failed.push({ path: full, error: err instanceof Error ? err.message : String(err) });
+      }
+    }
+  };
+  walk(root);
+  return out;
 }
 
 /**

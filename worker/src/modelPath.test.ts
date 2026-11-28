@@ -1,5 +1,6 @@
 import { describe, expect, it } from "vitest";
-import { chooseModelPath, type ModelPathEntry } from "./modelPath.js";
+import { join, resolve } from "node:path";
+import { chooseModelPath, resolveInsideRoot, type ModelPathEntry } from "./modelPath.js";
 
 const SHA = "a".repeat(64);
 const OTHER = "b".repeat(64);
@@ -82,5 +83,24 @@ describe("chooseModelPath", () => {
       proven: false,
     });
     expect(chooseModelPath({ id: SHA }, "sub/m.gguf", [{ path: "m.gguf", sha256: OTHER }], onDisk())).toEqual({ kind: "none" });
+  });
+});
+
+describe("resolveInsideRoot", () => {
+  const root = resolve("models-root");
+
+  it("resolves a file under the root, nested or not", () => {
+    expect(resolveInsideRoot(root, "a.gguf")).toBe(join(root, "a.gguf"));
+    expect(resolveInsideRoot(root, "org/sub/b.gguf")).toBe(join(root, "org", "sub", "b.gguf"));
+    expect(resolveInsideRoot(root, "..x.gguf")).toBe(join(root, "..x.gguf"));
+  });
+
+  // Audit 2026-11-15 G7: "." named the directory itself.
+  it.each([".", "./", "sub/..", "../a.gguf", "sub/../../a.gguf"])("refuses %s", (rel) => {
+    expect(resolveInsideRoot(root, rel)).toBeNull();
+  });
+
+  it("refuses an absolute path elsewhere", () => {
+    expect(resolveInsideRoot(root, resolve(root, "..", "elsewhere.gguf"))).toBeNull();
   });
 });

@@ -241,6 +241,15 @@ const NUMERIC_RESULT_FIELDS = [
   "ram_avg_mib",
 ] as const;
 const STRING_RESULT_FIELDS = ["cache_type_k", "cache_type_v", "flash_attn", "mtp"] as const;
+// Orders of magnitude above any machine, and low enough that the server's own
+// mean and stddev over the samples can't overflow to Infinity or NaN (audit
+// 2026-11-15 G4).
+const MAX_TOKENS_PER_SECOND = 1e9;
+const MAX_SAMPLES_PER_ROW = 1000;
+
+function isTokensPerSecond(x: unknown): boolean {
+  return typeof x === "number" && Number.isFinite(x) && x >= 0 && x <= MAX_TOKENS_PER_SECOND;
+}
 
 function validateIngestResult(value: unknown): string | null {
   if (!value || typeof value !== "object") return "must be an object";
@@ -252,6 +261,9 @@ function validateIngestResult(value: unknown): string | null {
     if (typeof row[field] !== "number" || !Number.isFinite(row[field] as number)) {
       return `${field} must be a number`;
     }
+  }
+  for (const field of ["avg_tps", "stddev_tps"] as const) {
+    if (!isTokensPerSecond(row[field])) return `${field} must be between 0 and ${MAX_TOKENS_PER_SECOND} tokens per second`;
   }
   for (const field of ["vram_peak_mib", "vram_avg_mib", "ram_free_before_mib", "vram_free_before_mib"] as const) {
     if (row[field] !== null && (typeof row[field] !== "number" || !Number.isFinite(row[field] as number))) {
@@ -313,9 +325,12 @@ function validateIngestResult(value: unknown): string | null {
   }
   for (const field of ["suspect_samples", "repeat_samples", "clean_samples"] as const) {
     const v = row[field];
-    if (v !== undefined && (!Array.isArray(v) || !v.every((x) => typeof x === "number" && Number.isFinite(x)))) {
+    if (v === undefined) continue;
+    if (!Array.isArray(v) || !v.every((x) => typeof x === "number" && Number.isFinite(x))) {
       return `${field} must be an array of numbers`;
     }
+    if (v.length > MAX_SAMPLES_PER_ROW) return `${field} may hold at most ${MAX_SAMPLES_PER_ROW} readings`;
+    if (!v.every(isTokensPerSecond)) return `${field} readings must be between 0 and ${MAX_TOKENS_PER_SECOND} tokens per second`;
   }
   // Bounded like the sweep's own repeats: an unbounded count would let one
   // row claim completeness no other row can reach.
@@ -327,9 +342,6 @@ function validateIngestResult(value: unknown): string | null {
       row.repeats_requested > 1000)
   ) {
     return "repeats_requested must be an integer from 1 to 1000";
-  }
-  if (Array.isArray(row.clean_samples) && row.clean_samples.length > 1000) {
-    return "clean_samples may hold at most 1000 readings";
   }
   for (const field of [
     "system_memory_total_mb",

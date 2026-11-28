@@ -204,7 +204,17 @@ function waitForJob(workerId: string, res: ServerResponse): Promise<QueueJob | n
     };
     const tryClaim = () => {
       if (res.destroyed) return finish(null);
-      const job = repo.queueRepo.claimNextJob(workerId);
+      let job: QueueJob | undefined;
+      try {
+        job = repo.queueRepo.claimNextJob(workerId);
+      } catch (err) {
+        // Runs from the backstop timer and from whichever request emitted the
+        // event: a throw would be an uncaught exception (the process exits) or
+        // that other request's 500. The worker simply polls again (audit
+        // 2026-11-15 G1).
+        log.error(`[queue] claiming a job for worker ${workerId} failed: ${err instanceof Error ? err.message : String(err)}`);
+        return finish(null);
+      }
       if (job) finish(job);
     };
     const onEvent = () => tryClaim();

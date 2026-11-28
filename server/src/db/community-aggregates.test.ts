@@ -296,6 +296,48 @@ describe("repo.communityRepo only passes on what the server can vouch for", () =
     expect(seen("e2-viewer")).not.toContain(gpu);
   });
 
+  // Audit 2026-11-15 F3: only the model facet checked the index.
+  it("takes no backend, platform or GPU label from runs on a model the index doesn't back", () => {
+    repo.registerModel({ id: "f3-local", filename: "private.gguf", size_bytes: 1, source: "local", metadata: {} });
+    for (let i = 1; i <= 2; i++) {
+      insertUser(`f3-u${i}`, true);
+      getDb()
+        .prepare(`INSERT INTO workers (id, machine_id, display_name, hardware_json, created_at, updated_at) VALUES (?, ?, ?, ?, ?, ?)`)
+        .run(`f3-w${i}`, `f3-w${i}`, `f3-w${i}`, JSON.stringify({ platform: "f3os", gpu: [{ model: "F3 Secret GPU" }] }), Date.now(), Date.now());
+      insertRun(`f3-r${i}`, `f3-u${i}`, `f3-w${i}`, "f3-local", "f3backend", "b1");
+      insertResult(`f3-r${i}`, `f3-u${i}`, "f3-local", "tg", 50, 1000, 1000);
+    }
+    const facets = repo.communityRepo.listFacets("f3-viewer");
+    expect(facets.backends.map((f) => f.value)).not.toContain("f3backend");
+    expect(facets.platforms.map((f) => f.value)).not.toContain("f3os");
+    expect(facets.gpuModels.map((f) => f.value)).not.toContain("F3 Secret GPU");
+  });
+
+  // Audit 2026-11-15 F4: a row added from the Add Model form has a derived id, not
+  // the file's sha256, and its honest runs were hidden.
+  it("counts a model added by repo and file once the index knows that file", async () => {
+    const { deriveModelId } = await import("./repo.js");
+    const input = { source: "huggingface" as const, hf_repo: "org/community", hf_file: "derived.Q4.gguf" };
+    const derivedId = deriveModelId({ ...input, filename: "derived.Q4.gguf", size_bytes: 0, metadata: {} });
+    repo.registerModel({ ...input, filename: "derived.Q4.gguf", size_bytes: 0, metadata: {} });
+    seedGroup("f4", derivedId, "RTX 7000");
+    expect(repo.communityRepo.listAggregates("f4-viewer", { modelId: derivedId })).toEqual([]);
+
+    getDb()
+      .prepare(`INSERT INTO hf_gguf_index (sha256, repo_id, filename, last_seen) VALUES (?, 'org/community', 'derived.Q4.gguf', ?)`)
+      .run("f".repeat(64), Date.now());
+    const [row] = repo.communityRepo.listAggregates("f4-viewer", { modelId: derivedId });
+    expect(row).toMatchObject({ modelFilename: "derived.Q4.gguf", contributorCount: 5 });
+    expect(repo.communityRepo.listFacets("f4-viewer").models.find((m) => m.modelId === derivedId)?.value).toBe("derived.Q4.gguf");
+  });
+
+  it("does not take a hand-picked id for a derived one", () => {
+    // An explicit id that is neither the file's hash nor the derived one.
+    repo.registerModel({ id: "f4-explicit", filename: "x.gguf", size_bytes: 1, source: "huggingface", hf_repo: "org/community", hf_file: "derived.Q4.gguf", metadata: {} });
+    seedGroup("f4x", "f4-explicit", "RTX 7000");
+    expect(repo.communityRepo.listAggregates("f4-viewer", { modelId: "f4-explicit" })).toEqual([]);
+  });
+
   it("keeps real hardware names", () => {
     for (const [i, gpu] of ["NVIDIA GeForce RTX 4090", "AMD Radeon RX 6600 XT", "Intel(R) Arc(TM) A770", "Apple M3 Max (40-core)"].entries()) {
       const id = `e2-real-${i}`;

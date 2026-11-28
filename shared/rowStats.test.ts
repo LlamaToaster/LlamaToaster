@@ -82,6 +82,15 @@ describe("reconcileRowStats", () => {
     expect(r.sample_count).toBe(3);
   });
 
+  // Audit 2026-11-15 G4: the sums overflow near the float range.
+  it.each([
+    ["the spread", [0, 1e200]],
+    ["the mean", [1e308, 1e308]],
+  ])("never replaces the worker's figures when %s overflows", (_name, clean) => {
+    const r = reconcileRowStats({ avg_tps: 7, stddev_tps: 1, clean_samples: clean });
+    expect(r).toMatchObject({ avg_tps: 7, stddev_tps: 1, stats_mismatch: null, sample_count: 2 });
+  });
+
   it("leaves an old worker's row as it was", () => {
     const r = reconcileRowStats({ avg_tps: 42, stddev_tps: 1, sample_count: 5, suspect_count: 0 });
     expect(r).toEqual({
