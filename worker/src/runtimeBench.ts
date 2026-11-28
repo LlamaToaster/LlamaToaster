@@ -362,7 +362,13 @@ export async function streamedCompletion(input: StreamedRequestInput): Promise<S
       n_predict: input.nPredict,
       stream: true,
       cache_prompt: input.cachePrompt,
-      ignore_eos: true,
+      // ignore_eos and a grammar cannot be combined: llama.cpp b12779
+      // (common/sampling.cpp) answers the pair with HTTP 400 "EOG tokens cannot
+      // be banned when a grammar is set". A grammar-constrained request already
+      // cannot sample an end-of-generation token, and its output is discarded,
+      // so dropping ignore_eos changes nothing measured -- the timings come from
+      // the prompt. Unconstrained requests keep ignore_eos.
+      ignore_eos: !input.grammar,
       temperature: 0,
       ...(input.grammar ? { grammar: input.grammar } : {}),
     }),
