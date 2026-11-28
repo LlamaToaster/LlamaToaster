@@ -2,16 +2,17 @@
 // Registered by the worker installer/updater (register.sh) so the LlamaToaster
 // Chrome extension can read VRAM. Node built-ins only, read-only.
 //   Linux: AMD and Intel (amdgpu, xe, i915) via DRM sysfs, NVIDIA via nvidia-smi.
-//   macOS: unified memory via sysctl + vm_stat.
+//   macOS: unified memory via sysctl + vm_stat, GPU limit from Metal itself.
 import { execFileSync } from "node:child_process";
-import { readFileSync, readdirSync, realpathSync } from "node:fs";
+import { readFileSync, readdirSync, realpathSync, writeFileSync } from "node:fs";
+import { tmpdir } from "node:os";
 import { basename, join } from "node:path";
 
 const MIB = 1024 * 1024;
 const VENDORS = { 0x10de: "NVIDIA", 0x1002: "AMD", 0x8086: "Intel" };
 const rd = (p) => { try { return readFileSync(p, "utf8").trim(); } catch { return null; } };
 const num = (p) => { const v = rd(p); if (!v) return null; const n = v.startsWith("0x") ? parseInt(v, 16) : Number(v); return Number.isFinite(n) ? n : null; };
-const run = (cmd, args) => { try { return execFileSync(cmd, args, { encoding: "utf8", timeout: 10_000, stdio: ["ignore", "pipe", "ignore"] }); } catch { return ""; } };
+const run = (cmd, args, timeout = 10_000) => { try { return execFileSync(cmd, args, { encoding: "utf8", timeout, stdio: ["ignore", "pipe", "ignore"] }); } catch { return ""; } };
 const glob1 = (dir, re) => { try { return readdirSync(dir).filter((n) => re.test(n)).map((n) => join(dir, n)); } catch { return []; } };
 
 function linuxDrm() {
@@ -60,6 +61,27 @@ function nvidia() {
   }));
 }
 
+// Metal's own answer to "how much may the GPU hold" (MTLDevice.recommendedMaxWorkingSetSize),
+// read with a one-line Swift script. Chrome starts this host once per request and
+// `swift -e` takes a second or two to compile, so the answer is cached in a temp
+// file keyed by everything that changes it (RAM, macOS version, the wired-limit
+// override); a failure is cached for an hour so a Mac without the Xcode command
+// line tools does not pay the timeout on every poll. Null when unavailable.
+const METAL_CACHE = join(tmpdir(), "llamatoaster-metal-limit.json");
+function metalLimitMib(key) {
+  let cache = null;
+  try { cache = JSON.parse(readFileSync(METAL_CACHE, "utf8")); } catch {}
+  if (cache && cache.key === key && (Number.isFinite(cache.mib) || Date.now() - cache.at < 3600_000)) return Number.isFinite(cache.mib) ? cache.mib : null;
+  let mib = null;
+  // `swift` is only a stub without the command line tools and would pop an install dialog.
+  if (run("xcode-select", ["-p"]).trim()) {
+    const bytes = Number(run("swift", ["-e", "import Metal; if let d = MTLCreateSystemDefaultDevice() { print(d.recommendedMaxWorkingSetSize) }"], 25_000).trim());
+    if (Number.isFinite(bytes) && bytes > 0) mib = Math.round(bytes / MIB);
+  }
+  try { writeFileSync(METAL_CACHE, JSON.stringify({ key, mib, at: Date.now() })); } catch {}
+  return mib;
+}
+
 function mac() {
   const total = Number(run("sysctl", ["-n", "hw.memsize"]).trim()) || 0;
   const vm = run("vm_stat", []);
@@ -69,18 +91,22 @@ function mac() {
   const free = (pages("Pages free") + pages("Pages inactive") + pages("Pages speculative") + pages("Pages purgeable")) * page;
   const chip = run("sysctl", ["-n", "machdep.cpu.brand_string"]).trim();
   // How much of that pool the GPU may hold (Metal's working-set limit). Apple
-  // publishes no formula: iogpu.wired_limit_mb when set (0 = default; before
-  // macOS Sonoma debug.iogpu.wired_limit). Without it gpuLimitMib is null and the
-  // extension estimates it from the RAM size and macosVersion (shared/metalBudget.ts).
+  // publishes no formula, so ask Metal (it already reflects an iogpu.wired_limit_mb
+  // override); failing that, the override itself (0 = default; before macOS Sonoma
+  // debug.iogpu.wired_limit). With neither gpuLimitMib is null and the extension
+  // estimates it from the RAM size and macosVersion (shared/metalBudget.ts).
   const totalMib = Math.round(total / MIB);
   // The pre-Sonoma name counts bytes, the current one MiB.
   const wired = [Number(run("sysctl", ["-n", "iogpu.wired_limit_mb"]).trim()), Number(run("sysctl", ["-n", "debug.iogpu.wired_limit"]).trim()) / MIB]
     .find((n) => Number.isFinite(n) && n > 0);
-  const gpuLimitMib = totalMib > 0 && wired ? Math.min(Math.round(wired), totalMib) : null;
   const macosVersion = run("sw_vers", ["-productVersion"]).trim() || null;
+  const metal = totalMib > 0 ? metalLimitMib(`${total}|${macosVersion}|${wired ?? 0}`) : null;
+  const gpuLimitMib = totalMib > 0 ? (metal ?? (wired ? Math.round(wired) : null)) : null;
+  const limit = gpuLimitMib != null ? Math.min(gpuLimitMib, totalMib) : null;
+  const gpuLimitSource = metal != null ? "metal" : wired ? "sysctl" : "estimate";
   return [{ name: chip || "Apple GPU", vendor: "Apple", vendorId: 0x106b, deviceId: 0, integrated: true,
     dedicatedTotalMib: 0, sharedTotalMib: totalMib, dedicatedUsedMib: null, sharedUsedMib: Math.round((total - free) / MIB),
-    gpuLimitMib, gpuLimitSource: wired ? "sysctl" : "estimate", macosVersion }];
+    gpuLimitMib: limit, gpuLimitSource, macosVersion }];
 }
 
 // What llama.cpp processes hold: resident RAM from ps; VRAM only where the driver names processes (nvidia-smi).
