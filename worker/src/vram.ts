@@ -792,6 +792,9 @@ async function readRocmSmiProcessVram(pid: number): Promise<GpuMemoryValue | nul
 // worker before fully trusting.
 const IOREG_IN_USE_RE = /"In use system memory"\s*=\s*(\d+)/;
 
+// The GPU's own share of that pool (Metal's working-set limit) is a separate
+// figure -- hardware.gpu[].vram_listed_total_mb, read from the OS (metalLimit.ts)
+// and from llama.cpp's --list-devices -- so this total stays the whole pool.
 async function readDarwinGpuMemory(): Promise<GpuMemoryReading> {
   const [totalBytes, usedBytes] = await Promise.all([readDarwinTotalMemoryBytes(), readDarwinGpuUsedBytes()]);
   return {
