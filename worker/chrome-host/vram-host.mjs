@@ -119,16 +119,36 @@ function llamaUsage() {
   return { ramMib, nvMib };
 }
 
-// The apps holding the most memory, summed per app name: resident RAM from ps
-// (above 256 MiB, top 8) and, on NVIDIA, VRAM from nvidia-smi's compute apps.
+// macOS: what each process holds as Activity Monitor counts it (physical footprint: dirty, compressed and
+// graphics memory, shared pages not counted per process), from top's MEM column. ps's RSS counts every shared
+// page in every process that maps it (about twice the footprint here, 6x for Firefox's content processes) and
+// misses graphics-heavy processes. top reads all processes in about 0.4 s (footprint takes 5-6 s and 20 s of CPU)
+// and its figures match footprint's. top truncates names, so they come from ps by pid. Map of pid -> bytes; empty
+// when top failed or its output was not understood.
+const TOP_UNITS = { B: 1, K: 1024, M: MIB, G: 1024 * MIB, T: 1024 * 1024 * MIB };
+function parseTopMem(out) {
+  const m = new Map();
+  for (const l of out.split("\n")) {
+    // "  1234  341M+": a trailing + or - is the change since the last sample.
+    const x = /^\s*(\d+)\s+(\d+(?:\.\d+)?)([BKMGT])[+-]?\s*$/.exec(l);
+    if (x) m.set(x[1], Number(x[2]) * TOP_UNITS[x[3]]);
+  }
+  return m;
+}
+
+// The apps holding the most memory, summed per app name: RAM (above 256 MiB, top 8; macOS: footprint, elsewhere
+// resident size from ps) and, on NVIDIA, VRAM from nvidia-smi's compute apps.
 function topApps() {
   const rows = run("ps", ["-axo", "pid=,rss=,comm="]).split("\n").map((l) => l.trim().match(/^(\d+)\s+(\d+)\s+(.*)$/)).filter(Boolean);
   const nameOf = new Map();
   const ram = new Map();
+  const mac = process.platform === "darwin" ? parseTopMem(run("top", ["-l", "1", "-o", "mem", "-n", "80", "-stats", "pid,mem"], 10_000)) : new Map();
   for (const m of rows) {
     const name = basename(m[3]);
     nameOf.set(m[1], name);
-    ram.set(name, (ram.get(name) ?? 0) + Number(m[2]) * 1024);
+    // With a footprint reading only processes it lists count (top shows the biggest 80, the rest are small).
+    const bytes = mac.size ? mac.get(m[1]) : Number(m[2]) * 1024;
+    if (bytes != null) ram.set(name, (ram.get(name) ?? 0) + bytes);
   }
   const vram = new Map();
   for (const l of run("nvidia-smi", ["--query-compute-apps=pid,used_memory", "--format=csv,noheader,nounits"]).split("\n")) {
