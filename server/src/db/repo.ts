@@ -3652,8 +3652,13 @@ export const repo = {
 
     // Normal login/sign-up, one and the same (§2.1) -- a provider_user_id
     // never seen before creates a fresh users+identities row pair in one
-    // transaction; a recognized one just refreshes provider_login (mutable,
-    // e.g. a GitHub username change) and last_login_at.
+    // transaction; a recognized one refreshes the mutable profile (a GitHub
+    // username or avatar change) and last_login_at. The provider's id is the
+    // stable key, so a rename never splits the account -- only the snapshot of
+    // its login has to follow. users.display_name is that snapshot too: it is
+    // what the sidebar footer and the admin console show, so it must be
+    // refreshed here, not only identities.provider_login. COALESCE keeps the
+    // stored avatar when a login comes back without one.
     upsertByIdentity(
       provider: string,
       profile: { providerUserId: string; login: string; avatarUrl: string | null }
@@ -3668,7 +3673,12 @@ export const repo = {
         database
           .prepare(`UPDATE identities SET provider_login = ? WHERE provider = ? AND provider_user_id = ?`)
           .run(profile.login, provider, profile.providerUserId);
-        database.prepare(`UPDATE users SET last_login_at = ?, updated_at = ? WHERE id = ?`).run(now, now, existing.user_id);
+        database
+          .prepare(
+            `UPDATE users SET display_name = ?, avatar_url = COALESCE(?, avatar_url), last_login_at = ?, updated_at = ?
+             WHERE id = ?`
+          )
+          .run(profile.login, profile.avatarUrl, now, now, existing.user_id);
         return this.getUser(existing.user_id)!;
       }
 

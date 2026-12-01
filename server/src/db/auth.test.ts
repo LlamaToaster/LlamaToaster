@@ -61,6 +61,40 @@ describe("userRepo.upsertByIdentity", () => {
     expect(identities[0]!.providerLogin).toBe("new-name");
   });
 
+  it("refreshes the displayed name and avatar on a later login, not just provider_login", () => {
+    // The footer and admin console read users.display_name; before this it was
+    // written once at sign-up, so a renamed GitHub user kept seeing the old name.
+    const first = repo.userRepo.upsertByIdentity("github", {
+      providerUserId: "gh-rename-1",
+      login: "before-rename",
+      avatarUrl: "https://example.invalid/old.png",
+    });
+    const later = repo.userRepo.upsertByIdentity("github", {
+      providerUserId: "gh-rename-1",
+      login: "after-rename",
+      avatarUrl: "https://example.invalid/new.png",
+    });
+    expect(later.id).toBe(first.id);
+    expect(later.displayName).toBe("after-rename");
+    expect(later.avatarUrl).toBe("https://example.invalid/new.png");
+    expect(repo.userRepo.getUser(first.id)?.displayName).toBe("after-rename");
+  });
+
+  it("keeps the stored avatar when a later login comes back without one", () => {
+    const first = repo.userRepo.upsertByIdentity("github", {
+      providerUserId: "gh-avatar-keep",
+      login: "avatar-keeper",
+      avatarUrl: "https://example.invalid/keep.png",
+    });
+    const later = repo.userRepo.upsertByIdentity("github", {
+      providerUserId: "gh-avatar-keep",
+      login: "avatar-keeper",
+      avatarUrl: null,
+    });
+    expect(later.id).toBe(first.id);
+    expect(later.avatarUrl).toBe("https://example.invalid/keep.png");
+  });
+
   it("two different providers with the same provider_user_id string are different accounts", () => {
     // Confirms the lookup is keyed on (provider, provider_user_id) together,
     // not provider_user_id alone -- GitHub's numeric ids and Google's `sub`
