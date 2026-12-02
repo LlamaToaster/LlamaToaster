@@ -13,7 +13,20 @@ const VENDORS = { 0x10de: "NVIDIA", 0x1002: "AMD", 0x8086: "Intel" };
 const rd = (p) => { try { return readFileSync(p, "utf8").trim(); } catch { return null; } };
 const num = (p) => { const v = rd(p); if (!v) return null; const n = v.startsWith("0x") ? parseInt(v, 16) : Number(v); return Number.isFinite(n) ? n : null; };
 const run = (cmd, args, timeout = 10_000) => { try { return execFileSync(cmd, args, { encoding: "utf8", timeout, stdio: ["ignore", "pipe", "ignore"] }); } catch { return ""; } };
-const glob1 = (dir, re) => { try { return readdirSync(dir).filter((n) => re.test(n)).map((n) => join(dir, n)); } catch { return []; } };
+// Answers that cannot change while this process lives (RAM size, chip, macOS version: an OS update
+// means a reboot, and a new host). Read once: the extension keeps one host open and asks it every few seconds.
+const fixed = new Map();
+const runOnce = (cmd, args) => {
+  const k = `${cmd} ${args.join(" ")}`;
+  if (!fixed.has(k)) fixed.set(k, run(cmd, args));
+  return fixed.get(k);
+};
+// macOS has no NVIDIA driver (and no nvidia-smi): don't spawn it on every request there.
+const hasNvidiaSmi = process.platform !== "darwin";
+// One ps per request, shared by llamaUsage and topApps (cleared when a request starts).
+let psRowsCache = null;
+const psRows = () => (psRowsCache ??= run("ps", ["-axo", "pid=,rss=,comm="]).split("\n").map((l) => l.trim().match(/^(\d+)\s+(\d+)\s+(.*)$/)).filter(Boolean));
+const glob1 =(dir, re) => { try { return readdirSync(dir).filter((n) => re.test(n)).map((n) => join(dir, n)); } catch { return []; } };
 
 function linuxDrm() {
   const out = [];
@@ -84,19 +97,19 @@ function metalLimitMib(key) {
 }
 
 function mac() {
-  const total = Number(run("sysctl", ["-n", "hw.memsize"]).trim()) || 0;
+  const total = Number(runOnce("sysctl", ["-n", "hw.memsize"]).trim()) || 0;
   const vm = run("vm_stat", []);
   const page = Number(/page size of (\d+)/.exec(vm)?.[1] ?? 16384);
   // Doubled backslashes: in a template literal "\s" is just "s" (audit 2026-11-15 G3).
   const pages = (k) => Number(new RegExp(`${k}:\\s+(\\d+)`).exec(vm)?.[1] ?? 0);
   const free = (pages("Pages free") + pages("Pages inactive") + pages("Pages speculative") + pages("Pages purgeable")) * page;
-  const chip = run("sysctl", ["-n", "machdep.cpu.brand_string"]).trim();
+  const chip = runOnce("sysctl", ["-n", "machdep.cpu.brand_string"]).trim();
   // How much of that pool the GPU may hold (Metal's working-set limit). Apple
   // publishes no formula, so ask Metal (it already reflects an iogpu.wired_limit_mb
   // override). Without an answer gpuLimitMib is null and the extension estimates it
   // from the RAM size and macosVersion (shared/metalBudget.ts).
   const totalMib = Math.round(total / MIB);
-  const macosVersion = run("sw_vers", ["-productVersion"]).trim() || null;
+  const macosVersion = runOnce("sw_vers", ["-productVersion"]).trim() || null;
   const metal = totalMib > 0 ? metalLimitMib(`${total}|${macosVersion}`) : null;
   const gpuLimitMib = metal != null ? Math.min(metal, totalMib) : null;
   const gpuLimitSource = metal != null ? "metal" : "estimate";
@@ -107,12 +120,12 @@ function mac() {
 
 // What llama.cpp processes hold: resident RAM from ps; VRAM only where the driver names processes (nvidia-smi).
 function llamaUsage() {
-  const rows = run("ps", ["-axo", "pid=,rss=,comm="]).split("\n").map((l) => l.trim().match(/^(\d+)\s+(\d+)\s+(.*)$/)).filter(Boolean);
+  const rows = psRows();
   const mine = rows.filter((m) => /(^|\/)llama-/.test(m[3]));
   const pids = new Set(mine.map((m) => m[1]));
   const ramMib = Math.round(mine.reduce((a, m) => a + Number(m[2]), 0) / 1024);
   let nvMib = 0;
-  for (const l of run("nvidia-smi", ["--query-compute-apps=pid,used_memory", "--format=csv,noheader,nounits"]).split("\n")) {
+  if (hasNvidiaSmi) for (const l of run("nvidia-smi", ["--query-compute-apps=pid,used_memory", "--format=csv,noheader,nounits"]).split("\n")) {
     const [pid, mem] = l.split(",").map((s) => s.trim());
     if (pids.has(pid)) nvMib += Number(mem) || 0;
   }
@@ -139,7 +152,7 @@ function parseTopMem(out) {
 // The apps holding the most memory, summed per app name: RAM (above 256 MiB, top 8; macOS: footprint, elsewhere
 // resident size from ps) and, on NVIDIA, VRAM from nvidia-smi's compute apps.
 function topApps() {
-  const rows = run("ps", ["-axo", "pid=,rss=,comm="]).split("\n").map((l) => l.trim().match(/^(\d+)\s+(\d+)\s+(.*)$/)).filter(Boolean);
+  const rows = psRows();
   const nameOf = new Map();
   const ram = new Map();
   const mac = process.platform === "darwin" ? parseTopMem(run("top", ["-l", "1", "-o", "mem", "-n", "80", "-stats", "pid,mem"], 10_000)) : new Map();
@@ -151,7 +164,7 @@ function topApps() {
     if (bytes != null) ram.set(name, (ram.get(name) ?? 0) + bytes);
   }
   const vram = new Map();
-  for (const l of run("nvidia-smi", ["--query-compute-apps=pid,used_memory", "--format=csv,noheader,nounits"]).split("\n")) {
+  if (hasNvidiaSmi) for (const l of run("nvidia-smi", ["--query-compute-apps=pid,used_memory", "--format=csv,noheader,nounits"]).split("\n")) {
     const [pid, mem] = l.split(",").map((s) => s.trim());
     if (!pid || !Number(mem)) continue;
     const name = nameOf.get(pid) ?? `pid ${pid}`;
@@ -207,6 +220,7 @@ if (process.argv.includes("--print")) {
       let req = {};
       try { req = JSON.parse(acc.subarray(4, 4 + len).toString("utf8")); } catch {}
       acc = acc.subarray(4 + len);
+      psRowsCache = null;
       try {
         const [os, gpus] = readGpus();
         const llama = llamaUsage();
