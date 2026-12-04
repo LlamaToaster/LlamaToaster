@@ -1,4 +1,4 @@
-import { afterAll, beforeAll, describe, expect, it } from "vitest";
+import { afterAll, beforeAll, describe, expect, it, vi } from "vitest";
 import { existsSync, mkdtempSync, rmSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
@@ -597,5 +597,62 @@ describe("getStaleRefreshMode", () => {
     // rather than silently enabling the expensive background sweep.
     process.env[ENV_KEY] = "backgroundish";
     expect(hfIndex.getStaleRefreshMode()).toBe("on-demand");
+  });
+});
+
+describe("recent sweep catch-up", () => {
+  it("walks down to a bookmark further back than one tick's batch, then advances it", async () => {
+    const { getDb } = await import("./db/migrate.js");
+    const day = (n: number) => Date.UTC(2026, 0, n);
+    // Newest first, as HF lists them; "r1" is where the last finished sweep got to.
+    const catalog = [6, 5, 4, 3, 2, 1, 0].map((n) => ({ id: `catchup/r${n}`, createdAt: new Date(day(n + 1)).toISOString() }));
+    const setMeta = getDb().prepare(
+      `INSERT INTO meta (key, value) VALUES (?, ?) ON CONFLICT(key) DO UPDATE SET value = excluded.value`
+    );
+    setMeta.run("hf_index_backlog_complete", "1");
+    setMeta.run("hf_index_recent_bookmark", String(day(2)));
+
+    const requestedCursors: (string | null)[] = [];
+    const scanned: string[] = [];
+    let failNext = false;
+    vi.stubEnv("HF_INDEX_RECENT_BATCH_SIZE", "2");
+    vi.stubGlobal("fetch", async (input: string | URL) => {
+      const url = new URL(String(input));
+      const tree = url.pathname.match(/^\/api\/models\/(.+)\/tree\//);
+      if (tree) scanned.push(decodeURIComponent(tree[1]));
+      if (url.pathname !== "/api/models" || url.searchParams.get("sort") !== "createdAt") {
+        return new Response("[]");
+      }
+      requestedCursors.push(url.searchParams.get("cursor"));
+      if (failNext) {
+        failNext = false;
+        return new Response("nope", { status: 500 });
+      }
+      const from = Number(url.searchParams.get("cursor") ?? 0);
+      const to = from + Number(url.searchParams.get("limit"));
+      const headers: Record<string, string> =
+        to < catalog.length ? { link: `<https://huggingface.co/api/models?cursor=${to}>; rel="next"` } : {};
+      return new Response(JSON.stringify(catalog.slice(from, to)), { headers });
+    });
+
+    try {
+      await hfIndex.runIndexTick(); // r6, r5
+      expect(hfIndex.getHfIndexStatus().recentBookmark).toBe(day(2));
+      await hfIndex.runIndexTick(); // r4, r3
+      failNext = true;
+      await hfIndex.runIndexTick(); // fails: must keep its place
+      await hfIndex.runIndexTick(); // r2, r1
+      await hfIndex.runIndexTick(); // r0 is older than the bookmark: done
+      expect(requestedCursors).toEqual([null, "2", "4", "4", "6"]);
+      expect(scanned).toEqual([6, 5, 4, 3, 2, 1].map((n) => `catchup/r${n}`));
+      expect(hfIndex.getHfIndexStatus().recentBookmark).toBe(day(7));
+
+      requestedCursors.length = 0;
+      await hfIndex.runIndexTick(); // back to starting at the top
+      expect(requestedCursors).toEqual([null]);
+    } finally {
+      vi.unstubAllGlobals();
+      vi.unstubAllEnvs();
+    }
   });
 });

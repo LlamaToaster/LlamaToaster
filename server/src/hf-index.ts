@@ -28,7 +28,9 @@ import { isHfTokenConfigured, getRateLimitStatus, takeAdmittedSummary } from "./
 //      backlog walk's very first page (not just at wrap), so this starts
 //      covering new uploads from tick 1 instead of waiting for the
 //      multi-week backlog walk to finish. Catches brand-new repos; see (3)
-//      for content changes to repos already in the index.
+//      for content changes to repos already in the index. When more repos are
+//      new than one tick's batch covers, a resume cursor carries the sweep
+//      down to the bookmark over the following ticks.
 //   3) Last-modified sweep (perpetual): sorted by lastModified descending,
 //      stop as soon as we reach a bookmark (max lastModified already
 //      covered this way). Unlike createdAt, lastModified is NOT immutable --
@@ -203,6 +205,11 @@ export const HF_INDEX_TICK_INTERVAL_MS = (() => {
 const BACKLOG_CURSOR_KEY = "hf_index_backlog_cursor";
 const RECENT_BOOKMARK_KEY = "hf_index_recent_bookmark";
 const BACKLOG_COMPLETE_KEY = "hf_index_backlog_complete";
+// State of a recent sweep that has not reached its bookmark yet: where it
+// stopped, and the newest createdAt it saw, which becomes the bookmark once
+// it gets there. Both are cleared when the sweep completes.
+const RECENT_RESUME_CURSOR_KEY = "hf_index_recent_sweep_resume_cursor";
+const RECENT_RESUME_NEWEST_KEY = "hf_index_recent_sweep_resume_newest";
 // Deliberately distinct from the orphaned pre-redesign key
 // "hf_index_last_modified_bookmark" mentioned above (same reasoning: that key
 // tracked a downloads-sorted crawl's cursor, a different semantic from this
@@ -254,6 +261,30 @@ function setRecentBookmark(ms: number): void {
         ON CONFLICT(key) DO UPDATE SET value = excluded.value`
     )
     .run(RECENT_BOOKMARK_KEY, String(ms));
+}
+
+function getRecentResumeCursor(): string | undefined {
+  const row = getDb().prepare(`SELECT value FROM meta WHERE key = ?`).get(RECENT_RESUME_CURSOR_KEY) as
+    | { value: string }
+    | undefined;
+  return row?.value || undefined;
+}
+
+function getRecentResumeNewest(): number | undefined {
+  const row = getDb().prepare(`SELECT value FROM meta WHERE key = ?`).get(RECENT_RESUME_NEWEST_KEY) as
+    | { value: string }
+    | undefined;
+  const n = Number(row?.value);
+  return Number.isFinite(n) && n > 0 ? n : undefined;
+}
+
+function setRecentResume(cursor: string | null, newestMs: number | null): void {
+  const upsert = getDb().prepare(
+    `INSERT INTO meta (key, value) VALUES (?, ?)
+      ON CONFLICT(key) DO UPDATE SET value = excluded.value`
+  );
+  upsert.run(RECENT_RESUME_CURSOR_KEY, cursor ?? "");
+  upsert.run(RECENT_RESUME_NEWEST_KEY, newestMs == null ? "" : String(newestMs));
 }
 
 function getLastModifiedBookmark(): number | undefined {
@@ -942,15 +973,26 @@ export async function scanNewRepos(
 // or a limit-filled page returns complete=false, and the caller must NOT
 // advance the bookmark in that case (advancing past an unreached boundary
 // would skip every repo between the last page and the old bookmark, since the
-// new bookmark would already be past them).
+// new bookmark would already be past them). Instead it passes `resumeCursor`
+// back in as `startCursor` next tick: restarting at the top would re-read the
+// same newest `limit` repos forever once the gap is wider than that.
+// createdAt is immutable, so the cursor stays good however long that takes.
 export async function scanRecentRepos(
   limit: number,
-  bookmarkMs?: number
-): Promise<{ repoIds: string[]; newestSeenMs: number | null; complete: boolean }> {
+  bookmarkMs?: number,
+  startCursor?: string
+): Promise<{
+  repoIds: string[];
+  newestSeenMs: number | null;
+  oldestSeenMs: number | null;
+  complete: boolean;
+  resumeCursor: string | null;
+}> {
   const { searchHfGgufModels } = await import("./hf.js");
   const found: string[] = [];
-  let cursor: string | null = null;
+  let cursor: string | null = startCursor ?? null;
   let newestSeenMs: number | null = null;
+  let oldestSeenMs: number | null = null;
   let scanned = 0;
   let complete = false;
 
@@ -989,6 +1031,7 @@ export async function scanRecentRepos(
         hitBookmark = true;
         break;
       }
+      if (Number.isFinite(ts) && ts > 0 && (oldestSeenMs == null || ts < oldestSeenMs)) oldestSeenMs = ts;
       found.push(item.id);
       scanned++;
       if (scanned >= limit) break;
@@ -1007,7 +1050,7 @@ export async function scanRecentRepos(
     // If bookmarkMs undefined (first run) we just fill up to limit.
   }
 
-  return { repoIds: found, newestSeenMs, complete };
+  return { repoIds: found, newestSeenMs, oldestSeenMs, complete, resumeCursor: complete ? null : cursor };
 }
 
 // Incremental "what changed" sweep: sort by lastModified descending, keep a
@@ -1197,7 +1240,7 @@ export async function runIndexTick(): Promise<{ indexed: number; repos: number }
   const usage = `window api ${rl.api.usedInWindow}/${rl.api.limit} resolvers ${rl.resolvers.usedInWindow}/${rl.resolvers.limit}`;
   if (process.env.LOG_LEVEL === "debug") {
     log.debug(
-      `[hf-index] tick start: token=${isHfTokenConfigured() ? "yes" : "no"} backlogBatch=${backlogBatch} recentBatch=${recentBatch} lastModifiedBatch=${lastModifiedBatch} staleCap=${maxStale} staleRefreshMode=${getStaleRefreshMode()} backlogComplete=${isBacklogComplete()} recentBookmark=${getRecentBookmark() ?? "none"} lastModifiedBookmark=${getLastModifiedBookmark() ?? "none"} lastModifiedResume=${getLastModifiedResumeCursor() != null ? "mid-burst" : "none"} ${usage}`
+      `[hf-index] tick start: token=${isHfTokenConfigured() ? "yes" : "no"} backlogBatch=${backlogBatch} recentBatch=${recentBatch} lastModifiedBatch=${lastModifiedBatch} staleCap=${maxStale} staleRefreshMode=${getStaleRefreshMode()} backlogComplete=${isBacklogComplete()} recentBookmark=${getRecentBookmark() ?? "none"} recentResume=${getRecentResumeCursor() != null ? "catching-up" : "none"} lastModifiedBookmark=${getLastModifiedBookmark() ?? "none"} lastModifiedResume=${getLastModifiedResumeCursor() != null ? "mid-burst" : "none"} ${usage}`
     );
   } else {
     log.info(`[hf-index] tick start: ${usage}`);
@@ -1236,17 +1279,33 @@ export async function runIndexTick(): Promise<{ indexed: number; repos: number }
 
     // Runs every tick, from tick 1, independent of backlog progress.
     const bookmarkMs = getRecentBookmark();
-    const { repoIds: recentIds, newestSeenMs, complete: recentComplete } = await scanRecentRepos(recentBatch, bookmarkMs);
+    const resumeRecentNewestMs = getRecentResumeNewest();
+    const recent = await scanRecentRepos(recentBatch, bookmarkMs, getRecentResumeCursor());
+    const recentIds = recent.repoIds;
     for (const repoId of recentIds) toScan.add(repoId);
+    // The newest repo of the whole catch-up is in its first leg, not this one.
+    const newestRecentMs = Math.max(resumeRecentNewestMs ?? 0, recent.newestSeenMs ?? 0) || null;
     // Only advance the bookmark when the sweep actually reached it (or
     // exhausted the listing). Advancing after an error- or limit-truncated
     // sweep would jump the bookmark past repos that were never returned,
     // permanently skipping them.
-    if (recentComplete && newestSeenMs != null && (bookmarkMs == null || newestSeenMs > bookmarkMs)) {
-      pendingWrites.push(() => setRecentBookmark(newestSeenMs));
+    if (recent.complete) {
+      pendingWrites.push(() => {
+        setRecentResume(null, null);
+        if (newestRecentMs != null && (bookmarkMs == null || newestRecentMs > bookmarkMs)) {
+          setRecentBookmark(newestRecentMs);
+        }
+      });
+    } else if (bookmarkMs != null && recent.resumeCursor != null) {
+      pendingWrites.push(() => setRecentResume(recent.resumeCursor, newestRecentMs));
     }
     if (recentIds.length > 0) {
-      log.info(`[hf-index] recent sweep: ${recentIds.length} repos (bookmark ${bookmarkMs ? new Date(bookmarkMs).toISOString() : "none"} → ${newestSeenMs ? new Date(newestSeenMs).toISOString() : "none"})`);
+      const iso = (ms: number | null | undefined) => (ms ? new Date(ms).toISOString() : "none");
+      const progress =
+        recent.complete || bookmarkMs == null
+          ? `bookmark ${iso(bookmarkMs)} → ${iso(newestRecentMs)}`
+          : `catching up: reached ${iso(recent.oldestSeenMs)}, bookmark ${iso(bookmarkMs)}`;
+      log.info(`[hf-index] recent sweep: ${recentIds.length} repos (${progress})`);
     }
 
     // Runs every tick, independent of backlog progress -- catches content
