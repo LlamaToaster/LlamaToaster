@@ -6,23 +6,71 @@
     <link rel="icon" type="image/png" sizes="32x32" href="/toaster_favicon_32.png" />
     <link rel="icon" type="image/png" sizes="16x16" href="/toaster_favicon_16.png" />
     <meta name="theme-color" content="#13100c" />
-    <title>LlamaToaster — benchmark and tune local LLMs</title>
+    <title>LlamaToaster (Llama Toaster) — benchmark and tune local LLMs with llama.cpp</title>
     <meta
       name="description"
-      content="LlamaToaster measures how fast local LLMs run on your hardware and finds the best llama.cpp settings: GPU offload, context size, KV cache and batch size."
+      content="LlamaToaster (Llama Toaster) measures how fast local LLMs run on your hardware and finds the best llama.cpp settings: GPU offload, context size, KV cache and batch size."
     />
+    <meta name="application-name" content="LlamaToaster" />
+    <meta name="apple-mobile-web-app-title" content="LlamaToaster" />
+    <meta name="author" content="LlamaToaster" />
+    <meta name="robots" content="index, follow, max-image-preview:large" />
+    <meta
+      name="keywords"
+      content="LlamaToaster, Llama Toaster, llama.cpp benchmark, local LLM benchmark, GGUF, GPU offload, KV cache, context size, will it fit, Hugging Face models, LocalLLaMA"
+    />
+    <link rel="apple-touch-icon" sizes="180x180" href="/toaster_bread_favicon_180.png" />
     <link rel="canonical" href="https://llamatoaster.com/" />
     <meta property="og:type" content="website" />
-    <meta property="og:title" content="LlamaToaster" />
+    <meta property="og:title" content="LlamaToaster (Llama Toaster)" />
+    <meta property="og:site_name" content="LlamaToaster" />
     <meta
       property="og:description"
       content="Benchmark local LLMs and find the best llama.cpp settings for your GPU."
     />
     <meta property="og:url" content="https://llamatoaster.com/" />
     <meta property="og:image" content="https://llamatoaster.com/logo.png" />
+    <meta property="og:image:alt" content="LlamaToaster logo" />
+    <meta property="og:locale" content="en_US" />
+    <meta name="twitter:card" content="summary" />
+    <meta name="twitter:title" content="LlamaToaster (Llama Toaster)" />
+    <meta name="twitter:description" content="Benchmark local LLMs and find the best llama.cpp settings for your GPU." />
+    <meta name="twitter:image" content="https://llamatoaster.com/logo.png" />
+    <script type="application/ld+json">
+      {
+        "@context": "https://schema.org",
+        "@graph": [
+          {
+            "@type": "WebSite",
+            "name": "LlamaToaster",
+            "alternateName": ["Llama Toaster", "Llama-Toaster", "LlamaToaster.com"],
+            "url": "https://llamatoaster.com/"
+          },
+          {
+            "@type": "SoftwareApplication",
+            "name": "LlamaToaster",
+            "alternateName": "Llama Toaster",
+            "applicationCategory": "DeveloperApplication",
+            "operatingSystem": "Windows, macOS, Linux",
+            "description": "Benchmark local LLMs and find the best llama.cpp settings for your GPU: offload, context size, KV cache and batch size.",
+            "url": "https://llamatoaster.com/",
+            "image": "https://llamatoaster.com/logo.png",
+            "offers": { "@type": "Offer", "price": "0", "priceCurrency": "USD" },
+            "sameAs": [
+              "https://github.com/LlamaToaster",
+              "https://chromewebstore.google.com/detail/llamatoaster/lmgiomdgkifkclhigbnagcafibbegjmg"
+            ]
+          }
+        ]
+      }
+    </script>
   </head>
   <body>
     <div id="root"></div>
+    <noscript>
+      <h1>LlamaToaster (Llama Toaster)</h1>
+      <p>LlamaToaster measures how fast local LLMs run on your hardware and finds the best llama.cpp settings: GPU offload, context size, KV cache and batch size. Works with GGUF models from Hugging Face on Windows, macOS and Linux.</p>
+    </noscript>
     <script type="module" src="/src/main.tsx"></script>
   </body>
 </html>
