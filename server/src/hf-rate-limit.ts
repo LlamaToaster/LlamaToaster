@@ -108,6 +108,8 @@ interface BucketState {
   // and low-remaining/window-full log lines can say *what* has been calling
   // this bucket, not just how many times.
   entries: { ts: number; reason: string }[];
+  // Admissions per reason since the last takeAdmittedSummary() call.
+  unreported: Map<string, number>;
 }
 
 const buckets = new Map<RateLimitBucket, BucketState>();
@@ -118,8 +120,8 @@ function ensureBucket(bucket: RateLimitBucket): BucketState {
   const def = defaultLimitFor(bucket);
   if (!s) {
     // Env override wins outright; otherwise use default guess (which may bump on token presence).
-    if (override != null) s = { limit: override, learned: true, entries: [] };
-    else s = { limit: def, learned: false, entries: [] };
+    if (override != null) s = { limit: override, learned: true, entries: [], unreported: new Map() };
+    else s = { limit: def, learned: false, entries: [], unreported: new Map() };
     buckets.set(bucket, s);
     return s;
   }
@@ -154,12 +156,34 @@ function summarizeReasons(state: BucketState, maxReasons = 8): string {
   for (const e of state.entries) {
     counts.set(e.reason, (counts.get(e.reason) ?? 0) + 1);
   }
+  return formatReasonCounts(counts, maxReasons);
+}
+
+function formatReasonCounts(counts: Map<string, number>, maxReasons = 8): string {
   const sorted = [...counts.entries()].sort((a, b) => b[1] - a[1]);
   if (sorted.length === 0) return "none";
   return sorted
     .slice(0, maxReasons)
     .map(([reason, count]) => `${reason}=${count}`)
     .join(" ");
+}
+
+function admit(state: BucketState, ts: number, reason: string): void {
+  state.entries.push({ ts, reason });
+  state.unreported.set(reason, (state.unreported.get(reason) ?? 0) + 1);
+}
+
+// Requests admitted since the previous call, e.g. "api index-scan=50
+// recent-sweep=1, resolvers hf-header=1", then resets the count. Stands in at
+// info level for the per-request "admitted" lines, which are debug only.
+export function takeAdmittedSummary(): string {
+  const parts: string[] = [];
+  for (const [bucket, state] of buckets) {
+    if (state.unreported.size === 0) continue;
+    parts.push(`${bucket} ${formatReasonCounts(state.unreported)}`);
+    state.unreported.clear();
+  }
+  return parts.join(", ") || "none";
 }
 
 // --- header parsing (IETF draft) ---------------------------------------------
@@ -357,7 +381,7 @@ export async function acquireRateLimitSlot(bucket: RateLimitBucket, reason: stri
     const headroom = state.limit - state.entries.length;
     if (headroom > SAFETY_MARGIN || headroom > state.limit * 0.05) {
       // Room available -- admit.
-      state.entries.push({ ts: now, reason });
+      admit(state, now, reason);
       if (process.env.LOG_LEVEL === "debug") {
         log.debug(`[hf-rate-limit] ${bucket} admitted (reason=${reason}) ${state.entries.length}/${state.limit} in window`);
       }
@@ -367,7 +391,7 @@ export async function acquireRateLimitSlot(bucket: RateLimitBucket, reason: stri
     // At limit (sliding window) -- wait for the oldest entry to age out of the 300s window.
     const oldest = state.entries[0]?.ts;
     if (oldest == null) {
-      state.entries.push({ ts: now, reason });
+      admit(state, now, reason);
       return;
     }
     const waitMs = oldest + WINDOW_MS - now + jitterMs();
