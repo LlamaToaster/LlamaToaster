@@ -773,6 +773,24 @@ export function resolveDuplicateFactInBackground(repoId: string): void {
     });
 }
 
+// How a scan ended -- "indexed 0" alone can't tell a repo with nothing to index
+// from one that failed to scan, which the backfill script's report needs to.
+export type ScanOutcome =
+  | "indexed" // at least one file written
+  | "no_gguf" // tree read, no .gguf file in it
+  | "no_sha256" // has .gguf files, none with an LFS sha256
+  | "gone" // tree and model info both 404/401: deleted, private or gated
+  | "tree_not_found" // the repo exists but its tree answered not-found
+  | "rate_limited"
+  | "failed"; // timeout, 5xx, any other error
+
+export interface ScanResult {
+  indexed: number;
+  removed: number;
+  outcome: ScanOutcome;
+  detail?: string; // the HTTP status or error behind a not-successful outcome
+}
+
 // Scan a single repo: fetch its GGUF file tree (each entry already carries
 // its SHA-256 -- the LFS oid -- from HF's recursive tree response) and
 // upsert into the index. Returns the number of files indexed and rows
@@ -800,7 +818,7 @@ export async function scanHfRepo(
   repoId: string,
   timeoutMs: number,
   reason: string
-): Promise<{ indexed: number; removed: number }> {
+): Promise<ScanResult> {
   let files: HfFileEntry[];
   let revision = "main";
   try {
@@ -819,7 +837,7 @@ export async function scanHfRepo(
         if (status === 404 || status === 401) {
           // Repo genuinely gone (or no longer accessible) -- soft-delete its rows.
           const removed = markRepoDeleted(repoId, Date.now());
-          return { indexed: 0, removed };
+          return { indexed: 0, removed, outcome: "gone", detail: `model info ${status}` };
         }
         if (defaultRev && defaultRev !== "main") {
           // Default branch isn't main -- retry the tree fetch on it.
@@ -829,14 +847,16 @@ export async function scanHfRepo(
           // Repo exists and defaults to main, yet tree/main was not-found --
           // a transient oddity; leave rows intact for the next tick.
           log.warn(`[hf-index] scanHfRepo not-found on tree/main but repo ${repoId} exists - leaving rows`);
-          return { indexed: 0, removed: 0 };
+          return status === 200
+            ? { indexed: 0, removed: 0, outcome: "tree_not_found", detail: msg }
+            : { indexed: 0, removed: 0, outcome: "failed", detail: `model info ${status}` };
         }
       } catch (err2) {
         // The default-revision probe itself failed (transient/network) -- we
         // can't confirm the repo is gone, so leave rows intact.
         const msg2 = err2 instanceof Error ? err2.message : String(err2);
         log.warn(`[hf-index] scanHfRepo not-found + default-revision probe failed for ${repoId}: ${msg2} - leaving rows`);
-        return { indexed: 0, removed: 0 };
+        return { indexed: 0, removed: 0, outcome: "failed", detail: msg2 };
       }
     } else if (isRateLimited) {
       // 429 is already retried once inside hfFetch via the RateLimit t= header;
@@ -847,16 +867,16 @@ export async function scanHfRepo(
       const waitMs = Number.isFinite(waitSec) && waitSec > 0 && waitSec <= 300 ? waitSec * 1000 : 30000;
       log.warn(`[hf-index] scanHfRepo rate-limited for ${repoId}: ${msg} - backing off ${Math.ceil(waitMs / 1000)}s (from RateLimit t=)`);
       await sleep(waitMs);
-      return { indexed: 0, removed: 0 };
+      return { indexed: 0, removed: 0, outcome: "rate_limited", detail: msg };
     } else {
       log.warn(`[hf-index] scanHfRepo transient failure for ${repoId}: ${msg}`);
-      return { indexed: 0, removed: 0 };
+      return { indexed: 0, removed: 0, outcome: "failed", detail: msg };
     }
   }
 
   if (files.length === 0) {
     const removed = markRepoDeleted(repoId, Date.now());
-    return { indexed: 0, removed };
+    return { indexed: 0, removed, outcome: "no_gguf" };
   }
 
   const now = Date.now();
@@ -899,7 +919,7 @@ export async function scanHfRepo(
   // just because some of its files weren't re-hashed.
   touchRepoEntries(repoId, now);
 
-  return { indexed, removed };
+  return { indexed, removed, outcome: indexed > 0 ? "indexed" : "no_sha256" };
 }
 
 // Discover up to `limit` repo ids via HF's search API, continuing from

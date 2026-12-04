@@ -21,14 +21,19 @@
 //
 // Usage: npx tsx server/src/scripts/backfill-hf-index.ts
 //
+// Ends with a breakdown of why whatever is still missing couldn't be added, and
+// writes every such repo with its reason to hf-backfill-still-missing.tsv in
+// the current directory.
+//
 // Reads HF_TOKEN and DB_PATH from deploy/orchestrator.env (same file the
 // real pm2-launched server reads via ecosystem.server.config.cjs) so this
 // runs against the real production DB and quota by default -- override
 // either by exporting the env var yourself before running, which takes
 // precedence over the file.
-import { existsSync, readFileSync } from "node:fs";
-import { dirname, join } from "node:path";
+import { existsSync, readFileSync, writeFileSync } from "node:fs";
+import { dirname, join, resolve } from "node:path";
 import { fileURLToPath } from "node:url";
+import type { ScanOutcome } from "../hf-index.js";
 
 function loadOrchestratorEnv(): void {
   const __dirname = dirname(fileURLToPath(import.meta.url));
@@ -61,6 +66,59 @@ const { getDb } = await import("../db/migrate.js");
 const { scanHfRepo, HF_INDEX_TIMEOUT_MS } = await import("../hf-index.js");
 const { searchHfGgufModels } = await import("../hf.js");
 const { isHfTokenConfigured } = await import("../hf-rate-limit.js");
+
+type Reason = ScanOutcome | "threw";
+
+const REASON_LABELS: Record<Reason, string> = {
+  no_gguf: "no .gguf file on the default branch",
+  no_sha256: ".gguf files without an LFS sha256",
+  gone: "deleted, private or gated",
+  tree_not_found: "repo exists but its file tree answers not-found",
+  rate_limited: "rate-limited (re-run)",
+  failed: "request failed, see the errors below (a 403 will not clear on re-run)",
+  threw: "scan threw, e.g. a DB write (re-run)",
+  indexed: "indexed yet not in the DB (unexpected)",
+};
+
+interface Scan {
+  reason: Reason;
+  detail: string;
+}
+
+function reportStillMissing(stillMissing: string[], scans: Map<string, Scan>): void {
+  const byReason = new Map<Reason, string[]>();
+  for (const id of stillMissing) {
+    const { reason } = scans.get(id)!;
+    const ids = byReason.get(reason);
+    if (ids) ids.push(id);
+    else byReason.set(reason, [id]);
+  }
+  for (const [reason, ids] of [...byReason].sort((a, b) => b[1].length - a[1].length)) {
+    const share = ((ids.length / stillMissing.length) * 100).toFixed(1);
+    console.log(`[backfill]   ${reason}: ${ids.length} (${share}%) -- ${REASON_LABELS[reason]}`);
+    console.log(`[backfill]     e.g. ${ids.slice(0, 5).join(", ")}`);
+    const details = new Map<string, number>();
+    for (const id of ids) {
+      const { detail } = scans.get(id)!;
+      if (detail) details.set(detail, (details.get(detail) ?? 0) + 1);
+    }
+    for (const [detail, count] of [...details].sort((a, b) => b[1] - a[1]).slice(0, 5)) {
+      console.log(`[backfill]     ${count}x ${detail}`);
+    }
+  }
+
+  const path = resolve("hf-backfill-still-missing.tsv");
+  const lines = stillMissing.map((id) => {
+    const { reason, detail } = scans.get(id)!;
+    return `${id}\t${reason}\t${detail.replace(/\s+/g, " ")}`;
+  });
+  try {
+    writeFileSync(path, ["repo_id\treason\tdetail", ...lines].join("\n") + "\n");
+    console.log(`[backfill] full list: ${path}`);
+  } catch (err) {
+    console.warn(`[backfill] couldn't write ${path}: ${err instanceof Error ? err.message : String(err)}`);
+  }
+}
 
 async function fetchAllHfRepoIds(): Promise<Set<string>> {
   const ids = new Set<string>();
@@ -104,13 +162,16 @@ async function main(): Promise<void> {
   let indexed = 0;
   let scanned = 0;
   let errors = 0;
+  const scans = new Map<string, Scan>();
   for (const repoId of missing) {
     try {
       const result = await scanHfRepo(repoId, HF_INDEX_TIMEOUT_MS, "backfill");
       indexed += result.indexed;
+      scans.set(repoId, { reason: result.outcome, detail: result.detail ?? "" });
     } catch (err) {
       errors++;
       const msg = err instanceof Error ? err.message : String(err);
+      scans.set(repoId, { reason: "threw", detail: msg });
       console.warn(`[backfill] scanHfRepo threw for ${repoId}: ${msg}`);
     }
     scanned++;
@@ -125,15 +186,9 @@ async function main(): Promise<void> {
   console.log(`[backfill] done: ${scanned} repos scanned, ${indexed} files indexed, ${errors} thrown errors`);
   console.log(`[backfill] DB has ${dbIdsAfter.size} distinct repo_id after backfill (was ${dbIdsBefore.size})`);
   console.log(`[backfill] still missing after this pass: ${stillMissing.length}`);
-  if (stillMissing.length > 0 && stillMissing.length <= 50) {
-    // A repo can legitimately still be "missing" here without indicating a
-    // bug: no .gguf files with a real LFS sha256 (non-LFS/small files,
-    // skipped by scanHfRepo -- see its own comment), an empty tree on the
-    // default branch, or a repo that genuinely disappeared between the list
-    // enumeration above and this scan reaching it. Worth a manual look only
-    // if this number is large relative to `missing`.
-    console.log(`[backfill] still-missing ids: ${stillMissing.join(", ")}`);
-  }
+  // A repo can legitimately still be "missing" here without indicating a bug
+  // (no_gguf, no_sha256, gone); the other reasons are worth another pass.
+  if (stillMissing.length > 0) reportStillMissing(stillMissing, scans);
 }
 
 main()
