@@ -2,7 +2,7 @@ import { getDb } from "./db/migrate.js";
 import { getHfRepoDefaultRevision, listHfGgufFiles, resolveHfRepoDuplicateFact, type HfFileEntry } from "./hf.js";
 import type { HfGgufIndexEntry } from "../../shared/types.js";
 import { log } from "./log.js";
-import { isHfTokenConfigured, getRateLimitStatus } from "./hf-rate-limit.js";
+import { isHfTokenConfigured, getRateLimitStatus, takeAdmittedSummary } from "./hf-rate-limit.js";
 
 // Hugging Face GGUF Index Service
 //
@@ -1193,11 +1193,14 @@ export async function runIndexTick(): Promise<{ indexed: number; repos: number }
   const lastModifiedBatch = getLastModifiedBatchSize();
   const maxStale = getMaxReposPerTick();
 
+  const rl = getRateLimitStatus();
+  const usage = `window api ${rl.api.usedInWindow}/${rl.api.limit} resolvers ${rl.resolvers.usedInWindow}/${rl.resolvers.limit}`;
   if (process.env.LOG_LEVEL === "debug") {
-    const rl = getRateLimitStatus();
     log.debug(
-      `[hf-index] tick start: token=${isHfTokenConfigured() ? "yes" : "no"} backlogBatch=${backlogBatch} recentBatch=${recentBatch} lastModifiedBatch=${lastModifiedBatch} staleCap=${maxStale} staleRefreshMode=${getStaleRefreshMode()} backlogComplete=${isBacklogComplete()} recentBookmark=${getRecentBookmark() ?? "none"} lastModifiedBookmark=${getLastModifiedBookmark() ?? "none"} lastModifiedResume=${getLastModifiedResumeCursor() != null ? "mid-burst" : "none"} window api ${rl.api.usedInWindow}/${rl.api.limit} resolvers ${rl.resolvers.usedInWindow}/${rl.resolvers.limit}`
+      `[hf-index] tick start: token=${isHfTokenConfigured() ? "yes" : "no"} backlogBatch=${backlogBatch} recentBatch=${recentBatch} lastModifiedBatch=${lastModifiedBatch} staleCap=${maxStale} staleRefreshMode=${getStaleRefreshMode()} backlogComplete=${isBacklogComplete()} recentBookmark=${getRecentBookmark() ?? "none"} lastModifiedBookmark=${getLastModifiedBookmark() ?? "none"} lastModifiedResume=${getLastModifiedResumeCursor() != null ? "mid-burst" : "none"} ${usage}`
     );
+  } else {
+    log.info(`[hf-index] tick start: ${usage}`);
   }
 
   // Collect every repo we intend to scan this tick into a Set so the same
@@ -1441,7 +1444,7 @@ export function startHfIndexService(): void {
     runIndexTick()
       .then((result) => {
         if (result.repos > 0) {
-          log.info(`[hf-index] tick complete: ${result.indexed} files indexed from ${result.repos} repos`);
+          log.info(`[hf-index] tick complete: ${result.indexed} files indexed from ${result.repos} repos; HF requests: ${takeAdmittedSummary()}`);
         }
       })
       .catch((err) => {

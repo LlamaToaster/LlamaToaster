@@ -1,5 +1,5 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
-import { acquireRateLimitSlot, recordRateLimit, resetRateLimitState } from "./hf-rate-limit.js";
+import { acquireRateLimitSlot, recordRateLimit, resetRateLimitState, takeAdmittedSummary } from "./hf-rate-limit.js";
 import { log } from "./log.js";
 
 describe("acquireRateLimitSlot", () => {
@@ -45,6 +45,21 @@ describe("acquireRateLimitSlot", () => {
     await vi.advanceTimersByTimeAsync(15000);
     expect(resolved).toBe(true);
     await slot;
+  });
+});
+
+describe("takeAdmittedSummary", () => {
+  beforeEach(() => {
+    resetRateLimitState();
+  });
+
+  it("reports admissions per bucket and reason once, then starts over", async () => {
+    await acquireRateLimitSlot("api", "recent-sweep");
+    for (let i = 0; i < 3; i++) await acquireRateLimitSlot("api", "index-scan");
+    await acquireRateLimitSlot("resolvers", "hf-header");
+
+    expect(takeAdmittedSummary()).toBe("api index-scan=3 recent-sweep=1, resolvers hf-header=1");
+    expect(takeAdmittedSummary()).toBe("none");
   });
 });
 
