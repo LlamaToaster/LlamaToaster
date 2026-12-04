@@ -656,3 +656,29 @@ describe("recent sweep catch-up", () => {
     }
   });
 });
+
+describe("scanHfRepo outcome", () => {
+  const gguf = (extra: object) => [{ type: "file", path: "m.gguf", size: 1, ...extra }];
+  const reply = (body: unknown, status = 200) => new Response(JSON.stringify(body), { status });
+
+  it.each([
+    ["no_gguf", reply([{ type: "file", path: "README.md" }]), undefined, undefined],
+    ["no_sha256", reply(gguf({})), undefined, undefined],
+    ["indexed", reply(gguf({ lfs: { oid: "ab".repeat(32), size: 1 } })), undefined, undefined],
+    ["gone", reply({}, 401), reply({}, 401), "model info 401"],
+    ["tree_not_found", reply({}, 404), reply({}), "HF tree fetch failed: 404"],
+    ["failed", reply({}, 404), reply({}, 500), "model info 500"],
+    ["failed", reply({}, 403), undefined, "HF tree fetch failed: 403"],
+  ])("reports %s", async (outcome, tree, info, detail) => {
+    vi.stubGlobal("fetch", async (input: string | URL) =>
+      new URL(String(input)).pathname.includes("/tree/") ? tree.clone() : info!.clone()
+    );
+    try {
+      const result = await hfIndex.scanHfRepo(`outcome/${outcome}`, 1000, "test");
+      expect(result.outcome).toBe(outcome);
+      expect(result.detail).toBe(detail);
+    } finally {
+      vi.unstubAllGlobals();
+    }
+  });
+});
