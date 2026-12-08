@@ -472,6 +472,45 @@ describe("readGgufInfo", () => {
     });
   });
 
+  it("adds the other shards' tensors to shard 1's breakdown for a split GGUF", async () => {
+    const dir = mkdtempSync(join(tmpDir, "split-"));
+    const write = (file: string, kvs: Kv[], tensors: { name: string; offset: number; size: number }[]) => {
+      const header = buildGguf([...kvs, ["general.alignment", T.UINT32, 1]], tensors.map(({ name, offset }) => ({ name, dims: [1], offset })));
+      writeFileSync(join(dir, file), Buffer.concat([header, Buffer.alloc(tensors.reduce((s, t) => s + t.size, 0))]));
+    };
+    write("m-00001-of-00002.gguf", [["general.architecture", T.STRING, "qwen4exp"], ["qwen4exp.block_count", T.UINT32, 2], ["qwen4exp.nextn_predict_layers", T.UINT32, 1]], [
+      { name: "blk.0.attn_q.weight", offset: 0, size: 50 },
+      { name: "blk.1.nextn.eh_proj.weight", offset: 50, size: 30 },
+    ]);
+    // Shard 2 has no architecture keys, only tensors.
+    write("m-00002-of-00002.gguf", [], [{ name: "per_layer_token_embd.weight", offset: 0, size: 400 }]);
+    const info = await readGgufInfo(join(dir, "m-00001-of-00002.gguf"));
+    expect(info.tensor_layer_bytes?.dense).toEqual([50, 0]);
+    expect(info.tensor_layer_bytes?.mtp).toBe(30);
+    expect(info.tensor_layer_bytes?.row_tables).toBe(400);
+    expect(info.tensor_layer_bytes?.row_tables_lazy).toBe(true);
+  });
+
+  it("builds the breakdown when shard 1 holds metadata only", async () => {
+    const dir = mkdtempSync(join(tmpDir, "split-meta-"));
+    writeFileSync(join(dir, "m-00001-of-00002.gguf"), buildGguf([["general.architecture", T.STRING, "deepseek41"], ["deepseek41.block_count", T.UINT32, 1]]));
+    const tensors = [{ name: "blk.0.ffn_up_exps.weight", offset: 0, size: 70 }, { name: "per_layer_token_embd.weight", offset: 70, size: 500 }];
+    const header = buildGguf([["general.alignment", T.UINT32, 1]], tensors.map(({ name, offset }) => ({ name, dims: [1], offset })));
+    writeFileSync(join(dir, "m-00002-of-00002.gguf"), Buffer.concat([header, Buffer.alloc(570)]));
+    const info = await readGgufInfo(join(dir, "m-00001-of-00002.gguf"));
+    expect(info.tensor_layer_bytes?.moe).toEqual([70]);
+    expect(info.tensor_layer_bytes?.row_tables).toBe(500);
+    expect(info.tensor_layer_bytes?.row_tables_lazy).toBe(true);
+  });
+
+  it("keeps shard 1's own breakdown when another shard is missing", async () => {
+    const dir = mkdtempSync(join(tmpDir, "split-missing-"));
+    const header = buildGguf([["general.architecture", T.STRING, "llama"], ["llama.block_count", T.UINT32, 1], ["general.alignment", T.UINT32, 1]], [{ name: "blk.0.attn_q.weight", dims: [1], offset: 0 }]);
+    writeFileSync(join(dir, "m-00001-of-00003.gguf"), Buffer.concat([header, Buffer.alloc(50)]));
+    const info = await readGgufInfo(join(dir, "m-00001-of-00003.gguf"));
+    expect(info.tensor_layer_bytes?.dense).toEqual([50]);
+  });
+
   it("leaves tensor_layer_bytes null when n_layer is unresolved", async () => {
     const path = writeTempGguf(
       [["general.architecture", T.STRING, "mystery-arch"]],

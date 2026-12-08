@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { buildTensorLayerBreakdown } from "./gguf.js";
+import { buildTensorLayerBreakdown, rowTablesReadLazily } from "./gguf.js";
 import { detectMoe } from "./moePlacement.js";
 
 const t = (name: string, size: number) => ({ name, size });
@@ -95,5 +95,68 @@ describe("buildTensorLayerBreakdown: routed-expert tensor names", () => {
     expect(b.ffn_gate).toEqual([112, 300]);
     expect(b.ffn_up).toEqual([107, 0]);
     expect(b.ffn_down).toEqual([107, 150]);
+  });
+});
+
+describe("buildTensorLayerBreakdown: tensors llama.cpp does not place", () => {
+  it("keeps the MTP blocks (the last nextn_predict_layers) out of dense and moe", () => {
+    const b = buildTensorLayerBreakdown(
+      [t("blk.0.attn_q.weight", 10), t("blk.0.ffn_up_exps.weight", 40), t("blk.1.attn_q.weight", 11), t("blk.1.ffn_up_exps.weight", 41), t("blk.2.nextn.eh_proj.weight", 7), t("blk.2.ffn_up_exps.weight", 42)],
+      3,
+      1
+    );
+    expect(b.dense).toEqual([10, 11, 0]);
+    expect(b.moe).toEqual([40, 41, 0]);
+    expect(b.mtp).toBe(49);
+    expect(b.max_moe).toBe(41);
+  });
+
+  it("never treats every block as MTP, whatever the key says", () => {
+    const b = buildTensorLayerBreakdown([t("blk.0.attn_q.weight", 10), t("blk.1.attn_q.weight", 11)], 2, 5);
+    expect(b.dense).toEqual([10, 0]);
+    expect(b.mtp).toBe(11);
+  });
+
+  it("tells an engram from per-layer embeddings by row count against token_embd", () => {
+    const r = (name: string, size: number, rows: number) => ({ name, size, rows });
+    const qwen4 = buildTensorLayerBreakdown([r("token_embd.weight", 10, 248320), r("per_layer_token_embd.weight", 900, 160003584)], 1);
+    expect(qwen4.row_tables).toBe(900);
+    expect(qwen4.row_tables_kind).toBe("engram");
+    const gemma = buildTensorLayerBreakdown([r("token_embd.weight", 10, 262144), r("per_layer_token_embd.weight", 900, 262144)], 1);
+    expect(gemma.row_tables_kind).toBe("ple");
+    // Fewer rows than the vocabulary: a stub, not a lookup table.
+    const stub = buildTensorLayerBreakdown([r("token_embd.weight", 10, 248320), r("per_layer_token_embd.weight", 4, 512)], 1);
+    expect("row_tables" in stub).toBe(false);
+    expect(stub.other).toBe(4);
+  });
+
+  it("finds engram tables under the LFM3 and Needle2 names", () => {
+    const lfm = buildTensorLayerBreakdown([t("blk.0.attn_q.weight", 5), t("blk.1.ngram.table.weight", 700)], 2);
+    expect(lfm.row_tables).toBe(700);
+    expect(lfm.row_tables_kind).toBe("engram");
+    expect(lfm.dense[1]).toBe(0);
+    const needle = buildTensorLayerBreakdown([t("engram.0.tables", 300), t("engram.0.key_proj", 7)], 1);
+    expect(needle.row_tables).toBe(300);
+    expect(needle.other).toBe(7);
+  });
+
+  it("puts per_layer_token_embd (Qwen4 engram, Gemma-3n per-layer embeddings) in row_tables, not other", () => {
+    const b = buildTensorLayerBreakdown([t("per_layer_token_embd.weight", 900), t("rope_freqs.weight", 3), t("token_embd.weight", 50)], 1);
+    expect(b.row_tables).toBe(900);
+    expect(b.other).toBe(3);
+    expect(b.embed).toBe(50);
+    expect("row_tables_lazy" in b).toBe(false);
+    expect(buildTensorLayerBreakdown([t("per_layer_token_embd.weight", 900)], 1, 0, true).row_tables_lazy).toBe(true);
+  });
+
+  it("knows which architectures read the table lazily", () => {
+    for (const a of ["gemma4", "qwen4exp", "deepseek41", "hy_v4_flash"]) expect(rowTablesReadLazily(a)).toBe(true);
+    for (const a of ["gemma3n", "llama", null, undefined]) expect(rowTablesReadLazily(a)).toBe(false);
+  });
+
+  it("adds neither field when there is nothing to put in it", () => {
+    const b = buildTensorLayerBreakdown([t("blk.0.attn_q.weight", 10)], 1);
+    expect("mtp" in b).toBe(false);
+    expect("row_tables" in b).toBe(false);
   });
 });

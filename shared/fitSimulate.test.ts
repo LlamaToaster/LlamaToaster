@@ -147,3 +147,64 @@ describe("models without a per-token cache", () => {
     expect(long.compute_mib).toBe(64);
   });
 });
+
+describe("expert copies with whole blocks on the CPU", () => {
+  // 4 MoE blocks, 2 GiB expert tensors (GLM-5.3-class).
+  const moeRow: TensorLayerBreakdown = { dense: new Array(8).fill(50 * MiB), moe: new Array(8).fill(6 * 1024 * MiB), embed: 300 * MiB, output: 400 * MiB, other: 0, max_moe: 2048 * MiB, max_output: 400 * MiB, max_embed: 300 * MiB };
+  it("reserves one expert tensor when -ngl leaves MoE blocks on the CPU", () => {
+    const p = simulateFitAt({ ...base, breakdown: moeRow, ctx: 4096 }, { output: true, blocks: 4, movedBlocks: 0 })!;
+    expect(p.compute_mib).toBe(2048 + 120 + 4);
+  });
+  it("does not when every block is on the GPU", () => {
+    const p = simulateFitAt({ ...base, breakdown: moeRow, ctx: 4096 }, { output: true, blocks: 8, movedBlocks: 0 })!;
+    expect(p.compute_mib).toBeLessThan(400);
+  });
+});
+
+describe("tensors llama.cpp does not place", () => {
+  it("leaves the MTP blocks out unless MTP drafting is on", () => {
+    const b: TensorLayerBreakdown = { ...dense, mtp: 460 * MiB };
+    const all = { output: true, blocks: 8, movedBlocks: 0 };
+    const off = simulateFitAt({ ...base, breakdown: b, ctx: 4096 }, all)!;
+    const plainRow = simulateFitAt({ ...base, ctx: 4096 }, all)!;
+    expect(off.dev_used_mib).toBe(plainRow.dev_used_mib);
+    expect(off.host_used_mib).toBe(plainRow.host_used_mib);
+    const on = simulateFitAt({ ...base, breakdown: b, ctx: 4096, mtp: true }, all)!;
+    expect(on.dev_used_mib).toBe(plainRow.dev_used_mib + 460);
+    // With MTP on, the MTP weights sit in the last block: -ngl 2 already carries them.
+    const ngl2 = simulateFitAt({ ...base, breakdown: b, ctx: 4096, mtp: true }, { output: true, blocks: 1, movedBlocks: 0 })!;
+    expect(ngl2.dev_used_mib).toBe(simulateFitAt({ ...base, ctx: 4096 }, { output: true, blocks: 1, movedBlocks: 0 })!.dev_used_mib + 460);
+  });
+
+  it("counts a lazily read row table in RAM by the rows the context touches, never on the GPU", () => {
+    const b: TensorLayerBreakdown = { ...dense, row_tables: 10_000 * MiB, row_tables_lazy: true };
+    const all = { output: true, blocks: 8, movedBlocks: 0 };
+    const without = simulateFitAt({ ...base, ctx: 16384 }, all)!;
+    const at16k = simulateFitAt({ ...base, breakdown: b, ctx: 16384 }, all)!;
+    expect(at16k.dev_used_mib).toBe(without.dev_used_mib);
+    // 24 KiB a token: 384 MiB at 16k (Qwen4's engram measured 323-369 MiB at 15.9k tokens).
+    expect(at16k.host_used_mib - without.host_used_mib).toBe(384);
+    // Never more than the table itself.
+    const huge = simulateFitAt({ ...base, breakdown: b, ctx: 1_048_576 }, all)!;
+    const hugeWithout = simulateFitAt({ ...base, ctx: 1_048_576 }, all)!;
+    expect(huge.host_used_mib - hugeWithout.host_used_mib).toBe(10_000);
+    expect(at16k.row_tables_mib).toBe(384);
+    expect(at16k.row_tables_file_mib).toBe(10_000);
+  });
+
+  it("counts a table llama.cpp loads whole (Gemma-3n) in full", () => {
+    const b: TensorLayerBreakdown = { ...dense, row_tables: 2_000 * MiB };
+    const all = { output: true, blocks: 8, movedBlocks: 0 };
+    const p = simulateFitAt({ ...base, breakdown: b, ctx: 4096 }, all)!;
+    expect(p.host_used_mib - simulateFitAt({ ...base, ctx: 4096 }, all)!.host_used_mib).toBe(2_000);
+    expect(p.row_tables_mib).toBe(2_000);
+  });
+
+  it("reports the MTP head's size and whether it is loaded", () => {
+    const b: TensorLayerBreakdown = { ...dense, mtp: 460 * MiB };
+    const all = { output: true, blocks: 8, movedBlocks: 0 };
+    expect(simulateFitAt({ ...base, breakdown: b, ctx: 4096 }, all)).toMatchObject({ mtp_mib: 460, mtp_loaded: false });
+    expect(simulateFitAt({ ...base, breakdown: b, ctx: 4096, mtp: true }, all)).toMatchObject({ mtp_mib: 460, mtp_loaded: true });
+    expect("mtp_mib" in simulateFitAt({ ...base, ctx: 4096 }, all)!).toBe(false);
+  });
+});

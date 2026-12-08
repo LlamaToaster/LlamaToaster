@@ -423,12 +423,54 @@ export interface GgufInfo {
   // per-block arrays against), the tensor_info walk failed, or the file has
   // no tensors at all.
   tensor_layer_bytes: TensorLayerBreakdown | null;
+  // Every tensor's name and stored byte size, read whether or not n_layer
+  // resolved: shard 2+ of a split GGUF carries no architecture keys, and the
+  // worker adds its tensors to shard 1's breakdown (worker/src/gguf.ts).
+  // Local-only, never sent over the wire. Null when the tensor walk failed.
+  tensor_sizes?: TensorSize[] | null;
   // Local-only diagnostic for why n_layer/mtp_layers came back
   // null -- never sent over the wire (worker/src/index.ts logs it, nothing
   // else reads it), purely so a failed lookup says WHY instead of leaving
   // "unknown" to guess at (bad magic? unreadable file? architecture key
   // never found? found but no matching block_count key?).
   debugReason?: string;
+  // general.architecture, null when absent. Local-only: the worker needs it to
+  // rebuild a split model's breakdown (worker/src/gguf.ts).
+  architecture?: string | null;
+}
+
+// Architectures whose per_layer_token_embd llama.cpp creates with
+// TENSOR_READ_LAZY (src/models/*.cpp): rows are read from the map on demand,
+// never loaded whole. Gemma-3n creates it without the flag.
+const LAZY_ROW_TABLE_ARCHES = new Set(["gemma4", "qwen4exp", "deepseek41", "hy_v4_flash"]);
+
+/** A tensor's name, its bytes on disk and, when known, its row count (the
+ * last GGUF dimension). */
+export type TensorSize = { name: string; size: number; rows?: number };
+
+// Lookup tables read by row (one row per token or per n-gram hash), not
+// multiplied as a whole: Gemma's per-layer embeddings (rows = vocabulary)
+// and engrams (rows = hash buckets, far more than the vocabulary). Engram
+// tables go by several names: per_layer_token_embd (Qwen4, DeepSeek-4.1),
+// blk.N.ngram.table (LFM3), engram.N.tables (Needle2).
+const ENGRAM_TABLE = /^(?:blk\.\d+\.ngram\.table\.|engram\.\d+\.tables(?:\.|$))/;
+
+/** Whether a tensor is a row lookup table, and which kind: "ple" when it has
+ * one row per vocabulary token, "engram" when it has more rows than the
+ * vocabulary (or an engram name), null when it is not a lookup table (a
+ * per_layer_token_embd with fewer rows than the vocabulary is a stub, not a
+ * table). vocab is token_embd's row count; unknown vocab or rows leave a
+ * per_layer_token_embd counted as a table of unknown kind. */
+export function rowTableKind(name: string, rows: number | undefined, vocab: number | undefined): "ple" | "engram" | "unknown" | null {
+  if (ENGRAM_TABLE.test(name)) return "engram";
+  if (!name.startsWith("per_layer_token_embd.")) return null;
+  if (rows == null || vocab == null) return "unknown";
+  if (rows === vocab) return "ple";
+  return rows > vocab ? "engram" : null;
+}
+
+export function rowTablesReadLazily(architecture: string | null | undefined): boolean {
+  return architecture != null && LAZY_ROW_TABLE_ARCHES.has(architecture);
 }
 
 function emptyGgufInfo(debugReason: string): GgufInfo {
@@ -623,7 +665,8 @@ export async function parseGgufInfo(source: GgufByteSource, chunkBytes = READ_CH
         await reader.skip(valueType);
       }
     }
-    if (!architecture) return emptyGgufInfo("no general.architecture key found in the whole file");
+    // No architecture key: shard 2+ of a split GGUF. Nothing below resolves
+    // for it but the tensor sizes, which are still walked and returned.
     const n_layer = blockCounts.get(`${architecture}.block_count`) ?? null;
     // 0 keeps its old meaning (no per-layer data is built for it below).
     if (n_layer !== null && n_layer !== 0 && !isPlausibleLayerCount(n_layer)) {
@@ -641,7 +684,7 @@ export async function parseGgufInfo(source: GgufByteSource, chunkBytes = READ_CH
     // param_count (tensor_info can only be streamed through once) and turned
     // into tensor_layer_bytes below via offset deltas, once the data
     // section's start is known.
-    const tensorOffsets: { name: string; offset: number }[] = [];
+    const tensorOffsets: { name: string; offset: number; rows: number }[] = [];
     try {
       // No tensor_info_count field exists: the tensor_infos array follows the
       // KV metadata directly and is counted by the header's tensor_count
@@ -658,12 +701,15 @@ export async function parseGgufInfo(source: GgufByteSource, chunkBytes = READ_CH
         const nDims = await reader.u32();
         if (nDims > MAX_TENSOR_DIMS) throw new Error(`implausible tensor dim count ${nDims}`);
         let elements = 1n;
+        let rows = 0;
         for (let d = 0; d < nDims; d++) {
-          elements *= BigInt(await reader.u64());
+          const dim = await reader.u64();
+          elements *= BigInt(dim);
+          rows = Number(dim);
         }
         await reader.u32(); // tensor type -- not needed for the element count or the byte-size-by-offset-delta below
         const offset = await reader.u64();
-        tensorOffsets.push({ name, offset });
+        tensorOffsets.push({ name, offset, rows });
         total += elements;
       }
       param_count = total <= BigInt(Number.MAX_SAFE_INTEGER) ? Number(total) : null;
@@ -685,8 +731,12 @@ export async function parseGgufInfo(source: GgufByteSource, chunkBytes = READ_CH
     // reason as param_count above: a corrupt/truncated data section must not
     // disturb any already-resolved field.
     let tensor_layer_bytes: TensorLayerBreakdown | null = null;
+    let tensor_sizes: TensorSize[] | null = null;
     try {
-      if (n_layer != null && n_layer > 0 && tensorOffsets.length > 0) {
+      // An empty list is still an answer: shard 1 of some split GGUFs holds
+      // only metadata (DeepSeek-V4.1, GLM-5.3 from unsloth), every tensor in
+      // the later shards.
+      if (param_count != null) {
         const dataSectionStart = Math.ceil(reader.pos / alignment) * alignment;
         const fileSize = await source.size();
         const sorted = [...tensorOffsets].sort((a, b) => a.offset - b.offset);
@@ -695,11 +745,16 @@ export async function parseGgufInfo(source: GgufByteSource, chunkBytes = READ_CH
           const next = i + 1 < sorted.length ? sorted[i + 1].offset : fileSize - dataSectionStart;
           sizes.set(sorted[i].name, Math.max(0, next - sorted[i].offset));
         }
-        tensor_layer_bytes = buildTensorLayerBreakdown(tensorOffsets.map((t) => ({ name: t.name, size: sizes.get(t.name) ?? 0 })), n_layer);
+        tensor_sizes = tensorOffsets.map((t) => ({ name: t.name, size: sizes.get(t.name) ?? 0, rows: t.rows }));
+        if (n_layer != null && n_layer > 0 && tensorOffsets.length > 0) {
+          tensor_layer_bytes = buildTensorLayerBreakdown(tensor_sizes, n_layer, mtpLayerCounts.get(`${architecture}.nextn_predict_layers`) ?? 0, rowTablesReadLazily(architecture));
+        }
       }
     } catch (sizeErr) {
       void sizeErr;
     }
+
+    if (!architecture) return { ...emptyGgufInfo("no general.architecture key found in the whole file"), tensor_sizes };
 
     const kvInputs: KvHeaderInputs | null =
       n_layer != null && n_layer > 0
@@ -766,6 +821,8 @@ export async function parseGgufInfo(source: GgufByteSource, chunkBytes = READ_CH
       kv_layout: kvInputs ? buildKvLayout(kvInputs) : null,
       kv_inputs: kvInputs,
       tensor_layer_bytes,
+      tensor_sizes,
+      architecture,
       debugReason:
         n_layer === null ? `architecture "${architecture}" found but no ${architecture}.block_count key` : undefined,
     };
@@ -967,13 +1024,21 @@ function isMoeExpertTensorName(rest: string): boolean {
 // or non-standard file) falls back to the "other" bucket rather than
 // crashing or silently growing the per-block arrays past the real layer
 // count.
-export function buildTensorLayerBreakdown(tensors: { name: string; size: number }[], nLayer: number): TensorLayerBreakdown {
+export function buildTensorLayerBreakdown(tensors: TensorSize[], nLayer: number, mtpLayers = 0, lazyRowTables = false): TensorLayerBreakdown {
   if (!isPlausibleLayerCount(nLayer)) throw new RangeError(`implausible layer count ${nLayer}`);
   const dense = new Array(nLayer).fill(0);
   const moe = new Array(nLayer).fill(0);
   let embed = 0;
   let output = 0;
   let other = 0;
+  let mtp = 0;
+  let rowTables = 0;
+  const kinds = new Set<string>();
+  const vocab = tensors.find((t) => t.name === "token_embd.weight")?.rows;
+  // The last mtpLayers blocks are the MTP head (n_layer counts them,
+  // nextn_predict_layers says how many); bounded so a bad key cannot empty
+  // the model.
+  const mtpFrom = nLayer - Math.max(0, Math.min(Math.floor(mtpLayers) || 0, nLayer - 1));
   let maxDense = 0;
   let maxMoe = 0;
   let maxEmbed = 0;
@@ -983,11 +1048,21 @@ export function buildTensorLayerBreakdown(tensors: { name: string; size: number 
   const ffnDown = new Array(nLayer).fill(0);
 
   for (const t of tensors) {
+    const kind = rowTableKind(t.name, t.rows, vocab);
+    if (kind) {
+      rowTables += t.size;
+      kinds.add(kind);
+      continue;
+    }
     const blockMatch = BLOCK_TENSOR.exec(t.name);
     if (blockMatch) {
       const idx = Number(blockMatch[1]);
       if (Number.isInteger(idx) && idx >= 0 && idx < nLayer) {
         const rest = blockMatch[2];
+        if (idx >= mtpFrom) {
+          mtp += t.size;
+          continue;
+        }
         if (rest.startsWith("ffn_gate")) ffnGate[idx] += t.size;
         else if (rest.startsWith("ffn_up")) ffnUp[idx] += t.size;
         else if (rest.startsWith("ffn_down")) ffnDown[idx] += t.size;
@@ -1018,5 +1093,9 @@ export function buildTensorLayerBreakdown(tensors: { name: string; size: number 
     dense, moe, embed, output, other,
     max_dense: maxDense, max_moe: maxMoe, max_embed: maxEmbed, max_output: maxOutput,
     ffn_gate: ffnGate, ffn_up: ffnUp, ffn_down: ffnDown,
+    ...(mtp > 0 ? { mtp } : {}),
+    ...(rowTables > 0 ? { row_tables: rowTables } : {}),
+    ...(rowTables > 0 && lazyRowTables ? { row_tables_lazy: true } : {}),
+    ...(kinds.has("engram") ? { row_tables_kind: "engram" as const } : kinds.has("ple") ? { row_tables_kind: "ple" as const } : {}),
   };
 }
