@@ -233,3 +233,19 @@ describe("dense blocks on the CPU", () => {
     expect(p.compute_mib).toBeLessThan(200);
   });
 });
+
+describe("sparse-attention and recurrent-only compute", () => {
+  it("a lightning indexer grows compute by its bytes per (cell, token) plus a base", () => {
+    const dsa = { ...layout, indexer_bpp: 6, indexer_base: 300 };
+    const p = simulateFitAt({ ...base, layout: dsa, ctx: 1048576 }, { output: true, blocks: 8, movedBlocks: 0 })!;
+    expect(p.compute_mib).toBe(6 * 512 + 300);
+  });
+
+  it("with a full-attention block on the CPU, the indexer stage and the copied cache add up", () => {
+    const dsa = { ...layout, indexer_bpp: 6, indexer_base: 300 };
+    const p = simulateFitAt({ ...base, layout: dsa, ctx: 262144 }, { output: true, blocks: 4, movedBlocks: 0 })!;
+    // 6 x 256k x 512 B + 300, + (4 KiB KV + 1 KiB mask) x 256k
+    expect(p.compute_mib).toBe(768 + 300 + 1280);
+  });
+
+});

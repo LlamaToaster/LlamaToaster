@@ -123,6 +123,10 @@ export interface KvLayout {
   // reads only the selected blocks, so its mask covers ctx / indexer_pool
   // cells, and the indexer's block scores are the context-dependent stage.
   indexer_pool?: number;
+  // Lightning-indexer graphs (DSA family): compute-buffer bytes per
+  // (context cell, ubatch token), mask included (shared/gguf.ts).
+  indexer_bpp?: number;
+  indexer_base?: number;
   // No per-token cache at all (non-causal / embedding / classifier models):
   // llama.cpp allocates neither KV nor recurrent state, and computes no
   // full-vocabulary logits.
@@ -158,6 +162,8 @@ export function isKvLayout(value: unknown): value is KvLayout {
     (v.kinds === undefined || (typeof v.kinds === "string" && v.kinds.length <= 4096 && /^[fsrn]*$/.test(v.kinds))) &&
     (v.full_max === undefined || num(v.full_max)) &&
     (v.indexer_pool === undefined || num(v.indexer_pool)) &&
+    (v.indexer_bpp === undefined || num(v.indexer_bpp)) &&
+    (v.indexer_base === undefined || num(v.indexer_base)) &&
     (v.no_cache === undefined || typeof v.no_cache === "boolean")
   );
 }

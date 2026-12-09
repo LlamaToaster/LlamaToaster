@@ -1147,8 +1147,26 @@ export function buildKvLayout(h: KvHeaderInputs): KvLayout | null {
   out.full_max = fullMax;
   const pools = (h.compressRatios ?? []).filter((r) => r > 0);
   if ((h.indexerKeyLength ?? 0) > 0 && pools.length > 0 && !DSV4_MEMORY_ARCHES.has(h.architecture)) out.indexer_pool = Math.min(...pools);
+  const lightning = SPARSE_INDEXER_STAGE[h.architecture];
+  if (lightning) {
+    out.indexer_bpp = lightning[0];
+    out.indexer_base = lightning[1];
+  }
   return out;
 }
+
+// Sparse-attention (lightning indexer) graphs score every cached token for
+// each ubatch token: at full offload the compute buffer is
+// bytes x ctx x ubatch + base MiB -- the f16 mask plus the f32 index scores
+// and, for some, a second f32 copy for the top-k. Fitted on llama-fit-params
+// b12977 compute at 512k and 1M context (every model of an architecture
+// agrees to a few MiB).
+const SPARSE_INDEXER_STAGE: Record<string, [bytes: number, baseMib: number]> = {
+  "deepseek32": [6, 368], "mistral-large4": [6, 345], "hy_v4": [6, 264],
+  "inkling2": [6, 348], "inkling2_loop": [6, 250], "glm5-next": [5.56, 67],
+  "hy_v4_flash": [7.05, 78], "glm-dsa": [10, 224], "kimi-k31": [10, 310],
+  "deepseek4": [3.5, 0], "deepseek41": [15, 13],
+};
 
 // Architectures llama_model::create_memory gives no memory at all (b11609,
 // src/llama-model.cpp): encoders, embedding models, diffusion LMs and the
