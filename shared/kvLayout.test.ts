@@ -160,6 +160,24 @@ describe("buildKvLayout", () => {
     expect(estimateKvLayoutMib(buildKvLayout(h)!, { tokens: 65536, ...f16 })).toBe(3536);
   });
 
+  it("indexer keys only on indexer.types layers, k-pool rows of 2 (DSA) or 3 (hybrid) keys", () => {
+    const mla = { ...base, mla: true, keyLength: [576], valueLength: [512], indexerKeyLength: 128 };
+    // Hy4-flash style: 4 MLA layers, indexer on 2, value + gate per row
+    const hy = buildKvLayout({ ...mla, architecture: "hy_v4_flash", nLayer: 4, headCountKv: [1], indexerTypes: [1, 0, 1, 0], indexerKpool: 4 })!;
+    expect(estimateKvLayoutMib(hy, { tokens: 65536, ...f16 })).toBe(((4 * 576 + 2 * 256) * 2 * 65536) / 1048576);
+    // GLM-5.3-Flash style: recurrent hybrid, llama_memory_hybrid_idx rows of 3
+    const g = buildKvLayout({ ...mla, architecture: "glm5-next", nLayer: 8, keyLength: [512], headCountKv: [0, 0, 0, 1, 0, 0, 0, 1], indexerKpool: 4 })!;
+    expect(g.full_k).toBe(2 * (512 + 384));
+    expect(g.full_v).toBe(0);
+  });
+
+  it("GLM-DSA without indexer.types: every layer before 5.2, 1-1-then-every-4th from 5.2 on", () => {
+    const h = { ...base, architecture: "glm-dsa", nLayer: 10, headCountKv: [1], keyLength: [576], valueLength: [512], mla: true, indexerKeyLength: 128 };
+    expect(buildKvLayout({ ...h, trainedCtx: 202752 })!.full_k).toBe(10 * 576 + 10 * 128);
+    // layers 0, 1, 2, 6
+    expect(buildKvLayout({ ...h, trainedCtx: 1048576 })!.full_k).toBe(10 * 576 + 4 * 128);
+  });
+
   it("returns null without head counts", () => {
     expect(buildKvLayout({ ...base, architecture: "llama", nLayer: 4, headCountKv: null })).toBeNull();
   });

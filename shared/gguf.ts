@@ -544,6 +544,8 @@ export async function parseGgufInfo(source: GgufByteSource, chunkBytes = READ_CH
     const indexerKeyLengths = new Map<string, number>();
     const compressRatioArrays = new Map<string, number[]>();
     const kvSourceLayerArrays = new Map<string, number[]>();
+    const indexerTypeArrays = new Map<string, number[]>();
+    const indexerKpools = new Map<string, number>();
     const mlaKeys = new Set<string>();
     const loopKeys = new Map<string, number>();
     // Full per-layer arrays (or [scalar]) for buildKvLayout.
@@ -648,6 +650,10 @@ export async function parseGgufInfo(source: GgufByteSource, chunkBytes = READ_CH
         indexerKeyLengths.set(key, await reader.numeric(valueType));
       } else if (key.endsWith(".attention.compress_ratios") && valueType === GGUF_TYPE.ARRAY) {
         compressRatioArrays.set(key, await reader.numericScalarOrArray(valueType));
+      } else if (key.endsWith(".attention.indexer.kpool") && valueType !== GGUF_TYPE.ARRAY && valueType !== GGUF_TYPE.STRING) {
+        indexerKpools.set(key, await reader.numeric(valueType));
+      } else if (key.endsWith(".attention.indexer.types") && valueType === GGUF_TYPE.ARRAY) {
+        indexerTypeArrays.set(key, await reader.numericScalarOrArray(valueType));
       } else if ((key.endsWith(".attention.key_length_mla") || key.endsWith(".attention.value_length_mla")) && valueType !== GGUF_TYPE.ARRAY && valueType !== GGUF_TYPE.STRING) {
         if ((await reader.numeric(valueType)) > 0) mlaKeys.add(key);
       } else if (key.endsWith(".attention.kv_source_layers") && valueType === GGUF_TYPE.ARRAY) {
@@ -813,7 +819,10 @@ export async function parseGgufInfo(source: GgufByteSource, chunkBytes = READ_CH
             indexerKeyLength: indexerKeyLengths.get(`${architecture}.attention.indexer.key_length`) ?? null,
             compressRatios: compressRatioArrays.get(`${architecture}.attention.compress_ratios`) ?? null,
             kvSourceLayers: kvSourceLayerArrays.get(`${architecture}.attention.kv_source_layers`) ?? null,
+            indexerTypes: indexerTypeArrays.get(`${architecture}.attention.indexer.types`) ?? null,
+            indexerKpool: indexerKpools.get(`${architecture}.attention.indexer.kpool`) ?? null,
             mla: mlaKeys.has(`${architecture}.attention.key_length_mla`) && mlaKeys.has(`${architecture}.attention.value_length_mla`),
+            trainedCtx: contextLengths.get(`${architecture}.context_length`) ?? null,
             loopStart: loopKeys.get(`${architecture}.loop.start`) ?? null,
             loopEnd: loopKeys.get(`${architecture}.loop.end`) ?? null,
             loopCount: loopKeys.get(`${architecture}.loop.count`) ?? null,
@@ -950,9 +959,17 @@ export interface KvHeaderInputs {
   /** <arch>.attention.compress_ratios: any non-zero entry means a pooled
    * indexer, whose cached row holds the raw and the pooled key (2 x width). */
   compressRatios?: number[] | null;
+  /** <arch>.attention.indexer.types: per layer, 1 where the indexer is
+   * "full" and caches its own keys (GLM-5.2+); other layers reuse them. */
+  indexerTypes?: number[] | null;
+  /** <arch>.attention.indexer.kpool: a pooled indexer caches the inputs of
+   * its pooled key instead of the key (hy_v4_flash, glm5-next). */
+  indexerKpool?: number | null;
   /** key_length_mla and value_length_mla both set: llama.cpp caches the
    * compressed latent as K only (no V cache; V is a view of K). */
   mla?: boolean;
+  /** <arch>.context_length (GLM-DSA picks its indexer default from it). */
+  trainedCtx?: number | null;
   /** <arch>.attention.kv_source_layers: the layers that own a compressed
    * cache (DeepSeek-V4.1 shares each with the layers after it). */
   kvSourceLayers?: number[] | null;
@@ -1005,6 +1022,12 @@ export function kvLayerWalk(h: KvHeaderInputs): KvLayerEntry[] | null {
     dInner > 0 && dState > 0
       ? (Math.max(0, (h.ssmConvKernel ?? 0) - 1) * (dInner + 2 * (h.ssmGroupCount ?? 0) * dState) + dState * dInner) * 4
       : 0;
+  // Indexer cache row, in key widths: the raw and the pooled key with
+  // compress_ratios (Qwen4); value + gate for a k-pool indexer in
+  // llama_kv_cache_dsa (hy_v4_flash: 256 of a 128 key), indexer_kpool_row = 3
+  // in llama_memory_hybrid_idx, the recurrent hybrids (glm5-next: 384).
+  const hybrid = (h.headCountKv ?? []).some((x) => x === 0) || (h.recurrentLayers ?? []).some((x) => x !== 0);
+  const indexerRow = h.compressRatios?.some((r) => r > 0) ? 2 : (h.indexerKpool ?? 0) > 0 ? (hybrid ? 3 : 2) : 1;
   const out: KvLayerEntry[] = [];
   for (let il = 0; il < h.nLayer; il++) {
     if (il >= kvLayers) {
@@ -1033,7 +1056,8 @@ export function kvLayerWalk(h: KvHeaderInputs): KvLayerEntry[] | null {
     if (dK == null || dV == null) return null;
     // The indexer caches one key per token for each full-attention layer
     // (llama_kv_cache_dsa / llama_memory_hybrid_idx: a single key head).
-    const indexerK = !isSwa && h.indexerKeyLength ? h.indexerKeyLength * (h.compressRatios?.some((r) => r > 0) ? 2 : 1) : 0;
+    const indexerHere = !isSwa && !!h.indexerKeyLength && indexerFull(h, il);
+    const indexerK = indexerHere ? h.indexerKeyLength! * indexerRow : 0;
     // MLA (key_length_mla + value_length_mla): the cache holds the latent as
     // K only; llama_kv_cache allocates no V tensor (has_v = !is_mla).
     out.push({ kind: isSwa ? "swa" : "full", kElems: heads * dK + indexerK, vElems: h.mla ? 0 : heads * dV, stateBytes: 0, ...(indexerK ? { indexerElems: indexerK } : {}) });
@@ -1049,6 +1073,15 @@ export function kvLayerWalk(h: KvHeaderInputs): KvLayerEntry[] | null {
     const k = passes(il);
     return k === 1 ? e : { ...e, kElems: e.kElems * k, vElems: e.vElems * k, stateBytes: e.stateBytes * k, ...(e.indexerElems ? { indexerElems: e.indexerElems * k } : {}) };
   });
+}
+
+// Whether layer il's indexer owns a key cache: indexer.types when present
+// (the others reuse a full layer's selection), else every layer -- except
+// GLM-DSA from 5.2 on, which defaults to 1-1-then-every-4th.
+function indexerFull(h: KvHeaderInputs, il: number): boolean {
+  if (h.indexerTypes && h.indexerTypes.length > 0) return (h.indexerTypes[il] ?? h.indexerTypes[h.indexerTypes.length - 1]) !== 0;
+  if (h.architecture !== "glm-dsa" || (h.trainedCtx ?? 0) < 1048576) return true;
+  return il < 2 || (il - 2) % 4 === 0;
 }
 
 // Architectures llama_model::create_memory gives llama_kv_cache_dsv4 (b12977):
