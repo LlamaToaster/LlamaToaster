@@ -248,4 +248,10 @@ describe("sparse-attention and recurrent-only compute", () => {
     expect(p.compute_mib).toBe(768 + 300 + 1280);
   });
 
+  it("recurrent-only models have no KQ mask: compute flat in context", () => {
+    const rnn = { ...layout, full_k: 0, full_v: 0, full_max: 0, kinds: "rrrrrrrr" };
+    const short = simulateFitAt({ ...base, layout: rnn, ctx: 4096 }, { output: true, blocks: 8, movedBlocks: 0 })!;
+    const long = simulateFitAt({ ...base, layout: rnn, ctx: 1048576 }, { output: true, blocks: 8, movedBlocks: 0 })!;
+    expect(long.compute_mib).toBe(short.compute_mib);
+  });
 });
