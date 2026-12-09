@@ -836,15 +836,37 @@ export async function parseGgufInfo(source: GgufByteSource, chunkBytes = READ_CH
 // the interval to 4 when the key is absent (src/llama-model.cpp).
 const INTERVAL_HYBRID_ARCHES = new Set(["qwen3next", "qwen35", "qwen35moe"]);
 
-// Global:local interleave period llama.cpp's own loader hard-codes for an
-// architecture whose GGUFs carry no `sliding_window_pattern` key (gemma2:
-// hparams.set_swa_pattern(2), so every second layer is full attention). Without
-// this the walk fell back to Gemma-3's period 6 and sized a Gemma 2 file's
-// cache at about a third of what llama.cpp allocates (21-30% of total memory
-// at 32k context, over 54 of 3,823 sampled Hugging Face files; see
-// docs/research/nofit-accuracy-2026-11-10). Only architectures confirmed against
-// llama-fit-params output belong here.
-const DEFAULT_SWA_PERIOD: Record<string, number> = { gemma2: 2 };
+// Global:local interleave llama.cpp's own loader uses for an architecture
+// whose GGUF carries no `sliding_window_pattern` key: the default argument of
+// each model's load_swa_pattern(ml, period, dense_first) call (llama.cpp b12977,
+// src/models/*.cpp). period N: layer il is SWA when il % N < N - 1 (the last of
+// every N is full); dense_first: the first of every N is full. Without this
+// entry the walk falls back to Gemma-3's period 6 -- gpt-oss (period 2) was
+// sized at a third of its real cache (1554 vs 542 MiB at 64k).
+const DEFAULT_SWA_PATTERN: Record<string, { period: number; denseFirst?: boolean }> = {
+  gemma2: { period: 2 },
+  "gpt-oss": { period: 2 },
+  gemma3: { period: 6 },
+  "gemma-embedding": { period: 6 },
+  "gemma-embedding2": { period: 6 },
+  gemma3n: { period: 5 },
+  ricursive: { period: 5 },
+  plamo3: { period: 8 },
+  afmoe: { period: 4 },
+  cohere2: { period: 4 },
+  ergo: { period: 4 },
+  "exaone-moe": { period: 4 },
+  exaone4: { period: 4 },
+  limite: { period: 4 },
+  llama4: { period: 4 },
+  mellum: { period: 4 },
+  "muse-glimmer": { period: 4 },
+  olmo2: { period: 4 },
+  cohere2moe: { period: 4, denseFirst: true },
+  laguna: { period: 4, denseFirst: true },
+  smallthinker: { period: 4, denseFirst: true },
+  "modern-bert": { period: 3, denseFirst: true },
+};
 
 // Architectures whose loader ignores the header's sliding window and caches
 // every layer in full: phi3 logs "Phi SWA is currently disabled" and sets
@@ -946,8 +968,9 @@ export function kvLayerWalk(h: KvHeaderInputs): KvLayerEntry[] | null {
     if (window > 0) {
       if (h.swaPatternArray && h.swaPatternArray.length > 0) isSwa = (h.swaPatternArray[il] ?? 0) !== 0;
       else {
-        const period = h.swaPatternScalar != null && h.swaPatternScalar > 0 ? h.swaPatternScalar : (DEFAULT_SWA_PERIOD[h.architecture] ?? 6);
-        isSwa = il % period < period - 1;
+        const def = DEFAULT_SWA_PATTERN[h.architecture];
+        const period = h.swaPatternScalar != null && h.swaPatternScalar > 0 ? h.swaPatternScalar : (def?.period ?? 6);
+        isSwa = def?.denseFirst ? il % period !== 0 : il % period < period - 1;
       }
     }
     const dK = (isSwa ? h.keyLengthSwa : null) ?? at(h.keyLength, il) ?? fallbackDim;
