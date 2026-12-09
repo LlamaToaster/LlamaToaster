@@ -562,6 +562,7 @@ export async function parseGgufInfo(source: GgufByteSource, chunkBytes = READ_CH
     // <arch>.ssm.* -- recurrent state geometry (llama.cpp hparams ssm_d_*).
     const ssmKeys = new Map<string, number>();
     let nVocab: number | undefined;
+    let nVocabOut: number | undefined;
 
     // Deliberately walks every KV pair rather than stopping at the first
     // "tokenizer."-prefixed key: a llama.cpp-produced GGUF always puts
@@ -624,6 +625,8 @@ export async function parseGgufInfo(source: GgufByteSource, chunkBytes = READ_CH
         keyLengthSwa.set(key, await reader.numeric(valueType));
       } else if (key.endsWith(".attention.value_length_swa") && valueType !== GGUF_TYPE.ARRAY && valueType !== GGUF_TYPE.STRING) {
         valueLengthSwa.set(key, await reader.numeric(valueType));
+      } else if (key.endsWith(".vocab_size_out") && valueType !== GGUF_TYPE.ARRAY && valueType !== GGUF_TYPE.STRING) {
+        nVocabOut = await reader.numeric(valueType);
       } else if (key === "tokenizer.ggml.tokens") {
         nVocab = await reader.arrayLength(valueType);
       } else if (
@@ -803,6 +806,7 @@ export async function parseGgufInfo(source: GgufByteSource, chunkBytes = READ_CH
             ssmStateSize: ssmKeys.get(`${architecture}.ssm.state_size`) ?? null,
             ssmGroupCount: ssmKeys.get(`${architecture}.ssm.group_count`) ?? null,
             vocab: nVocab ?? null,
+            vocabOut: nVocabOut ?? null,
             indexerKeyLength: indexerKeyLengths.get(`${architecture}.attention.indexer.key_length`) ?? null,
             compressRatios: compressRatioArrays.get(`${architecture}.attention.compress_ratios`) ?? null,
             kvSourceLayers: kvSourceLayerArrays.get(`${architecture}.attention.kv_source_layers`) ?? null,
@@ -933,6 +937,8 @@ export interface KvHeaderInputs {
   ssmStateSize?: number | null;
   ssmGroupCount?: number | null;
   vocab?: number | null;
+  /** <arch>.vocab_size_out: a head narrower than the vocabulary (Apertus). */
+  vocabOut?: number | null;
   /** <arch>.attention.indexer.key_length: a sparse-attention indexer (DSA /
    * QSA) keeps one key of this width per token and attention layer, beside
    * the main K/V. */
@@ -1089,6 +1095,11 @@ export function buildKvLayout(h: KvHeaderInputs): KvLayout | null {
   if (out.swa_k === 0) out.window = 0;
   if (stateBytes > 0) out.state_bytes = stateBytes;
   if (h.vocab != null && h.vocab > 0) out.vocab = h.vocab;
+  // A narrower head is padded back to the vocabulary with ggml_concat
+  // (src/models/apertus.cpp): the head's logits, the padding and the result
+  // are live at once -- 2 x vocab rows of logits (Apertus-Nash-8B: 1 138 MiB
+  // of compute at 64k, 266 752-token vocabulary, 131 072-row head).
+  if (out.vocab && h.vocabOut != null && h.vocabOut > 0 && h.vocabOut < out.vocab) out.vocab *= 2;
   if (h.noCache) out.no_cache = true;
   out.kinds = walk.map((e) => (e.kind === "full" ? "f" : e.kind === "swa" ? "s" : e.kind === "recurrent" ? "r" : "n")).join("");
   out.full_max = fullMax;
