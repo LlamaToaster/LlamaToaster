@@ -38,9 +38,9 @@ describe("simulateFitAt -- llama.cpp's placement", () => {
   it("-ngl 1 is the output layer alone", () => {
     const p = simulateFitAt({ ...base, ctx: 4096 }, { output: true, blocks: 0, movedBlocks: 0 })!;
     expect(p.layers_gpu).toBe(1);
-    // output weight + the larger of logits (100k x 512 x 4 B + 12) and the
-    // attention stage (4 MiB mask + scratch capped at half the logits).
-    expect(p.dev_used_mib).toBe(Math.round(400 + 195.3125 + 12));
+    // output weight + logits (100k x 512 x 4 B + 12) + the 4 MiB KQ mask
+    // beside them.
+    expect(p.dev_used_mib).toBe(Math.round(400 + 195.3125 + 12 + 4));
   });
 
   it("a full-attention block on the CPU grows the compute buffer with context", () => {
@@ -53,7 +53,7 @@ describe("simulateFitAt -- llama.cpp's placement", () => {
 
   it("-ngl 0 copies the output weight into the compute buffer", () => {
     const p = simulateFitAt({ ...base, ctx: 4096 }, { output: false, blocks: 0, movedBlocks: 0 })!;
-    expect(p.compute_mib).toBe(Math.round(195.3125 + 12 + 400));
+    expect(p.compute_mib).toBe(Math.round(195.3125 + 12 + 400 + 4));
     expect(p.verdict).toBe("cpu_only");
   });
 });

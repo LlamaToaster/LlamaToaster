@@ -18,7 +18,7 @@
 //   logits      vocab x 512 x f32, plus a copy of the output weight when the
 //               output layer stays on the CPU (op offload runs CPU-resident
 //               matmuls on the GPU from a copied weight);
-//   attention   the KQ mask (512 x ctx f16) + graph scratch;
+//   attention   the KQ mask (512 x ctx f16), on top of the logits stage;
 //   CPU cache   a full-attention block on the CPU: its K/V are copied in,
 //               (largest full layer's K+V + mask) x ctx;
 //   experts     a GPU block whose experts stay on the CPU: its expert tensors
@@ -221,7 +221,18 @@ function buildModel(input: FitSimInput): SimModel | null {
     const from = n - p.blocks;
     if (layout.no_cache) return NO_CACHE_COMPUTE_MIB + (p.output ? 0 : outputWeightMib);
     const attentionScratch = Math.min(ATTENTION_SCRATCH_MIB, (logitsMib - LOGITS_SCRATCH_MIB) / 2);
-    let stage = Math.max(indexerStageMib, p.output ? logitsMib : logitsMib + outputWeightMib, maskMib + attentionScratch);
+    // The KQ mask lives beside the logits for the whole graph: llama-fit-params
+    // b12977 over 830 models shows compute = logits + mask + 4..40 MiB at every
+    // context (Gemma-4 26B: 599 / 663 / 791 MiB at 64k / 128k / 256k).
+    // Once the mask is at least as large as the logits, the allocator puts the
+    // logits into the mask's freed chunk instead of beside it (lfm3, plamo3,
+    // minicpm5_moe at 256k: compute = mask + 65..128 MiB, not mask + logits).
+    const logitsStage = p.output ? logitsMib : logitsMib + outputWeightMib;
+    const logitsReuseMask = logitsMib - LOGITS_SCRATCH_MIB <= maskMib;
+    let stage = Math.max(
+      indexerStageMib,
+      maskMib + (logitsReuseMask ? Math.max(attentionScratch, logitsStage - logitsMib + LOGITS_SCRATCH_MIB) : Math.max(logitsStage, attentionScratch)),
+    );
     if (caches.full.some((f, i) => f && i < from)) {
       const perToken = fullMaxBytes + UBATCH * 2 + (moeModel ? MOE_CPU_CACHE_EXTRA_BYTES : 0);
       stage = Math.max(stage, (ctx * perToken) / MIB + CPU_CACHE_SCRATCH_MIB);
