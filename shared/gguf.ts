@@ -539,6 +539,10 @@ export async function parseGgufInfo(source: GgufByteSource, chunkBytes = READ_CH
     const slidingWindows = new Map<string, number>();
     const slidingWindowPatterns = new Map<string, number>();
     const sharedKvLayerCounts = new Map<string, number>();
+    // Extra cache geometry llama.cpp reads beside the attention heads: the
+    // sparse-attention indexer's key cache, and repeated (looped) blocks.
+    const indexerKeyLengths = new Map<string, number>();
+    const compressRatioArrays = new Map<string, number[]>();
     // Full per-layer arrays (or [scalar]) for buildKvLayout.
     const headCountKvArrays = new Map<string, number[]>();
     const keyLengthArrays = new Map<string, number[]>();
@@ -634,6 +638,10 @@ export async function parseGgufInfo(source: GgufByteSource, chunkBytes = READ_CH
         causalFlags.set(key, (await reader.u8()) !== 0);
       } else if (key.endsWith(".decision.block_count") && valueType !== GGUF_TYPE.ARRAY && valueType !== GGUF_TYPE.STRING) {
         decisionBlockCounts.set(key, await reader.numeric(valueType));
+      } else if (key.endsWith(".attention.indexer.key_length") && valueType !== GGUF_TYPE.ARRAY && valueType !== GGUF_TYPE.STRING) {
+        indexerKeyLengths.set(key, await reader.numeric(valueType));
+      } else if (key.endsWith(".attention.compress_ratios") && valueType === GGUF_TYPE.ARRAY) {
+        compressRatioArrays.set(key, await reader.numericScalarOrArray(valueType));
       } else if (key.endsWith(".attention.sliding_window_pattern") && valueType === GGUF_TYPE.ARRAY) {
         // Per-layer is-SWA flags (Gemma-4) -- kept for buildKvLayout only.
         swaPatternArrays.set(key, await reader.numericScalarOrArray(valueType));
@@ -789,6 +797,8 @@ export async function parseGgufInfo(source: GgufByteSource, chunkBytes = READ_CH
             ssmStateSize: ssmKeys.get(`${architecture}.ssm.state_size`) ?? null,
             ssmGroupCount: ssmKeys.get(`${architecture}.ssm.group_count`) ?? null,
             vocab: nVocab ?? null,
+            indexerKeyLength: indexerKeyLengths.get(`${architecture}.attention.indexer.key_length`) ?? null,
+            compressRatios: compressRatioArrays.get(`${architecture}.attention.compress_ratios`) ?? null,
           }
         : null;
 
@@ -912,6 +922,13 @@ export interface KvHeaderInputs {
   ssmStateSize?: number | null;
   ssmGroupCount?: number | null;
   vocab?: number | null;
+  /** <arch>.attention.indexer.key_length: a sparse-attention indexer (DSA /
+   * QSA) keeps one key of this width per token and attention layer, beside
+   * the main K/V. */
+  indexerKeyLength?: number | null;
+  /** <arch>.attention.compress_ratios: any non-zero entry means a pooled
+   * indexer, whose cached row holds the raw and the pooled key (2 x width). */
+  compressRatios?: number[] | null;
 }
 
 // What one transformer block holds in the context cache: "full" and "swa"
@@ -923,6 +940,9 @@ export interface KvLayerEntry {
   kElems: number;
   vElems: number;
   stateBytes: number;
+  /** Of kElems, the sparse-attention indexer's key: cached, but not copied
+   * into the compute buffer when the layer sits on the CPU. */
+  indexerElems?: number;
 }
 
 // Per-block walk behind buildKvLayout, kept separate so a fit simulation can
@@ -976,7 +996,10 @@ export function kvLayerWalk(h: KvHeaderInputs): KvLayerEntry[] | null {
     const dK = (isSwa ? h.keyLengthSwa : null) ?? at(h.keyLength, il) ?? fallbackDim;
     const dV = (isSwa ? h.valueLengthSwa : null) ?? at(h.valueLength, il) ?? dK;
     if (dK == null || dV == null) return null;
-    out.push({ kind: isSwa ? "swa" : "full", kElems: heads * dK, vElems: heads * dV, stateBytes: 0 });
+    // The indexer caches one key per token for each full-attention layer
+    // (llama_kv_cache_dsa / llama_memory_hybrid_idx: a single key head).
+    const indexerK = !isSwa && h.indexerKeyLength ? h.indexerKeyLength * (h.compressRatios?.some((r) => r > 0) ? 2 : 1) : 0;
+    out.push({ kind: isSwa ? "swa" : "full", kElems: heads * dK + indexerK, vElems: heads * dV, stateBytes: 0, ...(indexerK ? { indexerElems: indexerK } : {}) });
   }
   return out;
 }
@@ -992,7 +1015,7 @@ export function buildKvLayout(h: KvHeaderInputs): KvLayout | null {
     if (e.kind === "full") {
       out.full_k += e.kElems;
       out.full_v += e.vElems;
-      fullMax = Math.max(fullMax, e.kElems + e.vElems);
+      fullMax = Math.max(fullMax, e.kElems + e.vElems - (e.indexerElems ?? 0));
     } else if (e.kind === "swa") {
       out.swa_k += e.kElems;
       out.swa_v += e.vElems;
