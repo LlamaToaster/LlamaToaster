@@ -38,6 +38,8 @@ describe("buildKvLayout", () => {
     expect(estimateKvLayoutMib(plain, { tokens: 65536, ...f16 })).toBe(1280);
     // + "creating indexer KV cache": 10 layers x (128 raw + 128 pooled) x f16
     expect(estimateKvLayoutMib(idx, { tokens: 65536, ...f16 })).toBe(1280 + 320);
+    expect(idx.indexer_pool).toBe(4);
+    expect(plain.indexer_pool).toBeUndefined();
   });
 
   it("DeepSeek-V4.1's compressed cache: window keys everywhere, kv source layers keep 1/ratio rows of key + indexer key", () => {

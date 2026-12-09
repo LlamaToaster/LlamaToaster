@@ -56,6 +56,7 @@ const CPU_CACHE_SCRATCH_MIB = 64;
 // explain: +2 KiB measured on Gemma-4 26B-A4B, +0..1 KiB on Qwen3.6-35B-A3B
 // (quant-dependent). The larger value, so the fallback errs to fewer layers.
 const MOE_CPU_CACHE_EXTRA_BYTES = 2048;
+const INDEXER_BYTES_PER_PAIR = 20;
 // Experts-stage scratch beside the copied expert tensor and the mask, MiB.
 const EXPERT_COPY_SCRATCH_MIB = 120;
 // Host compute buffer beside the mask-sized term, MiB.
@@ -199,7 +200,13 @@ function buildModel(input: FitSimInput): SimModel | null {
   // embedding that lands on the GPU beside it.
   const outputBytes = b.output + (tied ? b.embed : 0);
   const outputWeightMib = (tied ? (b.max_embed ?? b.embed) : (b.max_output ?? b.output)) / MIB;
-  const maskMib = (ctx * UBATCH * 2) / MIB;
+  const pool = layout.indexer_pool ?? 0;
+  const maskMib = (ctx * UBATCH * 2) / Math.max(1, pool) / MIB;
+  // Pooled sparse attention: scoring every block for each ubatch token, about
+  // 20 bytes per (block, token) -- f32 scores, their sort, the pool mask.
+  // Qwen4-35B (kpool 4) at 256k / 384k / 768k / 1M: 640 / 960 / 1920 / 2560
+  // MiB vs llama-fit's 667 / 972 / 1905 / 2521.
+  const indexerStageMib = pool > 0 ? (ctx * UBATCH * INDEXER_BYTES_PER_PAIR) / pool / MIB : 0;
   const logitsMib = (layout.vocab ? (layout.vocab * UBATCH * 4) / MIB : 0) + LOGITS_SCRATCH_MIB;
   const fullMaxBytes = (layout.full_max ?? (layout.full_k + layout.full_v) / Math.max(1, caches.full.filter(Boolean).length)) * Math.max(bK, bV);
   // What the experts stage copies in: the largest expert tensor, or on rows
@@ -214,7 +221,7 @@ function buildModel(input: FitSimInput): SimModel | null {
     const from = n - p.blocks;
     if (layout.no_cache) return NO_CACHE_COMPUTE_MIB + (p.output ? 0 : outputWeightMib);
     const attentionScratch = Math.min(ATTENTION_SCRATCH_MIB, (logitsMib - LOGITS_SCRATCH_MIB) / 2);
-    let stage = Math.max(p.output ? logitsMib : logitsMib + outputWeightMib, maskMib + attentionScratch);
+    let stage = Math.max(indexerStageMib, p.output ? logitsMib : logitsMib + outputWeightMib, maskMib + attentionScratch);
     if (caches.full.some((f, i) => f && i < from)) {
       const perToken = fullMaxBytes + UBATCH * 2 + (moeModel ? MOE_CPU_CACHE_EXTRA_BYTES : 0);
       stage = Math.max(stage, (ctx * perToken) / MIB + CPU_CACHE_SCRATCH_MIB);
