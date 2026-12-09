@@ -543,6 +543,7 @@ export async function parseGgufInfo(source: GgufByteSource, chunkBytes = READ_CH
     // sparse-attention indexer's key cache, and repeated (looped) blocks.
     const indexerKeyLengths = new Map<string, number>();
     const compressRatioArrays = new Map<string, number[]>();
+    const loopKeys = new Map<string, number>();
     // Full per-layer arrays (or [scalar]) for buildKvLayout.
     const headCountKvArrays = new Map<string, number[]>();
     const keyLengthArrays = new Map<string, number[]>();
@@ -642,6 +643,8 @@ export async function parseGgufInfo(source: GgufByteSource, chunkBytes = READ_CH
         indexerKeyLengths.set(key, await reader.numeric(valueType));
       } else if (key.endsWith(".attention.compress_ratios") && valueType === GGUF_TYPE.ARRAY) {
         compressRatioArrays.set(key, await reader.numericScalarOrArray(valueType));
+      } else if (/\.(loop\.(start|end|count)|num_loops)$/.test(key) && valueType !== GGUF_TYPE.ARRAY && valueType !== GGUF_TYPE.STRING) {
+        loopKeys.set(key, await reader.numeric(valueType));
       } else if (key.endsWith(".attention.sliding_window_pattern") && valueType === GGUF_TYPE.ARRAY) {
         // Per-layer is-SWA flags (Gemma-4) -- kept for buildKvLayout only.
         swaPatternArrays.set(key, await reader.numericScalarOrArray(valueType));
@@ -799,6 +802,10 @@ export async function parseGgufInfo(source: GgufByteSource, chunkBytes = READ_CH
             vocab: nVocab ?? null,
             indexerKeyLength: indexerKeyLengths.get(`${architecture}.attention.indexer.key_length`) ?? null,
             compressRatios: compressRatioArrays.get(`${architecture}.attention.compress_ratios`) ?? null,
+            loopStart: loopKeys.get(`${architecture}.loop.start`) ?? null,
+            loopEnd: loopKeys.get(`${architecture}.loop.end`) ?? null,
+            loopCount: loopKeys.get(`${architecture}.loop.count`) ?? null,
+            numLoops: loopKeys.get(`${architecture}.num_loops`) ?? null,
           }
         : null;
 
@@ -929,6 +936,13 @@ export interface KvHeaderInputs {
   /** <arch>.attention.compress_ratios: any non-zero entry means a pooled
    * indexer, whose cached row holds the raw and the pooled key (2 x width). */
   compressRatios?: number[] | null;
+  /** <arch>.loop.start / .loop.end / .loop.count: blocks [start, end) run
+   * count times, each pass with its own cache slots. */
+  loopStart?: number | null;
+  loopEnd?: number | null;
+  loopCount?: number | null;
+  /** <arch>.num_loops: every block runs this many times. */
+  numLoops?: number | null;
 }
 
 // What one transformer block holds in the context cache: "full" and "swa"
@@ -1001,7 +1015,17 @@ export function kvLayerWalk(h: KvHeaderInputs): KvLayerEntry[] | null {
     const indexerK = !isSwa && h.indexerKeyLength ? h.indexerKeyLength * (h.compressRatios?.some((r) => r > 0) ? 2 : 1) : 0;
     out.push({ kind: isSwa ? "swa" : "full", kElems: heads * dK + indexerK, vElems: heads * dV, stateBytes: 0, ...(indexerK ? { indexerElems: indexerK } : {}) });
   }
-  return out;
+  // Looped blocks get a cache slot per pass (llama.cpp expands n_layer_all):
+  // their cache counts once per pass, on the block's own device.
+  const passes = (il: number): number => {
+    if (h.numLoops != null && h.numLoops > 1) return h.numLoops;
+    if (h.loopCount != null && h.loopCount > 1 && h.loopStart != null && h.loopEnd != null && il >= h.loopStart && il < h.loopEnd) return h.loopCount;
+    return 1;
+  };
+  return out.map((e, il) => {
+    const k = passes(il);
+    return k === 1 ? e : { ...e, kElems: e.kElems * k, vElems: e.vElems * k, stateBytes: e.stateBytes * k, ...(e.indexerElems ? { indexerElems: e.indexerElems * k } : {}) };
+  });
 }
 
 export function buildKvLayout(h: KvHeaderInputs): KvLayout | null {
