@@ -208,3 +208,28 @@ describe("tensors llama.cpp does not place", () => {
     expect("mtp_mib" in simulateFitAt({ ...base, ctx: 4096 }, all)!).toBe(false);
   });
 });
+
+describe("dense blocks on the CPU", () => {
+  // Apertus-70B-like FFN: ffn_up 189 MiB + ffn_down 276 MiB, 43 008 wide.
+  const apertus: TensorLayerBreakdown = { ...dense, ffn_pair_max: 465 * MiB, ffn_rows: 43008 };
+  const small: KvLayout = { ...layout, vocab: 32_000 };
+  const input = { breakdown: apertus, layout: small, nLayer: 8, ctx: 16384 };
+
+  it("reserve two FFN weight copies and the f32 FFN activations", () => {
+    const p = simulateFitAt(input, { output: true, blocks: 4, movedBlocks: 0 })!;
+    // 16 MiB mask + 465 MiB of weights + 2 x 512 x 43 008 x 4 B (168 MiB);
+    // llama-fit-params b12977 reserves 664 MiB on Apertus-70B at -ngl 8.
+    expect(p.compute_mib).toBe(16 + 465 + 168);
+  });
+
+  it("do not when every block is on the GPU", () => {
+    const p = simulateFitAt(input, { output: true, blocks: 8, movedBlocks: 0 })!;
+    expect(p.compute_mib).toBeLessThan(200);
+  });
+
+  it("leave a MoE model to its expert-copy stage", () => {
+    const moe: TensorLayerBreakdown = { ...apertus, moe: new Array(8).fill(100 * MiB), max_moe: 10 * MiB };
+    const p = simulateFitAt({ ...input, breakdown: moe }, { output: true, blocks: 4, movedBlocks: 0 })!;
+    expect(p.compute_mib).toBeLessThan(200);
+  });
+});

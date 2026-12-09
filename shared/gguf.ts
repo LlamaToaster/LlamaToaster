@@ -1159,6 +1159,8 @@ export function buildTensorLayerBreakdown(tensors: TensorSize[], nLayer: number,
   const ffnGate = new Array(nLayer).fill(0);
   const ffnUp = new Array(nLayer).fill(0);
   const ffnDown = new Array(nLayer).fill(0);
+  const ffnTop = Array.from({ length: nLayer }, () => [0, 0]);
+  let ffnRows = 0;
 
   for (const t of tensors) {
     const kind = rowTableKind(t.name, t.rows, vocab);
@@ -1185,6 +1187,11 @@ export function buildTensorLayerBreakdown(tensors: TensorSize[], nLayer: number,
         } else {
           dense[idx] += t.size;
           maxDense = Math.max(maxDense, t.size);
+          if (/^ffn_(up|gate|down)\./.test(rest)) {
+            const top = ffnTop[idx];
+            if (t.size > top[0]) { top[1] = top[0]; top[0] = t.size; } else if (t.size > top[1]) top[1] = t.size;
+            if (/^ffn_(up|gate)\./.test(rest) && t.rows) ffnRows = Math.max(ffnRows, t.rows);
+          }
         }
         continue;
       }
@@ -1206,6 +1213,7 @@ export function buildTensorLayerBreakdown(tensors: TensorSize[], nLayer: number,
     dense, moe, embed, output, other,
     max_dense: maxDense, max_moe: maxMoe, max_embed: maxEmbed, max_output: maxOutput,
     ffn_gate: ffnGate, ffn_up: ffnUp, ffn_down: ffnDown,
+    ...(ffnRows > 0 ? { ffn_pair_max: Math.max(...ffnTop.map(([a, c]) => a + c)), ffn_rows: ffnRows } : {}),
     ...(mtp > 0 ? { mtp } : {}),
     ...(rowTables > 0 ? { row_tables: rowTables } : {}),
     ...(rowTables > 0 && lazyRowTables ? { row_tables_lazy: true } : {}),

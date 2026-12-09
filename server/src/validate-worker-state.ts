@@ -80,7 +80,7 @@ function optionalTensorLayerBreakdown(value: unknown, field: string): TensorLaye
   const moe = numArray(v.moe, `${field}.moe`);
   if (dense.length !== moe.length) throw new BadRequestError(`${field}.dense and ${field}.moe must be the same length`);
   const maxima: Partial<TensorLayerBreakdown> = {};
-  for (const k of ["max_dense", "max_moe", "max_embed", "max_output", "mtp", "row_tables"] as const) {
+  for (const k of ["max_dense", "max_moe", "max_embed", "max_output", "ffn_pair_max", "ffn_rows", "mtp", "row_tables"] as const) {
     const m = optionalNumber(v[k], `${field}.${k}`);
     if (m !== undefined) maxima[k] = m;
   }

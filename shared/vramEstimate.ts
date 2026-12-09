@@ -49,6 +49,12 @@ export interface TensorLayerBreakdown {
   max_moe?: number;
   max_embed?: number;
   max_output?: number;
+  // Dense FFN of the largest block: its two largest ffn_up/gate/down tensors
+  // (bytes) and the FFN width (rows of ffn_up). With dense blocks on the CPU,
+  // llama.cpp holds copies of two of them plus the f32 FFN activations
+  // in the GPU compute buffer (shared/fitSimulate.ts).
+  ffn_pair_max?: number;
+  ffn_rows?: number;
   // Per block, bytes of the tensors whose name (after "blk.N.") starts with
   // ffn_gate (gate, gate_up, gate_inp, gate_shexp, gate_exps...), ffn_up and
   // ffn_down -- dense, shared and routed alike. These are the groups

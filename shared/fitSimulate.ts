@@ -246,6 +246,13 @@ function buildModel(input: FitSimInput): SimModel | null {
     // experts) or the whole block is on the CPU (-ngl short of all): GLM-5.3
     // at -ngl 24 reserves 2305 MiB and DeepSeek-V4.1 at -ngl 21 1068 MiB of
     // compute (llama-fit-params b12977), the size of one expert tensor.
+    // Dense blocks on the CPU: prompt processing runs their matmuls on the GPU
+    // from copied weights, holding two FFN weights and the f32 FFN
+    // activations (up, then activated) at once. Apertus-70B at -ngl 8 / 16k:
+    // 664 MiB; 189 + 276 MiB of weights + 2 x 512 x 43008 x 4 B + mask.
+    if (!moeModel && from > 0 && b.ffn_pair_max && b.ffn_rows) {
+      stage = Math.max(stage, maskMib + b.ffn_pair_max / MIB + (2 * UBATCH * b.ffn_rows * 4) / MIB);
+    }
     if (p.movedBlocks > 0 || (p.movedBytes ?? 0) > 0 || (moeModel && b.moe.some((x, i) => x > 0 && i < from))) stage = Math.max(stage, expertCopyMib + maskMib);
     return stage;
   };
