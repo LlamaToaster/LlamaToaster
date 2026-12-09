@@ -543,6 +543,7 @@ export async function parseGgufInfo(source: GgufByteSource, chunkBytes = READ_CH
     // sparse-attention indexer's key cache, and repeated (looped) blocks.
     const indexerKeyLengths = new Map<string, number>();
     const compressRatioArrays = new Map<string, number[]>();
+    const kvSourceLayerArrays = new Map<string, number[]>();
     const loopKeys = new Map<string, number>();
     // Full per-layer arrays (or [scalar]) for buildKvLayout.
     const headCountKvArrays = new Map<string, number[]>();
@@ -643,6 +644,8 @@ export async function parseGgufInfo(source: GgufByteSource, chunkBytes = READ_CH
         indexerKeyLengths.set(key, await reader.numeric(valueType));
       } else if (key.endsWith(".attention.compress_ratios") && valueType === GGUF_TYPE.ARRAY) {
         compressRatioArrays.set(key, await reader.numericScalarOrArray(valueType));
+      } else if (key.endsWith(".attention.kv_source_layers") && valueType === GGUF_TYPE.ARRAY) {
+        kvSourceLayerArrays.set(key, await reader.numericScalarOrArray(valueType));
       } else if (/\.(loop\.(start|end|count)|num_loops)$/.test(key) && valueType !== GGUF_TYPE.ARRAY && valueType !== GGUF_TYPE.STRING) {
         loopKeys.set(key, await reader.numeric(valueType));
       } else if (key.endsWith(".attention.sliding_window_pattern") && valueType === GGUF_TYPE.ARRAY) {
@@ -802,6 +805,7 @@ export async function parseGgufInfo(source: GgufByteSource, chunkBytes = READ_CH
             vocab: nVocab ?? null,
             indexerKeyLength: indexerKeyLengths.get(`${architecture}.attention.indexer.key_length`) ?? null,
             compressRatios: compressRatioArrays.get(`${architecture}.attention.compress_ratios`) ?? null,
+            kvSourceLayers: kvSourceLayerArrays.get(`${architecture}.attention.kv_source_layers`) ?? null,
             loopStart: loopKeys.get(`${architecture}.loop.start`) ?? null,
             loopEnd: loopKeys.get(`${architecture}.loop.end`) ?? null,
             loopCount: loopKeys.get(`${architecture}.loop.count`) ?? null,
@@ -936,6 +940,9 @@ export interface KvHeaderInputs {
   /** <arch>.attention.compress_ratios: any non-zero entry means a pooled
    * indexer, whose cached row holds the raw and the pooled key (2 x width). */
   compressRatios?: number[] | null;
+  /** <arch>.attention.kv_source_layers: the layers that own a compressed
+   * cache (DeepSeek-V4.1 shares each with the layers after it). */
+  kvSourceLayers?: number[] | null;
   /** <arch>.loop.start / .loop.end / .loop.count: blocks [start, end) run
    * count times, each pass with its own cache slots. */
   loopStart?: number | null;
@@ -965,6 +972,7 @@ export interface KvLayerEntry {
 export function kvLayerWalk(h: KvHeaderInputs): KvLayerEntry[] | null {
   if (!h.headCountKv || h.headCountKv.length === 0) return null;
   if (!isPlausibleLayerCount(h.nLayer)) return null;
+  if (DSV4_MEMORY_ARCHES.has(h.architecture) && h.compressRatios && h.compressRatios.length > 0) return dsv4LayerWalk(h);
   const at = (arr: number[] | null, i: number): number | null =>
     arr == null || arr.length === 0 ? null : arr.length === 1 ? arr[0] : (arr[i] ?? null);
   const fallbackDim = h.nEmbd != null && h.nHead != null && h.nHead > 0 ? h.nEmbd / h.nHead : null;
@@ -1026,6 +1034,39 @@ export function kvLayerWalk(h: KvHeaderInputs): KvLayerEntry[] | null {
     const k = passes(il);
     return k === 1 ? e : { ...e, kElems: e.kElems * k, vElems: e.vElems * k, stateBytes: e.stateBytes * k, ...(e.indexerElems ? { indexerElems: e.indexerElems * k } : {}) };
   });
+}
+
+// Architectures llama_model::create_memory gives llama_kv_cache_dsv4 (b12977):
+// every layer keeps a sliding window of single-head keys, and the layers that
+// own a compressed cache keep one row per `ratio` tokens.
+const DSV4_MEMORY_ARCHES = new Set(["deepseek4", "deepseek41"]);
+
+// llama_kv_cache_dsv4, per layer: an owner of a compressed cache (a layer in
+// kv_source_layers, or with no such key every layer with a non-zero
+// compress ratio) caches width / ratio values per token -- width is the key,
+// plus the indexer key stored beside it on V4.1 or kept in its own cache on
+// V4 (CSA layers only) -- counted as a full-context layer; every other layer
+// caches one key head per token of the window. 830 MiB at 256k on
+// DeepSeek-V4.1-Flash (30 window + 480 CSA + 320 HCA), where the per-layer
+// MLA walk gave 3 123.
+function dsv4LayerWalk(h: KvHeaderInputs): KvLayerEntry[] | null {
+  const dK = h.keyLength?.[h.keyLength.length - 1] ?? null;
+  if (dK == null) return null;
+  const ratios = h.compressRatios ?? [];
+  const owners = h.kvSourceLayers && h.kvSourceLayers.length > 0 ? new Set(h.kvSourceLayers) : null;
+  const idx = h.indexerKeyLength ?? 0;
+  const v41 = owners != null;
+  const kvLayers = Math.max(0, h.nLayer - Math.max(0, h.nextnLayers));
+  const out: KvLayerEntry[] = [];
+  for (let il = 0; il < h.nLayer; il++) {
+    const r = ratios[il] ?? 0;
+    if (il >= kvLayers) out.push({ kind: "none", kElems: 0, vElems: 0, stateBytes: 0 });
+    else if (r > 0 && (owners ? owners.has(il) : true)) {
+      const width = v41 ? dK + idx : dK + (r === Math.min(...ratios.filter((x) => x > 0)) ? idx : 0);
+      out.push({ kind: "full", kElems: width / r, vElems: 0, stateBytes: 0 });
+    } else out.push({ kind: "swa", kElems: dK, vElems: 0, stateBytes: 0 });
+  }
+  return out;
 }
 
 export function buildKvLayout(h: KvHeaderInputs): KvLayout | null {
