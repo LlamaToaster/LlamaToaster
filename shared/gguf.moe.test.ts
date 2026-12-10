@@ -184,3 +184,14 @@ describe("buildTensorLayerBreakdown: dense FFN copy size", () => {
     expect(b.ffn_pair_max).toBeUndefined();
   });
 });
+
+describe("buildTensorLayerBreakdown: large tensors", () => {
+  it("lists every block or output tensor over 1 GiB with its block and expert flag", () => {
+    const G = 1024 ** 3;
+    const b = buildTensorLayerBreakdown(
+      [t("blk.0.ffn_up_exps.weight", 2 * G), t("blk.1.attn_q.weight", G + 1), t("blk.1.ffn_down_exps.weight", G), t("output.weight", 3 * G), t("token_embd.weight", 3 * G)],
+      2,
+    );
+    expect(b.large_tensors).toEqual([[0, 2 * G, 1], [1, G + 1, 0], [-1, 3 * G, 0]]);
+  });
+});
