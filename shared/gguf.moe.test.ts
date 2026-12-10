@@ -160,3 +160,27 @@ describe("buildTensorLayerBreakdown: tensors llama.cpp does not place", () => {
     expect("row_tables" in b).toBe(false);
   });
 });
+
+describe("buildTensorLayerBreakdown: dense FFN copy size", () => {
+  const MiB = 1048576;
+  it("keeps the two largest dense FFN tensors of a block and the FFN width", () => {
+    const b = buildTensorLayerBreakdown([
+      { name: "blk.0.ffn_up.weight", size: 189 * MiB, rows: 43008 },
+      { name: "blk.0.ffn_down.weight", size: 276 * MiB, rows: 8192 },
+      { name: "blk.0.attn_q.weight", size: 300 * MiB, rows: 8192 },
+      { name: "blk.1.ffn_gate.weight", size: 50 * MiB, rows: 16384 },
+      { name: "blk.1.ffn_up.weight", size: 50 * MiB, rows: 16384 },
+      { name: "blk.1.ffn_down.weight", size: 80 * MiB, rows: 6144 },
+    ], 2);
+    expect(b.ffn_pair_max).toBe(465 * MiB);
+    expect(b.ffn_rows).toBe(43008);
+  });
+
+  it("ignores routed experts", () => {
+    const b = buildTensorLayerBreakdown([
+      { name: "blk.0.ffn_up_exps.weight", size: 900 * MiB, rows: 128 },
+      { name: "blk.0.ffn_down_exps.weight", size: 900 * MiB, rows: 128 },
+    ], 1);
+    expect(b.ffn_pair_max).toBeUndefined();
+  });
+});
