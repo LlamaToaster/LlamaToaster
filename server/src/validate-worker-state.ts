@@ -85,10 +85,12 @@ function optionalTensorLayerBreakdown(value: unknown, field: string): TensorLaye
     if (m !== undefined) maxima[k] = m;
   }
   if (v.row_tables_lazy === true) maxima.row_tables_lazy = true;
-  if (Array.isArray(v.large_tensors) && v.large_tensors.length <= LIMITS.maxTensorLayers * 8) {
-    maxima.large_tensors = v.large_tensors.map((e, i) => {
-      if (!Array.isArray(e) || e.length !== 3) throw new BadRequestError(`${field}.large_tensors[${i}] must be [block, bytes, moe]`);
-      return e.map((n, j) => requireNumber(n, `${field}.large_tensors[${i}][${j}]`));
+  for (const k of ["large_tensors", "ternary_tensors"] as const) {
+    const list = v[k];
+    if (!Array.isArray(list) || list.length > LIMITS.maxTensorLayers * 16) continue;
+    maxima[k] = list.map((e, i) => {
+      if (!Array.isArray(e) || e.length !== 3) throw new BadRequestError(`${field}.${k}[${i}] must be [block, bytes, moe]`);
+      return e.map((n, j) => requireNumber(n, `${field}.${k}[${i}][${j}]`));
     });
   }
   if (v.row_tables_kind === "ple" || v.row_tables_kind === "engram") maxima.row_tables_kind = v.row_tables_kind;

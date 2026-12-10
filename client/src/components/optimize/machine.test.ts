@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { modelVerdict, type FitAnswer } from "./machine";
+import { deviceFitOptions, modelVerdict, type FitAnswer } from "./machine";
 import type { Model, Worker } from "../../types";
 
 const MiB = 1048576;
@@ -77,5 +77,19 @@ describe("modelVerdict -- VRAM and RAM pools", () => {
     const w = worker({ vramMib: 0, ramMib: 6500, backend: "cpu" });
     expect(modelVerdict(model, w, 8192)!.icon).toBe("chip");
     expect(modelVerdict(model, worker({ vramMib: 0, ramMib: 5000, backend: "cpu" }), 8192)!.icon).toBe("oom");
+  });
+});
+
+describe("deviceFitOptions", () => {
+  const w = (backend: string, max?: number) => ({ backend, hardware: { gpu: [{ vendor: "", model: "g", ...(max ? { vulkan_max_buffer_mib: max } : {}) }] } }) as unknown as Worker;
+  it("Vulkan: the GPU's buffer limit", () => expect(deviceFitOptions(w("vulkan", 2048))).toEqual({ maxTensorMib: 2048 }));
+  it("Vulkan without a reported limit: nothing", () => expect(deviceFitOptions(w("vulkan"))).toEqual({}));
+  it("CUDA and ROCm: ternary weights off the GPU", () => {
+    expect(deviceFitOptions(w("cuda"))).toEqual({ noTernaryOnGpu: true });
+    expect(deviceFitOptions(w("rocm"))).toEqual({ noTernaryOnGpu: true });
+  });
+  it("Metal / CPU / no worker: nothing", () => {
+    expect(deviceFitOptions(w("metal"))).toEqual({});
+    expect(deviceFitOptions(undefined)).toEqual({});
   });
 });

@@ -20,7 +20,7 @@ import type { FlowContext } from "../components/optimize/flowContext";
 import { carryForward } from "../components/optimize/SpeedSections";
 import { threadArgsFromPlan } from "../components/optimize/ThreadsSection";
 import { speedRunView } from "../components/optimize/flowData";
-import { estimateFitAnswer, machineKind, modelVerdict, vulkanMaxTensorMib } from "../components/optimize/machine";
+import { estimateFitAnswer, machineKind, modelVerdict, deviceFitOptions } from "../components/optimize/machine";
 import { useFitChecks } from "../components/optimize/useFitChecks";
 import { FlowStepper } from "../components/optimize/FlowStepper";
 import {
@@ -323,7 +323,7 @@ export function Benchmark() {
   // llama-fit-params' answer, else the header estimate the verdict also uses.
   const fitAnswer =
     model && targetCtx
-      ? fitChecks.answer(model.id, verdictCtx(model)) ?? (freeVramMib != null ? estimateFitAnswer(model, freeVramMib, verdictCtx(model), vulkanMaxTensorMib(worker)) : null)
+      ? fitChecks.answer(model.id, verdictCtx(model)) ?? (freeVramMib != null ? estimateFitAnswer(model, freeVramMib, verdictCtx(model), deviceFitOptions(worker)) : null)
       : null;
 
   const states = stepStates({

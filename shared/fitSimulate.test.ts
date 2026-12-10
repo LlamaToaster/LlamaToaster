@@ -297,3 +297,20 @@ describe("pinned output head", () => {
     expect(q.dev_used_mib - p.dev_used_mib).toBeGreaterThanOrEqual(3072 - 512);
   });
 });
+
+describe("ternary weights on CUDA / ROCm", () => {
+  const all = { output: true, blocks: 8, movedBlocks: 0 };
+  const tq: TensorLayerBreakdown = { ...dense, ternary_tensors: Array.from({ length: 8 }, (_, i) => [i, 150 * MiB, 0]) };
+  it("stay in RAM with noTernaryOnGpu", () => {
+    const p = simulateFitAt({ ...base, breakdown: tq, ctx: 4096, noTernaryOnGpu: true }, all)!;
+    const q = simulateFitAt({ ...base, breakdown: tq, ctx: 4096 }, all)!;
+    expect(p.host_used_mib - q.host_used_mib).toBe(8 * 150);
+    expect(q.dev_used_mib - p.dev_used_mib).toBeGreaterThanOrEqual(8 * 150 - 64);
+  });
+  it("a ternary tensor that is also over the buffer limit is pinned once", () => {
+    const b: TensorLayerBreakdown = { ...dense, moe: [3072 * MiB, 0, 0, 0, 0, 0, 0, 0], large_tensors: [[0, 3072 * MiB, 1]], ternary_tensors: [[0, 3072 * MiB, 1]] };
+    const p = simulateFitAt({ ...base, breakdown: b, ctx: 4096, noTernaryOnGpu: true, maxTensorMib: 2048 }, all)!;
+    const q = simulateFitAt({ ...base, breakdown: b, ctx: 4096, maxTensorMib: 2048 }, all)!;
+    expect(p.dev_used_mib).toBe(q.dev_used_mib);
+  });
+});

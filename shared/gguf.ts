@@ -446,7 +446,7 @@ const LAZY_ROW_TABLE_ARCHES = new Set(["gemma4", "qwen4exp", "deepseek41", "hy_v
 
 /** A tensor's name, its bytes on disk and, when known, its row count (the
  * last GGUF dimension). */
-export type TensorSize = { name: string; size: number; rows?: number };
+export type TensorSize = { name: string; size: number; rows?: number; /** ggml type id */ type?: number };
 
 // Lookup tables read by row (one row per token or per n-gram hash), not
 // multiplied as a whole: Gemma's per-layer embeddings (rows = vocabulary)
@@ -710,7 +710,7 @@ export async function parseGgufInfo(source: GgufByteSource, chunkBytes = READ_CH
     // param_count (tensor_info can only be streamed through once) and turned
     // into tensor_layer_bytes below via offset deltas, once the data
     // section's start is known.
-    const tensorOffsets: { name: string; offset: number; rows: number }[] = [];
+    const tensorOffsets: { name: string; offset: number; rows: number; type: number }[] = [];
     try {
       // No tensor_info_count field exists: the tensor_infos array follows the
       // KV metadata directly and is counted by the header's tensor_count
@@ -733,9 +733,9 @@ export async function parseGgufInfo(source: GgufByteSource, chunkBytes = READ_CH
           elements *= BigInt(dim);
           rows = Number(dim);
         }
-        await reader.u32(); // tensor type -- not needed for the element count or the byte-size-by-offset-delta below
+        const type = await reader.u32(); // only to flag types some GPU backends cannot run (TERNARY_TYPES)
         const offset = await reader.u64();
-        tensorOffsets.push({ name, offset, rows });
+        tensorOffsets.push({ name, offset, rows, type });
         total += elements;
       }
       param_count = total <= BigInt(Number.MAX_SAFE_INTEGER) ? Number(total) : null;
@@ -771,7 +771,7 @@ export async function parseGgufInfo(source: GgufByteSource, chunkBytes = READ_CH
           const next = i + 1 < sorted.length ? sorted[i + 1].offset : fileSize - dataSectionStart;
           sizes.set(sorted[i].name, Math.max(0, next - sorted[i].offset));
         }
-        tensor_sizes = tensorOffsets.map((t) => ({ name: t.name, size: sizes.get(t.name) ?? 0, rows: t.rows }));
+        tensor_sizes = tensorOffsets.map((t) => ({ name: t.name, size: sizes.get(t.name) ?? 0, rows: t.rows, type: t.type }));
         if (n_layer != null && n_layer > 0 && tensorOffsets.length > 0) {
           tensor_layer_bytes = buildTensorLayerBreakdown(tensor_sizes, n_layer, mtpLayerCounts.get(`${architecture}.nextn_predict_layers`) ?? 0, rowTablesReadLazily(architecture));
         }
@@ -1211,6 +1211,10 @@ function isMoeExpertTensorName(rest: string): boolean {
 // Tensors above this size are listed one by one (TensorLayerBreakdown.
 // large_tensors): a device whose largest buffer is smaller keeps them in RAM.
 const LARGE_TENSOR_BYTES = 1024 * 1024 * 1024;
+// ggml's ternary types, TQ1_0 (34) and TQ2_0 (35): listed one by one
+// (TensorLayerBreakdown.ternary_tensors), since the CUDA / ROCm backends have
+// no kernels for them.
+const TERNARY_TYPES = new Set([34, 35]);
 
 export function buildTensorLayerBreakdown(tensors: TensorSize[], nLayer: number, mtpLayers = 0, lazyRowTables = false): TensorLayerBreakdown {
   if (!isPlausibleLayerCount(nLayer)) throw new RangeError(`implausible layer count ${nLayer}`);
@@ -1237,6 +1241,7 @@ export function buildTensorLayerBreakdown(tensors: TensorSize[], nLayer: number,
   const ffnTop = Array.from({ length: nLayer }, () => [0, 0]);
   let ffnRows = 0;
   const large: number[][] = [];
+  const ternary: number[][] = [];
 
   for (const t of tensors) {
     const kind = rowTableKind(t.name, t.rows, vocab);
@@ -1258,6 +1263,7 @@ export function buildTensorLayerBreakdown(tensors: TensorSize[], nLayer: number,
         else if (rest.startsWith("ffn_up")) ffnUp[idx] += t.size;
         else if (rest.startsWith("ffn_down")) ffnDown[idx] += t.size;
         if (t.size > LARGE_TENSOR_BYTES) large.push([idx, t.size, isMoeExpertTensorName(rest) ? 1 : 0]);
+        if (t.type != null && TERNARY_TYPES.has(t.type)) ternary.push([idx, t.size, isMoeExpertTensorName(rest) ? 1 : 0]);
         if (isMoeExpertTensorName(rest)) {
           moe[idx] += t.size;
           maxMoe = Math.max(maxMoe, t.size);
@@ -1282,6 +1288,7 @@ export function buildTensorLayerBreakdown(tensors: TensorSize[], nLayer: number,
       output += t.size;
       maxOutput = Math.max(maxOutput, t.size);
       if (t.size > LARGE_TENSOR_BYTES) large.push([-1, t.size, 0]);
+      if (t.type != null && TERNARY_TYPES.has(t.type)) ternary.push([-1, t.size, 0]);
     } else {
       other += t.size;
     }
@@ -1294,6 +1301,7 @@ export function buildTensorLayerBreakdown(tensors: TensorSize[], nLayer: number,
     ...(ffnRows > 0 ? { ffn_pair_max: Math.max(...ffnTop.map(([a, c]) => a + c)), ffn_rows: ffnRows } : {}),
     ...(mtp > 0 ? { mtp } : {}),
     ...(large.length > 0 ? { large_tensors: large } : {}),
+    ...(ternary.length > 0 ? { ternary_tensors: ternary } : {}),
     ...(rowTables > 0 ? { row_tables: rowTables } : {}),
     ...(rowTables > 0 && lazyRowTables ? { row_tables_lazy: true } : {}),
     ...(kinds.has("engram") ? { row_tables_kind: "engram" as const } : kinds.has("ple") ? { row_tables_kind: "ple" as const } : {}),
