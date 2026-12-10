@@ -224,3 +224,13 @@ describe("buildKvLayout -- llama.cpp's own per-layer and no-cache keys", () => {
     expect(buildKvLayout(qwen)!.no_cache).toBeUndefined();
   });
 });
+
+describe("buildKvLayout: a head narrower than the vocabulary", () => {
+  it("doubles the logits rows when vocab_size_out pads back to the vocabulary (Apertus)", () => {
+    const h = { ...base, architecture: "apertus", nLayer: 32, headCountKv: [8], keyLength: [128], valueLength: [128], vocab: 266752 };
+    expect(buildKvLayout(h)!.vocab).toBe(266752);
+    expect(buildKvLayout({ ...h, vocabOut: 131072 })!.vocab).toBe(2 * 266752);
+    // a head as wide as the vocabulary is no padding
+    expect(buildKvLayout({ ...h, vocabOut: 266752 })!.vocab).toBe(266752);
+  });
+});
