@@ -40,6 +40,13 @@ describe("buildKvLayout", () => {
     expect(estimateKvLayoutMib(idx, { tokens: 65536, ...f16 })).toBe(1280 + 320);
   });
 
+  it("looped blocks get a cache slot per pass (inkling2_loop: blocks 6-17 run 3 times)", () => {
+    const pattern = Array.from({ length: 24 }, (_, i) => (i % 6 === 5 ? 0 : 1));
+    const layout = buildKvLayout({ ...base, architecture: "inkling2_loop", nLayer: 24, headCountKv: [8], keyLength: [128], valueLength: [128], slidingWindow: 1024, swaPatternArray: pattern, loopStart: 6, loopEnd: 18, loopCount: 3 })!;
+    // full layers 5, 11, 17, 23 -- 11 and 17 three times: 8 slots of 8 x 128 x 2 x f16
+    expect(layout.full_k + layout.full_v).toBe(8 * 8 * 128 * 2);
+  });
+
   it("counts only every 4th layer of a Qwen3.5 hybrid (interval defaulted)", () => {
     const layout = buildKvLayout({ ...base, architecture: "qwen35", nLayer: 32, headCountKv: [4], keyLength: [256], valueLength: [256] })!;
     expect(layout).toEqual({
