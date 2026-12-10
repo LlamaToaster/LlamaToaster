@@ -68,12 +68,12 @@ export interface FitAnswer {
 // The header-only stand-in for llama-fit-params (shared/fitSimulate.ts), at
 // fit's default margin so it reads like a fit check. Null when the row lacks
 // the header facts it needs.
-export function estimateFitAnswer(model: Model, freeMib: number, ctx: number): FitAnswer | null {
+export function estimateFitAnswer(model: Model, freeMib: number, ctx: number, maxTensorMib?: number): FitAnswer | null {
   const n = model.metadata.n_layer;
   const breakdown = model.metadata.tensor_layer_bytes ?? null;
   const layout = model.metadata.kv_layout ?? null;
   if (typeof n !== "number" || n <= 0 || !breakdown || !layout) return null;
-  const p = simulateFit({ breakdown, layout, nLayer: n, ctx, freeMib, marginMib: DEFAULT_FIT_MARGIN_MIB });
+  const p = simulateFit({ breakdown, layout, nLayer: n, ctx, freeMib, marginMib: DEFAULT_FIT_MARGIN_MIB, ...(maxTensorMib ? { maxTensorMib } : {}) });
   return p ? { ...p, source: "estimate" } : null;
 }
 
@@ -100,6 +100,13 @@ function fitVerdict(a: FitAnswer, freeMib: number, ramMib: number | null, ctx: n
   };
 }
 
+// On the Vulkan backend, weight tensors above the GPU's largest buffer stay
+// in RAM; other backends have no such cap.
+export function vulkanMaxTensorMib(w: Worker | undefined): number | undefined {
+  if (!w || !/vulkan/i.test(w.backend ?? "")) return undefined;
+  return w.hardware?.gpu[0]?.vulkan_max_buffer_mib;
+}
+
 export function modelVerdict(model: Model, w: Worker | undefined, ctx: number, fit?: FitAnswer | null): Verdict | null {
   if (!w) return null;
   const n = model.metadata.n_layer;
@@ -109,7 +116,7 @@ export function modelVerdict(model: Model, w: Worker | undefined, ctx: number, f
     const free = w.vram?.vram_free_before_mib ?? (w.hardware?.gpu[0]?.vram_usable_mb ?? w.hardware?.gpu[0]?.vram_mb ?? null);
     const ramMib = w.hardware?.mem_total_bytes ? w.hardware.mem_total_bytes / BYTES_PER_MIB : null;
     if (hasGpu && !unified && free != null) {
-      const answer = fit ?? estimateFitAnswer(model, free, ctx);
+      const answer = fit ?? estimateFitAnswer(model, free, ctx, vulkanMaxTensorMib(w));
       if (answer) return fitVerdict(answer, free, ramMib, ctx);
     }
   }
