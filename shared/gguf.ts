@@ -1256,6 +1256,33 @@ export function buildTensorLayerBreakdown(tensors: TensorSize[], nLayer: number,
   let ffnRows = 0;
   const large: number[][] = [];
   const ternary: number[][] = [];
+  // Matmul weights that carry their own weight-scale tensor ("X.weight" +
+  // "X.scale" -- every NVFP4 weight does), counted with that scale. See
+  // TensorLayerBreakdown.scaled_moe for why they matter.
+  const names = new Set(tensors.map((t) => t.name));
+  const sizeOf = new Map(tensors.map((t) => [t.name, t.size]));
+  const scaledDense = new Array(nLayer).fill(0);
+  const scaledMoe = new Array(nLayer).fill(0);
+  let scaledOutput = 0;
+  let anyScaled = false;
+  for (const t of tensors) {
+    if (!t.name.endsWith(".weight")) continue;
+    const scaleName = t.name.slice(0, -".weight".length) + ".scale";
+    if (!names.has(scaleName)) continue;
+    const bytes = t.size + (sizeOf.get(scaleName) ?? 0);
+    const blockMatch = BLOCK_TENSOR.exec(t.name);
+    if (blockMatch) {
+      const idx = Number(blockMatch[1]);
+      if (!(Number.isInteger(idx) && idx >= 0 && idx < nLayer)) continue;
+      if (isMoeExpertTensorName(blockMatch[2])) scaledMoe[idx] += bytes;
+      else scaledDense[idx] += bytes;
+      anyScaled = true;
+    } else if (t.name.startsWith("output.")) {
+      scaledOutput += bytes;
+      anyScaled = true;
+    }
+  }
+
 
   for (const t of tensors) {
     const kind = rowTableKind(t.name, t.rows, vocab);
@@ -1318,6 +1345,8 @@ export function buildTensorLayerBreakdown(tensors: TensorSize[], nLayer: number,
     ...(ternary.length > 0 ? { ternary_tensors: ternary } : {}),
     ...(rowTables > 0 ? { row_tables: rowTables } : {}),
     ...(rowTables > 0 && lazyRowTables ? { row_tables_lazy: true } : {}),
+    // Only on files that have such weights, so every other row stays as it was.
+    ...(anyScaled ? { scaled_dense: scaledDense, scaled_moe: scaledMoe, scaled_output: scaledOutput } : {}),
     ...(kinds.has("engram") ? { row_tables_kind: "engram" as const } : kinds.has("ple") ? { row_tables_kind: "ple" as const } : {}),
   };
 }
