@@ -40,6 +40,13 @@ describe("buildKvLayout", () => {
     expect(estimateKvLayoutMib(idx, { tokens: 65536, ...f16 })).toBe(1280 + 320);
   });
 
+  it("DeepSeek-V4.1's compressed cache: window keys everywhere, kv source layers keep 1/ratio rows of key + indexer key", () => {
+    const ratios = [0, 0, ...Array(18).fill(2), ...Array(20).fill(1), 0, 0, 0];
+    const layout = buildKvLayout({ ...base, architecture: "deepseek41", nLayer: 43, nextnLayers: 3, headCountKv: [1], keyLength: [512], slidingWindow: 128, indexerKeyLength: 128, compressRatios: ratios, kvSourceLayers: [2, 8, 14, 20] })!;
+    // llama.cpp at 256k: 30 (window) + 480 (CSA, 3 layers / 2) + 320 (HCA, 1 layer) = 830 MiB
+    expect(estimateKvLayoutMib(layout, { tokens: 262144, ...f16 })).toBeCloseTo(830, -1);
+  });
+
   it("looped blocks get a cache slot per pass (inkling2_loop: blocks 6-17 run 3 times)", () => {
     const pattern = Array.from({ length: 24 }, (_, i) => (i % 6 === 5 ? 0 : 1));
     const layout = buildKvLayout({ ...base, architecture: "inkling2_loop", nLayer: 24, headCountKv: [8], keyLength: [128], valueLength: [128], slidingWindow: 1024, swaPatternArray: pattern, loopStart: 6, loopEnd: 18, loopCount: 3 })!;
