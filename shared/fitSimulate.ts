@@ -210,6 +210,9 @@ function buildModel(input: FitSimInput): SimModel | null {
   // Qwen4-35B (kpool 4) at 256k / 384k / 768k / 1M: 640 / 960 / 1920 / 2560
   // MiB vs llama-fit's 667 / 972 / 1905 / 2521.
   const indexerStageMib = pool > 0 ? (ctx * UBATCH * INDEXER_BYTES_PER_PAIR) / pool / MIB : 0;
+  // Lightning indexer (DSA family): mask + index scores per (cell, token),
+  // plus the measured base of the architecture (shared/gguf.ts).
+  const lightningStageMib = layout.indexer_bpp ? (ctx * UBATCH * layout.indexer_bpp) / MIB + (layout.indexer_base ?? 0) : 0;
   const logitsMib = (layout.vocab ? (layout.vocab * UBATCH * 4) / MIB : 0) + LOGITS_SCRATCH_MIB;
   const fullMaxBytes = (layout.full_max ?? (layout.full_k + layout.full_v) / Math.max(1, caches.full.filter(Boolean).length)) * Math.max(bK, bV);
   // What the experts stage copies in: the largest expert tensor, or on rows
@@ -235,11 +238,17 @@ function buildModel(input: FitSimInput): SimModel | null {
     const logitsReuseMask = logitsMib - LOGITS_SCRATCH_MIB <= maskMib;
     let stage = Math.max(
       indexerStageMib,
+      lightningStageMib,
       maskMib + (logitsReuseMask ? Math.max(attentionScratch, logitsStage - logitsMib + LOGITS_SCRATCH_MIB) : Math.max(logitsStage, attentionScratch)),
     );
     if (caches.full.some((f, i) => f && i < from)) {
       const perToken = fullMaxBytes + UBATCH * 2 + (hybridMoe ? MOE_CPU_CACHE_EXTRA_BYTES : 0);
-      stage = Math.max(stage, (ctx * perToken) / MIB + CPU_CACHE_SCRATCH_MIB);
+      const cpuCacheMib = (ctx * perToken) / MIB + CPU_CACHE_SCRATCH_MIB;
+      // A lightning indexer's scores and the copied cache are live together:
+      // GLM-5.3-Flash at 512k with every block on the CPU: 2 695 MiB vs
+      // 1 491 at full offload; Hy4-flash 3 100 vs 1 877, Kimi-K3.1 4 076 vs
+      // 2 870 -- the difference is the copied latent + mask per token.
+      stage = Math.max(stage, lightningStageMib > 0 ? lightningStageMib + cpuCacheMib - CPU_CACHE_SCRATCH_MIB : cpuCacheMib);
     }
     // Expert tensors on the CPU are copied in one at a time for prompt
     // processing, whether their block's attention is on the GPU (moved
