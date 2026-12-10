@@ -544,6 +544,7 @@ export async function parseGgufInfo(source: GgufByteSource, chunkBytes = READ_CH
     const indexerKeyLengths = new Map<string, number>();
     const compressRatioArrays = new Map<string, number[]>();
     const kvSourceLayerArrays = new Map<string, number[]>();
+    const mlaKeys = new Set<string>();
     const loopKeys = new Map<string, number>();
     // Full per-layer arrays (or [scalar]) for buildKvLayout.
     const headCountKvArrays = new Map<string, number[]>();
@@ -647,6 +648,8 @@ export async function parseGgufInfo(source: GgufByteSource, chunkBytes = READ_CH
         indexerKeyLengths.set(key, await reader.numeric(valueType));
       } else if (key.endsWith(".attention.compress_ratios") && valueType === GGUF_TYPE.ARRAY) {
         compressRatioArrays.set(key, await reader.numericScalarOrArray(valueType));
+      } else if ((key.endsWith(".attention.key_length_mla") || key.endsWith(".attention.value_length_mla")) && valueType !== GGUF_TYPE.ARRAY && valueType !== GGUF_TYPE.STRING) {
+        if ((await reader.numeric(valueType)) > 0) mlaKeys.add(key);
       } else if (key.endsWith(".attention.kv_source_layers") && valueType === GGUF_TYPE.ARRAY) {
         kvSourceLayerArrays.set(key, await reader.numericScalarOrArray(valueType));
       } else if (/\.(loop\.(start|end|count)|num_loops)$/.test(key) && valueType !== GGUF_TYPE.ARRAY && valueType !== GGUF_TYPE.STRING) {
@@ -810,6 +813,7 @@ export async function parseGgufInfo(source: GgufByteSource, chunkBytes = READ_CH
             indexerKeyLength: indexerKeyLengths.get(`${architecture}.attention.indexer.key_length`) ?? null,
             compressRatios: compressRatioArrays.get(`${architecture}.attention.compress_ratios`) ?? null,
             kvSourceLayers: kvSourceLayerArrays.get(`${architecture}.attention.kv_source_layers`) ?? null,
+            mla: mlaKeys.has(`${architecture}.attention.key_length_mla`) && mlaKeys.has(`${architecture}.attention.value_length_mla`),
             loopStart: loopKeys.get(`${architecture}.loop.start`) ?? null,
             loopEnd: loopKeys.get(`${architecture}.loop.end`) ?? null,
             loopCount: loopKeys.get(`${architecture}.loop.count`) ?? null,
@@ -946,6 +950,9 @@ export interface KvHeaderInputs {
   /** <arch>.attention.compress_ratios: any non-zero entry means a pooled
    * indexer, whose cached row holds the raw and the pooled key (2 x width). */
   compressRatios?: number[] | null;
+  /** key_length_mla and value_length_mla both set: llama.cpp caches the
+   * compressed latent as K only (no V cache; V is a view of K). */
+  mla?: boolean;
   /** <arch>.attention.kv_source_layers: the layers that own a compressed
    * cache (DeepSeek-V4.1 shares each with the layers after it). */
   kvSourceLayers?: number[] | null;
@@ -1027,7 +1034,9 @@ export function kvLayerWalk(h: KvHeaderInputs): KvLayerEntry[] | null {
     // The indexer caches one key per token for each full-attention layer
     // (llama_kv_cache_dsa / llama_memory_hybrid_idx: a single key head).
     const indexerK = !isSwa && h.indexerKeyLength ? h.indexerKeyLength * (h.compressRatios?.some((r) => r > 0) ? 2 : 1) : 0;
-    out.push({ kind: isSwa ? "swa" : "full", kElems: heads * dK + indexerK, vElems: heads * dV, stateBytes: 0, ...(indexerK ? { indexerElems: indexerK } : {}) });
+    // MLA (key_length_mla + value_length_mla): the cache holds the latent as
+    // K only; llama_kv_cache allocates no V tensor (has_v = !is_mla).
+    out.push({ kind: isSwa ? "swa" : "full", kElems: heads * dK + indexerK, vElems: h.mla ? 0 : heads * dV, stateBytes: 0, ...(indexerK ? { indexerElems: indexerK } : {}) });
   }
   // Looped blocks get a cache slot per pass (llama.cpp expands n_layer_all):
   // their cache counts once per pass, on the block's own device.

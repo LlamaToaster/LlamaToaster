@@ -153,6 +153,13 @@ describe("buildKvLayout", () => {
     expect(estimateKvLayoutMib(layout, { tokens: 1000, ...f16 })).toBeCloseTo((400 * 1000) / 1048576, 9);
   });
 
+  it("MLA caches the latent as K only, no V (GigaChat3.1-10B, deepseek2: 1 872 MiB at 64k)", () => {
+    const h = { ...base, architecture: "deepseek2", nLayer: 26, headCountKv: [1], keyLength: [576], valueLength: [512] };
+    expect(estimateKvLayoutMib(buildKvLayout({ ...h, mla: true })!, { tokens: 65536, ...f16 })).toBe(1872);
+    // a header without key_length_mla / value_length_mla keeps V
+    expect(estimateKvLayoutMib(buildKvLayout(h)!, { tokens: 65536, ...f16 })).toBe(3536);
+  });
+
   it("returns null without head counts", () => {
     expect(buildKvLayout({ ...base, architecture: "llama", nLayer: 4, headCountKv: null })).toBeNull();
   });
