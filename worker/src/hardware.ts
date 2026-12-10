@@ -1,3 +1,4 @@
+import { readVulkanBufferLimits, withVulkanLimits } from "./vulkanLimit.js";
 import si from "systeminformation";
 import { platform as osPlatform, arch as osArch } from "node:os";
 import { detectBackend, isSharedMemoryGpu } from "../../shared/types.js";
@@ -106,6 +107,7 @@ export async function detectHardware(): Promise<HardwareInfo> {
   // Per-core topology for the optimization flow's thread defaults -- best
   // effort, reuses the si.cpu() reading above on Windows (see cpuTopology.ts).
   const cpuTopology = await detectCpuTopology(process.platform, cpu).catch(() => null);
+  const vulkanLimits = unifiedMemory ? [] : await readVulkanBufferLimits();
   return {
     platform: osPlatform(),
     arch: osArch(),
@@ -122,7 +124,7 @@ export async function detectHardware(): Promise<HardwareInfo> {
       ...(typeof cpu.physicalCores === "number" && cpu.physicalCores > 0 ? { physical_cores: cpu.physicalCores } : {}),
     },
     ...(cpuTopology ? { cpu_topology: cpuTopology } : {}),
-    gpu: withMetalLimit(gpu, metalLimitMib, memTotalMib),
+    gpu: withVulkanLimits(withMetalLimit(gpu, metalLimitMib, memTotalMib), vulkanLimits),
     os: describeOs(osPlatform(), osInfo),
     mem_type: describeMemType(memLayout),
     unified_memory: unifiedMemory,

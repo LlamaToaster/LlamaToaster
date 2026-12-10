@@ -1434,6 +1434,10 @@ export interface HardwareInfo {
     vram_dynamic?: boolean;
     vram_usable_mb?: number | null;
     vram_listed_total_mb?: number | null;
+    // Largest Vulkan buffer this GPU allows (worker/src/vulkanLimit.ts), MiB.
+    // Absent when vulkaninfo is missing. On the Vulkan backend, weights above
+    // it stay in RAM (FitSimInput.maxTensorMib).
+    vulkan_max_buffer_mib?: number;
   }[];
   // Operating system as a person would name it: `family` is "Windows" /
   // "macOS" / "Linux" (or the raw platform string when unrecognised), `name`

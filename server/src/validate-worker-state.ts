@@ -238,6 +238,9 @@ function parseHardware(value: unknown): HardwareInfo {
       vram_usable_mb: optionalNumber(row.vram_usable_mb, `hardware.gpu[${i}].vram_usable_mb`) ?? null,
       vram_listed_total_mb:
         optionalNumber(row.vram_listed_total_mb, `hardware.gpu[${i}].vram_listed_total_mb`) ?? null,
+      ...(typeof row.vulkan_max_buffer_mib === "number" && row.vulkan_max_buffer_mib > 0
+        ? { vulkan_max_buffer_mib: requireNumber(row.vulkan_max_buffer_mib, `hardware.gpu[${i}].vulkan_max_buffer_mib`) }
+        : {}),
     };
   });
 
