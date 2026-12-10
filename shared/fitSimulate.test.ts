@@ -314,3 +314,13 @@ describe("ternary weights on CUDA / ROCm", () => {
     expect(p.dev_used_mib).toBe(q.dev_used_mib);
   });
 });
+
+describe("KQ mask with block weights on the CPU", () => {
+  it("ternary block weights on CUDA / ROCm: the mask leaves the device compute", () => {
+    const tq: TensorLayerBreakdown = { ...dense, ternary_tensors: Array.from({ length: 8 }, (_, i) => [i, 150 * MiB, 0]) };
+    const all = { output: true, blocks: 8, movedBlocks: 0 };
+    const at = (ctx: number, noTernaryOnGpu: boolean) => simulateFitAt({ ...base, breakdown: tq, ctx, noTernaryOnGpu }, all)!.compute_mib;
+    expect(at(131072, true) - at(32768, true)).toBeLessThan(at(131072, false) - at(32768, false));
+    expect(at(131072, false) - at(131072, true)).toBe(128);
+  });
+});
