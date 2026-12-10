@@ -52,10 +52,13 @@ const ATTENTION_SCRATCH_MIB = 240;
 const NO_CACHE_COMPUTE_MIB = 64;
 // CPU-cache stage scratch, MiB.
 const CPU_CACHE_SCRATCH_MIB = 64;
-// MoE graphs pay more per token in that stage than the copied K/V + mask
-// explain: +2 KiB measured on Gemma-4 26B-A4B, +0..1 KiB on Qwen3.6-35B-A3B
-// (quant-dependent). The larger value, so the fallback errs to fewer layers.
-const MOE_CPU_CACHE_EXTRA_BYTES = 2048;
+// Hybrid MoE graphs (recurrent + attention layers: Qwen3.5/3.6 MoE, Qwen4)
+// pay 1 KiB more per token in that stage than the copied K/V + mask explain;
+// plain MoE does not (MiniCPM5 at 512k: llama-fit 1 060 MiB = K/V + mask).
+// Over 822 models at 100 % of trained context this rule agrees on the layer
+// count for 755 (1 KiB for every MoE: 734) and on the CPU expert blocks for
+// 92 of 97 (62).
+const MOE_CPU_CACHE_EXTRA_BYTES = 1024;
 const INDEXER_BYTES_PER_PAIR = 20;
 // Experts-stage scratch beside the copied expert tensor and the mask, MiB.
 const EXPERT_COPY_SCRATCH_MIB = 120;
@@ -213,6 +216,7 @@ function buildModel(input: FitSimInput): SimModel | null {
   // read before max_moe existed, the whole block's experts.
   const expertCopyMib = b.max_moe != null && b.max_moe > 0 ? b.max_moe / MIB + EXPERT_COPY_SCRATCH_MIB : Math.max(0, ...b.moe) / MIB;
   const moeModel = b.moe.some((x) => x > 0);
+  const hybridMoe = moeModel && (layout.kinds ?? "").includes("r");
   const totalWeights = b.dense.reduce((a, x) => a + x, 0) + b.moe.reduce((a, x) => a + x, 0) + b.embed + b.output + b.other;
   const totalCacheMib = caches.bytes.reduce((a, x) => a + x, 0) / MIB;
   const budget = input.freeMib - input.marginMib;
@@ -234,7 +238,7 @@ function buildModel(input: FitSimInput): SimModel | null {
       maskMib + (logitsReuseMask ? Math.max(attentionScratch, logitsStage - logitsMib + LOGITS_SCRATCH_MIB) : Math.max(logitsStage, attentionScratch)),
     );
     if (caches.full.some((f, i) => f && i < from)) {
-      const perToken = fullMaxBytes + UBATCH * 2 + (moeModel ? MOE_CPU_CACHE_EXTRA_BYTES : 0);
+      const perToken = fullMaxBytes + UBATCH * 2 + (hybridMoe ? MOE_CPU_CACHE_EXTRA_BYTES : 0);
       stage = Math.max(stage, (ctx * perToken) / MIB + CPU_CACHE_SCRATCH_MIB);
     }
     // Expert tensors on the CPU are copied in one at a time for prompt
