@@ -156,7 +156,9 @@ describe("classifyFailure", () => {
   it("recognizes common allocator error phrases in stderr as OOM", () => {
     expect(
       classifyFailure({
-        stderr: "ggml_cuda_host_malloc: failed to allocate 16384.00 MiB of pinned memory: out of memory",
+        stderr:
+          "ggml_cuda_host_malloc: failed to allocate 16384.00 MiB of pinned memory: out of memory\n" +
+          "ggml_backend_cuda_buffer_type_alloc_buffer: allocating 23577.22 MiB on device 0: cudaMalloc failed: out of memory",
         signal: null,
         timedOut: false,
       })
@@ -164,6 +166,24 @@ describe("classifyFailure", () => {
     expect(
       classifyFailure({ stderr: "CUDA error: out of memory\ncudaMalloc failed", signal: null, timedOut: false })
     ).toBe("failed_oom");
+  });
+
+  // Real flint-UD-Q4_K_XL ROCm b12849 log (2026-12-02): the 4 GB pinned
+  // refusal was survived (the weights went to an ordinary CPU buffer and the
+  // same placement loaded on other tries); the death that followed was ROCm's
+  // launch failure, which says nothing about memory.
+  it("does not count a survived pinned-memory refusal as OOM", () => {
+    const rocmLaunchFailure = [
+      "ggml_cuda_host_malloc: failed to allocate 4032.00 MiB of pinned memory: out of memory",
+      "warning: SetProcessWorkingSetSize failed: Insufficient system resources exist to complete the requested service.",
+      "load_tensors:    ROCm_Host model buffer size = 22680.90 MiB",
+      "ggml_cuda_host_malloc: failed to allocate 1.00 MiB of pinned memory: unspecified launch failure",
+      "ROCm error: unspecified launch failure",
+    ].join("\n");
+    expect(classifyFailure({ stderr: rocmLaunchFailure, signal: null, timedOut: false })).toBe("failed");
+    expect(
+      classifyFailure({ stderr: "ggml_vulkan: Failed to allocate pinned memory\nvk::Device::mapMemory: ErrorMemoryMapFailed", signal: null, timedOut: false })
+    ).toBe("failed");
   });
 
   it("falls back to a generic failure for a crash that matches neither signature", () => {
