@@ -805,11 +805,12 @@ export async function parseGgufInfo(source: GgufByteSource, chunkBytes = READ_CH
             sharedKvLayers: sharedKvLayerCounts.get(`${architecture}.attention.shared_kv_layers`) ?? 0,
             fullAttentionInterval: fullAttentionIntervals.get(`${architecture}.full_attention_interval`) ?? null,
             recurrentLayers: recurrentLayerArrays.get(`${architecture}.attention.recurrent_layers`) ?? null,
-            noCache:
-              NO_MEMORY_ARCHES.has(architecture) ||
-              (architecture === "lfm2" &&
-                causalFlags.get(`${architecture}.attention.causal`) === false &&
-                ((decisionBlockCounts.get(`${architecture}.decision.block_count`) ?? blockCounts.get(`${architecture}.decision.block_count`)) ?? 0) > 0),
+            noCache: keepsNoMemory(
+              architecture,
+              causalFlags.get(`${architecture}.attention.causal`),
+              (decisionBlockCounts.get(`${architecture}.decision.block_count`) ?? blockCounts.get(`${architecture}.decision.block_count`)) ?? 0,
+            ),
+            noCacheLogits: architecture === "lfm3" && causalFlags.get(`${architecture}.attention.causal`) === false,
             ssmConvKernel: ssmKeys.get(`${architecture}.ssm.conv_kernel`) ?? null,
             ssmInnerSize: ssmKeys.get(`${architecture}.ssm.inner_size`) ?? null,
             ssmStateSize: ssmKeys.get(`${architecture}.ssm.state_size`) ?? null,
@@ -942,8 +943,11 @@ export interface KvHeaderInputs {
    * Overrides full_attention_interval when present (llama.cpp does). */
   recurrentLayers?: number[] | null;
   /** llama.cpp allocates no KV and no recurrent state for this model
-   * (NO_MEMORY_ARCHES, or a non-causal LFM2 with decision layers). */
+   * (NO_MEMORY_ARCHES, a non-causal LFM2 with decision layers, or a non-causal LFM3). */
   noCache?: boolean;
+  /** A cacheless model that still computes full-vocabulary logits for the
+   * whole ubatch (LFM3's decision graph scores over the tied embedding). */
+  noCacheLogits?: boolean;
   fullAttentionInterval: number | null;
   ssmConvKernel?: number | null;
   ssmInnerSize?: number | null;
@@ -1143,6 +1147,7 @@ export function buildKvLayout(h: KvHeaderInputs): KvLayout | null {
   // of compute at 64k, 266 752-token vocabulary, 131 072-row head).
   if (out.vocab && h.vocabOut != null && h.vocabOut > 0 && h.vocabOut < out.vocab) out.vocab *= 2;
   if (h.noCache) out.no_cache = true;
+  if (h.noCache && h.noCacheLogits) out.no_cache_logits = true;
   out.kinds = walk.map((e) => (e.kind === "full" ? "f" : e.kind === "swa" ? "s" : e.kind === "recurrent" ? "r" : "n")).join("");
   out.full_max = fullMax;
   const pools = (h.compressRatios ?? []).filter((r) => r > 0);
@@ -1177,6 +1182,15 @@ export const NO_MEMORY_ARCHES = new Set([
   "wavtokenizer-dec", "modern-bert", "gemma-embedding", "gemma-embedding2",
   "dream", "llada", "llada-moe", "rnd1", "clef",
 ]);
+
+/** llama_model::create_memory returns no memory: NO_MEMORY_ARCHES, a non-causal
+ * LFM2 with decision layers, and any non-causal LFM3 (its decision graph reads
+ * the whole prompt in one batch and keeps nothing). */
+export function keepsNoMemory(architecture: string, causal: boolean | undefined, decisionBlocks: number): boolean {
+  if (NO_MEMORY_ARCHES.has(architecture)) return true;
+  if (causal !== false) return false;
+  return architecture === "lfm3" || (architecture === "lfm2" && decisionBlocks > 0);
+}
 
 // A block's transformer-block tensors, e.g. "blk.12.attn_q.weight" -- capture
 // group 1 is the block index, group 2 is everything after it.

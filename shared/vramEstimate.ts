@@ -140,6 +140,9 @@ export interface KvLayout {
   // llama.cpp allocates neither KV nor recurrent state, and computes no
   // full-vocabulary logits.
   no_cache?: boolean;
+  // A cacheless model that still computes full-vocabulary logits for one
+  // ubatch (LFM3's non-causal decision graph).
+  no_cache_logits?: boolean;
 }
 
 // llama.cpp's default n_ubatch -- the logits buffer is sized for one ubatch.
@@ -173,7 +176,8 @@ export function isKvLayout(value: unknown): value is KvLayout {
     (v.indexer_pool === undefined || num(v.indexer_pool)) &&
     (v.indexer_bpp === undefined || num(v.indexer_bpp)) &&
     (v.indexer_base === undefined || num(v.indexer_base)) &&
-    (v.no_cache === undefined || typeof v.no_cache === "boolean")
+    (v.no_cache === undefined || typeof v.no_cache === "boolean") &&
+    (v.no_cache_logits === undefined || typeof v.no_cache_logits === "boolean")
   );
 }
 

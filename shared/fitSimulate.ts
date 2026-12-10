@@ -50,6 +50,10 @@ const ATTENTION_SCRATCH_MIB = 240;
 // classifier): no mask growth and no full-vocabulary logits -- 36-82 MiB
 // measured across contexts on LFM2-600M, EmbeddingGemma-2, Clef-0.8B.
 const NO_CACHE_COMPUTE_MIB = 64;
+// LFM3's non-causal decision graph keeps no cache but scores the whole ubatch
+// over the vocabulary: ubatch x vocab f32 logits plus the layer scratch
+// (kairos-phronesis-2.0-mini: 250 + 17 = 267 MiB at any context).
+const NO_CACHE_LOGITS_SCRATCH_MIB = 17;
 // CPU-cache stage scratch, MiB.
 const CPU_CACHE_SCRATCH_MIB = 64;
 // Hybrid MoE graphs (recurrent + attention layers: Qwen3.5/3.6 MoE, Qwen4)
@@ -272,7 +276,10 @@ function buildModel(input: FitSimInput): SimModel | null {
 
   const computeMib = (p: Placement): number => {
     const from = n - p.blocks;
-    if (layout.no_cache) return NO_CACHE_COMPUTE_MIB + (p.output ? 0 : outputWeightMib);
+    if (layout.no_cache) {
+      const base = layout.no_cache_logits && layout.vocab ? (UBATCH * layout.vocab * 4) / MIB + NO_CACHE_LOGITS_SCRATCH_MIB : NO_CACHE_COMPUTE_MIB;
+      return base + (p.output ? 0 : outputWeightMib);
+    }
     const attentionScratch = Math.min(ATTENTION_SCRATCH_MIB, (logitsMib - LOGITS_SCRATCH_MIB) / 2);
     // The KQ mask lives beside the logits for the whole graph: llama-fit-params
     // b12977 over 830 models shows compute = logits + mask + 4..40 MiB at every

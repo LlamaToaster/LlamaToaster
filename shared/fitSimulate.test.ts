@@ -146,6 +146,14 @@ describe("models without a per-token cache", () => {
     expect(long.dev_used_mib).toBe(short.dev_used_mib);
     expect(long.compute_mib).toBe(64);
   });
+  it("LFM3 decision model: no KV, but one ubatch of full-vocabulary logits", () => {
+    const dec = { ...layout, no_cache: true, no_cache_logits: true, vocab: 128000 };
+    const short = simulateFitAt({ ...base, layout: dec, ctx: 32000 }, { output: true, blocks: 8, movedBlocks: 0 })!;
+    const long = simulateFitAt({ ...base, layout: dec, ctx: 128000 }, { output: true, blocks: 8, movedBlocks: 0 })!;
+    expect(short.kv_mib).toBe(0);
+    expect(long.dev_used_mib).toBe(short.dev_used_mib);
+    expect(long.compute_mib).toBe(267);
+  });
 });
 
 describe("expert copies with whole blocks on the CPU", () => {

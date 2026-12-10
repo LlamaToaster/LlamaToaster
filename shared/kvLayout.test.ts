@@ -248,6 +248,11 @@ describe("buildKvLayout -- llama.cpp's own per-layer and no-cache keys", () => {
     expect(buildKvLayout({ ...qwen, noCache: true })!.no_cache).toBe(true);
     expect(buildKvLayout(qwen)!.no_cache).toBeUndefined();
   });
+
+  it("flags a cacheless model that still scores over the vocabulary", () => {
+    expect(buildKvLayout({ ...qwen, noCache: true, noCacheLogits: true })!.no_cache_logits).toBe(true);
+    expect(buildKvLayout({ ...qwen, noCacheLogits: true })!.no_cache_logits).toBeUndefined();
+  });
 });
 
 describe("buildKvLayout: a head narrower than the vocabulary", () => {
