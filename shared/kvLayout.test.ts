@@ -21,6 +21,14 @@ const base = {
 const f16 = { cacheTypeK: "f16", cacheTypeV: "f16" };
 
 describe("buildKvLayout", () => {
+  // The three below: llama.cpp b12977 `llama_kv_cache: size =` lines at 64k
+  // (llama-fit-params on sparse placeholders of the real Hugging Face files).
+  it("gpt-oss without a pattern key: every second layer is full (load_swa_pattern(ml, 2))", () => {
+    const layout = buildKvLayout({ ...base, architecture: "gpt-oss", nLayer: 24, headCountKv: [8], keyLength: [64], valueLength: [64], slidingWindow: 128 })!;
+    expect(layout.kinds).toBe("sf".repeat(12));
+    expect(estimateKvLayoutMib(layout, { tokens: 65536, ...f16 })).toBeCloseTo(1536 + 18, -1);
+  });
+
   it("counts only every 4th layer of a Qwen3.5 hybrid (interval defaulted)", () => {
     const layout = buildKvLayout({ ...base, architecture: "qwen35", nLayer: 32, headCountKv: [4], keyLength: [256], valueLength: [256] })!;
     expect(layout).toEqual({
