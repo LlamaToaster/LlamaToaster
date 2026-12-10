@@ -192,6 +192,27 @@ describe("measureGrowthSpill under --load-mode mlock", () => {
     expect(v.inSystemRamMib!).toBeCloseTo(spill, -1);
   });
 
+  // Measured 2026-12-02: RX 6600 XT, ROCm b12849, flint-UD-Q4_K_XL at 65,536
+  // tokens, anchor -ngl 12 at 1,024. Shared memory stops at the adapter's limit
+  // (16,346 MiB, half of RAM): the anchor's 4,049 MiB pinned chunk and the
+  // rung's two (4,032 + 3,968) were refused, landed in ordinary RAM, and were
+  // still reported as ROCm_Host. parseGpuBufferReport nets them out.
+  it("squares shared with the pinned report once refused chunks are netted out", () => {
+    const rocm = (claim: number, pin: number, ded: number, shared: number): MeasuredLoad => ({ ...load(claim, pin, ded, shared), buffers: { deviceMib: claim, contextMib: 200, hostPinnedMib: pin } });
+    const a = buildSpillAnchor(rocm(5470, 18778 - 4049, 5781, 14811))!;
+    // ladder73: clean -- before the netting s read -3951 and the tolerance 3960, blind to any spill.
+    expect(measureGrowthSpill(rocm(3022, 22782 - 8000, 3324, 14864), a)).toMatchObject({ spilled: false, sharedGrowthMib: 0, unlandedGrowthMib: 9, jitterMib: 9 });
+    // The same rung with 1 GiB of it really in system RAM is caught.
+    expect(measureGrowthSpill(rocm(3022, 22782 - 8000, 2324, 15888), a)).toMatchObject({ spilled: true });
+  });
+
+  it("calls a load unmeasured when pinned memory was refused in an unknown amount", () => {
+    const vk = (unsized: number): MeasuredLoad => ({ ...load(4492, 8866, 1649.4, 11797), buffers: { deviceMib: 4492, contextMib: 200, hostPinnedMib: 8866, pinnedRefusalsUnsized: unsized } });
+    expect(measureGrowthSpill(vk(2), anchor)).toMatchObject({ measured: false, spilled: false });
+    const blindAnchor = buildSpillAnchor(vk(1))!;
+    expect(measureGrowthSpill(load(4492, 8866, 1649.4, 11797), blindAnchor).measured).toBe(false);
+  });
+
   it("does not call pinned host memory leaving shared a spill, or hide one behind it", () => {
     // Uncorrected, s here would read -304 and min(s, d) could never fire.
     expect(measureGrowthSpill(load(4492, 8866, 1649.4, 11797), anchor).sharedGrowthMib!).toBeCloseTo(2930, 0);

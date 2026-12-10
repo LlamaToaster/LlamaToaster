@@ -559,9 +559,26 @@ export function parseModelBufferSizes(stderr: string): ModelBufferSizesByModel |
 // at all. The shape is shared/gpuSpill.ts's GpuBufferReport.
 const GPU_BUFFER_SIZE_LINE_RE = /^.*?:\s*(\S+)\s+(model|KV|RS|compute|output)\s+buffer size\s*=\s*([\d.]+)\s*MiB/;
 
+// A pinned chunk the driver refused (see stripSurvivedPinnedRefusals): with a
+// size on CUDA/ROCm ("ggml_cuda_host_malloc: failed to allocate 4048.00 MiB of
+// pinned memory: out of memory") and Vulkan's host-invisible case ("failed to
+// allocate 512.00 MB of pinned memory"), without one in Vulkan's usual case.
+// ROCm's 1 MiB "...pinned memory: unspecified launch failure" is the trace of a
+// crash, not a refusal, and is not counted.
+const PINNED_REFUSAL_SIZED_RE = /failed to allocate ([\d.]+) (?:MiB|MB) of pinned memory(?:: out of memory|\s*$)/gim;
+const PINNED_REFUSAL_UNSIZED_RE = /ggml_vulkan: Failed to allocate pinned memory/g;
+
 export function parseGpuBufferReport(
   stderr: string
-): { deviceMib: number; contextMib: number; byDeviceMib: Record<string, number>; hostPinnedMib: number; cpuMappedMib: number } | null {
+): {
+  deviceMib: number;
+  contextMib: number;
+  byDeviceMib: Record<string, number>;
+  hostPinnedMib: number;
+  cpuMappedMib: number;
+  pinnedRefusedMib?: number;
+  pinnedRefusalsUnsized?: number;
+} | null {
   let seen = false;
   const byDeviceMib: Record<string, number> = {};
   // Host RAM the GPU driver pins: with mmap off, CPU-resident weights land in
@@ -603,7 +620,19 @@ export function parseGpuBufferReport(
     if (kind === "KV" || kind === "compute") contextMib += mib;
   }
   const deviceMib = Object.values(byDeviceMib).reduce((sum, mib) => sum + mib, 0);
-  return { deviceMib, contextMib, byDeviceMib, hostPinnedMib, cpuMappedMib };
+  // Refused chunks were reported under <backend>_Host but live in ordinary RAM.
+  const pinnedRefusedMib = [...stderr.matchAll(PINNED_REFUSAL_SIZED_RE)].reduce((sum, m) => sum + Number(m[1]), 0);
+  const pinnedRefusalsUnsized = (stderr.match(PINNED_REFUSAL_UNSIZED_RE) ?? []).length;
+  if (pinnedRefusedMib === 0 && pinnedRefusalsUnsized === 0) return { deviceMib, contextMib, byDeviceMib, hostPinnedMib, cpuMappedMib };
+  return {
+    deviceMib,
+    contextMib,
+    byDeviceMib,
+    hostPinnedMib: Math.max(0, hostPinnedMib - pinnedRefusedMib),
+    cpuMappedMib,
+    pinnedRefusedMib,
+    pinnedRefusalsUnsized,
+  };
 }
 
 // ---------------------------------------------------------------------------

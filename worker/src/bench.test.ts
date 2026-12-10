@@ -520,6 +520,31 @@ describe("parseGpuBufferReport", () => {
     expect(report.hostPinnedMib).toBeCloseTo(0.95 + 21.11, 2);
   });
 
+  // Real flint-UD-Q4_K_XL ROCm b12849 log, 2026-12-02 (ladder rung, 65,536 tokens).
+  it("nets refused pinned chunks out of the pinned total, ignoring a crash's 1 MiB trace", () => {
+    const report = parseGpuBufferReport(
+      [
+        "0.07.250.485 D ggml_cuda_host_malloc: failed to allocate 4032.00 MiB of pinned memory: out of memory",
+        "0.08.947.953 D ggml_cuda_host_malloc: failed to allocate 3968.00 MiB of pinned memory: out of memory\r",
+        "0.13.872.653 I load_tensors:        ROCm0 model buffer size =  1188.75 MiB",
+        "0.13.872.656 I load_tensors:    ROCm_Host model buffer size = 22700.05 MiB",
+        "0.28.204.798 I llama_context:  ROCm_Host  output buffer size =     0.57 MiB",
+        "0.28.411.707 I sched_reserve:  ROCm_Host compute buffer size =    81.28 MiB",
+        "0.29.000.000 D ggml_cuda_host_malloc: failed to allocate 1.00 MiB of pinned memory: unspecified launch failure",
+      ].join("\n")
+    )!;
+    expect(report.pinnedRefusedMib).toBe(8000);
+    expect(report.hostPinnedMib).toBeCloseTo(22700.05 + 0.57 + 81.28 - 8000, 2);
+    expect(report.pinnedRefusalsUnsized).toBe(0);
+  });
+
+  it("counts Vulkan's sizeless pinned refusals apart", () => {
+    const report = parseGpuBufferReport(
+      ["ggml_vulkan: Failed to allocate pinned memory", "ggml_vulkan: Failed to allocate pinned memory", "load_tensors: Vulkan_Host model buffer size =  8833.00 MiB"].join("\n")
+    )!;
+    expect(report).toMatchObject({ hostPinnedMib: 8833, pinnedRefusedMib: 0, pinnedRefusalsUnsized: 2 });
+  });
+
   it("counts weights in the GPU's pinned host buffer as pinned, not as on the GPU", () => {
     const report = parseGpuBufferReport(
       [

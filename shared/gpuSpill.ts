@@ -53,8 +53,18 @@ export interface GpuBufferReport {
    * can be held against each device's own free memory. */
   byDeviceMib?: Record<string, number>;
   /** Host RAM the GPU driver pinned for this load (<backend>_Host buffers), which
-   * WDDM counts as shared GPU memory without any of it being spill. */
+   * WDDM counts as shared GPU memory without any of it being spill. Net of
+   * refused chunks whose size the log gave (see pinnedRefusedMib). */
   hostPinnedMib?: number;
+  /** Pinned chunks the driver refused, with the size logged (CUDA/ROCm print
+   * it). llama.cpp falls back to an ordinary CPU buffer and still names the
+   * whole multi-buffer <backend>_Host, so these MiB were reported as pinned yet
+   * never reached shared memory. On Windows this happens once the RAM-side
+   * weights outgrow the adapter's shared limit (half of RAM). */
+  pinnedRefusedMib?: number;
+  /** Refusals whose size the log does not give (Vulkan's "Failed to allocate
+   * pinned memory"): hostPinnedMib is then too high by an unknown amount. */
+  pinnedRefusalsUnsized?: number;
 }
 
 export interface GpuSpillInput {
@@ -200,6 +210,9 @@ export interface SpillAnchor {
   claimMib: number;
   contextMib: number;
   hostPinnedMib?: number;
+  /** An anchor load had a pinned refusal of unknown size: its shared reading
+   * cannot be squared with its pinned report, so no load is judged against it. */
+  pinnedUnknown?: boolean;
   ready: AnchorPhase | null;
   work: AnchorPhase | null;
 }
@@ -260,6 +273,7 @@ export function buildSpillAnchor(first: MeasuredLoad): SpillAnchor | null {
     claimMib: first.buffers.deviceMib,
     contextMib: first.buffers.contextMib,
     hostPinnedMib: first.buffers.hostPinnedMib ?? 0,
+    pinnedUnknown: (first.buffers.pinnedRefusalsUnsized ?? 0) > 0,
     ready: anchorPhase(first, "ready"),
     work: anchorPhase(first, "work"),
   };
@@ -282,6 +296,7 @@ export function withAnchorControl(anchor: SpillAnchor, second: MeasuredLoad): Sp
   };
   return {
     ...anchor,
+    pinnedUnknown: anchor.pinnedUnknown || (second.buffers?.pinnedRefusalsUnsized ?? 0) > 0,
     ready: anchor.ready && { ...anchor.ready, noiseMib: noiseOf("ready") },
     work: anchor.work && { ...anchor.work, noiseMib: noiseOf("work") },
   };
@@ -308,6 +323,11 @@ function judgePhase(load: MeasuredLoad, anchor: SpillAnchor, phase: Phase, atSma
   const a = phase === "ready" ? anchor.ready : anchor.work;
   const readings = phaseReadings(load, phase);
   if (a == null || readings.length === 0 || load.buffers == null || load.buffers.deviceMib <= 0) return UNMEASURED_GROWTH;
+  // Pinned memory refused in an unknown amount (Vulkan): the shared side is off
+  // by up to whole gigabytes, and the dedicated side alone has no measured
+  // tolerance (it scatters ~10-20 MiB between placements, so a zero tolerance
+  // would convict clean loads). Unmeasured, not guessed.
+  if (anchor.pinnedUnknown || (load.buffers.pinnedRefusalsUnsized ?? 0) > 0) return UNMEASURED_GROWTH;
   const claimGrowth = load.buffers.deviceMib - anchor.claimMib;
   // Paired per reading: s and d come from the same sample, never from medians of
   // two series that could describe different moments.
