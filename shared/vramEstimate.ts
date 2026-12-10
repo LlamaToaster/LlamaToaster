@@ -113,6 +113,10 @@ export interface KvLayout {
   // K + V elements per token of the largest full-attention layer: with that
   // layer on the CPU, its cache is copied into the GPU's compute buffer.
   full_max?: number;
+  // Pooled sparse attention (an indexer with compress_ratios): the attention
+  // reads only the selected blocks, so its mask covers ctx / indexer_pool
+  // cells, and the indexer's block scores are the context-dependent stage.
+  indexer_pool?: number;
   // No per-token cache at all (non-causal / embedding / classifier models):
   // llama.cpp allocates neither KV nor recurrent state, and computes no
   // full-vocabulary logits.
@@ -147,6 +151,7 @@ export function isKvLayout(value: unknown): value is KvLayout {
     (v.vocab === undefined || num(v.vocab)) &&
     (v.kinds === undefined || (typeof v.kinds === "string" && v.kinds.length <= 4096 && /^[fsrn]*$/.test(v.kinds))) &&
     (v.full_max === undefined || num(v.full_max)) &&
+    (v.indexer_pool === undefined || num(v.indexer_pool)) &&
     (v.no_cache === undefined || typeof v.no_cache === "boolean")
   );
 }

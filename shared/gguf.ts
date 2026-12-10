@@ -1092,6 +1092,8 @@ export function buildKvLayout(h: KvHeaderInputs): KvLayout | null {
   if (h.noCache) out.no_cache = true;
   out.kinds = walk.map((e) => (e.kind === "full" ? "f" : e.kind === "swa" ? "s" : e.kind === "recurrent" ? "r" : "n")).join("");
   out.full_max = fullMax;
+  const pools = (h.compressRatios ?? []).filter((r) => r > 0);
+  if ((h.indexerKeyLength ?? 0) > 0 && pools.length > 0 && !DSV4_MEMORY_ARCHES.has(h.architecture)) out.indexer_pool = Math.min(...pools);
   return out;
 }
 

@@ -116,6 +116,7 @@ function optionalKvLayout(value: unknown, field: string): KvLayout | undefined {
     ...(value.vocab !== undefined ? { vocab: value.vocab } : {}),
     ...(value.kinds !== undefined ? { kinds: value.kinds } : {}),
     ...(value.full_max !== undefined ? { full_max: value.full_max } : {}),
+    ...(value.indexer_pool !== undefined ? { indexer_pool: value.indexer_pool } : {}),
     ...(value.no_cache !== undefined ? { no_cache: value.no_cache } : {}),
   };
 }
