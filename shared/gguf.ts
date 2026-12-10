@@ -1208,6 +1208,10 @@ function isMoeExpertTensorName(rest: string): boolean {
 // or non-standard file) falls back to the "other" bucket rather than
 // crashing or silently growing the per-block arrays past the real layer
 // count.
+// Tensors above this size are listed one by one (TensorLayerBreakdown.
+// large_tensors): a device whose largest buffer is smaller keeps them in RAM.
+const LARGE_TENSOR_BYTES = 1024 * 1024 * 1024;
+
 export function buildTensorLayerBreakdown(tensors: TensorSize[], nLayer: number, mtpLayers = 0, lazyRowTables = false): TensorLayerBreakdown {
   if (!isPlausibleLayerCount(nLayer)) throw new RangeError(`implausible layer count ${nLayer}`);
   const dense = new Array(nLayer).fill(0);
@@ -1232,6 +1236,7 @@ export function buildTensorLayerBreakdown(tensors: TensorSize[], nLayer: number,
   const ffnDown = new Array(nLayer).fill(0);
   const ffnTop = Array.from({ length: nLayer }, () => [0, 0]);
   let ffnRows = 0;
+  const large: number[][] = [];
 
   for (const t of tensors) {
     const kind = rowTableKind(t.name, t.rows, vocab);
@@ -1252,6 +1257,7 @@ export function buildTensorLayerBreakdown(tensors: TensorSize[], nLayer: number,
         if (rest.startsWith("ffn_gate")) ffnGate[idx] += t.size;
         else if (rest.startsWith("ffn_up")) ffnUp[idx] += t.size;
         else if (rest.startsWith("ffn_down")) ffnDown[idx] += t.size;
+        if (t.size > LARGE_TENSOR_BYTES) large.push([idx, t.size, isMoeExpertTensorName(rest) ? 1 : 0]);
         if (isMoeExpertTensorName(rest)) {
           moe[idx] += t.size;
           maxMoe = Math.max(maxMoe, t.size);
@@ -1275,6 +1281,7 @@ export function buildTensorLayerBreakdown(tensors: TensorSize[], nLayer: number,
     } else if (t.name.startsWith("output_norm.") || t.name.startsWith("output.")) {
       output += t.size;
       maxOutput = Math.max(maxOutput, t.size);
+      if (t.size > LARGE_TENSOR_BYTES) large.push([-1, t.size, 0]);
     } else {
       other += t.size;
     }
@@ -1286,6 +1293,7 @@ export function buildTensorLayerBreakdown(tensors: TensorSize[], nLayer: number,
     ffn_gate: ffnGate, ffn_up: ffnUp, ffn_down: ffnDown,
     ...(ffnRows > 0 ? { ffn_pair_max: Math.max(...ffnTop.map(([a, c]) => a + c)), ffn_rows: ffnRows } : {}),
     ...(mtp > 0 ? { mtp } : {}),
+    ...(large.length > 0 ? { large_tensors: large } : {}),
     ...(rowTables > 0 ? { row_tables: rowTables } : {}),
     ...(rowTables > 0 && lazyRowTables ? { row_tables_lazy: true } : {}),
     ...(kinds.has("engram") ? { row_tables_kind: "engram" as const } : kinds.has("ple") ? { row_tables_kind: "ple" as const } : {}),

@@ -76,6 +76,11 @@ export interface TensorLayerBreakdown {
   // GPU, and only the rows the context touches are resident in RAM. Absent on
   // older rows.
   row_tables?: number;
+  // Every weight tensor over 1 GiB: [block, bytes, 1 if a routed expert
+  // tensor], block -1 for the output head. A device whose largest buffer is
+  // smaller (Vulkan maxBufferSize: 2 GiB on AMD's Windows driver) cannot run
+  // ops on them, so llama.cpp keeps them in RAM (CPU or CPU_REPACK).
+  large_tensors?: number[][];
   // True when llama.cpp reads row_tables lazily (TENSOR_READ_LAZY: a few rows
   // per token from the map). Absent: it loads the whole table (Gemma-3n), so
   // all of it is resident in RAM.

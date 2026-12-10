@@ -255,3 +255,45 @@ describe("sparse-attention and recurrent-only compute", () => {
     expect(long.compute_mib).toBe(short.compute_mib);
   });
 });
+
+describe("weight tensors above the device's largest buffer", () => {
+  const GiB = 1024 * MiB;
+  const big: TensorLayerBreakdown = {
+    ...dense,
+    output: 2.5 * GiB,
+    max_output: 2.5 * GiB,
+    moe: new Array(8).fill(3 * GiB),
+    large_tensors: [...Array.from({ length: 8 }, (_, i) => [i, 3 * GiB, 1]), [-1, 2.5 * GiB, 0]],
+  };
+  const all = { output: true, blocks: 8, movedBlocks: 0 };
+
+  it("stay in RAM when maxTensorMib is set (Vulkan 2 GiB)", () => {
+    const p = simulateFitAt({ ...base, breakdown: big, ctx: 4096, maxTensorMib: 2048 }, all)!;
+    const q = simulateFitAt({ ...base, breakdown: big, ctx: 4096 }, all)!;
+    expect(q.dev_used_mib - p.dev_used_mib).toBeGreaterThanOrEqual(8 * 3072 + 2560 - 512);
+    expect(p.host_used_mib - q.host_used_mib).toBe(8 * 3072 + 2560);
+  });
+
+  it("tensors under the limit still go to the device", () => {
+    const p = simulateFitAt({ ...base, breakdown: big, ctx: 4096, maxTensorMib: 4096 }, all)!;
+    const q = simulateFitAt({ ...base, breakdown: big, ctx: 4096 }, all)!;
+    expect(p.dev_used_mib).toBe(q.dev_used_mib);
+  });
+});
+
+describe("pinned output head", () => {
+  const GiB = 1024 * MiB;
+  const all = { output: true, blocks: 8, movedBlocks: 0 };
+  it("a pinned untied output.weight does not turn into a tied embedding copy", () => {
+    const b: TensorLayerBreakdown = { ...dense, embed: 3 * GiB, max_embed: 3 * GiB, output: 3 * GiB, max_output: 3 * GiB, large_tensors: [[-1, 3 * GiB, 0]] };
+    const p = simulateFitAt({ ...base, breakdown: b, ctx: 4096, maxTensorMib: 2048 }, all)!;
+    const q = simulateFitAt({ ...base, breakdown: b, ctx: 4096 }, all)!;
+    expect(q.dev_used_mib - p.dev_used_mib).toBeGreaterThanOrEqual(3072 - 512);
+  });
+  it("a tied embedding larger than the buffer gets no device copy", () => {
+    const b: TensorLayerBreakdown = { ...dense, embed: 3 * GiB, max_embed: 3 * GiB, output: 0, max_output: 0 };
+    const p = simulateFitAt({ ...base, breakdown: b, ctx: 4096, maxTensorMib: 2048 }, all)!;
+    const q = simulateFitAt({ ...base, breakdown: b, ctx: 4096 }, all)!;
+    expect(q.dev_used_mib - p.dev_used_mib).toBeGreaterThanOrEqual(3072 - 512);
+  });
+});

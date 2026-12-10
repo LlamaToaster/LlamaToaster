@@ -90,6 +90,10 @@ export interface FitSimInput {
    * blocks (TensorLayerBreakdown.mtp), which sit last, beside the output
    * layer. Off (default): they are never loaded. */
   mtp?: boolean;
+  /** The device's largest buffer, MiB: weight tensors above it stay in RAM
+   * (TensorLayerBreakdown.large_tensors). Vulkan only -- maxBufferSize, 2048
+   * on AMD's Windows driver; absent for CUDA / ROCm / Metal. */
+  maxTensorMib?: number;
 }
 
 export interface FitSimPoint {
@@ -184,21 +188,47 @@ type SimModel = {
   finish: (p: Placement) => FitSimPoint;
 };
 
+// Weight tensors larger than the device's largest buffer never reach it:
+// llama.cpp's supports_op check fails (ggml-vulkan: tensor_size_supported vs
+// maxBufferSize) and the weight goes to CPU / CPU_REPACK. They leave the
+// block's device weights (and so the search) but stay in the RAM total.
+// Amazon-Ergo 313 GB on an RX 6600 XT (Vulkan, 2 GiB): 196 544 MiB of q3_K /
+// iq2_xxs experts and the output head in RAM, none on ROCm.
+function pinLargeTensors(b: TensorLayerBreakdown, maxTensorMib: number | undefined): TensorLayerBreakdown {
+  if (!maxTensorMib || !b.large_tensors?.length) return b;
+  const limit = maxTensorMib * MIB;
+  const dense = [...b.dense];
+  const moe = [...b.moe];
+  let output = b.output;
+  for (const [block, bytes, isMoe] of b.large_tensors) {
+    if (bytes <= limit) continue;
+    if (block === -1) output = Math.max(0, output - bytes);
+    else if (block >= 0 && block < dense.length) {
+      if (isMoe) moe[block] = Math.max(0, moe[block] - bytes);
+      else dense[block] = Math.max(0, dense[block] - bytes);
+    }
+  }
+  return { ...b, dense, moe, output };
+}
+
 function buildModel(input: FitSimInput): SimModel | null {
   const { layout, ctx } = input;
   const n = input.nLayer;
   if (n <= 0 || input.breakdown.dense.length !== n || input.breakdown.moe.length !== n) return null;
   // With MTP drafting on, the MTP blocks load as part of the last block.
   const mtpBytes = input.breakdown.mtp ?? 0;
-  const b: TensorLayerBreakdown = input.mtp && mtpBytes > 0
+  const withMtp: TensorLayerBreakdown = input.mtp && mtpBytes > 0
     ? { ...input.breakdown, dense: input.breakdown.dense.map((x, i) => (i === n - 1 ? x + mtpBytes : x)) }
     : input.breakdown;
+  const b = pinLargeTensors(withMtp, input.maxTensorMib);
   const rowTables = b.row_tables ?? 0;
   const rowTableMib = (b.row_tables_lazy ? Math.min(rowTables, ctx * ROW_TABLE_BYTES_PER_TOKEN) : rowTables) / MIB;
   const bK = input.bytesK ?? 2;
   const bV = input.bytesV ?? 2;
   const caches = blockCaches(layout, n, ctx, bK, bV);
-  const tied = hasTiedOutput(b);
+  // Tied output judged before pinning (a pinned output.weight must not read
+  // as tied); a tied copy larger than the device's buffer stays in RAM too.
+  const tied = hasTiedOutput(withMtp) && !(input.maxTensorMib && (b.max_embed ?? b.embed) > input.maxTensorMib * MIB);
   // The output layer's weights: output.weight, or the tied copy of the token
   // embedding that lands on the GPU beside it.
   const outputBytes = b.output + (tied ? b.embed : 0);
@@ -222,7 +252,7 @@ function buildModel(input: FitSimInput): SimModel | null {
   const expertCopyMib = b.max_moe != null && b.max_moe > 0 ? b.max_moe / MIB + EXPERT_COPY_SCRATCH_MIB : Math.max(0, ...b.moe) / MIB;
   const moeModel = b.moe.some((x) => x > 0);
   const hybridMoe = moeModel && (layout.kinds ?? "").includes("r");
-  const totalWeights = b.dense.reduce((a, x) => a + x, 0) + b.moe.reduce((a, x) => a + x, 0) + b.embed + b.output + b.other;
+  const totalWeights = withMtp.dense.reduce((a, x) => a + x, 0) + withMtp.moe.reduce((a, x) => a + x, 0) + withMtp.embed + withMtp.output + withMtp.other;
   const totalCacheMib = caches.bytes.reduce((a, x) => a + x, 0) / MIB;
   const budget = input.freeMib - input.marginMib;
 
