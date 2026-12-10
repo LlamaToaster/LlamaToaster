@@ -204,7 +204,9 @@ function buildModel(input: FitSimInput): SimModel | null {
   const outputBytes = b.output + (tied ? b.embed : 0);
   const outputWeightMib = (tied ? (b.max_embed ?? b.embed) : (b.max_output ?? b.output)) / MIB;
   const pool = layout.indexer_pool ?? 0;
-  const maskMib = (ctx * UBATCH * 2) / Math.max(1, pool) / MIB;
+  // Recurrent-only models (Mamba, RWKV) have no attention and no KQ mask.
+  const attends = /[fs]/.test(layout.kinds ?? "f");
+  const maskMib = attends ? (ctx * UBATCH * 2) / Math.max(1, pool) / MIB : 0;
   // Pooled sparse attention: scoring every block for each ubatch token, about
   // 20 bytes per (block, token) -- f32 scores, their sort, the pool mask.
   // Qwen4-35B (kpool 4) at 256k / 384k / 768k / 1M: 640 / 960 / 1920 / 2560
