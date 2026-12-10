@@ -399,3 +399,13 @@ describe("one full-attention layer on the CPU in a hybrid MoE model", () => {
     expect(at(dense, 4)).toBe(at(dense, 0));
   });
 });
+
+describe("MLA cache copied for CPU layers", () => {
+  // GLM-4.7-Flash shape: latent 576 cached as K only, no V tensor.
+  const mlaLayout = { ...layout, full_k: 576 * 8, full_v: 0, kinds: "ffffffff", full_max: 576, vocab: 1000 };
+  it("holds the latent twice per token (as K and as the V view) plus the mask", () => {
+    const ctx = 131072;
+    const r = simulateFitAt({ ...base, layout: mlaLayout, ctx }, { output: true, blocks: 4, movedBlocks: 0 })!;
+    expect(r.compute_mib).toBe(Math.round((ctx * (2 * 576 * 2 + 512 * 2)) / MiB + 64));
+  });
+});

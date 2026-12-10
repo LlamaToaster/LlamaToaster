@@ -314,7 +314,12 @@ function buildModel(input: FitSimInput): SimModel | null {
       // at 262k on ROCm: 809 MiB with one such layer on the CPU, 1065 with
       // two or more). Dense hybrids (qwen35) and Gemma-4's SWA/full mix keep
       // the full size for one layer.
-      const copyBytes = hybridMoe && cpuFull === 1 ? fullMaxBytes / 2 : fullMaxBytes;
+      // MLA caches one latent per token as K only (no V tensor); the CPU
+      // layers' attention copies it twice, as K and as the V view (GLM-4.7-
+      // Flash at -ngl 20 on ROCm: 380 / 484 / 588 / 712 MiB of compute at
+      // 96k / 128k / 160k / 198k = 2 x 1152 + 1024 B per token + 68 MiB).
+      const mla = !layout.full_v && layout.full_k > 0 && !layout.indexer_bpp && !(layout.kinds ?? "").includes("r");
+      const copyBytes = mla ? 2 * fullMaxBytes : hybridMoe && cpuFull === 1 ? fullMaxBytes / 2 : fullMaxBytes;
       const perToken = copyBytes + UBATCH * 2 + (hybridMoe ? MOE_CPU_CACHE_EXTRA_BYTES : 0);
       const cpuCacheMib = (ctx * perToken) / MIB + CPU_CACHE_SCRATCH_MIB;
       // A lightning indexer's scores and the copied cache are live together:
