@@ -13,8 +13,8 @@
   },
   "dependencies": {
     "adm-zip": "^0.6.1",
-    "better-sqlite3": "^13.0.3",
-    "systeminformation": "^5.33.10",
-    "tsx": "4.23.13"
+    "better-sqlite3": "^13.2.0",
+    "systeminformation": "^5.33.32",
+    "tsx": "4.23.15"
   }
 }
