@@ -251,6 +251,21 @@ export interface BenchResult {
 export const OOM_STDERR_PATTERN =
   /out of memory|failed to allocate|cudaMalloc|insufficient memory|bad_alloc|not enough (memory|vram)/i;
 
+// A refused request for pinned host memory is survived by design: llama.cpp
+// falls back to an ordinary CPU buffer and goes on loading (ggml-cuda.cu
+// ggml_backend_cuda_host_buffer_type_alloc_buffer, ggml-vulkan's host buffer
+// type). On Windows it happens whenever the RAM-side weights outgrow the
+// adapter's shared-memory limit (half of RAM), so a large model prints it on
+// every load. It must not make a later, unrelated death (ROCm's "unspecified
+// launch failure", whose own trace is a 1 MiB "...pinned memory: unspecified
+// launch failure" line) read as "did not fit". A fallback that also failed
+// says so on its own line ("failed to allocate CPU buffer ...").
+const SURVIVED_PINNED_REFUSAL_LINE_RE = /^.*(?:of pinned memory|Failed to allocate pinned memory).*$/gim;
+
+export function stripSurvivedPinnedRefusals(stderr: string): string {
+  return stderr.replace(SURVIVED_PINNED_REFUSAL_LINE_RE, "");
+}
+
 // Structural subset of BenchResult -- the only fields the verdict actually
 // needs. Kept as its own type (rather than requiring a full BenchResult) so
 // the runtime-server/probe path (which never produces a BenchResult at all)
@@ -274,7 +289,7 @@ export function classifyFailure(input: FailureClassificationInput): "failed_oom"
   if (input.signal === "SIGKILL" || input.signal === "SIGABRT") {
     return "failed_oom";
   }
-  if (OOM_STDERR_PATTERN.test(input.stderr)) {
+  if (OOM_STDERR_PATTERN.test(stripSurvivedPinnedRefusals(input.stderr))) {
     return "failed_oom";
   }
   return "failed";
