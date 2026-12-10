@@ -195,3 +195,13 @@ describe("buildTensorLayerBreakdown: large tensors", () => {
     expect(b.large_tensors).toEqual([[0, 2 * G, 1], [1, G + 1, 0], [-1, 3 * G, 0]]);
   });
 });
+
+describe("buildTensorLayerBreakdown: ternary tensors", () => {
+  it("lists TQ1_0 / TQ2_0 block and output tensors", () => {
+    const b = buildTensorLayerBreakdown(
+      [{ name: "blk.0.attn_q.weight", size: 10, type: 34 }, { name: "blk.0.attn_norm.weight", size: 1, type: 0 }, { name: "blk.1.ffn_up_exps.weight", size: 20, type: 35 }, { name: "output.weight", size: 30, type: 35 }],
+      2,
+    );
+    expect(b.ternary_tensors).toEqual([[0, 10, 0], [1, 20, 1], [-1, 30, 0]]);
+  });
+});

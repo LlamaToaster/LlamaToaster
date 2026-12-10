@@ -81,6 +81,10 @@ export interface TensorLayerBreakdown {
   // smaller (Vulkan maxBufferSize: 2 GiB on AMD's Windows driver) cannot run
   // ops on them, so llama.cpp keeps them in RAM (CPU or CPU_REPACK).
   large_tensors?: number[][];
+  // Every block / output weight in a ternary type (TQ1_0, TQ2_0), same shape
+  // as large_tensors. CUDA and ROCm cannot run them, so llama.cpp keeps them
+  // on the CPU there; Vulkan, Metal and SYCL run them on the GPU.
+  ternary_tensors?: number[][];
   // True when llama.cpp reads row_tables lazily (TENSOR_READ_LAZY: a few rows
   // per token from the map). Absent: it loads the whole table (Gemma-3n), so
   // all of it is resident in RAM.

@@ -94,6 +94,9 @@ export interface FitSimInput {
    * (TensorLayerBreakdown.large_tensors). Vulkan only -- maxBufferSize, 2048
    * on AMD's Windows driver; absent for CUDA / ROCm / Metal. */
   maxTensorMib?: number;
+  /** CUDA / ROCm: no kernels for the ternary types (TQ1_0, TQ2_0), so those
+   * weights (TensorLayerBreakdown.ternary_tensors) stay in RAM. */
+  noTernaryOnGpu?: boolean;
 }
 
 export interface FitSimPoint {
@@ -194,14 +197,18 @@ type SimModel = {
 // block's device weights (and so the search) but stay in the RAM total.
 // Amazon-Ergo 313 GB on an RX 6600 XT (Vulkan, 2 GiB): 196 544 MiB of q3_K /
 // iq2_xxs experts and the output head in RAM, none on ROCm.
-function pinLargeTensors(b: TensorLayerBreakdown, maxTensorMib: number | undefined): TensorLayerBreakdown {
-  if (!maxTensorMib || !b.large_tensors?.length) return b;
-  const limit = maxTensorMib * MIB;
+function pinLargeTensors(b: TensorLayerBreakdown, maxTensorMib: number | undefined, noTernary = false): TensorLayerBreakdown {
+  const limit = maxTensorMib ? maxTensorMib * MIB : Infinity;
+  const pinned = [
+    ...(maxTensorMib ? (b.large_tensors ?? []).filter(([, bytes]) => bytes > limit) : []),
+    // A ternary tensor that is also large is listed twice; pin it once.
+    ...(noTernary ? (b.ternary_tensors ?? []).filter(([, bytes]) => bytes <= limit) : []),
+  ];
+  if (!pinned.length) return b;
   const dense = [...b.dense];
   const moe = [...b.moe];
   let output = b.output;
-  for (const [block, bytes, isMoe] of b.large_tensors) {
-    if (bytes <= limit) continue;
+  for (const [block, bytes, isMoe] of pinned) {
     if (block === -1) output = Math.max(0, output - bytes);
     else if (block >= 0 && block < dense.length) {
       if (isMoe) moe[block] = Math.max(0, moe[block] - bytes);
@@ -220,7 +227,7 @@ function buildModel(input: FitSimInput): SimModel | null {
   const withMtp: TensorLayerBreakdown = input.mtp && mtpBytes > 0
     ? { ...input.breakdown, dense: input.breakdown.dense.map((x, i) => (i === n - 1 ? x + mtpBytes : x)) }
     : input.breakdown;
-  const b = pinLargeTensors(withMtp, input.maxTensorMib);
+  const b = pinLargeTensors(withMtp, input.maxTensorMib, input.noTernaryOnGpu);
   const rowTables = b.row_tables ?? 0;
   const rowTableMib = (b.row_tables_lazy ? Math.min(rowTables, ctx * ROW_TABLE_BYTES_PER_TOKEN) : rowTables) / MIB;
   const bK = input.bytesK ?? 2;
