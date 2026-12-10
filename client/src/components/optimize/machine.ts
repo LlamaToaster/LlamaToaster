@@ -63,6 +63,8 @@ export interface FitAnswer {
   dev_used_mib: number;
   host_used_mib: number;
   source: "fit" | "estimate";
+  /** Estimate only: weights the backend keeps in RAM whatever the placement. */
+  kept_in_ram_mib?: number;
 }
 
 // The header-only stand-in for llama-fit-params (shared/fitSimulate.ts), at
@@ -84,7 +86,14 @@ function fitVerdict(a: FitAnswer, freeMib: number, ramMib: number | null, ctx: n
     return { icon: "oom", text: `Too big for RAM · ${fmtGb(a.host_used_mib)} / ${fmtGb(ramMib, 0)} at ${ctxLabel(ctx)}${tag}`, tone: "text-danger" };
   }
   const vram = `VRAM ${fmtGb(a.dev_used_mib)} / ${fmtGb(freeMib)}`;
+  const kept = a.kept_in_ram_mib ?? 0;
+  const keptNote = kept > 0
+    ? "Vulkan keeps weights stored with a weight scale (NVFP4) in RAM whatever the placement; that is included in the RAM figure."
+    : undefined;
   if (a.layers_gpu >= a.layers_total && a.overflow_layers === 0) {
+    if (kept > 0) {
+      return { icon: "spill", text: `All layers on the GPU, ${fmtGb(kept)} of weights stay in RAM · ${vram}${ramPart}${tag}`, tone: "text-warning", title: keptNote };
+    }
     return { icon: "ok", text: `Fits · ${vram}${ramPart}${tag}`, tone: "text-fg" };
   }
   if (a.layers_gpu >= a.layers_total) {
@@ -103,16 +112,18 @@ function fitVerdict(a: FitAnswer, freeMib: number, ramMib: number | null, ctx: n
 export interface DeviceFitOptions {
   maxTensorMib?: number;
   noTernaryOnGpu?: boolean;
+  noScaledOnGpu?: boolean;
 }
 
 // What the worker's backend cannot hold on the GPU, for the fit estimate:
-// Vulkan caps a tensor at the GPU's largest buffer; CUDA and ROCm (built from
+// Vulkan caps a tensor at the GPU's largest buffer and keeps weights with a
+// weight scale (NVFP4) in RAM; CUDA and ROCm (built from
 // the same ggml-cuda code) have no kernels for the ternary types TQ1_0/TQ2_0.
 export function deviceFitOptions(w: Worker | undefined): DeviceFitOptions {
   const backend = (w?.backend ?? "").toLowerCase();
   if (backend.includes("vulkan")) {
     const max = w?.hardware?.gpu[0]?.vulkan_max_buffer_mib;
-    return max ? { maxTensorMib: max } : {};
+    return { noScaledOnGpu: true, ...(max ? { maxTensorMib: max } : {}) };
   }
   if (/cuda|rocm|hip/.test(backend)) return { noTernaryOnGpu: true };
   return {};

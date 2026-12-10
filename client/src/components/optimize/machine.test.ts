@@ -82,8 +82,8 @@ describe("modelVerdict -- VRAM and RAM pools", () => {
 
 describe("deviceFitOptions", () => {
   const w = (backend: string, max?: number) => ({ backend, hardware: { gpu: [{ vendor: "", model: "g", ...(max ? { vulkan_max_buffer_mib: max } : {}) }] } }) as unknown as Worker;
-  it("Vulkan: the GPU's buffer limit", () => expect(deviceFitOptions(w("vulkan", 2048))).toEqual({ maxTensorMib: 2048 }));
-  it("Vulkan without a reported limit: nothing", () => expect(deviceFitOptions(w("vulkan"))).toEqual({}));
+  it("Vulkan: the GPU's buffer limit", () => expect(deviceFitOptions(w("vulkan", 2048))).toEqual({ noScaledOnGpu: true, maxTensorMib: 2048 }));
+  it("Vulkan without a reported limit: only the weight scales", () => expect(deviceFitOptions(w("vulkan"))).toEqual({ noScaledOnGpu: true }));
   it("CUDA and ROCm: ternary weights off the GPU", () => {
     expect(deviceFitOptions(w("cuda"))).toEqual({ noTernaryOnGpu: true });
     expect(deviceFitOptions(w("rocm"))).toEqual({ noTernaryOnGpu: true });

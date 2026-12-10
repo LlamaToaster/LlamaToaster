@@ -34,6 +34,11 @@
 //               block).
 // Measured spread: within ~100 MiB on most placements; the attention stage of
 // some MoE graphs (Qwen3.6-35B, Gemma-4 26B) runs ~250 MiB above it at 256k.
+//
+// Weight scales: on Vulkan, matmul weights stored with a weight scale (NVFP4) stay
+// in RAM whatever the placement (TensorLayerBreakdown.scaled_moe). Without
+// that, Inkling-2-Mini at 64k on an 8 GB RX 6600 XT was planned at 6189 MiB
+// on the card and loaded at 4287 (2005 MiB of its experts never got there).
 
 import type { KvLayout, TensorLayerBreakdown } from "./vramEstimate.js";
 import { hasTiedOutput } from "./vramEstimate.js";
@@ -101,6 +106,9 @@ export interface FitSimInput {
   /** CUDA / ROCm: no kernels for the ternary types (TQ1_0, TQ2_0), so those
    * weights (TensorLayerBreakdown.ternary_tensors) stay in RAM. */
   noTernaryOnGpu?: boolean;
+  /** Vulkan: matmul weights stored with a weight scale (NVFP4) stay in RAM
+   * wherever the placement puts them (TensorLayerBreakdown.scaled_moe). */
+  noScaledOnGpu?: boolean;
 }
 
 export interface FitSimPoint {
@@ -126,6 +134,10 @@ export interface FitSimPoint {
    * dev_used_mib / host_used_mib then). Absent when the model has none. */
   mtp_mib?: number;
   mtp_loaded?: boolean;
+  /** Weights the placement puts on the GPU that the backend keeps in RAM
+   * anyway (FitSimInput.noScaledOnGpu); counted in host_used_mib, not dev_used_mib.
+   * Absent when there are none. */
+  kept_in_ram_mib?: number;
 }
 
 /** How much of the boundary block (the frontmost of the `movedBlocks`) goes
@@ -341,8 +353,26 @@ function buildModel(input: FitSimInput): SimModel | null {
       const i = n - p.movedBlocks;
       weights += b.moe[i] - boundaryCpuBytes(b, i, p.boundary);
     }
+    // Scaled weights the placement puts on the GPU but the backend keeps in
+    // RAM. A block's experts on the GPU are all of them, none (moved), or
+    // what a boundary split leaves; the scaled share is taken in proportion.
+    let kept = 0;
+    if (input.noScaledOnGpu) {
+      const moveFrom = n - p.movedBlocks;
+      for (let i = from; i < n; i++) {
+        kept += Math.min(b.scaled_dense?.[i] ?? 0, b.dense[i]);
+        const scaled = Math.min(b.scaled_moe?.[i] ?? 0, b.moe[i]);
+        if (scaled <= 0 || b.moe[i] <= 0) continue;
+        let onGpu = i < moveFrom ? b.moe[i] : 0;
+        if (p.boundary && p.movedBlocks > 0 && i === moveFrom) onGpu = b.moe[i] - boundaryCpuBytes(b, i, p.boundary);
+        kept += scaled * Math.max(0, Math.min(1, onGpu / b.moe[i]));
+      }
+      if (p.output) kept += b.scaled_output ?? 0;
+      kept = Math.min(kept, weights);
+      weights -= kept;
+    }
     const compute = computeMib(p);
-    return { devMib: weights / MIB + cache / MIB + compute, weights, cacheMib: cache / MIB, compute };
+    return { devMib: weights / MIB + cache / MIB + compute, weights, cacheMib: cache / MIB, compute, kept };
   };
 
   const finish = (p: Placement): FitSimPoint => {
@@ -363,6 +393,7 @@ function buildModel(input: FitSimInput): SimModel | null {
       compute_mib: Math.round(ev.compute),
       ...(rowTables > 0 ? { row_tables_mib: Math.round(rowTableMib), row_tables_file_mib: Math.round(rowTables / MIB), ...(b.row_tables_kind ? { row_tables_kind: b.row_tables_kind } : {}) } : {}),
       ...(mtpBytes > 0 ? { mtp_mib: Math.round(mtpBytes / MIB), mtp_loaded: !!input.mtp } : {}),
+      ...(ev.kept > 0 ? { kept_in_ram_mib: Math.round(ev.kept / MIB) } : {}),
     };
   };
 

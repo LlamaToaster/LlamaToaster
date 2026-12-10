@@ -96,6 +96,36 @@ describe("buildTensorLayerBreakdown: routed-expert tensor names", () => {
     expect(b.ffn_up).toEqual([107, 0]);
     expect(b.ffn_down).toEqual([107, 150]);
   });
+
+  it("records weights stored with a weight scale (NVFP4), scale included", () => {
+    const b = buildTensorLayerBreakdown(
+      [
+        t("blk.0.attn_q.weight", 100),
+        t("blk.0.ffn_gate_up_exps.weight", 300),
+        t("blk.0.ffn_gate_up_exps.scale", 1),
+        t("blk.0.ffn_down_exps.weight", 150),
+        t("blk.0.ffn_down_exps.scale", 1),
+        t("blk.1.attn_q.weight", 80),
+        t("blk.1.attn_q.scale", 1),
+        t("blk.1.ffn_gate_up_exps.weight", 400),
+        t("output.weight", 50),
+        t("output.scale", 1),
+      ],
+      2
+    );
+    expect(b.scaled_moe).toEqual([452, 0]);
+    expect(b.scaled_dense).toEqual([0, 81]);
+    expect(b.scaled_output).toBe(51);
+    // The scale tensors still count in their block's buckets.
+    expect(b.moe).toEqual([452, 400]);
+  });
+
+  it("adds no scaled fields to a file without weight scales", () => {
+    const b = buildTensorLayerBreakdown([t("blk.0.attn_q.weight", 100), t("blk.0.ffn_down_exps.weight", 150)], 1);
+    expect(b).not.toHaveProperty("scaled_moe");
+    expect(b).not.toHaveProperty("scaled_dense");
+    expect(b).not.toHaveProperty("scaled_output");
+  });
 });
 
 describe("buildTensorLayerBreakdown: tensors llama.cpp does not place", () => {

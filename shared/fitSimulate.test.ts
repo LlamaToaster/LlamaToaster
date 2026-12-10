@@ -137,6 +137,61 @@ describe("simulateFit -- MoE boundary layer, as --fit splits it", () => {
   });
 });
 
+describe("Vulkan keeps weights stored with a weight scale in RAM", () => {
+  // 8 blocks: 50 MiB attention, 400 MiB experts; blocks 0-5's experts are
+  // NVFP4 (scaled), blocks 6-7's are not -- Inkling-2-Mini's shape.
+  const moe: TensorLayerBreakdown = {
+    ...dense,
+    dense: new Array(8).fill(50 * MiB),
+    moe: new Array(8).fill(400 * MiB),
+    max_moe: 135 * MiB,
+    ffn_gate: new Array(8).fill(140 * MiB),
+    ffn_up: new Array(8).fill(130 * MiB),
+    ffn_down: new Array(8).fill(135 * MiB),
+    scaled_dense: new Array(8).fill(0),
+    scaled_moe: [400, 400, 400, 400, 400, 400, 0, 0].map((x) => x * MiB),
+    scaled_output: 0,
+  };
+  const at = (p: Parameters<typeof simulateFitAt>[1], backend?: string) =>
+    simulateFitAt({ breakdown: moe, layout, nLayer: 8, ctx: 4096, noScaledOnGpu: backend === "vulkan" }, p)!;
+  const all = { output: true, blocks: 8, movedBlocks: 0 };
+
+  it("on Vulkan the scaled experts leave the card and go to RAM", () => {
+    const rocm = at(all, "rocm");
+    const vk = at(all, "vulkan");
+    expect(rocm.dev_used_mib - vk.dev_used_mib).toBe(2400);
+    expect(vk.host_used_mib - rocm.host_used_mib).toBe(2400);
+    expect(vk.kept_in_ram_mib).toBe(2400);
+    expect(rocm).not.toHaveProperty("kept_in_ram_mib");
+    // No backend given: as before.
+    expect(at(all).dev_used_mib).toBe(rocm.dev_used_mib);
+  });
+
+  it("experts already moved off the GPU are not counted twice", () => {
+    // Blocks 2-7's experts moved: only blocks 0-1's scaled experts were meant for the card.
+    const vk = at({ output: true, blocks: 8, movedBlocks: 6 }, "vulkan");
+    const rocm = at({ output: true, blocks: 8, movedBlocks: 6 }, "rocm");
+    expect(vk.kept_in_ram_mib).toBe(800);
+    expect(rocm.dev_used_mib - vk.dev_used_mib).toBe(800);
+  });
+
+  it("a boundary block keeps its scaled share in proportion", () => {
+    // Boundary = block 2 (movedBlocks 6), "gate": only ffn_down (135 of 400) moves.
+    const vk = at({ output: true, blocks: 8, movedBlocks: 6, boundary: "gate" }, "vulkan");
+    expect(vk.kept_in_ram_mib).toBe(800 + 265);
+  });
+
+  it("the search fills the card with what it can really hold", () => {
+    // Free enough for everything except the scaled experts: Vulkan fits it all.
+    const vkAll = at(all, "vulkan");
+    const p = simulateFit({ breakdown: moe, layout, nLayer: 8, ctx: 4096, freeMib: vkAll.dev_used_mib + 1, marginMib: 0, noScaledOnGpu: true })!;
+    expect(p.verdict).toBe("full");
+    expect(p.kept_in_ram_mib).toBe(2400);
+    const r = simulateFit({ breakdown: moe, layout, nLayer: 8, ctx: 4096, freeMib: vkAll.dev_used_mib + 1, marginMib: 0 })!;
+    expect(r.overflow_layers).toBeGreaterThan(0);
+  });
+});
+
 describe("models without a per-token cache", () => {
   it("embedding / encoder / classifier: no KV, flat small compute at any context", () => {
     const enc = { ...layout, no_cache: true };

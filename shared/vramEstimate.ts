@@ -92,6 +92,19 @@ export interface TensorLayerBreakdown {
   // What the row tables are, from their shape: "ple" (one row per token,
   // Gemma's per-layer embeddings) or "engram" (n-gram hash buckets).
   row_tables_kind?: "ple" | "engram";
+  // Per block (dense / routed experts) and for the output layer: bytes of
+  // matmul weights stored with their own weight-scale tensor ("X.weight" +
+  // "X.scale"; every NVFP4 weight has one), scale included. llama.cpp's
+  // Vulkan backend (b12849) refuses any matmul whose weight has a scale
+  // (ggml_backend_vk_device_supports_op: `if (ggml_get_src_scale(op, 0))
+  // return false`), so the loader keeps these weights in ordinary RAM whatever
+  // -ngl / -ot say. Measured: Inkling-2-Mini's NVFP4 experts of blocks 0-19,
+  // 10935 MiB, were the "CPU model buffer" of every Vulkan load, -ngl 999
+  // included; ROCm put them on the card. shared/fitSimulate.ts applies it.
+  // Present only on files that have such weights.
+  scaled_dense?: number[];
+  scaled_moe?: number[];
+  scaled_output?: number;
 }
 
 // Which layers really keep a per-token KV cache, and how big each is, read

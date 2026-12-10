@@ -96,11 +96,14 @@ function optionalTensorLayerBreakdown(value: unknown, field: string): TensorLaye
   if (v.row_tables_kind === "ple" || v.row_tables_kind === "engram") maxima.row_tables_kind = v.row_tables_kind;
   // Per-block ffn group sums (--fit's boundary-layer fractions); dropped, not
   // rejected, when their length disagrees with the blocks.
-  for (const k of ["ffn_gate", "ffn_up", "ffn_down"] as const) {
+  for (const k of ["ffn_gate", "ffn_up", "ffn_down", "scaled_dense", "scaled_moe"] as const) {
     if (v[k] === undefined || v[k] === null) continue;
     const arr = numArray(v[k], `${field}.${k}`);
     if (arr.length === dense.length) maxima[k] = arr;
   }
+  // Weights stored with a weight scale (Vulkan keeps them in RAM).
+  const scaledOutput = optionalNumber(v.scaled_output, `${field}.scaled_output`);
+  if (scaledOutput !== undefined) maxima.scaled_output = scaledOutput;
   return {
     dense,
     moe,
