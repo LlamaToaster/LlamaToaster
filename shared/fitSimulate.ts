@@ -244,6 +244,13 @@ function buildModel(input: FitSimInput): SimModel | null {
   // Recurrent-only models (Mamba, RWKV) have no attention and no KQ mask.
   const attends = /[fs]/.test(layout.kinds ?? "f");
   const maskMib = attends ? (ctx * UBATCH * 2) / Math.max(1, pool) / MIB : 0;
+  // Block weights the GPU cannot run (ternary on CUDA / ROCm) keep every
+  // block's matmuls on the CPU, and the KQ mask is allocated there with them:
+  // maple-preview TQ1_0 on ROCm b12977 holds 312 MiB of compute at 32k and at
+  // 128k (Vulkan, weights on the GPU: 345 / 441), its host compute growing
+  // instead. The host total already counts the mask.
+  const blockWeightsOnCpu = !!input.noTernaryOnGpu && (b.ternary_tensors ?? []).some(([block, , isMoe]) => block >= 0 && !isMoe);
+  const devMaskMib = blockWeightsOnCpu ? 0 : maskMib;
   // Pooled sparse attention: scoring every block for each ubatch token, about
   // 20 bytes per (block, token) -- f32 scores, their sort, the pool mask.
   // Qwen4-35B (kpool 4) at 256k / 384k / 768k / 1M: 640 / 960 / 1920 / 2560
@@ -274,11 +281,11 @@ function buildModel(input: FitSimInput): SimModel | null {
     // logits into the mask's freed chunk instead of beside it (lfm3, plamo3,
     // minicpm5_moe at 256k: compute = mask + 65..128 MiB, not mask + logits).
     const logitsStage = p.output ? logitsMib : logitsMib + outputWeightMib;
-    const logitsReuseMask = logitsMib - LOGITS_SCRATCH_MIB <= maskMib;
+    const logitsReuseMask = logitsMib - LOGITS_SCRATCH_MIB <= devMaskMib;
     let stage = Math.max(
       indexerStageMib,
       lightningStageMib,
-      maskMib + (logitsReuseMask ? Math.max(attentionScratch, logitsStage - logitsMib + LOGITS_SCRATCH_MIB) : Math.max(logitsStage, attentionScratch)),
+      devMaskMib + (logitsReuseMask ? Math.max(attentionScratch, logitsStage - logitsMib + LOGITS_SCRATCH_MIB) : Math.max(logitsStage, attentionScratch)),
     );
     if (caches.full.some((f, i) => f && i < from)) {
       const perToken = fullMaxBytes + UBATCH * 2 + (hybridMoe ? MOE_CPU_CACHE_EXTRA_BYTES : 0);
@@ -299,9 +306,9 @@ function buildModel(input: FitSimInput): SimModel | null {
     // activations (up, then activated) at once. Apertus-70B at -ngl 8 / 16k:
     // 664 MiB; 189 + 276 MiB of weights + 2 x 512 x 43008 x 4 B + mask.
     if (!moeModel && from > 0 && b.ffn_pair_max && b.ffn_rows) {
-      stage = Math.max(stage, maskMib + b.ffn_pair_max / MIB + (2 * UBATCH * b.ffn_rows * 4) / MIB);
+      stage = Math.max(stage, devMaskMib + b.ffn_pair_max / MIB + (2 * UBATCH * b.ffn_rows * 4) / MIB);
     }
-    if (p.movedBlocks > 0 || (p.movedBytes ?? 0) > 0 || (moeModel && b.moe.some((x, i) => x > 0 && i < from))) stage = Math.max(stage, expertCopyMib + maskMib);
+    if (p.movedBlocks > 0 || (p.movedBytes ?? 0) > 0 || (moeModel && b.moe.some((x, i) => x > 0 && i < from))) stage = Math.max(stage, expertCopyMib + devMaskMib);
     return stage;
   };
 
