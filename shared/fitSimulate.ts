@@ -294,8 +294,16 @@ function buildModel(input: FitSimInput): SimModel | null {
       lightningStageMib,
       devMaskMib + (logitsReuseMask ? Math.max(attentionScratch, logitsStage - logitsMib + LOGITS_SCRATCH_MIB) : Math.max(logitsStage, attentionScratch)),
     );
-    if (caches.full.some((f, i) => f && i < from)) {
-      const perToken = fullMaxBytes + UBATCH * 2 + (hybridMoe ? MOE_CPU_CACHE_EXTRA_BYTES : 0);
+    const cpuFull = caches.full.reduce((a, f, i) => a + (f && i < from ? 1 : 0), 0);
+    if (cpuFull > 0) {
+      // In a hybrid MoE model (recurrent layers between the attention ones)
+      // two full-attention layers on the CPU keep two cache copies live at
+      // once; with only one there is one copy, half the bytes (qwen35moe 35B
+      // at 262k on ROCm: 809 MiB with one such layer on the CPU, 1065 with
+      // two or more). Dense hybrids (qwen35) and Gemma-4's SWA/full mix keep
+      // the full size for one layer.
+      const copyBytes = hybridMoe && cpuFull === 1 ? fullMaxBytes / 2 : fullMaxBytes;
+      const perToken = copyBytes + UBATCH * 2 + (hybridMoe ? MOE_CPU_CACHE_EXTRA_BYTES : 0);
       const cpuCacheMib = (ctx * perToken) / MIB + CPU_CACHE_SCRATCH_MIB;
       // A lightning indexer's scores and the copied cache are live together:
       // GLM-5.3-Flash at 512k with every block on the CPU: 2 695 MiB vs

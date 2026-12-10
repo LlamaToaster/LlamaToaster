@@ -332,3 +332,15 @@ describe("KQ mask with block weights on the CPU", () => {
     expect(at(131072, false) - at(131072, true)).toBe(128);
   });
 });
+
+describe("one full-attention layer on the CPU in a hybrid MoE model", () => {
+  const moeHybrid: TensorLayerBreakdown = { ...dense, dense: new Array(8).fill(20 * MiB), moe: new Array(8).fill(180 * MiB), max_moe: 60 * MiB };
+  const ctx = 262144;
+  const at = (b: TensorLayerBreakdown, blocks: number) => simulateFitAt({ ...base, breakdown: b, ctx }, { output: true, blocks, movedBlocks: blocks })!.compute_mib;
+  it("keeps one cache copy, half of what two or more such layers keep", () => {
+    expect(at(moeHybrid, 0) - at(moeHybrid, 4)).toBe((ctx * 2048) / MiB);
+  });
+  it("dense hybrids keep the full copy for one layer", () => {
+    expect(at(dense, 4)).toBe(at(dense, 0));
+  });
+});
