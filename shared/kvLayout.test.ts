@@ -29,6 +29,17 @@ describe("buildKvLayout", () => {
     expect(estimateKvLayoutMib(layout, { tokens: 65536, ...f16 })).toBeCloseTo(1536 + 18, -1);
   });
 
+  it("a sparse-attention indexer adds one key per full layer, doubled when pooled (Qwen4-35B-A3B)", () => {
+    const recurrent = Array.from({ length: 41 }, (_, i) => (i % 4 === 3 || i === 40 ? 0 : 1));
+    const ratios = Array.from({ length: 41 }, (_, i) => (i % 4 === 3 || i === 40 ? 4 : 0));
+    const h = { ...base, architecture: "qwen4exp", nLayer: 41, nextnLayers: 1, headCountKv: [2], keyLength: [256], valueLength: [256], recurrentLayers: recurrent };
+    const plain = buildKvLayout(h)!;
+    const idx = buildKvLayout({ ...h, indexerKeyLength: 128, compressRatios: ratios })!;
+    expect(estimateKvLayoutMib(plain, { tokens: 65536, ...f16 })).toBe(1280);
+    // + "creating indexer KV cache": 10 layers x (128 raw + 128 pooled) x f16
+    expect(estimateKvLayoutMib(idx, { tokens: 65536, ...f16 })).toBe(1280 + 320);
+  });
+
   it("counts only every 4th layer of a Qwen3.5 hybrid (interval defaulted)", () => {
     const layout = buildKvLayout({ ...base, architecture: "qwen35", nLayer: 32, headCountKv: [4], keyLength: [256], valueLength: [256] })!;
     expect(layout).toEqual({
