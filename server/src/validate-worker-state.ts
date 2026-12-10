@@ -80,10 +80,12 @@ function optionalTensorLayerBreakdown(value: unknown, field: string): TensorLaye
   const moe = numArray(v.moe, `${field}.moe`);
   if (dense.length !== moe.length) throw new BadRequestError(`${field}.dense and ${field}.moe must be the same length`);
   const maxima: Partial<TensorLayerBreakdown> = {};
-  for (const k of ["max_dense", "max_moe", "max_embed", "max_output"] as const) {
+  for (const k of ["max_dense", "max_moe", "max_embed", "max_output", "mtp", "row_tables"] as const) {
     const m = optionalNumber(v[k], `${field}.${k}`);
     if (m !== undefined) maxima[k] = m;
   }
+  if (v.row_tables_lazy === true) maxima.row_tables_lazy = true;
+  if (v.row_tables_kind === "ple" || v.row_tables_kind === "engram") maxima.row_tables_kind = v.row_tables_kind;
   // Per-block ffn group sums (--fit's boundary-layer fractions); dropped, not
   // rejected, when their length disagrees with the blocks.
   for (const k of ["ffn_gate", "ffn_up", "ffn_down"] as const) {

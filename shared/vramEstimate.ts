@@ -59,6 +59,24 @@ export interface TensorLayerBreakdown {
   ffn_gate?: number[];
   ffn_up?: number[];
   ffn_down?: number[];
+  // Bytes of the MTP (nextn) blocks, the last nextn_predict_layers blocks.
+  // llama.cpp skips them ("unused tensor") unless MTP drafting is on, so they
+  // are kept out of dense/moe. Qwen4-35B-A3B: block 40, ~460 MiB. Absent on
+  // rows read before this existed (their dense/moe still hold these bytes).
+  mtp?: number;
+  // Bytes of per-row lookup tables that llama.cpp reads from a memory map a
+  // few rows per token (per_layer_token_embd: Gemma-3n's per-layer
+  // embeddings, Qwen4's engram). Kept out of `other`: they never reach the
+  // GPU, and only the rows the context touches are resident in RAM. Absent on
+  // older rows.
+  row_tables?: number;
+  // True when llama.cpp reads row_tables lazily (TENSOR_READ_LAZY: a few rows
+  // per token from the map). Absent: it loads the whole table (Gemma-3n), so
+  // all of it is resident in RAM.
+  row_tables_lazy?: boolean;
+  // What the row tables are, from their shape: "ple" (one row per token,
+  // Gemma's per-layer embeddings) or "engram" (n-gram hash buckets).
+  row_tables_kind?: "ple" | "engram";
 }
 
 // Which layers really keep a per-token KV cache, and how big each is, read
@@ -212,7 +230,7 @@ export function placeWeightBytes(
   else cpuBytes += breakdown.embed;
   if (clampedNgl > nLayer) gpuBytes += breakdown.output;
   else cpuBytes += breakdown.output;
-  cpuBytes += breakdown.other;
+  cpuBytes += breakdown.other + (breakdown.row_tables ?? 0);
   return { gpuBytes, cpuBytes };
 }
 
