@@ -68,6 +68,11 @@ export class MemoryTrace {
   private buffered = "";
 
   start(pid: number | undefined, backend: Backend): void {
+    // A second start (a server loaded again after its first load died, see runtimeBench.ts's
+    // diedAfterPinnedRefusal) replaces the first trace: those readings belong to a dead process.
+    this.stop();
+    this.readings.length = 0;
+    this.buffered = "";
     if (pid == null || backend === "cpu") return;
     if (osPlatform() === "win32") {
       // -EncodedCommand, not stdin: a multi-line loop fed through `-Command -`

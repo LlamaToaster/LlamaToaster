@@ -58,7 +58,33 @@ export interface RuntimeServerHandle {
   port: number;
   stderr: () => string;
   stop: () => Promise<{ code: number | null; signal: NodeJS.Signals | null }>;
+  /**
+   * Set when the first load failed the way diedAfterPinnedRefusal describes and this server is the second load, with
+   * --no-host: the weights kept in RAM sit in an ordinary buffer instead of pinned (shared) memory, which costs prefill
+   * speed on any layer the GPU works on from RAM. Says why, for the test's own log/warning.
+   */
+  hostBuffersOff?: string;
 }
+
+/**
+ * A load that did not come up after llama.cpp was refused pinned host memory. On Windows pinned memory counts against
+ * the GPU's shared-memory limit (half of RAM); once the RAM-side weights outgrow it a chunk is refused and llama.cpp
+ * carries on with an ordinary buffer -- often fine, but near the limit loads then fail in ways that look unrelated.
+ * Measured 2026-12-03 on flint-UD-Q4_K_XL (25 GB), RX 6600 XT, 32 GB RAM, all with --no-host as the fix:
+ * - ROCm: "unspecified launch failure" 4 loads of 4 for one placement; 4 of 4 loaded with --no-host;
+ * - Vulkan: "vk::Queue::submit: ErrorOutOfDeviceMemory" with 4 GB of weights on the 8 GB card; loaded with --no-host;
+ * - Vulkan: a load holding ~2 GB more dedicated VRAM than it claimed, which stalled or failed its compute buffer;
+ *   with --no-host it held 5502 MiB for a 5470 MiB claim.
+ * So the refusal is the sign, not the error text: a real shortage costs one extra load. The crash's own 1 MiB
+ * "...pinned memory: unspecified launch failure" trace is not a refusal.
+ */
+export function diedAfterPinnedRefusal(stderr: string): boolean {
+  return /failed to allocate [\d.]+ MiB of pinned memory: out of memory|ggml_vulkan: Failed to allocate pinned memory/i.test(stderr);
+}
+
+/** Pause before the --no-host load: a dead load's locked host memory is not returned at once (a second 19 GB load
+ * straight after the first failed in the same study). */
+const NO_HOST_RETRY_PAUSE_MS = 45_000;
 
 // Thrown by spawnRuntimeServer when the child dies, or never opens its
 // health port, before waitForReady is satisfied. A plain Error would lose
@@ -99,6 +125,10 @@ export interface SpawnRuntimeServerInput {
   log?: BenchLogger;
   onSpawn?: (proc: ChildProcess) => void;
   spawnFn?: SpawnFn;
+  /** Test seams for the --no-host second load (see diedAfterPinnedRefusal): whether the binary takes the flag
+   * (probed from its --help otherwise) and how long to wait first. */
+  noHostSupported?: boolean;
+  noHostRetryPauseMs?: number;
 }
 
 function defaultSpawn(path: string, args: string[]): ChildProcess {
@@ -106,6 +136,24 @@ function defaultSpawn(path: string, args: string[]): ChildProcess {
 }
 
 export async function spawnRuntimeServer(input: SpawnRuntimeServerInput): Promise<RuntimeServerHandle> {
+  try {
+    return await spawnRuntimeServerOnce(input, input.extraArgs);
+  } catch (err) {
+    if (!(err instanceof RuntimeServerStartupError) || !diedAfterPinnedRefusal(err.stderr)) throw err;
+    if (input.extraArgs?.includes("--no-host")) throw err;
+    const supported = input.noHostSupported ?? (await supportsFlag(input.llamaServerPath, "--no-host").catch(() => false));
+    if (!supported) throw err;
+    const why =
+      "the first load did not come up after pinned host memory was refused (the weights kept in RAM outgrew the " +
+      "GPU's shared-memory limit), so it was loaded again with --no-host; prefill from RAM-side layers is slower this way";
+    input.log?.info(`llama-server: ${why}`);
+    await new Promise((r) => setTimeout(r, input.noHostRetryPauseMs ?? NO_HOST_RETRY_PAUSE_MS));
+    const handle = await spawnRuntimeServerOnce(input, [...(input.extraArgs ?? []), "--no-host"]);
+    return { ...handle, hostBuffersOff: why };
+  }
+}
+
+async function spawnRuntimeServerOnce(input: SpawnRuntimeServerInput, extraArgs: string[] | undefined): Promise<RuntimeServerHandle> {
   // §0.7 -- probed once per binary identity. An unsupported flag disables its
   // behavior rather than failing the item.
   const supportsNoContextShift = await supportsFlag(input.llamaServerPath, "--no-context-shift").catch(() => false);
@@ -125,7 +173,7 @@ export async function spawnRuntimeServer(input: SpawnRuntimeServerInput): Promis
     supportsFit,
     modelLoadArgs: modelLoad,
     contextSizeOverride: input.contextSizeOverride,
-    extraArgs: input.extraArgs,
+    extraArgs,
   });
   input.log?.info(`llama-server ${args.join(" ")}`);
   const proc = (input.spawnFn ?? defaultSpawn)(input.llamaServerPath, args);

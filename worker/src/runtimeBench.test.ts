@@ -10,6 +10,7 @@ import {
   pickDedupPoint,
   toProbeAttemptReport,
   spawnRuntimeServer,
+  diedAfterPinnedRefusal,
   streamedCompletion,
   LlamaServerOutputError,
   RuntimeServerStartupError,
@@ -619,10 +620,96 @@ describe("spawnRuntimeServer readiness failures", () => {
     try {
       expect(handle.port).toBe(port);
       expect(handle.stderr()).toContain("startup diagnostic line");
+      expect(handle.hostBuffersOff).toBeUndefined();
     } finally {
       await handle.stop();
     }
   }, 10_000);
+
+  // flint-UD-Q4_K_XL on ROCm, 2026-12-03: the first lines are the real log's (a 4 GB pinned chunk refused, then the
+  // crash's own 1 MiB trace), the rest is how the process ended.
+  const PINNED_LAUNCH_FAILURE =
+    "ggml_cuda_host_malloc: failed to allocate 4048.00 MiB of pinned memory: out of memory\n" +
+    "ggml_cuda_host_malloc: failed to allocate 1.00 MiB of pinned memory: unspecified launch failure\n" +
+    "ROCm error: unspecified launch failure\n";
+
+  function readyScript(port: number) {
+    return `require('http').createServer((req, res) => { res.writeHead(req.url === '/health' ? 200 : 404); res.end('ok'); }).listen(${port});`;
+  }
+
+  it("loads again with --no-host when the first load died after a pinned refusal", async () => {
+    const port = DEAD_PORT_BASE + 3;
+    const calls: string[][] = [];
+    const spawned: number[] = [];
+    const handle = await spawnRuntimeServer({
+      llamaServerPath: "/nonexistent/fake-llama-server",
+      modelPath: "/models/fake.gguf",
+      port,
+      item: BASE_ITEM,
+      slots: 1,
+      extraArgs: ["-ot", "exps=CPU"],
+      noHostSupported: true,
+      noHostRetryPauseMs: 0,
+      onSpawn: (proc) => spawned.push(proc.pid ?? -1),
+      spawnFn: (_path, args) => {
+        calls.push(args);
+        const script =
+          calls.length === 1
+            ? `process.stderr.write(${JSON.stringify(PINNED_LAUNCH_FAILURE)}, () => process.exit(1));`
+            : readyScript(port);
+        return spawn(process.execPath, ["-e", script], { stdio: ["ignore", "pipe", "pipe"] });
+      },
+    });
+    try {
+      expect(calls).toHaveLength(2);
+      expect(calls[0]).not.toContain("--no-host");
+      expect(calls[1]).toContain("--no-host");
+      expect(calls[1].join(" ")).toContain("-ot exps=CPU");
+      expect(spawned).toHaveLength(2); // the caller's samplers follow the second process
+      expect(handle.hostBuffersOff).toMatch(/--no-host/);
+    } finally {
+      await handle.stop();
+    }
+  }, 10_000);
+
+  it("does not load again for a death without a pinned refusal, or when the flag is unknown", async () => {
+    for (const [i, text, supported] of [
+      [4, "ROCm error: unspecified launch failure\n", true],
+      [5, PINNED_LAUNCH_FAILURE, false],
+    ] as const) {
+      let n = 0;
+      await expect(
+        spawnRuntimeServer({
+          llamaServerPath: "/nonexistent/fake-llama-server",
+          modelPath: "/models/fake.gguf",
+          port: DEAD_PORT_BASE + i,
+          item: BASE_ITEM,
+          slots: 1,
+          noHostSupported: supported,
+          noHostRetryPauseMs: 0,
+          spawnFn: () => {
+            n++;
+            return crashingSpawnFn(text)();
+          },
+        })
+      ).rejects.toThrow(RuntimeServerStartupError);
+      expect(n).toBe(1);
+    }
+  }, 10_000);
+});
+
+describe("diedAfterPinnedRefusal", () => {
+  it("reads the refusal, whatever the death looked like", () => {
+    const rocmRefused = "ggml_cuda_host_malloc: failed to allocate 4048.00 MiB of pinned memory: out of memory\n";
+    const vulkanRefused = "ggml_vulkan: Failed to allocate pinned memory\n";
+    const crash = "ROCm error: unspecified launch failure\n";
+    expect(diedAfterPinnedRefusal(rocmRefused + crash)).toBe(true);
+    expect(diedAfterPinnedRefusal(vulkanRefused + "llama_model_load: error loading model: vk::Queue::submit: ErrorOutOfDeviceMemory\n")).toBe(true);
+    expect(diedAfterPinnedRefusal(crash)).toBe(false);
+    expect(diedAfterPinnedRefusal("ggml_vulkan: Device memory allocation of size 333451264 failed.\n")).toBe(false);
+    // the crash's own 1 MiB trace is not a refusal
+    expect(diedAfterPinnedRefusal("failed to allocate 1.00 MiB of pinned memory: unspecified launch failure\n" + crash)).toBe(false);
+  });
 });
 
 // The context tests used to have no recovery at all: one LlamaServerOutputError
