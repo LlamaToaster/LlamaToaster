@@ -244,6 +244,9 @@ export class MemorySampler {
   private sensors = new SensorSampleBuffer();
 
   start(pid: number | undefined, backend: Backend, intervalMs = 2000): void {
+    // Started again for a second load of the same test (runtimeBench.ts's --no-host retry): one timer, new readings.
+    if (this.timer) clearInterval(this.timer);
+    this.timer = null;
     this.pid = pid;
     this.backend = backend;
     this.vramTickCount = 0;
