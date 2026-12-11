@@ -27,7 +27,6 @@ import type {
   ActiveJobReport,
   QueueJob,
   AuthUser,
-  SessionInfo,
   AdminStats,
   AdminTestSummary,
   AdminTestFilters,
@@ -42,9 +41,7 @@ import type {
   AppSettings,
   VramDiscrepancyPolicy,
   TestKind,
-  ProbeResultInput,
   ProbeAttemptReport,
-  QualityResultInput,
 } from "../../../shared/types.js";
 import {
   isVramDiscrepancyPolicy,
@@ -56,7 +53,7 @@ import type { TensorLayerBreakdown } from "../../../shared/vramEstimate.js";
 import { configHash, type ConfigHashInput } from "../../../shared/configHash.js";
 import { reconcileRowStats } from "../../../shared/rowStats.js";
 import { log } from "../log.js";
-import { engineFromItem, specTypeFor, type EngineKind } from "../../../shared/engineSpec.js";
+import { engineFromItem, type EngineKind } from "../../../shared/engineSpec.js";
 
 interface ModelRow {
   id: string;

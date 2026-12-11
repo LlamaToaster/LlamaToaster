@@ -1,5 +1,4 @@
 import type { FastifyInstance } from "fastify";
-import { repo } from "../db/repo.js";
 import { getDb } from "../db/migrate.js";
 import { resolveAuthUser } from "../auth-middleware.js";
 

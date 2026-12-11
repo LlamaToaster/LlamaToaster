@@ -48,6 +48,21 @@ export function resolveInsideRoot(root: string, rel: string): string | null {
   return resolved;
 }
 
+const SAFE_FILE_STEM = /^[A-Za-z0-9_-]{1,200}$/;
+
+/**
+ * `stem`, when it is safe to use as a file name in a directory of ours (letters,
+ * digits, "-" and "_", no separators or dots), else throws. For ids the server
+ * sends (a run id names its log and raw dumps): a buggy or compromised server
+ * must not be able to steer a write out of that directory.
+ */
+export function assertSafeFileStem(stem: string, what: string): string {
+  if (typeof stem !== "string" || !SAFE_FILE_STEM.test(stem)) {
+    throw new Error(`refusing an unsafe ${what}: ${JSON.stringify(String(stem).slice(0, 80))}`);
+  }
+  return stem;
+}
+
 /**
  * `name` is the model's own relative path. Match order: the file's hash, then its
  * Hugging Face provenance, then the path itself, and last (unless `exactOnly`)

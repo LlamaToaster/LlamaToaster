@@ -158,3 +158,36 @@ describe("filterOtherBuildsForWorker", () => {
     );
   });
 });
+
+describe("getReleases refresh", () => {
+  it("shares one GitHub request between callers that arrive while it is out, with a timeout", async () => {
+    vi.resetModules();
+    let release!: () => void;
+    const gate = new Promise<void>((r) => (release = r));
+    const fetchMock = vi.fn(async (_url: string, _init?: RequestInit) => {
+      await gate;
+      return new Response(JSON.stringify([RELEASE_JSON]), { status: 200, headers: { "content-type": "application/json" } });
+    });
+    vi.stubGlobal("fetch", fetchMock);
+    const { getReleases } = await import("./github-releases.js");
+    const pending = [getReleases(), getReleases(), getReleases()];
+    release();
+    const results = await Promise.all(pending);
+    expect(fetchMock).toHaveBeenCalledTimes(1);
+    expect(fetchMock.mock.calls[0]![1]?.signal).toBeInstanceOf(AbortSignal);
+    expect(results.every((r) => r[0]?.tag === "b10612")).toBe(true);
+  });
+
+  it("tries again after a failed refresh instead of keeping the failure", async () => {
+    vi.resetModules();
+    const fetchMock = vi
+      .fn()
+      .mockRejectedValueOnce(new Error("network down"))
+      .mockResolvedValue(new Response(JSON.stringify([RELEASE_JSON]), { status: 200 }));
+    vi.stubGlobal("fetch", fetchMock);
+    const { getReleases } = await import("./github-releases.js");
+    await expect(getReleases()).rejects.toThrow("network down");
+    expect((await getReleases())[0]?.tag).toBe("b10612");
+    expect(fetchMock).toHaveBeenCalledTimes(2);
+  });
+});

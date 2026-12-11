@@ -1,5 +1,6 @@
 import { existsSync, mkdirSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
+import { assertSafeFileStem } from "./modelPath.js";
 import type {
   TestItemUpdateInput,
   ModelDownloadCallbackInput,
@@ -39,9 +40,11 @@ export async function getRocmSupport(url: string, timeoutMs = 5000): Promise<Roc
   }
 }
 
-export function writeRawJson(runDir: string, runId: string, data: unknown): string {
+// `name` is built from the server's run id (`<run>-<idx>[-retryN]`), so it is
+// checked before it becomes a path.
+export function writeRawJson(runDir: string, name: string, data: unknown): string {
   if (!existsSync(runDir)) mkdirSync(runDir, { recursive: true });
-  const path = join(runDir, `${runId}.json`);
+  const path = join(runDir, `${assertSafeFileStem(name, "raw dump name")}.json`);
   writeFileSync(path, JSON.stringify(data, null, 2), "utf8");
   return path;
 }

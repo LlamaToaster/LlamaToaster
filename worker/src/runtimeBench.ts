@@ -10,7 +10,7 @@
 import { spawn, type ChildProcess } from "node:child_process";
 import { appendFileSync } from "node:fs";
 import type { IngestResultInput, ProbeAttemptReport } from "../../shared/types.js";
-import { CURVE_METHOD_VERSION, FILL_CURVE_METHOD_VERSION, KNEE_METHOD_VERSION, SERVER_METHOD_VERSION } from "../../shared/types.js";
+import { CURVE_METHOD_VERSION, FILL_CURVE_METHOD_VERSION, KNEE_METHOD_VERSION } from "../../shared/types.js";
 import { fillBoundaries, fillTarget } from "../../shared/fillCurve.js";
 import { meanAndSampleStddev } from "../../shared/rowStats.js";
 import type { SweepItem } from "../../shared/sweep.js";
@@ -46,7 +46,6 @@ import {
   type StreamSample,
 } from "./loadDriver.js";
 import { modelLoadArgs, supportsFlag } from "./binary-probe.js";
-import { PROBE_LADDER_MIN_CTX } from "../../shared/probeLadder.js";
 
 const READY_POLL_INTERVAL_MS = 500;
 const READY_TIMEOUT_MS = 120_000;

@@ -1,6 +1,9 @@
 import { describe, expect, it } from "vitest";
 import { join, resolve } from "node:path";
-import { chooseModelPath, resolveInsideRoot, type ModelPathEntry } from "./modelPath.js";
+import { mkdtempSync, readdirSync, rmSync } from "node:fs";
+import { tmpdir } from "node:os";
+import { assertSafeFileStem, chooseModelPath, resolveInsideRoot, type ModelPathEntry } from "./modelPath.js";
+import { writeRawJson } from "./vps-client.js";
 
 const SHA = "a".repeat(64);
 const OTHER = "b".repeat(64);
@@ -102,5 +105,31 @@ describe("resolveInsideRoot", () => {
 
   it("refuses an absolute path elsewhere", () => {
     expect(resolveInsideRoot(root, resolve(root, "..", "elsewhere.gguf"))).toBeNull();
+  });
+});
+
+describe("assertSafeFileStem", () => {
+  it("passes a run id and the raw dump names built from it", () => {
+    const id = "3f2a9c1e-7b4d-4e8a-9f00-1234567890ab";
+    expect(assertSafeFileStem(id, "run id")).toBe(id);
+    expect(assertSafeFileStem(`${id}-12-retry1`, "raw dump name")).toBe(`${id}-12-retry1`);
+  });
+
+  it.each(["", "..", "../x", "..\\x", "a/b", "a\\b", "C:x", "a.b", "/abs", "x".repeat(201)])("refuses %j", (bad) => {
+    expect(() => assertSafeFileStem(bad, "run id")).toThrow(/unsafe run id/);
+  });
+});
+
+describe("writeRawJson", () => {
+  it("writes inside its directory and refuses a name that would leave it", () => {
+    const base = mkdtempSync(join(tmpdir(), "llamatoaster-rawjson-test-"));
+    try {
+      const dir = join(base, "raw");
+      expect(writeRawJson(dir, "run-1", { ok: true })).toBe(join(dir, "run-1.json"));
+      expect(() => writeRawJson(dir, "../escaped", {})).toThrow(/unsafe/);
+      expect(readdirSync(base).sort()).toEqual(["raw"]);
+    } finally {
+      rmSync(base, { recursive: true, force: true });
+    }
   });
 });

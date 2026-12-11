@@ -3,7 +3,7 @@ import { existsSync, rmSync, appendFileSync } from "node:fs";
 import si from "systeminformation";
 import { fileURLToPath } from "node:url";
 import { dirname, join, resolve, relative, isAbsolute, sep, basename } from "node:path";
-import { chooseModelPath, resolveInsideRoot } from "./modelPath.js";
+import { assertSafeFileStem, chooseModelPath, resolveInsideRoot } from "./modelPath.js";
 import { KeyedLock } from "./keyedLock.js";
 import { dropSetAside, finishPart, keepExistingTarget, restoreSetAside, setAsidePath, settleSetAsides } from "./downloadVerify.js";
 import {
@@ -119,7 +119,6 @@ import { DaemonManager, DaemonLoadCancelled, MAX_LOAD_JOB_AGE_MS } from "./daemo
 import { DaemonStore } from "./daemon/store.js";
 import type { DaemonLoadJobPayload } from "../../shared/daemonTypes.js";
 import {
-  detectPlatform,
   listInstalledBuilds,
   getInstalledBuild,
   installBuild,
@@ -130,12 +129,11 @@ import {
 import { detectHardware, detectBackend, mergeListedDevices } from "./hardware.js";
 import { readGgufInfo } from "./gguf.js";
 import { applyLocalHeader } from "./local-header.js";
-import { LocalModelCache, createLocalModelCache } from "./local-cache.js";
-import { runStartupReconciliation, refreshModels, getModelFilesWithState, HashingQueue, lookupHashes } from "./model-scanner.js";
+import { createLocalModelCache } from "./local-cache.js";
+import { runStartupReconciliation, getModelFilesWithState, lookupHashes } from "./model-scanner.js";
 import {
   backendVisibleGpus,
   type Model,
-  type SweepConfig,
   type IngestResultInput,
   type Backend,
   type InstalledBuild,
@@ -143,7 +141,6 @@ import {
   type TestItemTerminalInput,
   type ModelDownloadCallbackInput,
   type TerminalTestItemStatus,
-  type ModelDirFile,
   type WorkerStatePush,
   type ActiveJobReport,
   type QueueJob,
@@ -153,7 +150,6 @@ import {
   type DeleteBuildJobPayload,
   type DownloadModelJobPayload,
   type WorkerVramInfo,
-  type LocalModelState,
   isVramDiscrepancyPolicy,
   type VramDiscrepancyPolicy,
   isValidProbeMaxLoads,
@@ -374,13 +370,13 @@ try {
 // run never needs a manually placed dataset for the common case.
 ensureDefaultQualityCorpus(join(config.model_dir, "corpora"), join(__dirname, "..", "assets", "default-corpus.txt"), log);
 
-// run_id is always a uuid (server/src/routes/runs.ts's uuid()), but this is
-// also used to build a filesystem path -- validated defensively rather than
-// trusted regardless.
-const SAFE_RUN_ID_RE = /^[a-zA-Z0-9_-]+$/;
-
+// run_id is always a uuid (server/src/routes/tests.ts's uuid()), but it also
+// names files on this machine (the run log here, raw dumps in vps-client.ts's
+// writeRawJson), so a bad one from a buggy or compromised server must not
+// reach a path. Every job handler builds this path first, inside executeJob,
+// so the throw fails that job instead of writing anywhere.
 function runLogFilePath(runId: string): string {
-  return join(runLogsDir, `${runId}.log`);
+  return join(runLogsDir, `${assertSafeFileStem(runId, "run id")}.log`);
 }
 
 const detectedHardware = await detectHardware();
@@ -576,39 +572,6 @@ function resolveDownloadTarget(hfFile: string): string {
   const resolved = resolveInsideRoot(config.model_dir, hfFile);
   if (!resolved) throw new Error(`hf_file must name a file inside model_dir: ${hfFile}`);
   return resolved;
-}
-
-// Walks model_dir recursively so the server can learn "which files does this
-// worker actually have" from the worker's own heartbeat instead of asking
-// about one filename at a time -- also how a Gemma-4-style MTP companion
-// sitting in an "MTP/" subfolder (see resolveModelPath's `name` handling) is
-// discovered at all. Skips raw_json_dir when it happens to be nested inside
-// model_dir (not the case in either shipped config, but no reason to list
-// bench output as if it were a model file).
-function listModelDirFiles(): ModelDirFile[] {
-  const root = resolve(config.model_dir);
-  if (!existsSync(root)) return [];
-  const rawDir = resolve(config.raw_json_dir ?? join(root, "raw"));
-  const results: ModelDirFile[] = [];
-  function walk(dir: string): void {
-    if (resolve(dir) === rawDir) return;
-    for (const entry of readdirSync(dir, { withFileTypes: true })) {
-      const full = join(dir, entry.name);
-      if (entry.isDirectory()) {
-        walk(full);
-      } else if (entry.isFile()) {
-        // A .part is an in-progress/paused download (executeDownloadModelJob
-        // below) -- never a real, usable model file, so it must never be
-        // reported as one (it'd otherwise show up in the Models page's Local
-        // file listing as if it were complete).
-        if (entry.name.endsWith(".part")) continue;
-        const rel = relative(root, full).split(sep).join("/");
-        results.push({ path: rel, size_bytes: statSync(full).size });
-      }
-    }
-  }
-  walk(root);
-  return results;
 }
 
 // Where writeRawJson (worker/src/vps-client.ts) actually lands a given raw
@@ -2385,9 +2348,9 @@ async function runSweepItemViaServer(input: TestSweepItemViaServerInput): Promis
 // the log is unfortunate, not a reason to fail the whole job when every item
 // already reported its own outcome individually.
 async function pushTestLogIfPresent(runId: string): Promise<void> {
-  const path = runLogFilePath(runId);
-  if (!existsSync(path)) return;
   try {
+    const path = runLogFilePath(runId);
+    if (!existsSync(path)) return;
     const text = readFileSync(path, "utf8");
     const gzipped = gzipSync(Buffer.from(text, "utf8"));
     await withAuth((token) => pushTestLog(config.url, token, config.machine_id!, runId, gzipped));

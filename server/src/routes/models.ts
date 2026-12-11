@@ -13,6 +13,7 @@ import { isPlausibleLayerCount } from "../../../shared/gguf.js";
 import { userOrIpKeyGenerator, resolveAuthUser, assertOwnsWorker } from "../auth-middleware.js";
 import { ForbiddenError, UnauthorizedError } from "../errors.js";
 import { resolveWorkerSession } from "../worker-auth.js";
+import { queueEvents } from "../queue-events.js";
 
 const HF_META_TIMEOUT_MS = 15_000;
 
@@ -68,6 +69,9 @@ export async function modelsRoutes(app: FastifyInstance): Promise<void> {
         assertOwnsWorker(authed?.user.id, worker.id);
         
         const jobId = repo.queueRepo.enqueueJob(worker.id, { type: "refresh_models", payload: {} });
+        // Wakes the machine's waiting queue poll, like every other enqueue;
+        // without it the job sat until the poll's 5 s backstop.
+        queueEvents.emit(worker.id);
         return reply.code(202).send({ ok: true, queued: true, job_id: jobId, message: "Model refresh job queued" });
       }
       

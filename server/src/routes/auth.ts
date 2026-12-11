@@ -19,6 +19,11 @@ function cookiesSecure(): boolean {
   }
 }
 
+// Each call to the provider during a callback. Without one, a provider
+// connection that stalls holds the login (and its handler) for as long as the
+// socket lives; the user gets a clean oauth_exchange/oauth_profile error instead.
+const PROVIDER_TIMEOUT_MS = 15_000;
+
 // Multi-user Stage 5 (MULTIUSER_PLAN.md §5.1): which base URL a given
 // request's OAuth round trip belongs to -- ADMIN_PUBLIC_URL when the request
 // came in on the admin hostname, PUBLIC_URL otherwise. Used identically by
@@ -216,6 +221,7 @@ export async function authRoutes(app: FastifyInstance): Promise<void> {
       let tokenJson: { access_token?: string; error?: string };
       try {
         const tokenRes = await fetch(provider.tokenUrl, {
+          signal: AbortSignal.timeout(PROVIDER_TIMEOUT_MS),
           method: "POST",
           headers: { "content-type": "application/json", accept: "application/json" },
           body: JSON.stringify({
@@ -239,6 +245,7 @@ export async function authRoutes(app: FastifyInstance): Promise<void> {
       let mapped: { providerUserId: string; login: string; avatarUrl: string | null } | null;
       try {
         const profileRes = await fetch(provider.profileUrl, {
+          signal: AbortSignal.timeout(PROVIDER_TIMEOUT_MS),
           headers: { authorization: `Bearer ${tokenJson.access_token}`, accept: "application/json" },
         });
         if (!profileRes.ok) return reply.redirect("/login?error=oauth_profile");

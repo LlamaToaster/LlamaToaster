@@ -1522,12 +1522,15 @@ export function startHfIndexService(): void {
     const startedAt = Date.now();
     runIndexTick()
       .then((result) => {
+        // Taken every tick so each summary covers its own tick only, not
+        // every quiet tick since the last one that scanned something.
+        const requests = takeAdmittedSummary();
         if (result.repos > 0) {
-          log.info(`[hf-index] tick complete: ${result.indexed} files indexed from ${result.repos} repos; HF requests: ${takeAdmittedSummary()}`);
+          log.info(`[hf-index] tick complete: ${result.indexed} files indexed from ${result.repos} repos; HF requests: ${requests}`);
         }
       })
       .catch((err) => {
-        log.error("[hf-index] tick failed:", err);
+        log.error(`[hf-index] tick failed (HF requests: ${takeAdmittedSummary()}):`, err);
       })
       .finally(() => {
         scheduleNext(Math.max(0, HF_INDEX_TICK_INTERVAL_MS - (Date.now() - startedAt)));
