@@ -1,9 +1,11 @@
 version: 2
 updates:
   # One ecosystem entry per package.json in the tree -- the root, and the two
-  # SPAs that carry their own dependencies and lockfiles.
+  # SPAs that carry their own dependencies and lockfiles. The worker shares the
+  # root's entry: worker/package.test.ts requires its version ranges to match
+  # the root's, so both have to move in the same PR.
   - package-ecosystem: npm
-    directory: "/"
+    directories: ["/", "/worker"]
     schedule:
       interval: weekly
     open-pull-requests-limit: 5
