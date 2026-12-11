@@ -2,7 +2,7 @@ import Database from "better-sqlite3";
 import { resolve } from "node:path";
 import { existsSync, mkdirSync } from "node:fs";
 import { log } from "./log.js";
-import type { ModelDirFile, LocalModelState } from "../../shared/types.js";
+import type { LocalModelState } from "../../shared/types.js";
 import type { KvLayout, TensorLayerBreakdown } from "../../shared/vramEstimate.js";
 
 export interface LocalCacheEntry {

@@ -1,4 +1,4 @@
-import { describe, it, expect, beforeEach, afterEach, vi } from "vitest";
+import { describe, it, expect, beforeEach, vi } from "vitest";
 import {
   scanModelDirectory,
   hashFile,
@@ -9,7 +9,6 @@ import {
   getModelFilesWithState,
 } from "./model-scanner.js";
 import { LocalModelCache } from "./local-cache.js";
-import type { LocalModelState } from "../../shared/types.js";
 
 // Use vi.hoisted to define mocks at the top level
 const mockFs = vi.hoisted(() => ({
@@ -276,6 +275,20 @@ describe("model-scanner", () => {
 
       const result = await lookupHashes("http://localhost", "token", ["hash1"]);
 
+      expect(result.size).toBe(0);
+    });
+
+    it("gives each lookup a timeout and treats a timed-out batch as not found", async () => {
+      // Rejects the way a fired AbortSignal.timeout does, without waiting 30 s.
+      const fetch = vi.fn((_url: string, _init?: RequestInit) =>
+        Promise.reject(new DOMException("The operation was aborted due to timeout", "TimeoutError"))
+      );
+      global.fetch = fetch as unknown as typeof global.fetch;
+
+      const result = await lookupHashes("http://localhost", "token", ["hash1"]);
+
+      expect(fetch).toHaveBeenCalledTimes(1);
+      expect(fetch.mock.calls[0]![1]?.signal).toBeInstanceOf(AbortSignal);
       expect(result.size).toBe(0);
     });
   });

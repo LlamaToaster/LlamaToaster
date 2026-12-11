@@ -1,13 +1,11 @@
 import { statSync, existsSync, readdirSync } from "node:fs";
 import { join, relative, sep, resolve } from "node:path";
-import { createHash, type Hash } from "node:crypto";
+import { createHash } from "node:crypto";
 import { createReadStream } from "node:fs";
-import { pipeline } from "node:stream/promises";
-import { Readable, Transform } from "node:stream";
 import { log } from "./log.js";
 import { LocalModelCache, type LocalCacheEntry } from "./local-cache.js";
 import { readGgufInfo } from "./gguf.js";
-import type { ModelDirFile, LocalModelState } from "../../shared/types.js";
+import type { ModelDirFile } from "../../shared/types.js";
 
 // A reconciliation can hash a large model_dir for many minutes, during which
 // the worker may rotate its token -- pass a getter so each request uses the
@@ -306,8 +304,7 @@ export async function lookupHashes(
 
   // Process in batches of 100 to avoid large payloads
   const BATCH_SIZE = 100;
-  let anySuccess = false;
-  let anyFailure = false;
+  const HASH_LOOKUP_TIMEOUT_MS = 30_000;
   const failedHashes = new Set<string>();
   for (let i = 0; i < hashes.length; i += BATCH_SIZE) {
     const batch = hashes.slice(i, i + BATCH_SIZE);
@@ -319,16 +316,19 @@ export async function lookupHashes(
           authorization: `Bearer ${tokenOf(authToken)}`,
         },
         body: JSON.stringify({ hashes: batch }),
+        // Runs inside the serial refresh_models job and the startup scan: a
+        // connection that stalls must fail this batch (its files stay
+        // "unknown" and are looked up again later), not hold the machine's
+        // job queue for good.
+        signal: AbortSignal.timeout(HASH_LOOKUP_TIMEOUT_MS),
       });
 
       if (!res.ok) {
         log.warn(`Hash lookup failed: ${res.status} ${res.statusText}`);
-        anyFailure = true;
         for (const h of batch) failedHashes.add(h);
         continue;
       }
 
-      anySuccess = true;
       const data = (await res.json()) as {
         // replaced_by_sha256 is optional here (not just nullable) because an
         // older server's response won't include the key at all -- see
@@ -354,7 +354,6 @@ export async function lookupHashes(
       }
     } catch (err) {
       log.warn(`Hash lookup error: ${err instanceof Error ? err.message : String(err)}`);
-      anyFailure = true;
       for (const h of batch) failedHashes.add(h);
     }
   }

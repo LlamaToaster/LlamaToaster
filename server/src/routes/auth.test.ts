@@ -35,6 +35,8 @@ let mockTokenBody: unknown = { access_token: "fake-access-token" };
 let mockTokenOk = true;
 let mockProfileBody: unknown = { id: 555, login: "octocat", avatar_url: "https://example.invalid/a.png" };
 let mockProfileOk = true;
+// The AbortSignal each provider call carried, in order.
+const providerSignals: (AbortSignal | undefined)[] = [];
 
 beforeEach(() => {
   mockTokenBody = { access_token: "fake-access-token" };
@@ -50,6 +52,9 @@ beforeAll(async () => {
 
   global.fetch = (async (url: Parameters<typeof fetch>[0], init?: RequestInit) => {
     const urlStr = typeof url === "string" ? url : url instanceof URL ? url.toString() : (url as Request).url;
+    if (urlStr.startsWith("https://github.com/login/oauth/access_token") || urlStr.startsWith("https://api.github.com/user")) {
+      providerSignals.push(init?.signal ?? undefined);
+    }
     if (urlStr.startsWith("https://github.com/login/oauth/access_token")) {
       return new Response(JSON.stringify(mockTokenBody), { status: mockTokenOk ? 200 : 500 });
     }
@@ -163,6 +168,18 @@ describe("GET /auth/:provider/callback", () => {
       headers: { cookie: `oauth_state=${stateCookie}` },
     });
     expect(res.headers.get("location")).toBe("/login?error=oauth_exchange");
+  });
+
+  it("gives both provider calls a timeout, so a stalled provider can't hold the login", async () => {
+    const { state, stateCookie } = await startLogin();
+    providerSignals.length = 0;
+    const res = await fetch(`${baseUrl}/auth/github/callback?code=abc&state=${state}`, {
+      redirect: "manual",
+      headers: { cookie: `oauth_state=${stateCookie}` },
+    });
+    expect(res.headers.get("location")).toBe("/");
+    expect(providerSignals).toHaveLength(2);
+    for (const signal of providerSignals) expect(signal).toBeInstanceOf(AbortSignal);
   });
 
   it("redirects with oauth_profile error when the profile fetch fails", async () => {

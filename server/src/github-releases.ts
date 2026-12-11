@@ -5,6 +5,9 @@ import { log } from "./log.js";
 const GITHUB_REPO = "ggml-org/llama.cpp";
 const RELEASES_URL = `https://api.github.com/repos/${GITHUB_REPO}/releases?per_page=15`;
 const CACHE_TTL_MS = 5 * 60 * 1000;
+// A stalled GitHub connection must not hold every route that asks for the
+// release list (test triggers, installs, the Workers page) for minutes.
+const FETCH_TIMEOUT_MS = 15_000;
 
 interface GithubReleaseAsset {
   name: string;
@@ -21,6 +24,10 @@ interface GithubReleaseApi {
 }
 
 let cache: { fetchedAt: number; releases: LlamaCppRelease[] } | null = null;
+// The refresh under way, shared by everyone asking meanwhile: the Workers page
+// asks once per machine card, and without this an expired cache sent one
+// GitHub request per card (60 an hour is the unauthenticated limit).
+let inFlight: Promise<LlamaCppRelease[]> | null = null;
 
 async function fetchReleases(): Promise<LlamaCppRelease[]> {
   const headers: Record<string, string> = {
@@ -30,7 +37,7 @@ async function fetchReleases(): Promise<LlamaCppRelease[]> {
   if (process.env.GITHUB_TOKEN) {
     headers.authorization = `Bearer ${process.env.GITHUB_TOKEN}`;
   }
-  const res = await fetch(RELEASES_URL, { headers });
+  const res = await fetch(RELEASES_URL, { headers, signal: AbortSignal.timeout(FETCH_TIMEOUT_MS) });
   if (!res.ok) {
     throw new Error(`GitHub releases fetch failed: ${res.status} ${res.statusText}`);
   }
@@ -147,7 +154,10 @@ export async function getReleases(): Promise<LlamaCppRelease[]> {
     return cache.releases;
   }
   try {
-    const releases = await fetchReleases();
+    inFlight ??= fetchReleases().finally(() => {
+      inFlight = null;
+    });
+    const releases = await inFlight;
     cache = { fetchedAt: now, releases };
     return releases;
   } catch (err) {

@@ -555,3 +555,26 @@ describe("POST /api/models without an id joins an existing row", () => {
     expect(repo.getModel(model.id)).toBeUndefined();
   });
 });
+
+describe("POST /api/models/refresh", () => {
+  it("queues the refresh and wakes the machine's waiting queue poll", async () => {
+    const { queueEvents } = await import("../queue-events.js");
+    const worker = repo.workerRepo.getOrCreateByMachineId("refresh-wake-machine", "refresh-wake-host");
+    const woken: string[] = [];
+    const listener = () => woken.push(worker.id);
+    queueEvents.on(worker.id, listener);
+    try {
+      const res = await fetch(`${baseUrl}/api/models/refresh`, {
+        method: "POST",
+        headers: { "content-type": "application/json" },
+        body: JSON.stringify({ worker_id: worker.id }),
+      });
+      expect(res.status).toBe(202);
+      const { job_id } = (await res.json()) as { job_id: string };
+      expect(repo.queueRepo.getJob(job_id)?.jobType).toBe("refresh_models");
+      expect(woken).toEqual([worker.id]);
+    } finally {
+      queueEvents.off(worker.id, listener);
+    }
+  });
+});

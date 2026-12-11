@@ -19,6 +19,18 @@ const components: Components = {
       {children}
     </a>
   ),
+  // Never loaded: a reply's image URL is fetched the moment it renders, with no
+  // click, so a reply steered by text the assistant read (a model card, another
+  // user's label) could send this chat's context to any server in that URL. The
+  // site's CSP blocks it where nginx sets one; this holds without one too.
+  img: ({ src, alt }) =>
+    typeof src === "string" && src ? (
+      <a href={src} target="_blank" rel="noopener noreferrer" className="text-accent underline underline-offset-2">
+        {alt?.trim() || "image"}
+      </a>
+    ) : (
+      <span>{alt}</span>
+    ),
   strong: ({ children }) => <strong className="font-semibold text-fg">{children}</strong>,
   code: ({ className, children }) => {
     // remark marks fenced code blocks with a "language-xxx" className on the

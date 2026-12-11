@@ -16,10 +16,14 @@ const run = (cmd, args, timeout = 10_000) => { try { return execFileSync(cmd, ar
 // Answers that cannot change while this process lives (RAM size, chip, macOS version: an OS update
 // means a reboot, and a new host). Read once: the extension keeps one host open and asks it every few seconds.
 const fixed = new Map();
+// A failed run (empty output: a timeout, a busy system) is not an answer, so it is asked again next time
+// rather than read as "0 bytes of RAM" for the rest of the session.
 const runOnce = (cmd, args) => {
   const k = `${cmd} ${args.join(" ")}`;
-  if (!fixed.has(k)) fixed.set(k, run(cmd, args));
-  return fixed.get(k);
+  if (fixed.has(k)) return fixed.get(k);
+  const out = run(cmd, args);
+  if (out.trim()) fixed.set(k, out);
+  return out;
 };
 // macOS has no NVIDIA driver (and no nvidia-smi): don't spawn it on every request there.
 const hasNvidiaSmi = process.platform !== "darwin";

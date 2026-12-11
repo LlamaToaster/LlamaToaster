@@ -8,7 +8,7 @@ import { LEASE_MS } from "../liveness.js";
 import { NotFoundError } from "../errors.js";
 import { getHfGgufMeta } from "../hf.js";
 import { log } from "../log.js";
-import type { QueueJob, HeartbeatResponse, WorkerStatePush, ModelMetadata, ModelDirFile } from "../../../shared/types.js";
+import type { QueueJob, HeartbeatResponse, WorkerStatePush, ModelMetadata } from "../../../shared/types.js";
 import { isMtpDraftModel } from "../../../shared/types.js";
 import { ggufMetadataPatch, withHeaderFields } from "../model-header.js";
 
