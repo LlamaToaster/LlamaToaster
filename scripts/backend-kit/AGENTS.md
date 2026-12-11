@@ -95,7 +95,7 @@ What to look for, in order:
 
 ## What to report back
 
-- The results file and the `summary.py` output.
+- Everything below, packed into one zip (see the next section).
 - **Your setup:** backend, GPU, VRAM, driver, OS, llama build.
 - **Per systematic difference:**
   - the architecture and how many points it affects;
@@ -105,6 +105,35 @@ What to look for, in order:
 
   Fixes go to a branch of LlamaToaster with `shared/` changes and tests in `shared/*.test.ts`. The extension keeps a copy of `shared/`, so the same files are copied there on a matching branch.
 - **Backend facts** worth passing via `SIM`: tensor size limits, missing kernels, a different compute buffer for the same graph.
+
+### Pack everything into one zip
+
+All measurements go into one archive, named `llamatoaster-<backend>-<gpu>-<date>.zip` (for example `llamatoaster-cuda-rtx4090-2026-12-20.zip`), so it can be shared as is. Layout:
+
+```
+llamatoaster-<backend>-<gpu>-<date>/
+  README.md                      setup, run commands with all env values, findings (the list above)
+  results-<backend>-<gpu>.jsonl  run.mts output, every row, including errors
+  summary.txt                    python summary.py results-….jsonl > summary.txt
+  resim/                         one pair per calculator change you tried, accepted or not:
+    <change>.jsonl               resim.mts output
+    <change>.summary.txt
+    <change>.diff                git diff of shared/
+  traces/                        per traced model: llama's -v log (and GGML_SCHED_DEBUG=2 log if you made one),
+    <model>.log                  plus the calculator's numbers at the same placement
+  run.log                        console output of run.mts
+```
+
+Do not include the header cache, the sparse placeholders or `node_modules`. Do not include `HF_TOKEN` or other secrets anywhere, including the env values in README.md and the logs.
+
+```sh
+zip -r llamatoaster-<backend>-<gpu>-<date>.zip llamatoaster-<backend>-<gpu>-<date>/
+```
+```powershell
+Compress-Archive -Path llamatoaster-<backend>-<gpu>-<date> -DestinationPath llamatoaster-<backend>-<gpu>-<date>.zip
+```
+
+Pack even a partial run: the jsonl is useful from the first rows. Hand the zip to the person who gave you this task.
 
 ## Already known (RX 6600 XT, Vulkan + ROCm) — don't re-discover
 
