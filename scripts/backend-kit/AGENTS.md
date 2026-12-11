@@ -18,10 +18,10 @@ Everything goes into **one folder** on a disk with about 40 GB free and sparse f
 ```
 $W/
   LlamaToaster/        checkout of branch backend-kit (the calculator and this kit)
-  llama.cpp/           llama.cpp b12977 source and build/, or the unpacked release
+  llama.cpp/           the latest llama.cpp release, unpacked (or its source and build/)
   headers/             GGUF header cache, about 30 GB (8 MiB per shard, Range requests to huggingface.co)
   sparse/              placeholders of the current model, cleaned up by run.mts
-  llamatoaster-<backend>-<gpu>-<date>/   results, logs and traces; zipped at the end
+  llamatoaster-<backend>-<gpu>-b<NNNNN>-<date>/   results, logs and traces; zipped at the end
 ```
 
 ## Pick the backend for this machine
@@ -39,7 +39,7 @@ Before building anything, look at the hardware and **propose a backend to the pe
 
 Already measured: RX 6600 XT with Vulkan and ROCm. A backend nobody has measured is worth more than a second run of a measured one. One backend per run; a second backend is a separate run and a separate zip.
 
-Prefer the prebuilt release of b12977 for that backend from https://github.com/ggml-org/llama.cpp/releases/tag/b12977 if one exists (it has CUDA, ROCm, Vulkan, SYCL, Metal and CPU builds for common OSes; on Windows CUDA also unpack the matching `cudart-llama-bin-win-cuda-*` zip into the same folder); build from source only otherwise (`git clone --branch b12977 --depth 1 https://github.com/ggml-org/llama.cpp $W/llama.cpp`, then the backend's cmake flag from llama.cpp's `docs/build.md`). Either way it lives in `$W/llama.cpp`. If the backend's SDK is missing, say which one and how big it is, and ask before installing it.
+Take the **latest** llama.cpp release, https://github.com/ggml-org/llama.cpp/releases/latest (`gh release view -R ggml-org/llama.cpp` shows its tag `bNNNNN`). Prefer its prebuilt archive for that backend if one exists (it has CUDA, ROCm, Vulkan, SYCL, Metal and CPU builds for common OSes; on Windows CUDA also unpack the matching `cudart-llama-bin-win-cuda-*` zip into the same folder); build from source only otherwise (`git clone --branch <that tag> --depth 1 https://github.com/ggml-org/llama.cpp $W/llama.cpp`, then the backend's cmake flag from llama.cpp's `docs/build.md`). Either way it lives in `$W/llama.cpp`. If the backend's SDK is missing, say which one and how big it is, and ask before installing it.
 
 ## Setup
 
@@ -47,7 +47,7 @@ Prefer the prebuilt release of b12977 for that backend from https://github.com/g
    ```sh
    git clone -b backend-kit https://github.com/LlamaToaster/LlamaToaster.git $W/LlamaToaster && (cd $W/LlamaToaster && npm ci)
    ```
-2. **llama.cpp b12977** for the chosen backend in `$W/llama.cpp`, as above: the `llama-fit-params` binary. Use exactly this build so results are comparable; if you must use another, put the build number in the results folder name.
+2. **The latest llama.cpp release** for the chosen backend in `$W/llama.cpp`, as above: the `llama-fit-params` binary. Fix the build at the start and use it for the whole run. Put its number in the results folder name (`llamatoaster-<backend>-<gpu>-b<NNNNN>-<date>`) and in README.md. The RX 6600 XT baseline was b12977; if llama.cpp changed its fit logic or log format since, say so in README.md. If `parseFitOutput` stops understanding the output (every row has `err`, or `ngl` is always null), stop after `--limit 20` and report that first.
 3. **The kit**, in `$W/LlamaToaster/scripts/backend-kit/`:
    - [`run.mts`](https://github.com/LlamaToaster/LlamaToaster/blob/backend-kit/scripts/backend-kit/run.mts) — the measurement run;
    - [`resim.mts`](https://github.com/LlamaToaster/LlamaToaster/blob/backend-kit/scripts/backend-kit/resim.mts) — reruns only the calculator over stored results;
@@ -60,7 +60,7 @@ Prefer the prebuilt release of b12977 for that backend from https://github.com/g
 Close everything else that uses the GPU first. The calculator is fed llama's own "free memory" reading, but other processes change compute timings and fragmentation.
 
 ```sh
-R=$W/llamatoaster-<backend>-<gpu>-<date>; mkdir -p $R
+R=$W/llamatoaster-<backend>-<gpu>-b<NNNNN>-<date>; mkdir -p $R
 APP=$W/LlamaToaster BIN=$W/llama.cpp/<path to>/llama-fit-params \
 OUT=$R/results-<backend>-<gpu>.jsonl HDR=$W/headers SPARSE=$W/sparse \
 SIM='{}' npx --prefix $APP tsx $APP/scripts/backend-kit/run.mts 2>&1 | tee -a $R/run.log   # add --limit 20 for a first try
@@ -136,10 +136,10 @@ What to look for, in order:
 
 ### Pack everything into one zip
 
-All measurements go into one archive, named `llamatoaster-<backend>-<gpu>-<date>.zip` (for example `llamatoaster-cuda-rtx4090-2026-12-20.zip`), so it can be shared as is. Layout:
+All measurements go into one archive, named `llamatoaster-<backend>-<gpu>-b<NNNNN>-<date>.zip` (for example `llamatoaster-cuda-rtx4090-b13050-2026-12-20.zip`), so it can be shared as is. Layout:
 
 ```
-llamatoaster-<backend>-<gpu>-<date>/
+llamatoaster-<backend>-<gpu>-b<NNNNN>-<date>/
   README.md                      setup, run commands with all env values, findings (the list above)
   results-<backend>-<gpu>.jsonl  run.mts output, every row, including errors
   summary.txt                    python summary.py results-….jsonl > summary.txt
@@ -155,10 +155,10 @@ llamatoaster-<backend>-<gpu>-<date>/
 Do not include the header cache, the sparse placeholders or `node_modules`. Do not include `HF_TOKEN` or other secrets anywhere, including the env values in README.md and the logs.
 
 ```sh
-zip -r llamatoaster-<backend>-<gpu>-<date>.zip llamatoaster-<backend>-<gpu>-<date>/
+zip -r llamatoaster-<backend>-<gpu>-b<NNNNN>-<date>.zip llamatoaster-<backend>-<gpu>-b<NNNNN>-<date>/
 ```
 ```powershell
-Compress-Archive -Path llamatoaster-<backend>-<gpu>-<date> -DestinationPath llamatoaster-<backend>-<gpu>-<date>.zip
+Compress-Archive -Path llamatoaster-<backend>-<gpu>-b<NNNNN>-<date> -DestinationPath llamatoaster-<backend>-<gpu>-b<NNNNN>-<date>.zip
 ```
 
 Pack even a partial run: the jsonl is useful from the first rows. Hand the zip to the person who gave you this task.
