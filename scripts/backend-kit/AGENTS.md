@@ -11,31 +11,59 @@ It has been checked against `llama-fit-params` b12977 on an AMD RX 6600 XT 8 GiB
 
 No model weights are downloaded. Every model is a *sparse placeholder*: the real GGUF header followed by a hole of the real file size. llama-fit-params only reads the header and plans memory, so a 300 GB model costs a few MB of disk.
 
-## What you need
+## One workspace folder
 
-1. **A LlamaToaster checkout of branch [`backend-kit`](https://github.com/LlamaToaster/LlamaToaster/tree/backend-kit/scripts/backend-kit)** (it is `main` plus this kit), with `npm ci` done; `npx tsx` must work. All calculator fixes up to 2026-12-11 are in it (PRs LlamaToaster#83–#102 and #109, extension#54–#74 and #76).
+Everything goes into **one folder** on a disk with about 40 GB free and sparse files (NTFS, ext4, APFS, xfs; not FAT or exFAT). Call it `$W`. Nothing is written outside it:
+
+```
+$W/
+  LlamaToaster/        checkout of branch backend-kit (the calculator and this kit)
+  llama.cpp/           llama.cpp b12977 source and build/, or the unpacked release
+  headers/             GGUF header cache, about 30 GB (8 MiB per shard, Range requests to huggingface.co)
+  sparse/              placeholders of the current model, cleaned up by run.mts
+  llamatoaster-<backend>-<gpu>-<date>/   results, logs and traces; zipped at the end
+```
+
+## Pick the backend for this machine
+
+Before building anything, look at the hardware and **propose a backend to the person**: say what you found (GPU, VRAM, driver, OS), which backend you suggest and why, and wait for a yes. Ways to look: `nvidia-smi`; `rocminfo` or `rocm-smi`; `vulkaninfo --summary`; `sycl-ls`; on Windows `Get-CimInstance Win32_VideoController`; on macOS `system_profiler SPDisplaysDataType`.
+
+| Hardware | Suggest | Also worth a run |
+|---|---|---|
+| NVIDIA | CUDA | Vulkan |
+| AMD on Linux, or on Windows with HIP SDK support for the card | ROCm (HIP) | Vulkan |
+| AMD, other | Vulkan | — |
+| Apple silicon | Metal | — |
+| Intel Arc / Xe | SYCL | Vulkan |
+| No usable GPU | CPU | — |
+
+Already measured: RX 6600 XT with Vulkan and ROCm. A backend nobody has measured is worth more than a second run of a measured one. One backend per run; a second backend is a separate run and a separate zip.
+
+Prefer the prebuilt release of b12977 for that backend from https://github.com/ggml-org/llama.cpp/releases/tag/b12977 if one exists; build from source only otherwise (`git clone --branch b12977 --depth 1 https://github.com/ggml-org/llama.cpp $W/llama.cpp`, then the backend's cmake flag from llama.cpp's `docs/build.md`). Either way it lives in `$W/llama.cpp`. If the backend's SDK is missing, say which one and how big it is, and ask before installing it.
+
+## Setup
+
+1. **LlamaToaster, branch [`backend-kit`](https://github.com/LlamaToaster/LlamaToaster/tree/backend-kit/scripts/backend-kit)** (`main` plus this kit; all calculator fixes up to 2026-12-11: PRs LlamaToaster#83–#102 and #109, extension#54–#74 and #76). Node 20+ and Python 3 are needed.
    ```sh
-   git clone -b backend-kit https://github.com/LlamaToaster/LlamaToaster.git && cd LlamaToaster && npm ci
+   git clone -b backend-kit https://github.com/LlamaToaster/LlamaToaster.git $W/LlamaToaster && (cd $W/LlamaToaster && npm ci)
    ```
-2. **llama.cpp b12977** built for your backend: the `llama-fit-params` binary. Use exactly this build so results are comparable. If you must use another, record the build number in every result file name.
-3. **This kit**, in `scripts/backend-kit/` of that checkout:
+2. **llama.cpp b12977** for the chosen backend in `$W/llama.cpp`, as above: the `llama-fit-params` binary. Use exactly this build so results are comparable; if you must use another, put the build number in the results folder name.
+3. **The kit**, in `$W/LlamaToaster/scripts/backend-kit/`:
    - [`run.mts`](https://github.com/LlamaToaster/LlamaToaster/blob/backend-kit/scripts/backend-kit/run.mts) — the measurement run;
    - [`resim.mts`](https://github.com/LlamaToaster/LlamaToaster/blob/backend-kit/scripts/backend-kit/resim.mts) — reruns only the calculator over stored results;
    - [`summary.py`](https://github.com/LlamaToaster/LlamaToaster/blob/backend-kit/scripts/backend-kit/summary.py) — the per-architecture summary;
    - [`models.jsonl`](https://github.com/LlamaToaster/LlamaToaster/blob/backend-kit/scripts/backend-kit/models.jsonl) — 2602 models: repo, file, shard sizes.
-4. **Disk:**
-   - about 30 GB for the header cache (8 MiB per shard, downloaded once, Range requests to huggingface.co);
-   - a scratch directory on a filesystem with sparse files: NTFS, ext4, APFS, xfs. Not FAT or exFAT.
-5. **Optionally `HF_TOKEN`**, to avoid rate limits. Gated repos fail without it and are reported as errors; that is fine.
+4. **Optionally `HF_TOKEN`**, to avoid rate limits. Gated repos fail without it and are reported as errors; that is fine.
 
 ## Run
 
 Close everything else that uses the GPU first. The calculator is fed llama's own "free memory" reading, but other processes change compute timings and fragmentation.
 
 ```sh
-APP=/path/to/LlamaToaster BIN=/path/to/llama-fit-params \
-OUT=results-<backend>-<gpu>.jsonl HDR=/big/disk/headers SPARSE=/big/disk/sparse \
-SIM='{}' npx --prefix $APP tsx $APP/scripts/backend-kit/run.mts            # add --limit 20 for a first try
+R=$W/llamatoaster-<backend>-<gpu>-<date>; mkdir -p $R
+APP=$W/LlamaToaster BIN=$W/llama.cpp/<path to>/llama-fit-params \
+OUT=$R/results-<backend>-<gpu>.jsonl HDR=$W/headers SPARSE=$W/sparse \
+SIM='{}' npx --prefix $APP tsx $APP/scripts/backend-kit/run.mts 2>&1 | tee -a $R/run.log   # add --limit 20 for a first try
 ```
 
 Notes:
@@ -89,7 +117,7 @@ What to look for, in order:
    Do not try to encode such effects as rules. Write them down with numbers instead.
 5. **A fix is acceptable only if** you rerun the calculator over **all** results you have (not only the model you looked at) and the total layer agreement does not get worse on any backend. Rerunning is cheap: [`resim.mts`](https://github.com/LlamaToaster/LlamaToaster/blob/backend-kit/scripts/backend-kit/resim.mts) needs no GPU and no network, it reuses the stored llama results and the header cache:
    ```sh
-   APP=/path/to/LlamaToaster HDR=/big/disk/headers SIM='{}' npx --prefix $APP tsx $APP/scripts/backend-kit/resim.mts results.jsonl resim.jsonl
+   APP=$W/LlamaToaster HDR=$W/headers SIM='{}' npx --prefix $APP tsx $APP/scripts/backend-kit/resim.mts results.jsonl resim.jsonl
    python $APP/scripts/backend-kit/summary.py resim.jsonl   # compare with the summary of results.jsonl
    ``` Earlier attempts that fixed one architecture and broke another were rejected.
 
