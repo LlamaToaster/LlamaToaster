@@ -39,7 +39,7 @@ Before building anything, look at the hardware and **propose a backend to the pe
 
 Already measured: RX 6600 XT with Vulkan and ROCm. A backend nobody has measured is worth more than a second run of a measured one. One backend per run; a second backend is a separate run and a separate zip.
 
-Prefer the prebuilt release of b12977 for that backend from https://github.com/ggml-org/llama.cpp/releases/tag/b12977 if one exists; build from source only otherwise (`git clone --branch b12977 --depth 1 https://github.com/ggml-org/llama.cpp $W/llama.cpp`, then the backend's cmake flag from llama.cpp's `docs/build.md`). Either way it lives in `$W/llama.cpp`. If the backend's SDK is missing, say which one and how big it is, and ask before installing it.
+Prefer the prebuilt release of b12977 for that backend from https://github.com/ggml-org/llama.cpp/releases/tag/b12977 if one exists (it has CUDA, ROCm, Vulkan, SYCL, Metal and CPU builds for common OSes; on Windows CUDA also unpack the matching `cudart-llama-bin-win-cuda-*` zip into the same folder); build from source only otherwise (`git clone --branch b12977 --depth 1 https://github.com/ggml-org/llama.cpp $W/llama.cpp`, then the backend's cmake flag from llama.cpp's `docs/build.md`). Either way it lives in `$W/llama.cpp`. If the backend's SDK is missing, say which one and how big it is, and ask before installing it.
 
 ## Setup
 
