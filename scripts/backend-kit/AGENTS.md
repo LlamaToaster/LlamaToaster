@@ -57,7 +57,11 @@ Take the **latest** llama.cpp release, https://github.com/ggml-org/llama.cpp/rel
 
 ## Run
 
-Close everything else that uses the GPU first. The calculator is fed llama's own "free memory" reading, but other processes change compute timings and fragmentation.
+**The fit search does not depend on free memory.** Backends report free memory differently (ROCm on Windows hardly sees other processes, Vulkan sees part of them), and another program on the GPU would change every placement. So `run.mts` gives llama and the calculator the same fixed budget: the card's total memory minus 1 GiB or minus 10 %, whichever takes more (24 GiB card → 22118 MiB, 8 GiB → 7152 MiB). llama plans against free − `--fit-target`, so `run.mts` passes `--fit-target` = free − budget, negative when the card is busy; llama b12977 handles negative targets as signed values. Each search point records `budget`, `margin` and llama's free reading.
+
+Nothing is loaded onto the GPU (the placeholders have no weights), so another program using the GPU does not spoil the results and you do not need to pause the run for it. Still avoid heavy GPU work during the run: it only slows the calls down.
+
+If a run was started with an older `run.mts` (search points without `budget`), start a new results file: those rows were planned against the reported free memory and are not comparable.
 
 ```sh
 R=$W/llamatoaster-<backend>-<gpu>-b<NNNNN>-<date>; mkdir -p $R

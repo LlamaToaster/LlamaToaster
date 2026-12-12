@@ -59,8 +59,9 @@ for (const line of readFileSync(IN, "utf8").split("\n").filter(Boolean)) {
       const simIn = { breakdown, layout: info.kv_layout, nLayer: info.n_layer, ctx: pt.ctx, ...SIM };
       const fs = simulateFitAt(simIn, { output: true, blocks: info.n_layer, movedBlocks: 0 });
       pt.full.sim = fs ? { dev: fs.dev_used_mib, kv: fs.kv_mib, compute: fs.compute_mib, host: fs.host_used_mib } : null;
-      const free = pt.full.llama?.free ?? null;
-      const ss = free != null ? simulateFit({ ...simIn, freeMib: free, marginMib: MARGIN }) : null;
+      const budget = pt.search.budget ?? null, free = pt.full.llama?.free ?? null; // rows from before the fixed budget have none
+      const ss = budget != null ? simulateFit({ ...simIn, freeMib: budget, marginMib: 0 })
+        : free != null ? simulateFit({ ...simIn, freeMib: free, marginMib: MARGIN }) : null;
       pt.search.sim = ss ? { verdict: ss.verdict, ngl: ss.layers_gpu, total: ss.layers_total, overflow: ss.overflow_layers, dev: ss.dev_used_mib, host: ss.host_used_mib } : null;
     }
     redone++;
