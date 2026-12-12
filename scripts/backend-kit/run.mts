@@ -14,6 +14,7 @@
 //      SPARSE  scratch dir for placeholders (needs sparse files)  default ./sparse
 //      SIM     JSON merged into calculator input, e.g. {"maxTensorMib":2048}
 //      DEV     extra llama args, e.g. "-dev CUDA0"
+//      BUDGET_MIB  fixed fit budget in MiB instead of total - max(1 GiB, 10 %); for preflight.mts
 //      HF_TOKEN optional
 // args: [--limit N] [--arch a,b] [--key substring]
 import { readFileSync, appendFileSync, existsSync, mkdirSync, rmSync, writeFileSync } from "node:fs";
@@ -118,7 +119,7 @@ for (const m of models) {
       // free - margin, so margin = free - budget (negative when the card is busy) makes it
       // plan against the budget. The calculator gets the same budget with no margin.
       const total = fb?.devices[0]?.totalMib ?? null, free0 = fb?.devices[0]?.freeMib ?? null;
-      const budget = total != null ? budgetOf(total) : null;
+      const budget = process.env.BUDGET_MIB ? Number(process.env.BUDGET_MIB) : total != null ? budgetOf(total) : null;
       const margin = budget != null && free0 != null ? free0 - budget : MARGIN;
       const s = await callFit(buildFitArgs({ modelPath: path, ctx, fa: "on", marginMib: margin, deviceArgs: DEV }));
       const sp = parseFitOutput(s.stdout, s.log);
