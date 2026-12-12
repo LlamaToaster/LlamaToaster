@@ -56,9 +56,9 @@ Take the **latest** llama.cpp release, https://github.com/ggml-org/llama.cpp/rel
    - [`models.jsonl`](https://github.com/LlamaToaster/LlamaToaster/blob/backend-kit/scripts/backend-kit/models.jsonl) — 2602 models: repo, file, shard sizes.
 4. **Optionally `HF_TOKEN`**, to avoid rate limits. Gated repos fail without it and are reported as errors; that is fine.
 
-## Preflight: check the fixed budget works here
+## Preflight: two checks before the full run
 
-The whole run depends on one llama behaviour (see Run below): with a negative `--fit-target`, the fit search plans against more memory than the backend reports free. Check it on this machine **before** the full run. It takes a few minutes and downloads one header:
+Run this on the idle card **before** the full run. It takes a few minutes and downloads one header; nothing else.
 
 ```sh
 R=$W/llamatoaster-<backend>-<gpu>-b<NNNNN>-<date>; mkdir -p $R
@@ -66,15 +66,19 @@ APP=$W/LlamaToaster BIN=$W/llama.cpp/<path to>/llama-fit-params HDR=$W/headers S
 npx --prefix $APP tsx $APP/scripts/backend-kit/preflight.mts 2>&1 | tee $R/preflight.txt
 ```
 
-It picks a dense model 1.5–2.5× the card's memory and runs it twice: with the normal budget, and with a budget of reported free + half the card. It prints a table (reported free, budget, target, llama's and the calculator's GPU layers and MiB) and a verdict:
+It picks a dense model 1.5–2.5× the card's memory and makes a sparse placeholder of it (weights are zeros, nothing is downloaded but the header).
 
-- **PASS** (exit 0): in the second run the target is negative, llama plans more memory than reported free and puts more layers on the GPU. **Show the table and the verdict to the person, then go on with the full run without waiting for an answer.**
+**Check 1 — does the reported free memory see other programs?** `llama-server` (from the same llama.cpp folder) loads as many layers of the placeholder as fill about half of the free memory `--list-devices` reports, then `--list-devices` is read again while it is loaded and after it exits. The output says how much was loaded, the reported free before / while loaded / after, and **YES** (the reported free dropped by at least half of what was loaded) or **NO**. Either answer is a result: record it in README.md. The run does not depend on it, because of check 2. On RX 6600 XT under Windows the answer is NO on both Vulkan and ROCm: 3560–3770 MiB loaded, reported free unchanged.
+
+**Check 2 — can fit plan against a budget above the reported free memory?** The whole run depends on it (see Run below). The model is run through `run.mts` twice: with the normal budget, and with a budget of reported free + half the card, so llama's `--fit-target` is negative. Then a table (reported free, budget, target, llama's and the calculator's GPU layers and MiB) and a verdict:
+
+- **PASS** (exit 0): in the second run the target is negative, llama plans more memory than reported free and puts more layers on the GPU. **Show both checks' output to the person, then go on with the full run without waiting for an answer.**
 - **FAIL** (exit 1): llama ignores a budget above free memory on this build or backend. **Do not start the full run.** Show the output to the person and stop; it is the result to report.
-- exit 2: the check could not run (no GPU found, download failed…). Fix that and rerun.
+- exit 2: the checks could not run (no GPU found, download failed…). Fix that and rerun.
 
 Reference, RX 6600 XT, b12977, `llama|56|12.5GiB|Q4_K_M`: normal budget 7152 MiB → 27/24/20 layers; budget 11466 MiB (target −4089) → 44/39/32 layers, llama planned 11231 MiB against 7377 reported free. PASS on Vulkan and ROCm.
 
-`preflight.txt` goes into the zip.
+`preflight.txt` and `preflight/occupancy.json` go into the zip.
 
 ## Run
 
