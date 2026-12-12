@@ -35,7 +35,10 @@ const HDR = process.env.HDR ?? join(KIT, "headers");
 const SPARSE = process.env.SPARSE ?? join(KIT, "sparse");
 const SIM = JSON.parse(process.env.SIM ?? "{}");
 const DEV = (process.env.DEV ?? "").split(/\s+/).filter(Boolean);
-const MARGIN = 1024;
+const MARGIN = 1024; // only if llama printed no device total
+// Memory the fit search may use: the whole card minus 1 GiB or 10 %, whichever is more.
+// Independent of what else runs on the GPU and of how the backend reports free memory.
+const budgetOf = (totalMib: number) => totalMib - Math.max(1024, Math.ceil(totalMib * 0.1));
 const arg = (n: string) => { const i = process.argv.indexOf(n); return i > 0 ? process.argv[i + 1] : undefined; };
 const limit = Number(arg("--limit") ?? Infinity);
 const archs = arg("--arch")?.split(",");
@@ -111,11 +114,17 @@ for (const m of models) {
         sim: fs ? { dev: fs.dev_used_mib, kv: fs.kv_mib, compute: fs.compute_mib, host: fs.host_used_mib } : null,
         code: f.code, ms: f.ms, err: fb ? undefined : (fp.error ?? f.log.split("\n").filter((l) => /error|failed/i.test(l)).slice(-2).join(" | ")).slice(0, 300),
       };
-      const s = await callFit(buildFitArgs({ modelPath: path, ctx, fa: "on", marginMib: MARGIN, deviceArgs: DEV }));
+      // Fixed budget instead of the free memory the driver reports: llama plans against
+      // free - margin, so margin = free - budget (negative when the card is busy) makes it
+      // plan against the budget. The calculator gets the same budget with no margin.
+      const total = fb?.devices[0]?.totalMib ?? null, free0 = fb?.devices[0]?.freeMib ?? null;
+      const budget = total != null ? budgetOf(total) : null;
+      const margin = budget != null && free0 != null ? free0 - budget : MARGIN;
+      const s = await callFit(buildFitArgs({ modelPath: path, ctx, fa: "on", marginMib: margin, deviceArgs: DEV }));
       const sp = parseFitOutput(s.stdout, s.log);
-      const free = fb?.devices[0]?.freeMib ?? sp.projectedFreeMib;
-      const ss = free != null ? simulateFit({ ...simIn, freeMib: free, marginMib: MARGIN }) : null;
+      const ss = budget != null ? simulateFit({ ...simIn, freeMib: budget, marginMib: 0 }) : null;
       pt.search = {
+        budget, margin, free_search: sp.chosen?.devices[0]?.freeMib ?? null,
         llama: { ngl: sp.ngl, ctx: sp.ctx, cpu_expert_blocks: cpuExpertBlocks(sp.ot), ot_len: sp.ot?.length ?? 0, dev: sp.chosen?.devices[0]?.selfMib ?? sp.finalDevices[0]?.usedMib ?? null, err: sp.error ?? undefined },
         sim: ss ? { verdict: ss.verdict, ngl: ss.layers_gpu, total: ss.layers_total, overflow: ss.overflow_layers, dev: ss.dev_used_mib, host: ss.host_used_mib } : null,
         code: s.code, ms: s.ms,
