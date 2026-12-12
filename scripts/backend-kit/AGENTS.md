@@ -50,10 +50,31 @@ Take the **latest** llama.cpp release, https://github.com/ggml-org/llama.cpp/rel
 2. **The latest llama.cpp release** for the chosen backend in `$W/llama.cpp`, as above: the `llama-fit-params` binary. Fix the build at the start and use it for the whole run. Put its number in the results folder name (`llamatoaster-<backend>-<gpu>-b<NNNNN>-<date>`) and in README.md. The RX 6600 XT baseline was b12977; if llama.cpp changed its fit logic or log format since, say so in README.md. If `parseFitOutput` stops understanding the output (every row has `err`, or `ngl` is always null), stop after `--limit 20` and report that first.
 3. **The kit**, in `$W/LlamaToaster/scripts/backend-kit/`:
    - [`run.mts`](https://github.com/LlamaToaster/LlamaToaster/blob/backend-kit/scripts/backend-kit/run.mts) — the measurement run;
+   - [`preflight.mts`](https://github.com/LlamaToaster/LlamaToaster/blob/backend-kit/scripts/backend-kit/preflight.mts) — checks that llama's fit here can plan against a fixed budget; run it first;
    - [`resim.mts`](https://github.com/LlamaToaster/LlamaToaster/blob/backend-kit/scripts/backend-kit/resim.mts) — reruns only the calculator over stored results;
    - [`summary.py`](https://github.com/LlamaToaster/LlamaToaster/blob/backend-kit/scripts/backend-kit/summary.py) — the per-architecture summary;
    - [`models.jsonl`](https://github.com/LlamaToaster/LlamaToaster/blob/backend-kit/scripts/backend-kit/models.jsonl) — 2602 models: repo, file, shard sizes.
 4. **Optionally `HF_TOKEN`**, to avoid rate limits. Gated repos fail without it and are reported as errors; that is fine.
+
+## Preflight: check the fixed budget works here
+
+The whole run depends on one llama behaviour (see Run below): with a negative `--fit-target`, the fit search plans against more memory than the backend reports free. Check it on this machine **before** the full run. It takes a few minutes and downloads one header:
+
+```sh
+R=$W/llamatoaster-<backend>-<gpu>-b<NNNNN>-<date>; mkdir -p $R
+APP=$W/LlamaToaster BIN=$W/llama.cpp/<path to>/llama-fit-params HDR=$W/headers SPARSE=$W/sparse OUT=$R/preflight \
+npx --prefix $APP tsx $APP/scripts/backend-kit/preflight.mts 2>&1 | tee $R/preflight.txt
+```
+
+It picks a dense model 1.5–2.5× the card's memory and runs it twice: with the normal budget, and with a budget of reported free + half the card. It prints a table (reported free, budget, target, llama's and the calculator's GPU layers and MiB) and a verdict:
+
+- **PASS** (exit 0): in the second run the target is negative, llama plans more memory than reported free and puts more layers on the GPU. **Show the table and the verdict to the person, then go on with the full run without waiting for an answer.**
+- **FAIL** (exit 1): llama ignores a budget above free memory on this build or backend. **Do not start the full run.** Show the output to the person and stop; it is the result to report.
+- exit 2: the check could not run (no GPU found, download failed…). Fix that and rerun.
+
+Reference, RX 6600 XT, b12977, `llama|56|12.5GiB|Q4_K_M`: normal budget 7152 MiB → 27/24/20 layers; budget 11466 MiB (target −4089) → 44/39/32 layers, llama planned 11231 MiB against 7377 reported free. PASS on Vulkan and ROCm.
+
+`preflight.txt` goes into the zip.
 
 ## Run
 
@@ -64,7 +85,6 @@ Nothing is loaded onto the GPU (the placeholders have no weights), so another pr
 If a run was started with an older `run.mts` (search points without `budget`), start a new results file: those rows were planned against the reported free memory and are not comparable.
 
 ```sh
-R=$W/llamatoaster-<backend>-<gpu>-b<NNNNN>-<date>; mkdir -p $R
 APP=$W/LlamaToaster BIN=$W/llama.cpp/<path to>/llama-fit-params \
 OUT=$R/results-<backend>-<gpu>.jsonl HDR=$W/headers SPARSE=$W/sparse \
 SIM='{}' npx --prefix $APP tsx $APP/scripts/backend-kit/run.mts 2>&1 | tee -a $R/run.log   # add --limit 20 for a first try
@@ -145,6 +165,8 @@ All measurements go into one archive, named `llamatoaster-<backend>-<gpu>-b<NNNN
 ```
 llamatoaster-<backend>-<gpu>-b<NNNNN>-<date>/
   README.md                      setup, run commands with all env values, findings (the list above)
+  preflight.txt                  preflight.mts output
+  preflight/                     its two result files
   results-<backend>-<gpu>.jsonl  run.mts output, every row, including errors
   summary.txt                    python summary.py results-….jsonl > summary.txt
   resim/                         one pair per calculator change you tried, accepted or not:
