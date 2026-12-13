@@ -235,3 +235,16 @@ describe("buildTensorLayerBreakdown: ternary tensors", () => {
     expect(b.ternary_tensors).toEqual([[0, 10, 0], [1, 20, 1], [-1, 30, 0]]);
   });
 });
+
+describe("buildTensorLayerBreakdown: whole-file rules", () => {
+  it("an encoder-only model's enc.blk.N are its blocks (t5encoder)", () => {
+    const b = buildTensorLayerBreakdown([{ name: "token_embd.weight", size: 100 }, { name: "enc.blk.0.attn_q.weight", size: 10 }, { name: "enc.blk.1.attn_q.weight", size: 20 }], 2);
+    expect(b.dense).toEqual([10, 20]);
+    expect(b.other).toBe(0);
+  });
+
+  it("marks a file that carries its own output.weight", () => {
+    expect(buildTensorLayerBreakdown([{ name: "token_embd.weight", size: 100 }, { name: "output.weight", size: 1 }], 1).own_head).toBe(true);
+    expect(buildTensorLayerBreakdown([{ name: "token_embd.weight", size: 100 }], 1).own_head).toBeUndefined();
+  });
+});

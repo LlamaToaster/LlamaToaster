@@ -113,12 +113,14 @@ export interface DeviceFitOptions {
   maxTensorMib?: number;
   noTernaryOnGpu?: boolean;
   noScaledOnGpu?: boolean;
+  faKvF16?: boolean;
 }
 
 // What the worker's backend cannot hold on the GPU, for the fit estimate:
 // Vulkan caps a tensor at the GPU's largest buffer and keeps weights with a
 // weight scale (NVFP4) in RAM; CUDA and ROCm (built from
-// the same ggml-cuda code) have no kernels for the ternary types TQ1_0/TQ2_0.
+// the same ggml-cuda code) have no kernels for the ternary types TQ1_0/TQ2_0;
+// Metal reserves an F16 copy of K and V for every flash-attention node.
 export function deviceFitOptions(w: Worker | undefined): DeviceFitOptions {
   const backend = (w?.backend ?? "").toLowerCase();
   if (backend.includes("vulkan")) {
@@ -126,6 +128,7 @@ export function deviceFitOptions(w: Worker | undefined): DeviceFitOptions {
     return { noScaledOnGpu: true, ...(max ? { maxTensorMib: max } : {}) };
   }
   if (/cuda|rocm|hip/.test(backend)) return { noTernaryOnGpu: true };
+  if (backend.includes("metal")) return { faKvF16: true };
   return {};
 }
 

@@ -22,6 +22,8 @@
 // below and by every client call site, none of which may import from
 // worker/.
 export interface TensorLayerBreakdown {
+  // The file has its own output.weight. Absent on rows read before it existed.
+  own_head?: boolean;
   // Bytes per transformer block (blk.N.*), index-aligned to block index N,
   // EXCLUDING any MoE expert tensors that block holds -- length n_layer.
   dense: number[];
@@ -156,6 +158,10 @@ export interface KvLayout {
   // A cacheless model that still computes full-vocabulary logits for one
   // ubatch (LFM3's non-causal decision graph).
   no_cache_logits?: boolean;
+  // A cacheless model that computes no logits but still loads its tied output
+  // head on the GPU (gemma-embedding: llama.cpp b13171 puts the 204 MiB
+  // embedding copy beside the blocks).
+  no_cache_head?: boolean;
 }
 
 // llama.cpp's default n_ubatch -- the logits buffer is sized for one ubatch.
@@ -190,7 +196,8 @@ export function isKvLayout(value: unknown): value is KvLayout {
     (v.indexer_bpp === undefined || num(v.indexer_bpp)) &&
     (v.indexer_base === undefined || num(v.indexer_base)) &&
     (v.no_cache === undefined || typeof v.no_cache === "boolean") &&
-    (v.no_cache_logits === undefined || typeof v.no_cache_logits === "boolean")
+    (v.no_cache_logits === undefined || typeof v.no_cache_logits === "boolean") &&
+    (v.no_cache_head === undefined || typeof v.no_cache_head === "boolean")
   );
 }
 
@@ -281,7 +288,9 @@ export function placeWeightBytes(
 // token_embd as the output matrix, so `output` holds only the tiny
 // output_norm while `embed` is the whole vocab matrix.
 export function hasTiedOutput(b: TensorLayerBreakdown): boolean {
-  return b.embed > 0 && b.output < b.embed * 0.1;
+  // A file with its own output.weight uses it, however small the head is
+  // (Qwen3-TTS: a 3 072-row codec head beside a 155 008-row embedding).
+  return !b.own_head && b.embed > 0 && b.output < b.embed * 0.1;
 }
 
 // Where llama.cpp really puts the weights, checked against its own per-device

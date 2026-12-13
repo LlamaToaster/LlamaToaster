@@ -409,3 +409,52 @@ describe("MLA cache copied for CPU layers", () => {
     expect(r.compute_mib).toBe(Math.round((ctx * (2 * 576 * 2 + 512 * 2)) / MiB + 64));
   });
 });
+
+describe("faKvF16 (Metal)", () => {
+  // qwen3 4B-class: 8 KV heads x 128, every layer full attention.
+  const q3Layout: KvLayout = { full_k: 4 * 1024, full_v: 4 * 1024, swa_k: 0, swa_v: 0, window: 0, state_bytes: 0, vocab: 151_936, kinds: "ffffffff", full_max: 2048 };
+  const q3 = { ...base, layout: q3Layout };
+  const all = { output: true, blocks: 8, movedBlocks: 0 };
+
+  it("adds an F16 copy of the largest full layer's K+V beside the mask", () => {
+    // 321-Code-AI on Metal b12977 at 256k: llama-fit-params 1342 MiB of compute.
+    const r = simulateFitAt({ ...q3, ctx: 262144, faKvF16: true }, all)!;
+    expect(r.compute_mib).toBe(256 + 1024 + 62);
+    expect(simulateFitAt({ ...q3, ctx: 262144 }, all)!.compute_mib).toBeLessThan(700);
+  });
+
+  it("leaves short contexts at the logits stage", () => {
+    const at = (faKvF16: boolean) => simulateFitAt({ ...q3, ctx: 32768, faKvF16 }, all)!.compute_mib;
+    expect(at(true)).toBe(at(false));
+  });
+
+  it("does not apply when no full-attention layer is on the GPU", () => {
+    const cpuOnly = { output: true, blocks: 0, movedBlocks: 0 };
+    const at = (faKvF16: boolean) => simulateFitAt({ ...q3, ctx: 262144, faKvF16 }, cpuOnly)!.compute_mib;
+    expect(at(true)).toBe(at(false));
+  });
+});
+
+// Output head facts from llama.cpp b13171 (CUDA MX150 run; not backend-specific).
+describe("output head", () => {
+  const plain: KvLayout = { ...layout, state_bytes: 0, kinds: "ffffffff", full_max: 16 };
+
+  it("a file with its own small output head has no tied copy of the embedding", () => {
+    const smallHead: TensorLayerBreakdown = { ...dense, output: 5 * MiB, max_output: 5 * MiB };
+    const tied = simulateFitAt({ ...base, breakdown: smallHead, ctx: 4096 }, { output: true, blocks: 8, movedBlocks: 0 })!;
+    const own = simulateFitAt({ ...base, breakdown: { ...smallHead, own_head: true }, ctx: 4096 }, { output: true, blocks: 8, movedBlocks: 0 })!;
+    expect(tied.dev_used_mib - own.dev_used_mib).toBeGreaterThan(250);
+  });
+
+  it("a model with no output head (classifier, embedding) gets no tied copy", () => {
+    const noHead: TensorLayerBreakdown = { ...dense, output: 0, max_output: 0 };
+    const run = (no_cache: boolean) => simulateFitAt({ ...base, breakdown: noHead, layout: { ...plain, no_cache }, ctx: 4096 }, { output: true, blocks: 8, movedBlocks: 0 })!;
+    expect(run(true).dev_used_mib).toBe(8 * 200 + 64);
+  });
+
+  it("gemma-embedding keeps its tied head on the GPU", () => {
+    const noHead: TensorLayerBreakdown = { ...dense, output: 0, max_output: 0 };
+    const run = (no_cache_head?: boolean) => simulateFitAt({ ...base, breakdown: noHead, layout: { ...plain, no_cache: true, no_cache_head }, ctx: 4096 }, { output: true, blocks: 8, movedBlocks: 0 })!.dev_used_mib;
+    expect(run(true)).toBeGreaterThan(run());
+  });
+});
