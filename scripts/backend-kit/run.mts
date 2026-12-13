@@ -63,16 +63,28 @@ async function parseBuf(buf: Buffer, size: number) {
     if (pos >= buf.length) return 0; const k = Math.min(n, buf.length - pos); into.set(buf.subarray(pos, pos + k), 0); pos += k; return k; } }, 2 << 20);
 }
 // Header bytes: cached file, else ranged GETs starting at 8 MiB and doubling until it parses.
+// parseGgufInfo does not throw on a short buffer: it returns empty info with
+// debugReason "parse threw: ... unexpected end of file". Treat that as too short
+// (large vocabularies push the metadata past 16 MiB), for the cache too.
+const truncated = (info: any) => /parse threw/.test(info?.debugReason ?? "");
 async function header(repo: string, f: string, size: number): Promise<{ buf: Buffer; info: any }> {
   const dir = join(HDR, repo.replace("/", "__")); const p = join(dir, `${f.split("/").pop()}.hdr`);
-  if (existsSync(p)) { const buf = readFileSync(p); return { buf, info: await parseBuf(buf, size) }; }
-  let want = 8 << 20, last: unknown;
+  let want = 8 << 20;
+  if (existsSync(p)) {
+    const buf = readFileSync(p); const info = await parseBuf(buf, size);
+    if (!truncated(info) || buf.length >= size) return { buf, info };
+    want = buf.length * 2;
+  }
+  let last: unknown;
   while (want <= 512 << 20) {
     const r = await fetch(url(repo, f), { headers: { ...auth, range: `bytes=0-${Math.min(want, size) - 1}` } });
     if (r.status !== 206 && r.status !== 200) throw new Error(`header ${repo}/${f}: http ${r.status}`);
     const buf = Buffer.from(await r.arrayBuffer());
-    try { const info = await parseBuf(buf, size); mkdirSync(dir, { recursive: true }); writeFileSync(p, buf); return { buf, info }; }
-    catch (e) { last = e; if (want >= size) break; want *= 2; }
+    try {
+      const info = await parseBuf(buf, size);
+      if (truncated(info) && want < size) { last = info.debugReason; want *= 2; continue; }
+      mkdirSync(dir, { recursive: true }); writeFileSync(p, buf); return { buf, info };
+    } catch (e) { last = e; if (want >= size) break; want *= 2; }
   }
   throw new Error(`header ${repo}/${f}: ${String((last as Error)?.message ?? last)}`);
 }

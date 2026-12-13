@@ -30,5 +30,5 @@ for a in sorted(full, key=lambda a: (a != "ALL", -len(full[a]))):
     ds = full[a]; g = agree[a]; ab = sorted(map(abs, ds))
     print(f"{a:20} {len(ds):4} {st.median(ds):7.0f} {ab[int(0.9 * (len(ab) - 1))]:8.0f}   {g[0]}/{g[3]}  {g[1]}  {g[2]}")
 print("\nworst full-placement errors (calc - llama, MiB):")
-for _, d, a, repo, f, ctx, fl, fs in sorted(worst, reverse=True)[:15]:
+for _, d, a, repo, f, ctx, fl, fs in sorted(worst, key=lambda t: t[0], reverse=True)[:15]:
     print(f"{d:+6} {a:14} {ctx:>8} {repo}/{f}  llama w/kv/c {fl['model']}/{fl['ctx']}/{fl['compute']}  calc kv/c {fs['kv']}/{fs['compute']}")

@@ -39,7 +39,8 @@ async function parseCached(repo: string, f: string, size: number) {
   if (!existsSync(p)) throw new Error(`no cached header ${p}`);
   const buf = readFileSync(p); let pos = 0;
   return parseGgufInfo({ size: async () => size, read: async (into: Uint8Array, n: number) => {
-    if (pos >= buf.length) return 0; const k = Math.min(n, buf.length - pos); into.set(buf.subarray(pos, pos + k), 0); pos += k; return k; } }, 2 << 20);
+    if (pos >= buf.length) return 0; const k = Math.min(n, buf.length - pos); into.set(buf.subarray(pos, pos + k), 0); pos += k; return k; } }, 2 << 20)
+    .then((info: any) => { if (/parse threw/.test(info?.debugReason ?? "")) throw new Error(`truncated cached header ${p}`); return info; });
 }
 
 const out: string[] = []; let redone = 0, kept = 0;
