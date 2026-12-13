@@ -69,6 +69,11 @@ const CPU_CACHE_SCRATCH_MIB = 64;
 // 92 of 97 (62).
 const MOE_CPU_CACHE_EXTRA_BYTES = 1024;
 const INDEXER_BYTES_PER_PAIR = 20;
+// Metal flash-attention stage beside the mask and the F16 K/V copy, MiB
+// (workgroup temp, output, Q). 321-Code-AI (qwen3, 8 KV heads x 128) on
+// Metal b12977: 382 / 542 / 702 / 1022 / 1342 MiB at 64k / 96k / 128k /
+// 192k / 256k = mask + 4 KiB per token + 62.
+const FA_KV_F16_SCRATCH_MIB = 62;
 // Experts-stage scratch beside the copied expert tensor and the mask, MiB.
 const EXPERT_COPY_SCRATCH_MIB = 120;
 // Host compute buffer beside the mask-sized term, MiB.
@@ -109,6 +114,11 @@ export interface FitSimInput {
   /** Vulkan: matmul weights stored with a weight scale (NVFP4) stay in RAM
    * wherever the placement puts them (TensorLayerBreakdown.scaled_moe). */
   noScaledOnGpu?: boolean;
+  /** Metal: every FLASH_ATTN_EXT node reserves an F16 copy of its layer's K
+   * and V beside its output, whatever the cache type
+   * (ggml_backend_metal_buffer_type_get_alloc_size ->
+   * ggml_metal_op_flash_attn_ext_extra_kv_f16, "always reserve"). */
+  faKvF16?: boolean;
 }
 
 export interface FitSimPoint {
@@ -251,7 +261,10 @@ function buildModel(input: FitSimInput): SimModel | null {
   const caches = blockCaches(layout, n, ctx, bK, bV);
   // Tied output judged before pinning (a pinned output.weight must not read
   // as tied); a tied copy larger than the device's buffer stays in RAM too.
-  const tied = hasTiedOutput(withMtp) && !(input.maxTensorMib && (b.max_embed ?? b.embed) > input.maxTensorMib * MIB);
+  // A model that computes no vocabulary logits (embedding, classifier) has no
+  // output head, so no tied copy of the embedding goes to the device beside it.
+  const headless = !!layout.no_cache && !layout.no_cache_logits && !layout.no_cache_head;
+  const tied = !headless && hasTiedOutput(withMtp) && !(input.maxTensorMib && (b.max_embed ?? b.embed) > input.maxTensorMib * MIB);
   // The output layer's weights: output.weight, or the tied copy of the token
   // embedding that lands on the GPU beside it.
   const outputBytes = b.output + (tied ? b.embed : 0);
@@ -276,7 +289,9 @@ function buildModel(input: FitSimInput): SimModel | null {
   // plus the measured base of the architecture (shared/gguf.ts).
   const lightningStageMib = layout.indexer_bpp ? (ctx * UBATCH * layout.indexer_bpp) / MIB + (layout.indexer_base ?? 0) : 0;
   const logitsMib = (layout.vocab ? (layout.vocab * UBATCH * 4) / MIB : 0) + LOGITS_SCRATCH_MIB;
-  const fullMaxBytes = (layout.full_max ?? (layout.full_k + layout.full_v) / Math.max(1, caches.full.filter(Boolean).length)) * Math.max(bK, bV);
+  const fullMaxElems = layout.full_max ?? (layout.full_k + layout.full_v) / Math.max(1, caches.full.filter(Boolean).length);
+  const fullMaxBytes = fullMaxElems * Math.max(bK, bV);
+  const fullF16Bytes = fullMaxElems * 2;
   // What the experts stage copies in: the largest expert tensor, or on rows
   // read before max_moe existed, the whole block's experts.
   const expertCopyMib = b.max_moe != null && b.max_moe > 0 ? b.max_moe / MIB + EXPERT_COPY_SCRATCH_MIB : Math.max(0, ...b.moe) / MIB;
@@ -306,6 +321,11 @@ function buildModel(input: FitSimInput): SimModel | null {
       lightningStageMib,
       devMaskMib + (logitsReuseMask ? Math.max(attentionScratch, logitsStage - logitsMib + LOGITS_SCRATCH_MIB) : Math.max(logitsStage, attentionScratch)),
     );
+    // Metal: the largest full-attention layer on the GPU holds an F16 copy of
+    // its K and V for the whole context beside the mask (see faKvF16).
+    if (input.faKvF16 && devMaskMib > 0 && caches.full.some((f, i) => f && i >= from)) {
+      stage = Math.max(stage, devMaskMib + (ctx * fullF16Bytes) / MIB + Math.min(FA_KV_F16_SCRATCH_MIB, attentionScratch));
+    }
     const cpuFull = caches.full.reduce((a, f, i) => a + (f && i < from ? 1 : 0), 0);
     if (cpuFull > 0) {
       // In a hybrid MoE model (recurrent layers between the attention ones)

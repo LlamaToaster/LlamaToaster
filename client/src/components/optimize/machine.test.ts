@@ -88,8 +88,9 @@ describe("deviceFitOptions", () => {
     expect(deviceFitOptions(w("cuda"))).toEqual({ noTernaryOnGpu: true });
     expect(deviceFitOptions(w("rocm"))).toEqual({ noTernaryOnGpu: true });
   });
-  it("Metal / CPU / no worker: nothing", () => {
-    expect(deviceFitOptions(w("metal"))).toEqual({});
+  it("Metal: the flash-attention F16 copy of K and V", () => expect(deviceFitOptions(w("metal"))).toEqual({ faKvF16: true }));
+  it("CPU / no worker: nothing", () => {
+    expect(deviceFitOptions(w("cpu"))).toEqual({});
     expect(deviceFitOptions(undefined)).toEqual({});
   });
 });

@@ -264,3 +264,24 @@ describe("buildKvLayout: a head narrower than the vocabulary", () => {
     expect(buildKvLayout({ ...h, vocabOut: 266752 })!.vocab).toBe(266752);
   });
 });
+
+describe("buildKvLayout: facts from llama.cpp b13171", () => {
+  it("a layer that reads another layer's cache owns none (Mistral Large 4, attention.kv_source_map)", () => {
+    const h = { ...base, architecture: "mistral-large4", nLayer: 4, headCountKv: [8], keyLength: [128], valueLength: [128] };
+    const own = buildKvLayout(h)!;
+    const shared = buildKvLayout({ ...h, kvSourceMap: [0, 1, 2, 1] })!;
+    expect(shared.kinds).toBe("fffn");
+    expect(shared.full_k).toBe((own.full_k * 3) / 4);
+  });
+
+  it("qwen3tts pads its small head to the vocabulary: two vocabulary-sized tensors", () => {
+    const h = { ...base, architecture: "qwen3tts", nLayer: 2, headCountKv: [2], keyLength: [128], valueLength: [128], vocab: 155008 };
+    expect(buildKvLayout(h)!.vocab).toBe(310016);
+  });
+
+  it("MiniMax Sparse Attention caches a K and a V for its indexer head (b13171)", () => {
+    const h = { ...base, architecture: "minimax-m3", nLayer: 60, headCountKv: [8], keyLength: [128], valueLength: [128], indexerKeyLength: 128 };
+    const layout = buildKvLayout(h)!;
+    expect(layout.full_k).toBe(60 * (8 * 128 + 2 * 128));
+  });
+});
