@@ -455,6 +455,7 @@ describe("readGgufInfo", () => {
 
     const info = await readGgufInfo(path);
     expect(info.tensor_layer_bytes).toEqual({
+      own_head: true,
       dense: [50, 50],
       moe: [300, 70],
       embed: 100,
