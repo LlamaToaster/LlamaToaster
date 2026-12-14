@@ -69,8 +69,10 @@ const CPU_CACHE_SCRATCH_MIB = 64;
 // 92 of 97 (62).
 const MOE_CPU_CACHE_EXTRA_BYTES = 1024;
 // Pooled sparse attention (QSA), mask path: bytes per (block, token) of block
-// scoring, measured on Vulkan / ROCm b12977.
+// scoring, measured on Vulkan / ROCm b12977; CUDA without K/V row lists
+// (pooledAttention "cuda_mask") measures 16.
 const INDEXER_BYTES_PER_PAIR = 20;
+const CUDA_MASK_INDEXER_BYTES_PER_PAIR = 16;
 // QSA row-list path (pooledAttention "kv_rows"): per pool entry, the f32 score
 // and the f16 pool mask it scans per ubatch token, plus 512 B of indexer keys;
 // then the selection row lists (kq_mask_qsa, 18 MiB each at the traced
@@ -132,9 +134,11 @@ export interface FitSimInput {
    * on this device.
    * "kv_rows": CUDA on NVIDIA Turing or newer with flash attention,
    * llama.cpp >= d521ac5 (#33007) -- attention reads K/V through the
-   * selection's row lists. Absent: the mask path as measured on Vulkan /
-   * ROCm. */
-  pooledAttention?: "kv_rows";
+   * selection's row lists. "cuda_mask": CUDA without them (Pascal and older)
+   * -- the selection mask, cheaper scoring than on AMD, and the selected cells
+   * gathered on the CPU, so a CPU layer's cache is not copied in. Absent: the
+   * mask path as measured on Vulkan / ROCm. */
+  pooledAttention?: "kv_rows" | "cuda_mask";
 }
 
 export interface FitSimPoint {
@@ -300,15 +304,18 @@ function buildModel(input: FitSimInput): SimModel | null {
   // token, about 20 bytes per (block, token) -- f32 scores, their sort, the
   // pool mask. Qwen4-35B (kpool 4) at 256k / 384k / 768k / 1M: 640 / 960 /
   // 1920 / 2560 MiB vs llama-fit's 667 / 972 / 1905 / 2521 (Vulkan / ROCm).
+  // CUDA on the mask path (MX150, b13171): 580 / 1032 / 2013 MiB at 256k /
+  // 512k / 1M, 16 bytes.
   // Row-list path (CUDA, Turing+): one layer's chain is live at a time, the
   // KQ mask beside the logits stays. VX-Qwen4-35B-A3B-KO-Q8_0 (kpool 4) on
   // RTX 3090 / 3080 b13171: 575 / 643 / 990 MiB at 256k / 512k / 1M.
   const kvRows = input.pooledAttention === "kv_rows";
+  const cudaMask = input.pooledAttention === "cuda_mask";
   const indexerStageMib = pool <= 0
     ? 0
     : kvRows
       ? ((ctx / pool) * (UBATCH * KV_ROWS_BYTES_PER_ENTRY + KV_ROWS_KEY_BYTES)) / MIB + KV_ROWS_BASE_MIB
-      : (ctx * UBATCH * INDEXER_BYTES_PER_PAIR) / pool / MIB;
+      : (ctx * UBATCH * (cudaMask ? CUDA_MASK_INDEXER_BYTES_PER_PAIR : INDEXER_BYTES_PER_PAIR)) / pool / MIB;
   // Lightning indexer (DSA family): mask + index scores per (cell, token),
   // plus the measured base of the architecture (shared/gguf.ts).
   const lightningStageMib = layout.indexer_bpp ? (ctx * UBATCH * layout.indexer_bpp) / MIB + (layout.indexer_base ?? 0) : 0;
@@ -351,7 +358,12 @@ function buildModel(input: FitSimInput): SimModel | null {
       stage = Math.max(stage, devMaskMib + (ctx * fullF16Bytes) / MIB + Math.min(FA_KV_F16_SCRATCH_MIB, attentionScratch));
     }
     const cpuFull = caches.full.reduce((a, f, i) => a + (f && i < from ? 1 : 0), 0);
-    if (cpuFull > 0) {
+    // CUDA's mask path selects the pooled cells on the CPU (indexer_sel in
+    // src/models/qwen4exp.cpp), so no CPU layer's cache is copied to the
+    // device: AGofficial/Qwen4-9b-Preview at 256k, -ngl 1 on MX150: 535 MiB
+    // of compute, not the copied cache's 1088.
+    const noCpuCopy = cudaMask && pool > 0 && !layout.indexer_bpp;
+    if (cpuFull > 0 && !noCpuCopy) {
       // In a hybrid MoE model (recurrent layers between the attention ones)
       // two full-attention layers on the CPU keep two cache copies live at
       // once; with only one there is one copy, half the bytes (qwen35moe 35B
