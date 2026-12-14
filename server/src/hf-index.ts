@@ -368,6 +368,7 @@ interface HfIndexRow {
   last_seen: number;
   deleted_at: number | null;
   replaced_by_sha256: string | null;
+  renamed_to: string | null;
 }
 
 // Upsert a single entry into the hf_gguf_index table.
@@ -388,9 +389,21 @@ export function upsertHfGgufEntry(entry: HfGgufIndexEntry): void {
           file_size = excluded.file_size,
           last_seen = excluded.last_seen,
           deleted_at = NULL,
-          replaced_by_sha256 = NULL`
+          replaced_by_sha256 = NULL,
+          renamed_to = NULL`
     )
     .run(entry.sha256, entry.repo_id, entry.filename, entry.revision, entry.file_size, entry.last_seen);
+}
+
+function markRepoRenamed(oldRepoId: string, newRepoId: string): void {
+  getDb().prepare("UPDATE hf_gguf_index SET renamed_to = ? WHERE repo_id = ?").run(newRepoId, oldRepoId);
+  // Same repository, so what was learned about it carries over to the new name.
+  getDb()
+    .prepare(
+      `INSERT OR IGNORE INTO hf_repo_duplicate_fact (repo_id, duplicated_from, created_at, checked_at)
+       SELECT ?, duplicated_from, created_at, checked_at FROM hf_repo_duplicate_fact WHERE repo_id = ?`
+    )
+    .run(newRepoId, oldRepoId);
 }
 
 // Soft-delete other live rows for the same (repo_id, filename) whose sha256
@@ -423,7 +436,7 @@ function fetchHfIndexRowsByHash(hashes: string[]): HfIndexRow[] {
   if (hashes.length === 0) return [];
   const placeholders = hashes.map(() => "?").join(",");
   return getDb()
-    .prepare(`SELECT sha256, repo_id, filename, revision, file_size, last_seen, deleted_at, replaced_by_sha256
+    .prepare(`SELECT sha256, repo_id, filename, revision, file_size, last_seen, deleted_at, replaced_by_sha256, renamed_to
                FROM hf_gguf_index
                WHERE sha256 IN (${placeholders})`)
     .all(...hashes) as HfIndexRow[];
@@ -503,7 +516,10 @@ function repoIdsWithLiveHashCollision(rows: HfIndexRow[]): string[] {
 // last_seen).
 function dedupeBestPerHash(rows: HfIndexRow[], facts: Map<string, RepoDuplicateFactRow>): HfIndexRow[] {
   const bestBySha = new Map<string, HfIndexRow>();
+  const live = new Set(rows.filter((r) => r.deleted_at == null).map((r) => `${r.sha256} ${r.repo_id}`));
   for (const row of rows) {
+    // An old name steps aside while the new one holds the same file.
+    if (row.renamed_to && live.has(`${row.sha256} ${row.renamed_to}`)) continue;
     const current = bestBySha.get(row.sha256);
     if (!current || isBetterMatch(row, current, facts)) {
       bestBySha.set(row.sha256, row);
@@ -789,6 +805,7 @@ export interface ScanResult {
   removed: number;
   outcome: ScanOutcome;
   detail?: string; // the HTTP status or error behind a not-successful outcome
+  movedTo?: string; // HF redirected the request to this name
 }
 
 // Scan a single repo: fetch its GGUF file tree (each entry already carries
@@ -821,8 +838,12 @@ export async function scanHfRepo(
 ): Promise<ScanResult> {
   let files: HfFileEntry[];
   let revision = "main";
+  let movedTo: string | null = null;
+  const onMoved = (id: string) => {
+    movedTo = id;
+  };
   try {
-    files = await listHfGgufFiles(repoId, timeoutMs, reason);
+    files = await listHfGgufFiles(repoId, timeoutMs, reason, "main", onMoved);
   } catch (err) {
     const msg = err instanceof Error ? err.message : String(err);
     const isNotFound = /\b(404|401)\b/.test(msg);
@@ -841,7 +862,7 @@ export async function scanHfRepo(
         }
         if (defaultRev && defaultRev !== "main") {
           // Default branch isn't main -- retry the tree fetch on it.
-          files = await listHfGgufFiles(repoId, timeoutMs, reason, defaultRev);
+          files = await listHfGgufFiles(repoId, timeoutMs, reason, defaultRev, onMoved);
           revision = defaultRev;
         } else {
           // Repo exists and defaults to main, yet tree/main was not-found --
@@ -874,6 +895,19 @@ export async function scanHfRepo(
     }
   }
 
+  // The old name is kept exactly as before (catalog rows, downloads and
+  // community data point at it, and HF still serves it); the new name is
+  // indexed alongside.
+  const result = indexRepoTree(repoId, files, revision);
+  if (movedTo) {
+    markRepoRenamed(repoId, movedTo);
+    indexRepoTree(movedTo, files, revision);
+    return { ...result, movedTo };
+  }
+  return result;
+}
+
+function indexRepoTree(repoId: string, files: HfFileEntry[], revision: string): ScanResult {
   if (files.length === 0) {
     const removed = markRepoDeleted(repoId, Date.now());
     return { indexed: 0, removed, outcome: "no_gguf" };
