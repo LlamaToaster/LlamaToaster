@@ -4,6 +4,7 @@
 import { modelAuthor, modelFamily } from "./utils";
 import { isDraftModel, isMtpDraftModel } from "./types";
 import type { HfFileEntry, Model } from "./types";
+import { extraQuant } from "../../shared/quantName.js";
 import { auxTags, type AuxTag } from "../../shared/hfAuxFiles.js";
 
 // Mirrors server/src/hf.ts's QUANT_PATTERN -- used here only to strip a
@@ -33,7 +34,7 @@ const QUANT_PATTERN = /(?:^|[-_.])(UD[-_])?((?:IQ|Q|MXFP)[0-9]+(?:_[A-Z0-9]+)*|F
 // read (old worker) or came back unparseable.
 export function extractQuant(filename: string): string | null {
   const m = filename.match(QUANT_PATTERN);
-  if (!m) return null;
+  if (!m) return extraQuant(filename);
   return (m[1] ? "UD-" : "") + m[2].toUpperCase();
 }
 
@@ -83,7 +84,7 @@ function quantBitRank(quant: string | null): number {
   const code = quant.replace(/^UD-/, "");
   if (/^F32$/i.test(code)) return 32;
   if (/^(F16|BF16)$/i.test(code)) return 16;
-  const m = code.match(/^(?:I?Q|MXFP)(\d+)/i);
+  const m = code.match(/^(?:I?Q|TQ|MXFP|NVFP)(\d+)/i);
   return m ? Number(m[1]) : Infinity;
 }
 

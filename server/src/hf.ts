@@ -7,6 +7,7 @@
 // 5-minute RateLimit throttling (see ./hf-rate-limit.ts) are applied
 // consistently -- no caller should call bare fetch() for huggingface.co.
 
+import { extraQuant } from "../../shared/quantName.js";
 import {
   acquireRateLimitSlot,
   getHfAuthHeaders,
@@ -60,7 +61,7 @@ const QUANT_PATTERN = /(?:^|[-_.])(UD[-_])?((?:IQ|Q|MXFP)[0-9]+(?:_[A-Z0-9]+)*|F
 export function parseQuant(filename: string): string | null {
   const base = filename.split("/").pop() ?? filename;
   const m = base.match(QUANT_PATTERN);
-  if (!m) return null;
+  if (!m) return extraQuant(base);
   return (m[1] ? "UD-" : "") + m[2].toUpperCase();
 }
 
