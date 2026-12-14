@@ -83,7 +83,8 @@ function slice(x: number, s: Shade, style: BreadMarkStyle, dark: boolean): strin
   } else if (s === 5 && style.golden === "butter") {
     extra = `<rect x="4.1" y="6.3" width="3.8" height="3.2" rx=".6" fill="#FFF4B8" stroke="#D9B648" stroke-width=".5"/>`;
   } else if (s === 0) {
-    extra = `<path d="M3.6,4.6 L5.6,6.6 L4.6,8.8 M8.4,7.6 L7.2,10.4 L8,12" fill="none" stroke="#E3A672" stroke-width=".85" stroke-linecap="round" stroke-linejoin="round"/>`;
+    // Doesn't fit: a light cross on the burnt slice (reads like ✖️).
+    extra = `<path d="M3.2,5.8 L8.8,11.4 M8.8,5.8 L3.2,11.4" fill="none" stroke="#F4EFE6" stroke-width="1.7" stroke-linecap="round"/>`;
   }
   return `<g transform="translate(${round(x)},0)${sc}"><path d="${SLICE}" fill="${c.fill}" stroke="${crust}" stroke-width="${width}" stroke-linejoin="round"/>${extra}</g>`;
 }
@@ -134,8 +135,10 @@ export function gradeSvg(scale: FitScale, grade: FitGrade, opts: StackOptions): 
   return stackSvg(stackShades(scale, grade), opts);
 }
 
-/** Not checked yet: a dashed slice with a question mark. */
-export function uncheckedSvg(px: number, color = "#ab9f8d"): string {
+/** Not checked yet: a faint slice outline with a large question mark, set a little
+ * above the middle so it sits in the slice's visual centre (the crown is wider
+ * than the base). `markColor` defaults to `color`. */
+export function uncheckedSvg(px: number, color = "#ab9f8d", markColor = color): string {
   const w = round((px * 12.6) / 14.6);
-  return `<svg xmlns="http://www.w3.org/2000/svg" viewBox="-0.3 0 12.6 14.6" height="${px}" width="${w}" aria-hidden="true" focusable="false" style="display:block"><path d="${SLICE}" fill="none" stroke="${color}" stroke-width="1.1" stroke-dasharray="1.6 1.2" stroke-linejoin="round"/><text x="6" y="11.4" font-size="8" font-weight="700" text-anchor="middle" fill="${color}" font-family="system-ui, sans-serif">?</text></svg>`;
+  return `<svg xmlns="http://www.w3.org/2000/svg" viewBox="-0.3 0 12.6 14.6" height="${px}" width="${w}" aria-hidden="true" focusable="false" style="display:block"><path d="${SLICE}" fill="none" stroke="${color}" stroke-opacity=".55" stroke-width="1" stroke-linejoin="round"/><text x="6" y="11.7" font-size="10.6" font-weight="800" text-anchor="middle" fill="${markColor}" font-family="system-ui, sans-serif">?</text></svg>`;
 }

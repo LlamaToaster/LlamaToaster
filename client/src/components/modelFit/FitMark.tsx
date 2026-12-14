@@ -12,11 +12,11 @@ function markOf(state: FitMarkState, bread: BreadSettings): Mark {
   switch (state.kind) {
     case "unknown":
       return bread.enabled
-        ? { svg: uncheckedSvg(MARK_PX), label: "Will it fit? Click to check" }
+        ? { svg: uncheckedSvg(MARK_PX, "#ab9f8d", "#d2c8b9"), label: "Will it fit? Click to check" }
         : { glyph: "❓", label: "Will it fit? Click to check" };
     case "pending":
       return bread.enabled
-        ? { svg: uncheckedSvg(MARK_PX), label: "Checking whether it fits" }
+        ? { svg: uncheckedSvg(MARK_PX, "#ab9f8d", "#d2c8b9"), label: "Checking whether it fits" }
         : { glyph: "⏳", label: "Checking whether it fits" };
     case "lost":
       return { glyph: "⚠️", label: "The machine gave no answer. Click to try again" };
