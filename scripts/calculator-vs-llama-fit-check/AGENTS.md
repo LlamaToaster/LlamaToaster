@@ -17,7 +17,7 @@ Everything goes into **one folder** on a disk with about 40 GB free and sparse f
 
 ```
 $W/
-  LlamaToaster/        checkout of branch backend-kit (the calculator and this kit)
+  LlamaToaster/        checkout of branch calculator-vs-llama-fit-check (the calculator and this kit)
   llama.cpp/           the latest llama.cpp release, unpacked (or its source and build/)
   headers/             GGUF header cache, about 30 GB (8 MiB per shard, Range requests to huggingface.co)
   sparse/              placeholders of the current model, cleaned up by run.mts
@@ -43,27 +43,27 @@ Take the **latest** llama.cpp release, https://github.com/ggml-org/llama.cpp/rel
 
 ## Setup
 
-1. **LlamaToaster, branch [`backend-kit`](https://github.com/LlamaToaster/LlamaToaster/tree/backend-kit/scripts/backend-kit)** (`main` plus this kit; all calculator fixes up to 2026-12-11: PRs LlamaToaster#83–#102 and #109, extension#54–#74 and #76). Node 20+ and Python 3 are needed.
+1. **The latest llama.cpp release, before anything else is downloaded,** for the chosen backend in `$W/llama.cpp`, as above: the `llama-fit-params` binary. Fix the build at the start and use it for the whole run. Put its number in the results folder name (`llamatoaster-<backend>-<gpu>-b<NNNNN>-<date>`) and in README.md. The RX 6600 XT baseline was b12977; if llama.cpp changed its fit logic or log format since, say so in README.md. If `parseFitOutput` stops understanding the output (every row has `err`, or `ngl` is always null), stop after `--limit 20` and report that first.
+2. **LlamaToaster, branch [`calculator-vs-llama-fit-check`](https://github.com/LlamaToaster/LlamaToaster/tree/calculator-vs-llama-fit-check/scripts/calculator-vs-llama-fit-check)** (`main` plus this kit). Node 20+ and Python 3 are needed.
    ```sh
-   git clone -b backend-kit https://github.com/LlamaToaster/LlamaToaster.git $W/LlamaToaster && (cd $W/LlamaToaster && npm ci)
+   git clone -b calculator-vs-llama-fit-check https://github.com/LlamaToaster/LlamaToaster.git $W/LlamaToaster && (cd $W/LlamaToaster && npm ci)
    ```
-2. **The latest llama.cpp release** for the chosen backend in `$W/llama.cpp`, as above: the `llama-fit-params` binary. Fix the build at the start and use it for the whole run. Put its number in the results folder name (`llamatoaster-<backend>-<gpu>-b<NNNNN>-<date>`) and in README.md. The RX 6600 XT baseline was b12977; if llama.cpp changed its fit logic or log format since, say so in README.md. If `parseFitOutput` stops understanding the output (every row has `err`, or `ngl` is always null), stop after `--limit 20` and report that first.
-3. **The kit**, in `$W/LlamaToaster/scripts/backend-kit/`:
-   - [`run.mts`](https://github.com/LlamaToaster/LlamaToaster/blob/backend-kit/scripts/backend-kit/run.mts) — the measurement run;
-   - [`preflight.mts`](https://github.com/LlamaToaster/LlamaToaster/blob/backend-kit/scripts/backend-kit/preflight.mts) — checks that llama's fit here can plan against a fixed budget; run it first;
-   - [`resim.mts`](https://github.com/LlamaToaster/LlamaToaster/blob/backend-kit/scripts/backend-kit/resim.mts) — reruns only the calculator over stored results;
-   - [`summary.py`](https://github.com/LlamaToaster/LlamaToaster/blob/backend-kit/scripts/backend-kit/summary.py) — the per-architecture summary;
-   - [`models.jsonl`](https://github.com/LlamaToaster/LlamaToaster/blob/backend-kit/scripts/backend-kit/models.jsonl) — 2602 models: repo, file, shard sizes.
+3. **The kit**, in `$W/LlamaToaster/scripts/calculator-vs-llama-fit-check/`:
+   - [`run.mts`](https://github.com/LlamaToaster/LlamaToaster/blob/calculator-vs-llama-fit-check/scripts/calculator-vs-llama-fit-check/run.mts) — the measurement run;
+   - [`preflight.mts`](https://github.com/LlamaToaster/LlamaToaster/blob/calculator-vs-llama-fit-check/scripts/calculator-vs-llama-fit-check/preflight.mts) — checks that llama's fit here can plan against a fixed budget; run it first;
+   - [`resim.mts`](https://github.com/LlamaToaster/LlamaToaster/blob/calculator-vs-llama-fit-check/scripts/calculator-vs-llama-fit-check/resim.mts) — reruns only the calculator over stored results;
+   - [`summary.py`](https://github.com/LlamaToaster/LlamaToaster/blob/calculator-vs-llama-fit-check/scripts/calculator-vs-llama-fit-check/summary.py) — the per-architecture summary;
+   - [`models.jsonl`](https://github.com/LlamaToaster/LlamaToaster/blob/calculator-vs-llama-fit-check/scripts/calculator-vs-llama-fit-check/models.jsonl) — 2602 models: repo, file, shard sizes.
 4. **Optionally `HF_TOKEN`**, to avoid rate limits. Gated repos fail without it and are reported as errors; that is fine.
 
 ## Preflight: two checks before the full run
 
-Run this on the idle card **before** the full run. It takes a few minutes and downloads one header; nothing else.
+Run this on the idle card **before** the full run. It takes a few minutes and downloads one header; nothing else. The other headers (about 30 GB) are downloaded by the full run, so none of them is fetched before llama.cpp has passed this check.
 
 ```sh
 R=$W/llamatoaster-<backend>-<gpu>-b<NNNNN>-<date>; mkdir -p $R
 APP=$W/LlamaToaster BIN=$W/llama.cpp/<path to>/llama-fit-params HDR=$W/headers SPARSE=$W/sparse OUT=$R/preflight \
-npx --prefix $APP tsx $APP/scripts/backend-kit/preflight.mts 2>&1 | tee $R/preflight.txt
+npx --prefix $APP tsx $APP/scripts/calculator-vs-llama-fit-check/preflight.mts 2>&1 | tee $R/preflight.txt
 ```
 
 It picks a dense model 1.5–2.5× the card's memory and makes a sparse placeholder of it (weights are zeros, nothing is downloaded but the header).
@@ -91,13 +91,15 @@ If a run was started with an older `run.mts` (search points without `budget`), s
 ```sh
 APP=$W/LlamaToaster BIN=$W/llama.cpp/<path to>/llama-fit-params \
 OUT=$R/results-<backend>-<gpu>.jsonl HDR=$W/headers SPARSE=$W/sparse \
-SIM='{}' npx --prefix $APP tsx $APP/scripts/backend-kit/run.mts 2>&1 | tee -a $R/run.log   # add --limit 20 for a first try
+SIM='{}' npx --prefix $APP tsx $APP/scripts/calculator-vs-llama-fit-check/run.mts 2>&1 | tee -a $R/run.log   # add --limit 20 for a first try, --jobs 1 to check one model at a time
 ```
 
 Notes:
 
-- **Restarts:** the run can be restarted at any time; keys already in OUT are skipped.
-- **Speed:** each model makes 2 llama calls per context, about 1–10 s each, so the full set takes 4–12 hours.
+- **Two streams:** headers download on their own (`--fetch N`, default 4 models at a time) and run ahead of the checks; several models are checked at once (`--jobs N`, default 4). The progress line shows both: `12/2602 (headers 180)`. Nothing is downloaded if `BIN` does not start or lists no GPU.
+- **A call without an answer** while other jobs run may only mean memory ran out, so that model is checked again alone at the end and its row is written then. If many models that work alone land there, lower `--jobs`. Rows are written in the order they finish, not in the order of models.jsonl.
+- **Restarts:** the run can be restarted at any time; keys already in OUT are skipped, downloaded headers are reused.
+- **Speed:** each model makes 2 llama calls per context, about 1–10 s each. Four jobs were 1.8 times as fast as one on the RX 6600 XT (90 models with cached headers, 324 s against 582 s, same numbers).
 - **Subsets:** `--arch qwen35moe,gemma4` or `--key <repo part>` run just those models.
 - **`DEV="-dev CUDA0"`** picks one device when there are several. Use one GPU: the calculator models a single device.
 - **`SIM`** passes backend facts to the calculator:
@@ -109,7 +111,7 @@ Notes:
 ## Read the results
 
 ```sh
-python $APP/scripts/backend-kit/summary.py results-<backend>-<gpu>.jsonl
+python $APP/scripts/calculator-vs-llama-fit-check/summary.py results-<backend>-<gpu>.jsonl
 ```
 
 For each architecture it prints:
@@ -143,10 +145,10 @@ What to look for, in order:
    - KV-copy fragmentation (k2-horizon, flint).
 
    Do not try to encode such effects as rules. Write them down with numbers instead.
-5. **A fix is acceptable only if** you rerun the calculator over **all** results you have (not only the model you looked at) and the total layer agreement does not get worse on any backend. Rerunning is cheap: [`resim.mts`](https://github.com/LlamaToaster/LlamaToaster/blob/backend-kit/scripts/backend-kit/resim.mts) needs no GPU and no network, it reuses the stored llama results and the header cache:
+5. **A fix is acceptable only if** you rerun the calculator over **all** results you have (not only the model you looked at) and the total layer agreement does not get worse on any backend. Rerunning is cheap: [`resim.mts`](https://github.com/LlamaToaster/LlamaToaster/blob/calculator-vs-llama-fit-check/scripts/calculator-vs-llama-fit-check/resim.mts) needs no GPU and no network, it reuses the stored llama results and the header cache:
    ```sh
-   APP=$W/LlamaToaster HDR=$W/headers SIM='{}' npx --prefix $APP tsx $APP/scripts/backend-kit/resim.mts results.jsonl resim.jsonl
-   python $APP/scripts/backend-kit/summary.py resim.jsonl   # compare with the summary of results.jsonl
+   APP=$W/LlamaToaster HDR=$W/headers SIM='{}' npx --prefix $APP tsx $APP/scripts/calculator-vs-llama-fit-check/resim.mts results.jsonl resim.jsonl
+   python $APP/scripts/calculator-vs-llama-fit-check/summary.py resim.jsonl   # compare with the summary of results.jsonl
    ``` Earlier attempts that fixed one architecture and broke another were rejected.
 
 ## What to report back
