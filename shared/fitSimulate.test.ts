@@ -61,7 +61,7 @@ describe("simulateFitAt -- llama.cpp's placement", () => {
 describe("simulateFitAt -- pooled sparse attention paths", () => {
   // QSA (qwen4exp): kpool 4, vocab 248320 (logits 485 + 12 MiB).
   const qsa: KvLayout = { ...layout, kinds: "ffffffff", vocab: 248320, indexer_pool: 4 };
-  const at = (ctx: number, pooledAttention?: "kv_rows", blocks = 8) =>
+  const at = (ctx: number, pooledAttention?: "kv_rows" | "cuda_mask", blocks = 8) =>
     simulateFitAt({ breakdown: dense, layout: qsa, nLayer: 8, ctx, pooledAttention }, { output: true, blocks, movedBlocks: 0 })!;
 
   it("mask path (Vulkan / ROCm): 20 bytes per (block, token)", () => {
@@ -78,7 +78,14 @@ describe("simulateFitAt -- pooled sparse attention paths", () => {
     expect(at(1048576, "kv_rows").compute_mib).toBe(990);
   });
 
-  it("a CPU layer's cache is still copied in", () => {
+  it("CUDA mask path (Pascal): 16 bytes per (block, token)", () => {
+    // MX150 b13171, Qwen4-9b-Preview: 580 / 1032 / 2013 MiB at 256k / 512k / 1M.
+    expect(at(524288, "cuda_mask").compute_mib).toBe(1024);
+    expect(at(1048576, "cuda_mask").compute_mib).toBe(2048);
+  });
+
+  it("CUDA mask path copies no CPU layer's cache; the other paths do", () => {
+    expect(at(262144, "cuda_mask", 4).compute_mib).toBe(at(262144, "cuda_mask").compute_mib);
     expect(at(262144, "kv_rows", 4).compute_mib).toBeGreaterThan(at(262144, "kv_rows").compute_mib);
     expect(at(262144, undefined, 4).compute_mib).toBeGreaterThan(at(262144).compute_mib);
   });
@@ -86,7 +93,7 @@ describe("simulateFitAt -- pooled sparse attention paths", () => {
   it("changes nothing without an indexer pool", () => {
     const plain = { breakdown: dense, layout, nLayer: 8, ctx: 262144 };
     const place = { output: true, blocks: 4, movedBlocks: 0 };
-    for (const pa of ["kv_rows"] as const) {
+    for (const pa of ["kv_rows", "cuda_mask"] as const) {
       expect(simulateFitAt({ ...plain, pooledAttention: pa }, place)!.compute_mib).toBe(simulateFitAt(plain, place)!.compute_mib);
     }
   });
