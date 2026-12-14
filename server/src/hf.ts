@@ -276,11 +276,22 @@ export async function searchHfGgufModels(
   return { items, nextCursor: parseNextCursor(res.headers.get("link")) };
 }
 
+// The repo a tree response actually came from, when HF redirected the request
+// (it answers a renamed repo's old name, or a case variant, with a 307).
+function redirectedRepoId(res: Response): string | null {
+  if (!res.redirected) return null;
+  const url = new URL(res.url);
+  const m = /^\/api\/models\/([^/]+)\/([^/]+)\/tree\//.exec(url.pathname);
+  if (url.hostname !== "huggingface.co" || !m) return null;
+  return `${decodeURIComponent(m[1]!)}/${decodeURIComponent(m[2]!)}`;
+}
+
 export async function listHfGgufFiles(
   repoId: string,
   timeoutMs: number,
   reason: string,
-  revision = "main"
+  revision = "main",
+  onMoved?: (newRepoId: string) => void
 ): Promise<HfFileEntry[]> {
   const encRepo = repoId.split("/").map(encodeURIComponent).join("/");
   let url: string | null = `https://huggingface.co/api/models/${encRepo}/tree/${encodeURIComponent(revision)}?recursive=true`;
@@ -298,6 +309,8 @@ export async function listHfGgufFiles(
       }
       throw new Error(`HF tree fetch failed: ${res.status}`);
     }
+    const moved = redirectedRepoId(res);
+    if (moved && moved !== repoId) onMoved?.(moved);
     const data = (await res.json()) as {
       type: string;
       path: string;

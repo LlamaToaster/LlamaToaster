@@ -317,6 +317,9 @@ const COLUMN_MIGRATIONS: ColumnSpec[] = [
   // the path being removed entirely -- see hf-index.ts's
   // markSupersededEntries. NULL for a live row or a genuinely-gone one.
   { table: "hf_gguf_index", column: "replaced_by_sha256", ddlType: "TEXT" },
+  // The name HF redirects this row's repo to (renamed upstream). The row stays
+  // live -- the old name keeps working -- but hash lookup prefers the new one.
+  { table: "hf_gguf_index", column: "renamed_to", ddlType: "TEXT" },
   // PRE-EXISTING GAP, caught by the fresh-vs-upgraded parity check in
   // v8-migrate.test.ts: raw_json_path is in schema.sql's CREATE TABLE for
   // `results` but never had an ALTER, so a database created before that

@@ -657,6 +657,76 @@ describe("recent sweep catch-up", () => {
   });
 });
 
+describe("renamed repo (redirected tree request)", () => {
+  const sha = (c: string) => c.repeat(64);
+  // What fetch returns: `finalName` set = HF redirected the request there.
+  function stubTree(files: [string, string][], finalName?: string) {
+    vi.stubGlobal("fetch", async () => {
+      const res = new Response(JSON.stringify(files.map(([path, oid]) => ({ type: "file", path, size: 1, lfs: { oid, size: 1 } }))));
+      if (finalName) {
+        Object.defineProperty(res, "redirected", { value: true });
+        Object.defineProperty(res, "url", { value: `https://huggingface.co/api/models/${finalName}/tree/main?recursive=true` });
+      }
+      return res;
+    });
+  }
+  async function scan(repoId: string, files: [string, string][], finalName?: string) {
+    stubTree(files, finalName);
+    try {
+      return await hfIndex.scanHfRepo(repoId, 1000, "test");
+    } finally {
+      vi.unstubAllGlobals();
+    }
+  }
+  const winner = (s: string) => hfIndex.lookupHfGgufHashes([s])[0]!;
+
+  it("keeps the old name working and makes lookup answer with the new one", async () => {
+    const { repo } = await import("./db/repo.js");
+    await scan("ren/old", [["m.gguf", sha("1")]]);
+    const result = await scan("ren/old", [["m.gguf", sha("1")]], "ren/new");
+    expect(result.movedTo).toBe("ren/new");
+    expect(winner(sha("1")).repo_id).toBe("ren/new");
+    expect(winner(sha("1")).deleted_at).toBeNull();
+    expect(repo.hfIndexHasLivePair(sha("1"), "ren/old", "m.gguf")).toBe(true);
+    expect(repo.hfIndexLiveShaFor("ren/old", "m.gguf")).toBe(sha("1"));
+    expect(repo.hfIndexHasLivePair(sha("1"), "ren/new", "m.gguf")).toBe(true);
+  });
+
+  it("carries the old name's duplicate fact over, so a mirror can't take the file", async () => {
+    await scan("fact/old", [["m.gguf", sha("2")]]);
+    await scan("fact/mirror", [["m.gguf", sha("2")]]);
+    hfIndex.upsertRepoDuplicateFact({ repo_id: "fact/old", duplicated_from: null, created_at: 1000, checked_at: 1 });
+    hfIndex.upsertRepoDuplicateFact({ repo_id: "fact/mirror", duplicated_from: "fact/old", created_at: 2000, checked_at: 1 });
+    await scan("fact/old", [["m.gguf", sha("2")]], "fact/new");
+    await new Promise((r) => setTimeout(r, 5));
+    await scan("fact/mirror", [["m.gguf", sha("2")]]);
+    expect(winner(sha("2")).repo_id).toBe("fact/new");
+  });
+
+  it("treats a file dropped at rename time as today: old row soft-deleted", async () => {
+    await scan("drop/old", [["a.gguf", sha("3")], ["b.gguf", sha("4")]]);
+    await scan("drop/old", [["a.gguf", sha("3")]], "drop/new");
+    expect(winner(sha("4")).repo_id).toBe("drop/old");
+    expect(winner(sha("4")).deleted_at).not.toBeNull();
+    expect(winner(sha("3")).repo_id).toBe("drop/new");
+  });
+
+  it("never hides a file after a rename back, and forgets the pointer when the old name is real again", async () => {
+    await scan("back/a", [["m.gguf", sha("5")]], "back/b");
+    await scan("back/b", [["m.gguf", sha("5")]], "back/a");
+    expect(winner(sha("5")).repo_id).toBe("back/a");
+    await scan("back/a", [["m.gguf", sha("5")]]);
+    expect(hfIndex.lookupHfGgufHashes([sha("5")])).toHaveLength(1);
+  });
+
+  it("falls back to the old name if the new one is later gone", async () => {
+    await scan("fall/old", [["m.gguf", sha("6")]], "fall/new");
+    hfIndex.markRepoDeleted("fall/new", Date.now());
+    expect(winner(sha("6")).repo_id).toBe("fall/old");
+    expect(winner(sha("6")).deleted_at).toBeNull();
+  });
+});
+
 describe("scanHfRepo outcome", () => {
   const gguf = (extra: object) => [{ type: "file", path: "m.gguf", size: 1, ...extra }];
   const reply = (body: unknown, status = 200) => new Response(JSON.stringify(body), { status });
