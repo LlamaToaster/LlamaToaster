@@ -88,6 +88,14 @@ describe("deviceFitOptions", () => {
     expect(deviceFitOptions(w("cuda"))).toEqual({ noTernaryOnGpu: true });
     expect(deviceFitOptions(w("rocm"))).toEqual({ noTernaryOnGpu: true });
   });
+  it("CUDA: pooled sparse attention's path from the NVIDIA GPU", () => {
+    const cuda = (...models: string[]) => ({ backend: "cuda", hardware: { gpu: [{ vendor: "Intel", model: "Intel(R) UHD Graphics 620" }, ...models.map((model) => ({ vendor: "NVIDIA", model }))] } }) as unknown as Worker;
+    expect(deviceFitOptions(cuda("NVIDIA GeForce RTX 3080"))).toEqual({ noTernaryOnGpu: true, pooledAttention: "kv_rows" });
+    expect(deviceFitOptions(cuda("NVIDIA GeForce MX150"))).toEqual({ noTernaryOnGpu: true, pooledAttention: "cuda_mask" });
+    // Both kinds, or an unrecognised card: the default mask path.
+    expect(deviceFitOptions(cuda("NVIDIA GeForce RTX 3080", "NVIDIA GeForce GTX 1080"))).toEqual({ noTernaryOnGpu: true });
+    expect(deviceFitOptions(cuda("NVIDIA GeForce 940MX"))).toEqual({ noTernaryOnGpu: true });
+  });
   it("Metal: the flash-attention F16 copy of K and V", () => expect(deviceFitOptions(w("metal"))).toEqual({ faKvF16: true }));
   it("CPU / no worker: nothing", () => {
     expect(deviceFitOptions(w("cpu"))).toEqual({});
