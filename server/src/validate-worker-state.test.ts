@@ -191,6 +191,14 @@ describe("parseWorkerState", () => {
     expect(withProbe.hardware.nvidia_driver).toEqual({ version: "566.36", cuda_version: "12.7" });
   });
 
+  it("keeps the K/V row-list answer only when it is a boolean", () => {
+    const hw = validBody().hardware as object;
+    expect(parseWorkerState(validBody()).hardware.kv_rows).toBeUndefined();
+    expect(parseWorkerState(validBody({ hardware: { ...hw, kv_rows: true } })).hardware.kv_rows).toBe(true);
+    expect(parseWorkerState(validBody({ hardware: { ...hw, kv_rows: false } })).hardware.kv_rows).toBe(false);
+    expect(parseWorkerState(validBody({ hardware: { ...hw, kv_rows: "yes" } })).hardware.kv_rows).toBeUndefined();
+  });
+
   it("rejects a non-object nvidia_driver rather than coercing it", () => {
     expect(() =>
       parseWorkerState(validBody({ hardware: { ...(validBody().hardware as object), nvidia_driver: "566.36" } }))

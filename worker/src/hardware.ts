@@ -54,6 +54,8 @@ export interface HardwareInfo {
   // HardwareInfo.nvidia_driver for why cuda_version (not driverVersion) is
   // the field that matters there. Kept optional for old-worker tolerance.
   nvidia_driver?: { version: string; cuda_version: string } | null;
+  // See shared/types.ts; set by index.ts's currentHardware, never detected here.
+  kv_rows?: boolean;
 }
 
 // Diagnostic only -- nothing reads `flags` to pick between build variants.
