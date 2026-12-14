@@ -1,59 +1,25 @@
-// Which pooled sparse attention path llama.cpp's CUDA backend takes on an
-// NVIDIA GPU (FitSimInput.pooledAttention). Shared by the app (the worker's
-// GPU) and the browser extension (the browser's GPU).
+// Which pooled sparse attention path llama.cpp takes on a machine
+// (FitSimInput.pooledAttention). Shared by the app (from the worker's report)
+// and the browser extension (from the worker's file, through the native helper).
 //
-// Since d521ac5 (#33007) pooled sparse attention (QSA, qwen4exp) reads K/V
-// through the selection's row lists when the backend runs FLASH_ATTN_EXT with
-// them. ggml-cuda (fattn.cu, ggml_cuda_get_best_fattn_kernel, b13171) does
-// only on NVIDIA with turing_mma_available, compute capability 7.5 and up;
-// elsewhere llama.cpp logs "Flash Attention over K/V rows not supported" and
-// keeps the mask (MX150, 6.1). ROCm, Vulkan and Metal have no row-list kernel.
+// From b13156 (ggml-org/llama.cpp#33007) pooled sparse attention (QSA,
+// qwen4exp) reads K/V through the selection's row lists when the backend runs
+// FLASH_ATTN_EXT with them. Whether it does depends on the build, the backend,
+// flash attention and the GPU (ggml-cuda only on NVIDIA from Turing on, b13171
+// fattn.cu), so the worker asks llama.cpp itself (worker/src/kvRows.ts).
+// Without that answer the estimate keeps the mask path measured on Vulkan and
+// ROCm, which counts more than either CUDA path: no guess from the GPU's name.
 
 export type PooledAttention = "kv_rows" | "cuda_mask";
 
-export interface NvidiaGpu {
-  /** The GPU's name: "NVIDIA GeForce RTX 3090", "GeForce MX150", ... */
-  name?: string | null;
-  /** WebGPU's adapter architecture ("pascal", "turing", "ampere", ...). */
-  architecture?: string | null;
-  /** CUDA compute capability, e.g. 8.6. */
-  computeCap?: number | null;
-}
-
-const TURING_CC = 7.5;
-const NEW_ARCHES = /^(turing|ampere|ada|lovelace|hopper|blackwell|rubin)/i;
-const OLD_ARCHES = /^(pascal|maxwell|kepler|fermi|volta)/i;
-
-// Names of NVIDIA GPUs older than Turing (compute capability below 7.5),
-// Volta included: GeForce GTX 9xx / 10xx, GT 10xx, MX1xx-MX3xx, the GTX TITAN
-// X / Xp and TITAN V, Quadro K / M / P / GV, Tesla K / M / P / V and their
-// data-centre names. Checked after the RTX names (TITAN RTX, Quadro RTX are
-// Turing).
-const OLD_NAMES =
-  /\bGTX\s*(9\d\d|10\d\d|TITAN)\b|\bGT\s*10\d\d\b|\bMX\s*[123]\d\d\b|\bTITAN\s*(X|Xp|V)\b|\bQuadro\s*(K|M|P|GV)\d|\bTesla\s*[KMPV]\d|\b(K80|M40|M60|P4|P40|P100|V100)\b/i;
-// Turing and newer: anything RTX, GTX 16xx, MX450 / MX5xx, T4 / T-series
-// workstation cards, and the A / L / H / B data-centre cards.
-const NEW_NAMES = /\bRTX\b|\bGTX\s*16\d\d\b|\bMX\s*(4[5-9]\d|5\d\d)\b|\bT(4|400|500|550|600|1000|1200|2000)\b|\b[ALHB]\d{1,3}\b|\bGB\d{2,3}\b/i;
-
-/** Whether llama.cpp's CUDA backend reads K/V through row lists on this
- * NVIDIA GPU: true from Turing on, false before, null when nothing tells. */
-export function nvidiaKvRows(gpu: NvidiaGpu): boolean | null {
-  if (gpu.computeCap != null && gpu.computeCap > 0) return gpu.computeCap >= TURING_CC;
-  const arch = gpu.architecture?.trim() ?? "";
-  if (NEW_ARCHES.test(arch)) return true;
-  if (OLD_ARCHES.test(arch)) return false;
-  const name = gpu.name ?? "";
-  if (/\bRTX\b/i.test(name)) return true;
-  if (OLD_NAMES.test(name)) return false;
-  if (NEW_NAMES.test(name)) return true;
-  return null;
-}
-
-/** FitSimInput.pooledAttention for llama.cpp's CUDA backend on this NVIDIA
- * GPU. Undefined when the GPU is not recognised: the default mask path then
- * over-counts on either kind (Turing+ by up to ~1.6 GiB at 1M context,
- * Pascal by ~0.5 GiB), the safe side. */
-export function cudaPooledAttention(gpu: NvidiaGpu): PooledAttention | undefined {
-  const rows = nvidiaKvRows(gpu);
-  return rows == null ? undefined : rows ? "kv_rows" : "cuda_mask";
+/**
+ * kvRows: llama.cpp's answer for the machine's build (HardwareInfo.kv_rows).
+ * true: row lists. false on CUDA: the mask with CUDA's cheaper scoring and no
+ * copy of a CPU layer's cache (measured on an MX150, b13171). Anything else:
+ * undefined, the default mask path.
+ */
+export function pooledAttentionFor(backend: string | null | undefined, kvRows: boolean | null | undefined): PooledAttention | undefined {
+  if (kvRows === true) return "kv_rows";
+  if (kvRows === false && /cuda/i.test(backend ?? "")) return "cuda_mask";
+  return undefined;
 }

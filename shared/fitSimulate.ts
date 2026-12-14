@@ -132,9 +132,9 @@ export interface FitSimInput {
   faKvF16?: boolean;
   /** How llama.cpp builds pooled sparse attention (QSA, layout.indexer_pool)
    * on this device.
-   * "kv_rows": CUDA on NVIDIA Turing or newer with flash attention,
-   * llama.cpp >= d521ac5 (#33007) -- attention reads K/V through the
-   * selection's row lists. "cuda_mask": CUDA without them (Pascal and older)
+   * "kv_rows": llama.cpp b13156+ (ggml-org/llama.cpp#33007) where the backend
+   * runs flash attention over the selection's K/V row lists (CUDA on NVIDIA
+   * Turing or newer) -- the worker asks llama.cpp (shared/pooledAttention.ts). "cuda_mask": CUDA without them (Pascal and older)
    * -- the selection mask, cheaper scoring than on AMD, and the selected cells
    * gathered on the CPU, so a CPU layer's cache is not copied in. Absent: the
    * mask path as measured on Vulkan / ROCm. */

@@ -14,7 +14,7 @@ import { ctxLabel } from "../../../../shared/optimizeFlow.js";
 import { macosMajor, metalBudgetNote, resolveMetalBudget, type MetalBudget } from "../../../../shared/metalBudget.js";
 import { simulateFit } from "../../../../shared/fitSimulate.js";
 import { DEFAULT_FIT_MARGIN_MIB } from "../../../../shared/fitParams.js";
-import { cudaPooledAttention, type PooledAttention } from "../../../../shared/pooledAttention.js";
+import { pooledAttentionFor, type PooledAttention } from "../../../../shared/pooledAttention.js";
 
 const BYTES_PER_MIB = 1048576;
 
@@ -123,23 +123,20 @@ export interface DeviceFitOptions {
 // weight scale (NVFP4) in RAM; CUDA and ROCm (built from
 // the same ggml-cuda code) have no kernels for the ternary types TQ1_0/TQ2_0;
 // Metal reserves an F16 copy of K and V for every flash-attention node.
-// CUDA reads pooled sparse attention's K/V through row lists from Turing on
-// and keeps the mask before (shared/pooledAttention.ts); with NVIDIA GPUs of
-// both kinds, or none recognised, the default mask path stays.
+// Pooled sparse attention follows llama.cpp's own answer from the worker
+// (HardwareInfo.kv_rows, shared/pooledAttention.ts); without one the default
+// mask path stays.
 export function deviceFitOptions(w: Worker | undefined): DeviceFitOptions {
   const backend = (w?.backend ?? "").toLowerCase();
+  const path = pooledAttentionFor(backend, w?.hardware?.kv_rows);
+  const pooled = path ? { pooledAttention: path } : {};
   if (backend.includes("vulkan")) {
     const max = w?.hardware?.gpu[0]?.vulkan_max_buffer_mib;
-    return { noScaledOnGpu: true, ...(max ? { maxTensorMib: max } : {}) };
+    return { noScaledOnGpu: true, ...(max ? { maxTensorMib: max } : {}), ...pooled };
   }
-  if (backend.includes("cuda")) {
-    const paths = new Set(backendVisibleGpus(w?.hardware?.gpu ?? [], "cuda").map((g) => cudaPooledAttention({ name: g.model })));
-    const path = paths.size === 1 ? [...paths][0] : undefined;
-    return { noTernaryOnGpu: true, ...(path ? { pooledAttention: path } : {}) };
-  }
-  if (/rocm|hip/.test(backend)) return { noTernaryOnGpu: true };
-  if (backend.includes("metal")) return { faKvF16: true };
-  return {};
+  if (backend.includes("cuda") || /rocm|hip/.test(backend)) return { noTernaryOnGpu: true, ...pooled };
+  if (backend.includes("metal")) return { faKvF16: true, ...pooled };
+  return pooled;
 }
 
 export function modelVerdict(model: Model, w: Worker | undefined, ctx: number, fit?: FitAnswer | null): Verdict | null {

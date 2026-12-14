@@ -88,13 +88,14 @@ describe("deviceFitOptions", () => {
     expect(deviceFitOptions(w("cuda"))).toEqual({ noTernaryOnGpu: true });
     expect(deviceFitOptions(w("rocm"))).toEqual({ noTernaryOnGpu: true });
   });
-  it("CUDA: pooled sparse attention's path from the NVIDIA GPU", () => {
-    const cuda = (...models: string[]) => ({ backend: "cuda", hardware: { gpu: [{ vendor: "Intel", model: "Intel(R) UHD Graphics 620" }, ...models.map((model) => ({ vendor: "NVIDIA", model }))] } }) as unknown as Worker;
-    expect(deviceFitOptions(cuda("NVIDIA GeForce RTX 3080"))).toEqual({ noTernaryOnGpu: true, pooledAttention: "kv_rows" });
-    expect(deviceFitOptions(cuda("NVIDIA GeForce MX150"))).toEqual({ noTernaryOnGpu: true, pooledAttention: "cuda_mask" });
-    // Both kinds, or an unrecognised card: the default mask path.
-    expect(deviceFitOptions(cuda("NVIDIA GeForce RTX 3080", "NVIDIA GeForce GTX 1080"))).toEqual({ noTernaryOnGpu: true });
-    expect(deviceFitOptions(cuda("NVIDIA GeForce 940MX"))).toEqual({ noTernaryOnGpu: true });
+  it("pooled sparse attention follows llama.cpp's answer from the worker", () => {
+    const at = (backend: string, kv_rows?: boolean) =>
+      ({ backend, hardware: { gpu: [{ vendor: "NVIDIA", model: "NVIDIA GeForce RTX 3080" }], ...(kv_rows === undefined ? {} : { kv_rows }) } }) as unknown as Worker;
+    expect(deviceFitOptions(at("cuda", true))).toEqual({ noTernaryOnGpu: true, pooledAttention: "kv_rows" });
+    expect(deviceFitOptions(at("cuda", false))).toEqual({ noTernaryOnGpu: true, pooledAttention: "cuda_mask" });
+    // No answer (older worker or build): the default mask path, whatever the GPU's name.
+    expect(deviceFitOptions(at("cuda"))).toEqual({ noTernaryOnGpu: true });
+    expect(deviceFitOptions(at("vulkan", false))).toEqual({ noScaledOnGpu: true });
   });
   it("Metal: the flash-attention F16 copy of K and V", () => expect(deviceFitOptions(w("metal"))).toEqual({ faKvF16: true }));
   it("CPU / no worker: nothing", () => {
