@@ -6,7 +6,8 @@
 import { execFileSync } from "node:child_process";
 import { readFileSync, readdirSync, realpathSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
-import { basename, join } from "node:path";
+import { basename, dirname, join } from "node:path";
+import { fileURLToPath } from "node:url";
 
 const MIB = 1024 * 1024;
 const VENDORS = { 0x10de: "NVIDIA", 0x1002: "AMD", 0x8086: "Intel" };
@@ -212,9 +213,21 @@ function send(obj) {
   process.stdout.write(Buffer.concat([h, b]));
 }
 
+// The worker's K/V row-list answer for its active llama.cpp build (worker/src/kvRows.ts,
+// kv-rows.json in the worker's folder), when it has one: the extension's fit estimate
+// for pooled sparse attention follows it. Read on every request, the worker rewrites it.
+const KV_ROWS_FILE = join(dirname(fileURLToPath(import.meta.url)), "..", "kv-rows.json");
+function readKvRows() {
+  try {
+    const r = JSON.parse(readFileSync(KV_ROWS_FILE, "utf8"));
+    return typeof r.kv_rows === "boolean" ? { build: String(r.build), backend: String(r.backend), kvRows: r.kv_rows } : null;
+  } catch { return null; }
+}
+
 if (process.argv.includes("--print")) {
   console.log(JSON.stringify(readGpus()[1], null, 2));
   console.log(JSON.stringify(readRam()));
+  console.log(JSON.stringify(readKvRows()));
 } else {
   let acc = Buffer.alloc(0);
   process.stdin.on("data", (d) => {
@@ -235,7 +248,7 @@ if (process.argv.includes("--print")) {
           // nvidia-smi names processes; AMD/Intel DRM sysfs does not.
           if (apps) g.apps = g.vendor === "NVIDIA" && gpus.filter((x) => x.vendor === "NVIDIA").length === 1 ? apps.nvidia : null;
         }
-        send({ ok: true, helper: 1, os, gpus, ram: req.ram ? readRam() : null, llamaRamMib: llama.ramMib, topRam: apps ? apps.ram : null });
+        send({ ok: true, helper: 1, os, gpus, ram: req.ram ? readRam() : null, llamaRamMib: llama.ramMib, topRam: apps ? apps.ram : null, kvRows: readKvRows() });
       } catch (e) {
         send({ ok: false, helper: 1, error: String(e?.message ?? e) });
       }

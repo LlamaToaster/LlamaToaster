@@ -159,13 +159,26 @@ function Read-Ram {
   return [ordered]@{ type = $type; mts = $mts; ratedMts = $(if ($ratedMin -and $mts -and $ratedMin -gt $mts) { $ratedMin } else { $null }); modules = $mods.Count }
 }
 
+# The worker's K/V row-list answer for its active llama.cpp build (worker/src/kvRows.ts,
+# kv-rows.json in the worker's folder), when it has one: the extension's fit estimate
+# for pooled sparse attention follows it. Read on every request, the worker rewrites it.
+function Read-KvRows {
+  try {
+    $p = Join-Path (Split-Path -Parent $PSScriptRoot) 'kv-rows.json'
+    if (-not (Test-Path -LiteralPath $p)) { return $null }
+    $r = Get-Content -LiteralPath $p -Raw -Encoding UTF8 | ConvertFrom-Json
+    if ($r.kv_rows -isnot [bool]) { return $null }
+    return [ordered]@{ build = [string]$r.build; backend = [string]$r.backend; kvRows = [bool]$r.kv_rows }
+  } catch { return $null }
+}
+
 $stdin = [Console]::OpenStandardInput()
 $stdout = [Console]::OpenStandardOutput()
 function Send($obj) {
   $b = [Text.Encoding]::UTF8.GetBytes(($obj | ConvertTo-Json -Depth 5 -Compress))
   $stdout.Write([BitConverter]::GetBytes([int]$b.Length), 0, 4); $stdout.Write($b, 0, $b.Length); $stdout.Flush()
 }
-if ($args -contains '--print') { ConvertTo-Json -InputObject @(Read-Gpus $true) -Depth 5; "llamaRamMib=$($script:LlamaRamMib)"; ConvertTo-Json -InputObject (Read-Ram) -Compress; ConvertTo-Json -InputObject @(Read-TopRam) -Compress; exit 0 }
+if ($args -contains '--print') { ConvertTo-Json -InputObject @(Read-Gpus $true) -Depth 5; "llamaRamMib=$($script:LlamaRamMib)"; ConvertTo-Json -InputObject (Read-Ram) -Compress; ConvertTo-Json -InputObject @(Read-TopRam) -Compress; ConvertTo-Json -InputObject (Read-KvRows) -Compress; exit 0 }
 $len = New-Object byte[] 4
 while ($stdin.Read($len, 0, 4) -eq 4) {
   $n = [BitConverter]::ToInt32($len, 0); $buf = New-Object byte[] $n; $got = 0
@@ -178,7 +191,7 @@ while ($stdin.Read($len, 0, 4) -eq 4) {
     if ($wantRam) { try { $ram = Read-Ram } catch {} }
     $topRam = $null
     if ($wantApps) { try { $topRam = @(Read-TopRam) } catch {} }
-    Send @{ ok = $true; helper = 1; os = 'windows'; gpus = $g; ram = $ram; llamaRamMib = $script:LlamaRamMib; topRam = $topRam }
+    Send @{ ok = $true; helper = 1; os = 'windows'; gpus = $g; ram = $ram; llamaRamMib = $script:LlamaRamMib; topRam = $topRam; kvRows = (Read-KvRows) }
   }
   catch { Send @{ ok = $false; helper = 1; error = $_.Exception.Message } }
 }
