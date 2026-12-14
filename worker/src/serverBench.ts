@@ -133,7 +133,7 @@ function formatOffloadForLog(
     const resident =
       buffers.gpu_layers_exact != null
         ? { layers: Math.min(buffers.gpu_layers_exact, info.gpu_layers_loaded), exact: true }
-        : { layers: estimateResidentGpuLayersFromBufferSizes(info.gpu_layers_loaded, buffers.gpuMib, buffers.cpuMib), exact: false };
+        : { layers: estimateResidentGpuLayersFromBufferSizes(info.gpu_layers_loaded, info.total_model_layers, buffers.gpuMib, buffers.cpuMib), exact: false };
     if (resident.layers == null || resident.layers === info.gpu_layers_loaded) return "";
     return resident.exact
       ? `[${resident.layers}/${info.total_model_layers} layers on GPU]`

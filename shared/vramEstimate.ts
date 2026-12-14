@@ -526,23 +526,30 @@ export function estimateResidentGpuLayers(input: ResidentGpuLayersInput): number
 // of a flat file-size-per-layer average compared against an OS-level VRAM
 // sample (vulnerable to other processes, driver-counter timing, and the
 // unverified nvidia-smi pid-matching in worker/src/vram.ts), this divides
-// llama.cpp's own reported GPU-vs-CPU buffer split proportionally across the
-// claimed layers -- ground truth about which backend the allocator actually
-// used, straight from the process that made the decision. Still an estimate
+// llama.cpp's own reported GPU-vs-CPU buffer split proportionally across ALL
+// the model's layers, then caps at the claim -- ground truth about which
+// backend the allocator actually used, straight from the process that made the decision. Still an estimate
 // (individual layers aren't equally sized, and a MoE model's real per-layer
 // footprint varies with how many experts loaded -- same caveat
 // estimateVramNeededMib documents), just a better-informed one. Null when
 // there's nothing to divide (no claim, or llama.cpp reported zero bytes on
 // every backend, which parseModelBufferSizes already turns into null rather
 // than a real ModelBufferSizes for the caller to reach here with).
+//
+// The share is taken of totalModelLayers, not claimedNgl: the CPU bytes hold
+// the layers -ngl deliberately left on the CPU as well as any that fell back,
+// so on a 10/31 partial offload a 1:2 GPU:CPU split means ~10 layers resident,
+// not ~3. The input embeddings always sit in a CPU buffer, so a full offload
+// can read one layer short.
 export function estimateResidentGpuLayersFromBufferSizes(
   claimedNgl: number,
+  totalModelLayers: number,
   gpuMib: number,
   cpuMib: number
 ): number | null {
   const totalMib = gpuMib + cpuMib;
-  if (claimedNgl <= 0 || totalMib <= 0) return null;
-  const layers = Math.round((claimedNgl * gpuMib) / totalMib);
+  if (claimedNgl <= 0 || totalModelLayers <= 0 || totalMib <= 0) return null;
+  const layers = Math.round((totalModelLayers * gpuMib) / totalMib);
   return Math.max(0, Math.min(claimedNgl, layers));
 }
 

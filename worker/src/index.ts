@@ -1681,7 +1681,8 @@ async function finalizeSweepItemResult(
         vramDiscrepancyWarning =
           `claimed offload ${offload.main.gpu_layers_loaded}/${offload.main.total_model_layers} layers to GPU, ` +
           `but llama.cpp's own allocator put only ~${Math.round(gpuMib)}MiB of model weights on the GPU buffer ` +
-          `(~${Math.round(cpuMib)}MiB landed on CPU instead, ~${estimatedMib}MiB expected on GPU)${exactLayers} -- likely ` +
+          `(~${estimatedMib}MiB expected on GPU; ~${Math.round(cpuMib)}MiB of weights are in system RAM in total, ` +
+          `counting any layers -ngl left on the CPU)${exactLayers} -- likely ` +
           `silently running from system RAM (a Windows GPU-memory oversubscription fallback, not CUDA-specific), not actual GPU offload`;
         offloadDiscrepancy = {
           estimatedMib,
@@ -1988,7 +1989,7 @@ function computeResidentLayers(
   }
   if (exactOnly) return { layers: null, exact: false };
   return {
-    layers: estimateResidentGpuLayersFromBufferSizes(info.gpu_layers_loaded, buffers.gpuMib, buffers.cpuMib),
+    layers: estimateResidentGpuLayersFromBufferSizes(info.gpu_layers_loaded, info.total_model_layers, buffers.gpuMib, buffers.cpuMib),
     exact: false,
   };
 }
