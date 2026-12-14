@@ -260,7 +260,7 @@ export function BreadMarks() {
               </div>
             ))}
             <div className="mt-3 flex items-center gap-2 text-xs opacity-70">
-              <Svg html={uncheckedSvg(16, b.dark ? "#ab9f8d" : "#9ca3af")} /> Not checked yet
+              <Svg html={b.dark ? uncheckedSvg(16, "#ab9f8d", "#d2c8b9") : uncheckedSvg(16, "#8a7d6a", "#6b5f50")} /> Not checked yet
             </div>
             <div className="mt-3 flex flex-wrap items-end gap-4">
               {b.big.map((html, i) => (
