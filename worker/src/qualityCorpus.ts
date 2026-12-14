@@ -8,8 +8,24 @@ export interface CorpusLogger {
   warn: (...parts: unknown[]) => void;
 }
 
+function sha256OfBytes(bytes: Buffer): string {
+  return `sha256:${createHash("sha256").update(bytes).digest("hex")}`;
+}
+
 function sha256Of(path: string): string {
-  return `sha256:${createHash("sha256").update(readFileSync(path)).digest("hex")}`;
+  return sha256OfBytes(readFileSync(path));
+}
+
+// The pinned hash is of the LF bytes git stores. A Windows checkout with
+// core.autocrlf=true hands over CRLF instead; .gitattributes now pins the asset
+// to LF, but a checkout made before that keeps its CRLF copy (the blob never
+// changed). Undo that conversion, and only when the result matches the pin --
+// anything else is copied as it is. Done here at copy time, not when the worker
+// hashes a corpus: that hash must describe the exact bytes llama-perplexity reads.
+function pinnedBytes(raw: Buffer): Buffer {
+  if (sha256OfBytes(raw) === DEFAULT_QUALITY_DATASET_HASH) return raw;
+  const lf = Buffer.from(raw.toString("utf8").replace(/\r\n/g, "\n"), "utf8");
+  return sha256OfBytes(lf) === DEFAULT_QUALITY_DATASET_HASH ? lf : raw;
 }
 
 // N4's "bundled default corpus with a pinned hash". Provisioned once at
@@ -32,7 +48,7 @@ export function ensureDefaultQualityCorpus(corporaDir: string, bundledPath: stri
       );
       return;
     }
-    writeFileSync(destPath, readFileSync(bundledPath));
+    writeFileSync(destPath, pinnedBytes(readFileSync(bundledPath)));
     log.info(`provisioned default quality corpus at ${destPath}`);
   } catch (err) {
     log.warn(
