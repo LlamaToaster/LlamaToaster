@@ -74,6 +74,30 @@ describe("ensureDefaultQualityCorpus (N4's bundled default corpus)", () => {
     expect(sha256Of(destPath)).toBe(DEFAULT_QUALITY_DATASET_HASH);
   });
 
+  it("turns a CRLF checkout of the bundled corpus back into the pinned LF bytes", () => {
+    const root = tmp();
+    const realBundledPath = join(__dirname, "..", "assets", "default-corpus.txt");
+    const crlfPath = join(root, "crlf.txt");
+    writeFileSync(crlfPath, readFileSync(realBundledPath, "utf8").replace(/\r?\n/g, "\r\n"));
+    expect(sha256Of(crlfPath)).not.toBe(DEFAULT_QUALITY_DATASET_HASH);
+    const corporaDir = join(root, "corpora");
+
+    ensureDefaultQualityCorpus(corporaDir, crlfPath, silentLog);
+
+    expect(sha256Of(join(corporaDir, "default-corpus.txt"))).toBe(DEFAULT_QUALITY_DATASET_HASH);
+  });
+
+  it("copies a bundled file that doesn't match the pin byte for byte", () => {
+    const root = tmp();
+    const otherPath = join(root, "other.txt");
+    writeFileSync(otherPath, "some other text\r\nwith CRLF\r\n");
+    const corporaDir = join(root, "corpora");
+
+    ensureDefaultQualityCorpus(corporaDir, otherPath, silentLog);
+
+    expect(readFileSync(join(corporaDir, "default-corpus.txt")).equals(readFileSync(otherPath))).toBe(true);
+  });
+
   it("never throws when the bundled asset itself is missing -- warns instead", () => {
     const root = tmp();
     const corporaDir = join(root, "corpora");
