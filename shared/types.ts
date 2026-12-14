@@ -1466,6 +1466,11 @@ export interface HardwareInfo {
   // since a CUDA build only runs if its toolkit version is <= what the
   // driver supports. Optional so older workers keep validating.
   nvidia_driver?: { version: string; cuda_version: string } | null;
+  // Whether the active llama.cpp build attends through K/V row lists on this
+  // machine (b13156+, pooled sparse attention): llama.cpp's own answer, probed
+  // by the worker (worker/src/kvRows.ts). Absent: not probed yet, or a build
+  // that predates it. Picks FitSimInput.pooledAttention (shared/pooledAttention.ts).
+  kv_rows?: boolean;
 }
 
 // --- CUDA asset-variant matching (which cudart/download variant fits a box) ---

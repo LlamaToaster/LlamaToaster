@@ -98,6 +98,7 @@ import {
 } from "./vps-client.js";
 import { makeFitCaller, runFitMap } from "./fitMap.js";
 import { prepareHeaderModel, shardNames } from "./headerFit.js";
+import { probeKvRows, readKvRowsRecord, writeKvRowsRecord, type KvRowsRecord } from "./kvRows.js";
 import { killProcessesUnder } from "./orphans.js";
 import { detectMoe, toArgs as toPlacementArgs } from "../../shared/moePlacement.js";
 import type { FitPoint } from "../../shared/fitParams.js";
@@ -871,9 +872,73 @@ async function refreshListedDevices(): Promise<void> {
   }
 }
 
-// detectedHardware plus the latest --list-devices figures, when there are any.
+// Whether the active build attends through K/V row lists here (worker/src/kvRows.ts):
+// probed once per build and backend while idle, kept in kv-rows.json for the
+// Chrome extension's native helper too. A failed probe is retried after an hour.
+const kvRowsPath = join(__dirname, "..", "kv-rows.json");
+let kvRows: KvRowsRecord | null = readKvRowsRecord(kvRowsPath);
+let kvRowsProbing = false;
+let kvRowsFailed: { build: string; atMs: number } | null = null;
+const KV_ROWS_RETRY_MS = 60 * 60 * 1000;
+
+function kvRowsCurrent(): boolean {
+  return !!activeBuild && kvRows?.build === activeBuild.tag && kvRows.backend === backend;
+}
+
+function refreshKvRows(): void {
+  const build = activeBuild;
+  if (!build || kvRowsProbing || kvRowsCurrent()) return;
+  if (kvRowsFailed?.build === build.tag && Date.now() - kvRowsFailed.atMs < KV_ROWS_RETRY_MS) return;
+  kvRowsProbing = true;
+  const probedBackend = backend;
+  probeBuildKvRows(build)
+    .then((answer) => {
+      kvRows = { build: build.tag, backend: probedBackend, kv_rows: answer, checked_at: new Date().toISOString() };
+      kvRowsFailed = null;
+      try {
+        writeKvRowsRecord(kvRowsPath, kvRows);
+      } catch (err) {
+        log.warn(`could not write ${kvRowsPath}: ${err instanceof Error ? err.message : String(err)}`);
+      }
+      log.info(
+        `[worker ${config.worker_name}] K/V row-list attention on build ${build.tag}: ${
+          answer === null ? "not in this build" : answer ? "enabled" : "not supported"
+        }`
+      );
+    })
+    .catch((err) => {
+      kvRowsFailed = { build: build.tag, atMs: Date.now() };
+      log.warn(`K/V row-list probe failed on build ${build.tag}: ${err instanceof Error ? err.message : String(err)}`);
+    })
+    .finally(() => {
+      kvRowsProbing = false;
+    });
+}
+
+async function probeBuildKvRows(build: ActiveBuild): Promise<boolean | null> {
+  const fitPath =
+    getInstalledBuild(buildsDir, build.tag)?.fit_params_path ??
+    ["llama-fit-params.exe", "llama-fit-params"].map((n) => join(dirname(build.path), n)).find((p) => existsSync(p));
+  // Builds without llama-fit-params are far older than row-list attention.
+  if (!fitPath) return null;
+  return probeKvRows({
+    call: makeFitCaller(fitPath, { timeoutMs: 120_000 }),
+    loadArgs: await modelLoadArgs(fitPath),
+    prepare: (m) =>
+      prepareHeaderModel({
+        dir: join(headerCacheDir, "kv-rows-probe"),
+        file: m.file,
+        urlFor: (f) => hfResolveUrl(m.repo, f),
+        headers: getWorkerHfHeaders(),
+      }),
+  });
+}
+
+// detectedHardware plus the latest --list-devices figures, when there are any,
+// and the K/V row-list answer for the active build.
 function currentHardware(): typeof detectedHardware {
-  return listedDevices ? mergeListedDevices(detectedHardware, listedDevices) : detectedHardware;
+  const hw = listedDevices ? mergeListedDevices(detectedHardware, listedDevices) : detectedHardware;
+  return kvRowsCurrent() && kvRows?.kv_rows != null ? { ...hw, kv_rows: kvRows.kv_rows } : hw;
 }
 
 function toInstalledBuildList(): InstalledBuild[] {
@@ -939,6 +1004,7 @@ async function collectState(): Promise<WorkerStatePush> {
   // timing, so these wait until it is gone. Telemetry reads memory while watched.
   const quiet = busy || daemon.holdsGpu();
   if (!quiet) await refreshListedDevices();
+  if (!quiet) refreshKvRows();
   const vram = quiet
     ? undefined
     : await captureFreeMemoryBaseline(backend)

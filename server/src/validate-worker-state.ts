@@ -296,6 +296,7 @@ function parseHardware(value: unknown): HardwareInfo {
     unified_memory: optionalBoolean(h.unified_memory, "hardware.unified_memory"),
     mem_total_bytes: optionalNumber(h.mem_total_bytes, "hardware.mem_total_bytes"),
     nvidia_driver: nvidiaDriver,
+    ...(typeof h.kv_rows === "boolean" ? { kv_rows: h.kv_rows } : {}),
   };
 }
 
