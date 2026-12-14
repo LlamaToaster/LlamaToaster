@@ -118,25 +118,33 @@ describe("estimateResidentGpuLayersFromBufferSizes", () => {
     // would have reported this exact split if it had been captured at the
     // time: llama.cpp claimed 33/33 offloaded but its own allocator put
     // every byte in CPU_Mapped.
-    expect(estimateResidentGpuLayersFromBufferSizes(33, 0, 5880)).toBe(0);
+    expect(estimateResidentGpuLayersFromBufferSizes(33, 33, 0, 5880)).toBe(0);
   });
 
   it("splits proportionally to the real GPU/CPU byte split, not a flat per-layer average", () => {
-    // 3/4 of the reported bytes landed on GPU -> ~3/4 of the claimed layers
+    // 3/4 of the reported bytes landed on GPU -> ~3/4 of the model's layers
     // read as resident, regardless of how big any single layer actually is.
-    expect(estimateResidentGpuLayersFromBufferSizes(8, 3000, 1000)).toBe(6);
+    expect(estimateResidentGpuLayersFromBufferSizes(8, 8, 3000, 1000)).toBe(6);
+  });
+
+  it("does not mistake the layers -ngl left on the CPU for a fallback on a partial offload", () => {
+    // 10/31 claimed, 1500MiB GPU vs 3000MiB CPU: the CPU bytes are the 21
+    // layers that were meant to stay there, so all 10 claimed are resident.
+    expect(estimateResidentGpuLayersFromBufferSizes(10, 31, 1500, 3000)).toBe(10);
+    // Half the claimed layers fell back: ~5 resident.
+    expect(estimateResidentGpuLayersFromBufferSizes(10, 31, 750, 3750)).toBe(5);
   });
 
   it("a fully GPU-resident buffer reads as fully resident", () => {
-    expect(estimateResidentGpuLayersFromBufferSizes(33, 4368, 0)).toBe(33);
+    expect(estimateResidentGpuLayersFromBufferSizes(33, 33, 4368, 0)).toBe(33);
   });
 
   it("never claims more layers than were requested, and never fewer than zero", () => {
-    expect(estimateResidentGpuLayersFromBufferSizes(0, 4368, 0)).toBeNull();
+    expect(estimateResidentGpuLayersFromBufferSizes(0, 33, 4368, 0)).toBeNull();
   });
 
   it("returns null when llama.cpp reported zero bytes on every backend", () => {
-    expect(estimateResidentGpuLayersFromBufferSizes(10, 0, 0)).toBeNull();
+    expect(estimateResidentGpuLayersFromBufferSizes(10, 31, 0, 0)).toBeNull();
   });
 });
 
