@@ -58,6 +58,40 @@ describe("simulateFitAt -- llama.cpp's placement", () => {
   });
 });
 
+describe("simulateFitAt -- pooled sparse attention paths", () => {
+  // QSA (qwen4exp): kpool 4, vocab 248320 (logits 485 + 12 MiB).
+  const qsa: KvLayout = { ...layout, kinds: "ffffffff", vocab: 248320, indexer_pool: 4 };
+  const at = (ctx: number, pooledAttention?: "kv_rows", blocks = 8) =>
+    simulateFitAt({ breakdown: dense, layout: qsa, nLayer: 8, ctx, pooledAttention }, { output: true, blocks, movedBlocks: 0 })!;
+
+  it("mask path (Vulkan / ROCm): 20 bytes per (block, token)", () => {
+    expect(at(262144).compute_mib).toBe(640);
+    expect(at(1048576).compute_mib).toBe(2560);
+  });
+
+  it("K/V row lists (CUDA, Turing+): the row-list stage, the KQ mask beside the logits kept", () => {
+    // llama-fit-params b13171, VX-Qwen4-35B-A3B-KO-Q8_0 on RTX 3090 / 3080:
+    // 575 / 643 / 990 MiB at 256k / 512k / 1M.
+    // 256k, 512k: logits 497 + mask 64 / 128; 1M: (ctx / 4) x (512 x 6 + 512) B + 94.
+    expect(at(262144, "kv_rows").compute_mib).toBe(561);
+    expect(at(524288, "kv_rows").compute_mib).toBe(625);
+    expect(at(1048576, "kv_rows").compute_mib).toBe(990);
+  });
+
+  it("a CPU layer's cache is still copied in", () => {
+    expect(at(262144, "kv_rows", 4).compute_mib).toBeGreaterThan(at(262144, "kv_rows").compute_mib);
+    expect(at(262144, undefined, 4).compute_mib).toBeGreaterThan(at(262144).compute_mib);
+  });
+
+  it("changes nothing without an indexer pool", () => {
+    const plain = { breakdown: dense, layout, nLayer: 8, ctx: 262144 };
+    const place = { output: true, blocks: 4, movedBlocks: 0 };
+    for (const pa of ["kv_rows"] as const) {
+      expect(simulateFitAt({ ...plain, pooledAttention: pa }, place)!.compute_mib).toBe(simulateFitAt(plain, place)!.compute_mib);
+    }
+  });
+});
+
 describe("simulateFit -- the search", () => {
   it("full offload when everything fits", () => {
     expect(simulateFit({ ...base, ctx: 4096, freeMib: 8000, marginMib: 1024 })!.verdict).toBe("full");
