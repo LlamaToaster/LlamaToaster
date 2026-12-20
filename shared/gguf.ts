@@ -439,10 +439,13 @@ export interface GgufInfo {
   architecture?: string | null;
 }
 
-// Architectures whose per_layer_token_embd llama.cpp creates with
-// TENSOR_READ_LAZY (src/models/*.cpp): rows are read from the map on demand,
-// never loaded whole. Gemma-3n creates it without the flag.
-const LAZY_ROW_TABLE_ARCHES = new Set(["gemma4", "qwen4exp", "deepseek41", "hy_v4_flash"]);
+// Whether llama.cpp reads a row lookup table through mmap (TENSOR_READ_LAZY)
+// is decided in its model code, not written in the GGUF. In mainline every
+// model with such a table reads it lazily -- engrams (Qwen4, DeepSeek-4.1,
+// HY-v4-Flash) and Gemma-4's per-layer embeddings -- except Gemma-3n, whose
+// per-layer embeddings are loaded whole. So the header's table (rowTableKind)
+// is taken as lazy unless the architecture is a known exception.
+const EAGER_ROW_TABLE_ARCHES = new Set(["gemma3n"]);
 
 /** A tensor's name, its bytes on disk and, when known, its row count (the
  * last GGUF dimension). */
@@ -470,7 +473,7 @@ export function rowTableKind(name: string, rows: number | undefined, vocab: numb
 }
 
 export function rowTablesReadLazily(architecture: string | null | undefined): boolean {
-  return architecture != null && LAZY_ROW_TABLE_ARCHES.has(architecture);
+  return architecture == null || !EAGER_ROW_TABLE_ARCHES.has(architecture);
 }
 
 function emptyGgufInfo(debugReason: string): GgufInfo {
@@ -524,6 +527,9 @@ export async function parseGgufInfo(source: GgufByteSource, chunkBytes = READ_CH
     // multiple after tensor_info. Spec default is 32 when the key is absent.
     let alignment = 32;
     const blockCounts = new Map<string, number>();
+    // config.json's key names (num_hidden_layers) instead of llama.cpp's
+    // (block_count): a GGUF written for another engine, e.g. ds4's DeepSeek-4.1.
+    let foreignKeys = false;
     const mtpLayerCounts = new Map<string, number>();
     // KV-cache geometry + maximum context -- captured exactly like the maps
     // above (architecture-prefixed keys resolved after the walk), so a
@@ -583,6 +589,7 @@ export async function parseGgufInfo(source: GgufByteSource, chunkBytes = READ_CH
     for (let i = 0; i < kvCount; i++) {
       const key = await reader.string();
       const valueType = await reader.u32();
+      if (key.endsWith(".num_hidden_layers")) foreignKeys = true;
       if (key === "general.architecture" && valueType === GGUF_TYPE.STRING) {
         architecture = await reader.string();
       } else if (key === "general.file_type" && valueType !== GGUF_TYPE.ARRAY && valueType !== GGUF_TYPE.STRING) {
@@ -867,7 +874,11 @@ export async function parseGgufInfo(source: GgufByteSource, chunkBytes = READ_CH
       tensor_sizes,
       architecture,
       debugReason:
-        n_layer === null ? `architecture "${architecture}" found but no ${architecture}.block_count key` : undefined,
+        n_layer === null
+          ? foreignKeys
+            ? `a GGUF written for another engine: ${architecture}.num_hidden_layers instead of ${architecture}.block_count`
+            : `architecture "${architecture}" found but no ${architecture}.block_count key`
+          : undefined,
     };
   } catch (err) {
     return emptyGgufInfo(`parse threw: ${err instanceof Error ? err.message : String(err)}`);

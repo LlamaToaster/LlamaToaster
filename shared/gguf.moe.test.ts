@@ -180,8 +180,9 @@ describe("buildTensorLayerBreakdown: tensors llama.cpp does not place", () => {
   });
 
   it("knows which architectures read the table lazily", () => {
-    for (const a of ["gemma4", "qwen4exp", "deepseek41", "hy_v4_flash"]) expect(rowTablesReadLazily(a)).toBe(true);
-    for (const a of ["gemma3n", "llama", null, undefined]) expect(rowTablesReadLazily(a)).toBe(false);
+    // Decided in llama.cpp's model code: every table is lazy but Gemma-3n's.
+    for (const a of ["gemma4", "qwen4exp", "deepseek41", "hy_v4_flash", "llama", null, undefined]) expect(rowTablesReadLazily(a)).toBe(true);
+    expect(rowTablesReadLazily("gemma3n")).toBe(false);
   });
 
   it("adds neither field when there is nothing to put in it", () => {

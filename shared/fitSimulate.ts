@@ -97,6 +97,8 @@ const HOST_COMPUTE_MIB = 16;
 // 21-24 KiB a token. mmap+mlock without --lazy-mode locks the whole table;
 // this estimate does not know the load mode.
 const ROW_TABLE_BYTES_PER_TOKEN = 24 * 1024;
+// --lazy-mode auto skips tensors up to this size (llama-model-loader.cpp).
+const LAZY_AUTO_MIN_BYTES = 4 * 1024 * 1024 * 1024;
 
 export interface FitSimInput {
   breakdown: TensorLayerBreakdown;
@@ -156,6 +158,10 @@ export interface FitSimPoint {
    * context touches when it is read lazily, all of it otherwise. Absent when
    * the model has none. */
   row_tables_mib?: number;
+  /** The table is read from the SSD through mmap (row_tables_mib is 0 then). */
+  row_tables_on_ssd?: boolean;
+  /** OS file cache the context's rows take: reclaimable, not counted in RAM. */
+  row_tables_cache_mib?: number;
   /** Size of the table on disk. */
   row_tables_file_mib?: number;
   /** What the table is, from its shape (TensorLayerBreakdown.row_tables_kind). */
@@ -275,7 +281,16 @@ function buildModel(input: FitSimInput): SimModel | null {
     : input.breakdown;
   const b = pinLargeTensors(withMtp, input.maxTensorMib, input.noTernaryOnGpu);
   const rowTables = b.row_tables ?? 0;
-  const rowTableMib = (b.row_tables_lazy ? Math.min(rowTables, ctx * ROW_TABLE_BYTES_PER_TOKEN) : rowTables) / MIB;
+  // llama.cpp reads a TENSOR_READ_LAZY table through mmap only when it is
+  // larger than 4 GiB (--lazy-mode auto, the default); a smaller one, or one
+  // of an architecture without the flag, is loaded into RAM whole.
+  // A table read through mmap stays on the SSD: it takes no RAM of its own.
+  // The rows the context touched sit in the OS file cache, which the system
+  // can drop at any time, so they are reported (row_tables_cache_mib) but not
+  // counted against RAM.
+  const rowTablesOnSsd = !!b.row_tables_lazy && rowTables > LAZY_AUTO_MIN_BYTES;
+  const rowTableMib = rowTablesOnSsd ? 0 : rowTables / MIB;
+  const rowTableCacheMib = rowTablesOnSsd ? Math.min(rowTables, ctx * ROW_TABLE_BYTES_PER_TOKEN) / MIB : 0;
   const bK = input.bytesK ?? 2;
   const bV = input.bytesV ?? 2;
   const caches = blockCaches(layout, n, ctx, bK, bV);
@@ -452,7 +467,7 @@ function buildModel(input: FitSimInput): SimModel | null {
       host_used_mib: Math.round(hostWeights / MIB + rowTableMib + (totalCacheMib - ev.cacheMib) + (layout.no_cache ? 0 : maskMib) + HOST_COMPUTE_MIB),
       kv_mib: Math.round(totalCacheMib),
       compute_mib: Math.round(ev.compute),
-      ...(rowTables > 0 ? { row_tables_mib: Math.round(rowTableMib), row_tables_file_mib: Math.round(rowTables / MIB), ...(b.row_tables_kind ? { row_tables_kind: b.row_tables_kind } : {}) } : {}),
+      ...(rowTables > 0 ? { row_tables_mib: Math.round(rowTableMib), row_tables_file_mib: Math.round(rowTables / MIB), ...(rowTablesOnSsd ? { row_tables_on_ssd: true, row_tables_cache_mib: Math.round(rowTableCacheMib) } : {}), ...(b.row_tables_kind ? { row_tables_kind: b.row_tables_kind } : {}) } : {}),
       ...(mtpBytes > 0 ? { mtp_mib: Math.round(mtpBytes / MIB), mtp_loaded: !!input.mtp } : {}),
       ...(ev.kept > 0 ? { kept_in_ram_mib: Math.round(ev.kept / MIB) } : {}),
     };

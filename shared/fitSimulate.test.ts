@@ -280,20 +280,31 @@ describe("tensors llama.cpp does not place", () => {
     expect(ngl2.dev_used_mib).toBe(simulateFitAt({ ...base, ctx: 4096 }, { output: true, blocks: 1, movedBlocks: 0 })!.dev_used_mib + 460);
   });
 
-  it("counts a lazily read row table in RAM by the rows the context touches, never on the GPU", () => {
+  it("keeps a lazily read table over 4 GiB on the SSD: no RAM, only the OS file cache of the rows the context touches", () => {
     const b: TensorLayerBreakdown = { ...dense, row_tables: 10_000 * MiB, row_tables_lazy: true };
     const all = { output: true, blocks: 8, movedBlocks: 0 };
     const without = simulateFitAt({ ...base, ctx: 16384 }, all)!;
     const at16k = simulateFitAt({ ...base, breakdown: b, ctx: 16384 }, all)!;
     expect(at16k.dev_used_mib).toBe(without.dev_used_mib);
+    // mmap'd rows are reclaimable cache, not RAM the model needs.
+    expect(at16k.host_used_mib).toBe(without.host_used_mib);
+    expect(at16k.row_tables_mib).toBe(0);
+    expect(at16k.row_tables_file_mib).toBe(10_000);
+    expect(at16k.row_tables_on_ssd).toBe(true);
     // 24 KiB a token: 384 MiB at 16k (Qwen4's engram measured 323-369 MiB at 15.9k tokens).
-    expect(at16k.host_used_mib - without.host_used_mib).toBe(384);
+    expect(at16k.row_tables_cache_mib).toBe(384);
     // Never more than the table itself.
     const huge = simulateFitAt({ ...base, breakdown: b, ctx: 1_048_576 }, all)!;
-    const hugeWithout = simulateFitAt({ ...base, ctx: 1_048_576 }, all)!;
-    expect(huge.host_used_mib - hugeWithout.host_used_mib).toBe(10_000);
-    expect(at16k.row_tables_mib).toBe(384);
-    expect(at16k.row_tables_file_mib).toBe(10_000);
+    expect(huge.row_tables_cache_mib).toBe(10_000);
+  });
+
+  it("loads a lazy table of 4 GiB or less whole (--lazy-mode auto)", () => {
+    const b: TensorLayerBreakdown = { ...dense, row_tables: 3_072 * MiB, row_tables_lazy: true };
+    const all = { output: true, blocks: 8, movedBlocks: 0 };
+    const p = simulateFitAt({ ...base, breakdown: b, ctx: 16384 }, all)!;
+    expect(p.host_used_mib - simulateFitAt({ ...base, ctx: 16384 }, all)!.host_used_mib).toBe(3_072);
+    expect(p.row_tables_mib).toBe(3_072);
+    expect(p.row_tables_on_ssd).toBeUndefined();
   });
 
   it("counts a table llama.cpp loads whole (Gemma-3n) in full", () => {
