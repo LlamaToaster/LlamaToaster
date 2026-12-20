@@ -558,6 +558,17 @@ describe("readGgufInfo", () => {
     expect(info.debugReason).toMatch(/mystery-arch.*no mystery-arch\.block_count/);
   });
 
+  it("says a GGUF written for another engine (num_hidden_layers) is one, not just that block_count is missing", async () => {
+    const info = await readGgufInfo(
+      writeTempGguf([
+        ["general.architecture", T.STRING, "deepseek4"],
+        ["deepseek4.num_hidden_layers", T.UINT32, 61],
+      ])
+    );
+    expect(info.n_layer).toBeNull();
+    expect(info.debugReason).toMatch(/another engine.*deepseek4\.num_hidden_layers instead of deepseek4\.block_count/);
+  });
+
   it("returns null with a debugReason for a file with a bad magic number", async () => {
     const path = join(tmpDir, `bad-magic-${counter++}.gguf`);
     writeFileSync(path, Buffer.from([0, 0, 0, 0]));
