@@ -486,7 +486,7 @@ const COLUMN_MIGRATIONS: ColumnSpec[] = [
   { table: "workers", column: "mem_speed_json", ddlType: "TEXT" },
   { table: "sessions", column: "rotated_at", ddlType: "INTEGER" },
   // Bread fit marks: the "Will it fit?" answer's second look at the model's
-  // maximum context (shared/fitGrade.ts FitCeiling). NULL from older workers.
+  // maximum context (shared/types.ts FitCeiling). NULL from older workers.
   { table: "model_fit_checks", column: "ceiling_json", ddlType: "TEXT" },
   // Header-reader version of an ok HF header read (repo.ts HF_HEADER_READER);
   // existing rows are 0, so listModelsNeedingHfHeader re-reads the ones the

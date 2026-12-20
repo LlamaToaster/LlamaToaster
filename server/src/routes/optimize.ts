@@ -22,7 +22,7 @@ import type { FitPoint, FitVerdict } from "../../../shared/fitParams.js";
 import { DEFAULT_FIT_MARGIN_MIB, isFitMargin, KV_CACHE_TYPES } from "../../../shared/fitParams.js";
 import { MAX_FIT_CTX_STOPS } from "../../../shared/optimizeFlow.js";
 import type { KvSupportRow, KvSupportStatus } from "../../../shared/kvSupport.js";
-import { backendOfAsset, detectBackend } from "../../../shared/types.js";
+import { backendOfAsset, detectBackend, type FitCeiling } from "../../../shared/types.js";
 import type {
   Backend,
   FitCheckJobPayload,
@@ -36,7 +36,6 @@ import type {
   Worker,
 } from "../../../shared/types.js";
 import { fitTargetKey, type FitMemory } from "../../../shared/fitLevel.js";
-import type { FitCeiling } from "../../../shared/fitGrade.js";
 import { queueEvents } from "../queue-events.js";
 import { bodyBytes, chargeIngest } from "../ingest-budget.js";
 import { assetMatchesWorker, buildInstallPayload, filterReleasesForWorker, getReleases } from "../github-releases.js";

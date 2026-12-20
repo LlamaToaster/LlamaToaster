@@ -2,7 +2,7 @@
 // the components so they can be tested and read in one place.
 
 import { FIT_MARKS } from "../../../../shared/fitLevel.js";
-import { ctxShort, fitGrade, fitGradeLabel, fitScale, type FitGrade, type FitScale } from "../../../../shared/fitGrade.js";
+import { fitGrade, fitGradeLabel, fitScale, type FitGrade, type FitScale } from "../../../../shared/fitGrade.js";
 import type { ModelFitResult } from "../../types";
 import { formatBytes } from "../../utils";
 
@@ -50,7 +50,7 @@ export function fitHeadline(r: ModelFitResult): string {
 /** The bread grade of an answer (shared/fitGrade.ts), null when the check failed. */
 export function fitBreadGrade(r: ModelFitResult): { scale: FitScale; grade: FitGrade } | null {
   const scale = fitScale(r.memory);
-  const grade = fitGrade({ level: r.level, point: r.point, scale, fitsAtTrained: r.ceiling?.fits_at_trained ?? false });
+  const grade = fitGrade({ level: r.level, point: r.point, scale });
   return grade == null ? null : { scale, grade };
 }
 
@@ -61,21 +61,14 @@ export function fitBreadHeadline(r: ModelFitResult): string {
   const detail = fitBreadDetail(r, g.scale, g.grade);
   // Partial offload names the exact layer count instead of the grade's band.
   if (g.scale === "gpu" && (g.grade === 1 || g.grade === 2) && detail) return `Partial offload: ${detail}`;
-  const label = fitGradeLabel(g.scale, g.grade, "shorter");
+  const label = fitGradeLabel(g.scale, g.grade);
   return detail ? `${label} (${detail})` : label;
 }
 
 function fitBreadDetail(r: ModelFitResult, scale: FitScale, grade: FitGrade): string | null {
   const p = r.point;
-  const c = r.ceiling;
-  if (grade === 0) return null;
-  if (scale === "ram") return c ? `max ${ctxShort(c.trained_ctx)}` : null;
-  if (grade === 5) return c ? `${ctxShort(c.trained_ctx)}` : null;
-  if (grade === 4) {
-    if (c?.max_full_ctx) return `up to ${ctxShort(c.max_full_ctx)} of ${ctxShort(c.trained_ctx)}`;
-    if (c) return `under 4k of ${ctxShort(c.trained_ctx)}`;
-    return null;
-  }
+  // Grades are given at the context asked: only a split is worth a figure.
+  if (grade === 0 || grade === 4 || scale === "ddr" || scale === "cpu") return null;
   if (!p || p.layers_total == null || p.layers_gpu == null) return null;
   if (grade === 3) return `experts of ${p.overflow_layers} layers in RAM`;
   return `${p.layers_gpu} of ${p.layers_total} layers on the GPU${p.overflow_layers > 0 ? `, ${expertsNote(p.overflow_layers, p.layers_gpu)}` : ""}`;

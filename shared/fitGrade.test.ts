@@ -1,51 +1,71 @@
 import { describe, expect, it } from "vitest";
-import { fitGrade, fitScale, isFastUnified } from "./fitGrade";
+import { fitGrade, fitGrades, fitGradeLabel, fitScale, isFastUnified, type FitGradeInput } from "./fitGrade";
 import { isBreadMarkStyle, DEFAULT_BREAD_MARK_STYLE, sliceOffsets, stackShades, gradeSvg } from "./breadMarks";
 
 const point = (gpu: number, total: number, overflow = 0) => ({ layers_gpu: gpu, layers_total: total, overflow_layers: overflow });
+const grade = (level: FitGradeInput["level"], scale: FitGradeInput["scale"], p: FitGradeInput["point"] = point(10, 10)) =>
+  fitGrade({ level, scale, point: p });
 
 describe("fitGrade, gpu scale", () => {
-  it("5 when every layer fits at the maximum context, 4 when only at the context asked", () => {
-    expect(fitGrade({ level: "fits", point: point(37, 37), scale: "gpu", fitsAtTrained: true })).toBe(5);
-    expect(fitGrade({ level: "fits", point: point(37, 37), scale: "gpu", fitsAtTrained: false })).toBe(4);
+  it("4 when every layer fits on the GPU", () => {
+    expect(grade("fits", "gpu", point(37, 37))).toBe(4);
   });
   it("3 for all layers with MoE experts in RAM", () => {
-    expect(fitGrade({ level: "partial", point: point(31, 31, 17), scale: "gpu", fitsAtTrained: false })).toBe(3);
+    expect(grade("partial", "gpu", point(31, 31, 17))).toBe(3);
   });
   it("2 at half the layers or more, 1 under half, including none", () => {
-    expect(fitGrade({ level: "partial", point: point(16, 32), scale: "gpu", fitsAtTrained: false })).toBe(2);
-    expect(fitGrade({ level: "partial", point: point(15, 32), scale: "gpu", fitsAtTrained: false })).toBe(1);
-    expect(fitGrade({ level: "partial", point: point(0, 32), scale: "gpu", fitsAtTrained: false })).toBe(1);
+    expect(grade("partial", "gpu", point(16, 32))).toBe(2);
+    expect(grade("partial", "gpu", point(15, 32))).toBe(1);
+    expect(grade("partial", "gpu", point(0, 32))).toBe(1);
   });
   it("partial layers with experts also offloaded grade by layer share, not 3", () => {
-    expect(fitGrade({ level: "partial", point: point(20, 31, 20), scale: "gpu", fitsAtTrained: false })).toBe(2);
+    expect(grade("partial", "gpu", point(20, 31, 20))).toBe(2);
   });
   it("0 for not enough memory, null for a failed check", () => {
-    expect(fitGrade({ level: "no_fit", point: point(0, 32), scale: "gpu", fitsAtTrained: false })).toBe(0);
-    expect(fitGrade({ level: null, point: null, scale: "gpu", fitsAtTrained: false })).toBeNull();
+    expect(grade("no_fit", "gpu", point(0, 32))).toBe(0);
+    expect(grade(null, "gpu", null)).toBeNull();
   });
 });
 
-describe("fitGrade, ram scale", () => {
-  it("2 at the maximum context, 1 at a shorter one, 0 when it won't fit", () => {
-    expect(fitGrade({ level: "fits", point: null, scale: "ram", fitsAtTrained: true })).toBe(2);
-    expect(fitGrade({ level: "fits", point: null, scale: "ram", fitsAtTrained: false })).toBe(1);
-    expect(fitGrade({ level: "partial", point: point(10, 32), scale: "ram", fitsAtTrained: false })).toBe(1);
-    expect(fitGrade({ level: "no_fit", point: null, scale: "ram", fitsAtTrained: false })).toBe(0);
+describe("fitGrade, the other scales", () => {
+  it("unified: all on the GPU, or partial however the split falls", () => {
+    expect(grade("fits", "unified")).toBe(4);
+    expect(grade("partial", "unified", point(4, 10))).toBe(2);
+    expect(grade("partial", "unified", point(10, 10, 3))).toBe(2);
+    expect(grade("no_fit", "unified")).toBe(0);
+  });
+  it("ddr and cpu: fits or not", () => {
+    for (const scale of ["ddr", "cpu"] as const) {
+      expect(grade("fits", scale, null)).toBe(2);
+      expect(grade("partial", scale, point(10, 32))).toBe(2);
+      expect(grade("no_fit", scale, null)).toBe(0);
+    }
+  });
+  it("lists the grades each scale shows, best first", () => {
+    expect(fitGrades("gpu")).toEqual([4, 3, 2, 1, 0]);
+    expect(fitGrades("unified")).toEqual([4, 2, 0]);
+    expect(fitGrades("ddr")).toEqual([2, 0]);
+    expect(fitGrades("cpu")).toEqual([2, 0]);
+  });
+  it("words each grade for its scale", () => {
+    expect(fitGradeLabel("gpu", 4)).toBe("All layers on the GPU");
+    expect(fitGradeLabel("cpu", 2)).toBe("Fits in RAM");
+    expect(fitGradeLabel("ddr", 2)).toBe("Fits in memory");
+    expect(fitGradeLabel("unified", 0)).toBe("Not enough memory");
   });
 });
 
 describe("fitScale", () => {
   const dev = (name: string, description: string) => ({ name, description, total_mib: 8192, free_mib: 8000 });
-  it("ram with no GPU", () => expect(fitScale({ devices: [], unified: false })).toBe("ram"));
+  it("cpu with no GPU", () => expect(fitScale({ devices: [], unified: false })).toBe("cpu"));
   it("gpu for dedicated VRAM", () => expect(fitScale({ devices: [dev("Vulkan0", "AMD Radeon RX 6600 XT")], unified: false })).toBe("gpu"));
-  it("gpu for fast unified memory", () => {
-    expect(fitScale({ devices: [dev("MTL0", "Apple M2 Max")], unified: true })).toBe("gpu");
-    expect(fitScale({ devices: [dev("Vulkan0", "AMD Radeon(TM) 8060S Graphics")], unified: true })).toBe("gpu");
+  it("unified for fast unified memory", () => {
+    expect(fitScale({ devices: [dev("MTL0", "Apple M2 Max")], unified: true })).toBe("unified");
+    expect(fitScale({ devices: [dev("Vulkan0", "AMD Radeon(TM) 8060S Graphics")], unified: true })).toBe("unified");
   });
-  it("ram for an integrated GPU on ordinary DDR", () => {
-    expect(fitScale({ devices: [dev("Vulkan0", "Intel(R) UHD Graphics 770")], unified: true })).toBe("ram");
-    expect(fitScale({ devices: [dev("Vulkan0", "AMD Radeon(TM) Graphics")], unified: true })).toBe("ram");
+  it("ddr for an integrated GPU on ordinary DDR", () => {
+    expect(fitScale({ devices: [dev("Vulkan0", "Intel(R) UHD Graphics 770")], unified: true })).toBe("ddr");
+    expect(fitScale({ devices: [dev("Vulkan0", "AMD Radeon(TM) Graphics")], unified: true })).toBe("ddr");
   });
   it("does not mistake model numbers for Apple chips", () => {
     expect(isFastUnified(["NVIDIA Quadro M2000", "GeForce GTX 960M"])).toBe(false);
@@ -63,11 +83,16 @@ describe("breadMarks", () => {
     expect(off[4]).toBeCloseTo(14);
     expect(off[4] - off[3]).toBeGreaterThan(off[1] - off[0]);
   });
-  it("stacks: gpu grade n has n slices, ram tops out at deep + golden", () => {
-    expect(stackShades("gpu", 5)).toEqual([1, 2, 3, 4, 5]);
-    expect(stackShades("gpu", 0)).toEqual([0]);
-    expect(stackShades("ram", 2)).toEqual([4, 5]);
-    expect(stackShades("ram", 1)).toEqual([4]);
+  it("gives each machine class its own marks", () => {
+    expect(stackShades("gpu", 4)).toEqual([1, 2, 3, 4]);
+    expect(stackShades("gpu", 3)).toEqual([1, 2, 3]);
+    expect(stackShades("unified", 4)).toEqual([2, 4]);
+    expect(stackShades("unified", 2)).toEqual([2]);
+    expect(stackShades("ddr", 2)).toEqual([4]);
+    expect(stackShades("cpu", 2)).toEqual([3]);
     expect(gradeSvg("gpu", 3, { px: 16 })).toMatch(/^<svg[^>]+height="16"/);
+  });
+  it("draws not enough memory the same on every scale", () => {
+    for (const scale of ["gpu", "unified", "ddr", "cpu"] as const) expect(stackShades(scale, 0)).toEqual([0]);
   });
 });
