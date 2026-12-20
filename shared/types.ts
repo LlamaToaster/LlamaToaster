@@ -1968,10 +1968,24 @@ export interface ModelFitReport {
   point: import("./fitParams.js").FitPoint | null;
   error: string | null;
   fetched_bytes?: number;
-  /** A second look at the model's maximum context, for the bread grades
-   * (shared/fitGrade.ts). Absent from older workers and when the first
-   * answer already did not fit. */
-  ceiling?: import("./fitGrade.js").FitCeiling | null;
+  /** A second look at the model's maximum context, shown in the details of a
+   * check (the bread grades no longer depend on it). Absent from older workers
+   * and when the first answer already did not fit. */
+  ceiling?: FitCeiling | null;
+}
+
+/** What a second look at the model's maximum context found. */
+export interface FitCeiling {
+  /** The model's maximum context: the header's <arch>.context_length. Not
+   * necessarily what it was trained on -- RoPE-scaled models (YaRN, Llama 4's
+   * 10M) advertise far more than their training length. */
+  trained_ctx: number;
+  /** Fits as fully at the maximum context as at the context asked. */
+  fits_at_trained: boolean;
+  /** The longest context that keeps every layer on the GPU when the maximum
+   * one does not (fit shrinks the context before it moves layers). Null when
+   * unknown or under fit's 4096 floor. */
+  max_full_ctx: number | null;
 }
 
 export interface ModelFitResult extends ModelFitReport {

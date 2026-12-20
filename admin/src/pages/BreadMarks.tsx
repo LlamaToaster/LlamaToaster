@@ -28,8 +28,10 @@ const BACKDROPS = [
 ] as const;
 
 const SCALES: { scale: FitScale; title: string }[] = [
-  { scale: "gpu", title: "GPU with its own VRAM, and fast unified memory" },
-  { scale: "ram", title: "CPU only, and integrated GPU on ordinary DDR" },
+  { scale: "gpu", title: "GPU with its own VRAM" },
+  { scale: "unified", title: "Fast unified memory (Apple silicon, Strix Halo, GB10)" },
+  { scale: "ddr", title: "Integrated GPU on ordinary DDR" },
+  { scale: "cpu", title: "CPU only" },
 ];
 
 const QUANTS = ["Q8_0", "Q6_K", "Q5_K_M", "Q4_K_M", "Q3_K_M", "Q2_K"];
@@ -107,15 +109,17 @@ export function BreadMarks() {
           title,
           rows: fitGrades(scale).map((g, i) => ({
             grade: g,
-            label: fitGradeLegendLabel(scale, g, "shorter"),
+            label: fitGradeLegendLabel(scale, g),
             quant: QUANTS[i],
             small: gradeSvg(scale, g, { px: 12, style: draft, dark: b.dark }),
             mid: gradeSvg(scale, g, { px: 16, style: draft, dark: b.dark }),
           })),
         })),
         big: [
-          gradeSvg("gpu", 5, { px: 48, style: draft, dark: b.dark }),
-          gradeSvg("ram", 2, { px: 48, style: draft, dark: b.dark }),
+          gradeSvg("gpu", 4, { px: 48, style: draft, dark: b.dark }),
+          gradeSvg("unified", 4, { px: 48, style: draft, dark: b.dark }),
+          gradeSvg("ddr", 2, { px: 48, style: draft, dark: b.dark }),
+          gradeSvg("cpu", 2, { px: 48, style: draft, dark: b.dark }),
           gradeSvg("gpu", 0, { px: 48, style: draft, dark: b.dark }),
         ],
       })),

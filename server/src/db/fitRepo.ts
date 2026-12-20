@@ -6,8 +6,7 @@ import { getDb } from "./migrate.js";
 import type { FitPoint } from "../../../shared/fitParams.js";
 import type { KvSupportRow, KvSupportStatus } from "../../../shared/kvSupport.js";
 import { fitLevel, type FitMemory } from "../../../shared/fitLevel.js";
-import type { FitCeiling } from "../../../shared/fitGrade.js";
-import type { FitCheckResult, FitCheckSource, ModelFitReport, ModelFitResult } from "../../../shared/types.js";
+import type { FitCeiling, FitCheckResult, FitCheckSource, ModelFitReport, ModelFitResult } from "../../../shared/types.js";
 
 /** Answers one machine keeps; the oldest go first. A worker can only write its
  * own rows, so this only bounds what a broken one can pile up. */

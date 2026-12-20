@@ -104,7 +104,7 @@ import { detectMoe, toArgs as toPlacementArgs } from "../../shared/moePlacement.
 import type { FitPoint } from "../../shared/fitParams.js";
 import { buildFitArgs, fitPointFromOutput, parseFitOutput } from "../../shared/fitParams.js";
 import { fitLevel, type FitMemory } from "../../shared/fitLevel.js";
-import { fitScale, type FitCeiling } from "../../shared/fitGrade.js";
+import { fitScale } from "../../shared/fitGrade.js";
 import {
   candidateExtraServerArgs,
   DEFAULT_BATCH,
@@ -164,6 +164,7 @@ import {
   type FitMapJobPayload,
   type FitCheckJobPayload,
   type FitCheckResult,
+  type FitCeiling,
   type FitCheckSource,
   type ModelFitReport,
   type ProbeResultInput,
@@ -3397,14 +3398,15 @@ async function executeFitCheckJob(payload: FitCheckJobPayload): Promise<void> {
   activeBenchProc = null;
 }
 
-// Bread grades 5/4 and 2/1 (shared/fitGrade.ts): a second look at the model's
+// The "maximum context" line of a fit check (shared/types.ts FitCeiling; the
+// bread grades no longer depend on it): a second look at the model's
 // maximum context, only when the first answer already fits fully and the model
 // was trained on more than was asked.
 //   gpu scale: -c left unset, so fit shrinks the context before moving any
 //     layer (verified on b12058: a 4B came back "-c 99072 -ngl -1", a 27B
 //     "-c 4096 -ngl 20"). Every layer still on the GPU at what it printed is
 //     the longest such context; no -c printed means the trained one fits.
-//   ram scale: fit does not shrink for host memory, so the maximum context is
+//   ddr/cpu scales: fit does not shrink for host memory, so the maximum context is
 //     sized directly and judged against RAM.
 async function sizeTrainedContext(
   first: FitPoint,
@@ -3416,13 +3418,16 @@ async function sizeTrainedContext(
   cpuOnly: boolean
 ): Promise<FitCeiling | null> {
   if (nCtxTrain == null || nCtxTrain <= 0) return null;
+  // Host memory (no GPU, or an integrated one on ordinary DDR) is judged
+  // against RAM; every other machine against the GPU's memory.
   const scale = fitScale(memory);
+  const hostScale = scale === "ddr" || scale === "cpu";
   const firstLevel = fitLevel(first, memory);
-  if (firstLevel !== "fits" && !(scale === "ram" && firstLevel === "partial")) return null;
+  if (firstLevel !== "fits" && !(hostScale && firstLevel === "partial")) return null;
   if (nCtxTrain <= askedCtx) return { trained_ctx: nCtxTrain, fits_at_trained: true, max_full_ctx: nCtxTrain };
   const pointAt = (parsed: ReturnType<typeof parseFitOutput>, ctx: number) =>
     fitPointFromOutput(parsed, { ctx, fa: "on", ctk: "f16", ctv: "f16", marginMib, cpuOnly });
-  if (scale === "ram") {
+  if (hostScale) {
     const res = await size(nCtxTrain);
     const point = pointAt(parseFitOutput(res.stdout, res.log), nCtxTrain);
     if (point.verdict === "error") return null;
