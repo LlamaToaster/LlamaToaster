@@ -95,7 +95,8 @@ export interface SiCpuLike {
   cores: number;
   physicalCores: number;
   efficiencyCores?: number;
-  cache?: { l3?: number };
+  // systeminformation 6 reports a missing cache as null, 5 left it out.
+  cache?: { l3?: number | null } | null;
 }
 
 async function detectWindows(siCpu?: SiCpuLike): Promise<CpuTopology | null> {
