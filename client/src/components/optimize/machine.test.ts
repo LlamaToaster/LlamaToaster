@@ -66,6 +66,18 @@ describe("modelVerdict -- VRAM and RAM pools", () => {
     expect(v.text).toMatch(/^Fits · VRAM .* · llama\.cpp fit$/);
   });
 
+  it("a table read from the SSD is named, with what stays out of RAM", () => {
+    const fit: FitAnswer = {
+      layers_gpu: 3, layers_total: 3, overflow_layers: 0, dev_used_mib: 5000, host_used_mib: 500, source: "estimate",
+      row_tables_on_ssd: true, row_tables_file_mib: 10987, row_tables_cache_mib: 384, row_tables_kind: "engram",
+    };
+    const v = modelVerdict(model, worker({ vramMib: 3000, ramMib: 16000 }), 8192, fit)!;
+    expect(v.text).toMatch(/\(estimate\) · Engram 10\.7 GB on SSD$/);
+    expect(v.title).toMatch(/read from the SSD by row, not loaded into RAM, about 0\.4 GB of it in the OS file cache at 8k/);
+    const none = modelVerdict(model, worker({ vramMib: 3000, ramMib: 16000 }), 8192, { ...fit, row_tables_on_ssd: undefined })!;
+    expect(none.text).not.toMatch(/SSD/);
+  });
+
   it("MoE: every layer on the GPU with some experts in RAM", () => {
     const fit: FitAnswer = { layers_gpu: 41, layers_total: 41, overflow_layers: 34, dev_used_mib: 6191, host_used_mib: 15801, source: "fit" };
     const v = modelVerdict(model, worker({ vramMib: 7378, ramMib: 32000 }), 32768, fit)!;

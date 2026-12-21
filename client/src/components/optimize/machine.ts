@@ -66,6 +66,12 @@ export interface FitAnswer {
   source: "fit" | "estimate";
   /** Estimate only: weights the backend keeps in RAM whatever the placement. */
   kept_in_ram_mib?: number;
+  /** Estimate only: a row table (engram, per-layer embeddings) llama.cpp maps
+   * lazily and that is over 4 GiB stays on the SSD, outside RAM. */
+  row_tables_on_ssd?: boolean;
+  row_tables_file_mib?: number;
+  row_tables_cache_mib?: number;
+  row_tables_kind?: "ple" | "engram";
 }
 
 // The header-only stand-in for llama-fit-params (shared/fitSimulate.ts), at
@@ -80,7 +86,17 @@ export function estimateFitAnswer(model: Model, freeMib: number, ctx: number, de
   return p ? { ...p, source: "estimate" } : null;
 }
 
+// The SSD note of a table that stays out of RAM, added to any verdict.
 function fitVerdict(a: FitAnswer, freeMib: number, ramMib: number | null, ctx: number): Verdict {
+  const v = fitVerdictBase(a, freeMib, ramMib, ctx);
+  if (!a.row_tables_on_ssd || !a.row_tables_file_mib) return v;
+  const name = a.row_tables_kind === "ple" ? "Per-layer embeddings" : a.row_tables_kind === "engram" ? "Engram" : "Row table";
+  const cache = a.row_tables_cache_mib ? `, about ${fmtGb(a.row_tables_cache_mib)} of it in the OS file cache at ${ctxLabel(ctx)}` : "";
+  const note = `${name} (${fmtGb(a.row_tables_file_mib)}) is read from the SSD by row, not loaded into RAM${cache}. The cache is reclaimable and not counted in the RAM figure.`;
+  return { ...v, text: `${v.text} · ${name} ${fmtGb(a.row_tables_file_mib)} on SSD`, title: v.title ? `${v.title} ${note}` : note };
+}
+
+function fitVerdictBase(a: FitAnswer, freeMib: number, ramMib: number | null, ctx: number): Verdict {
   const tag = a.source === "fit" ? " · llama.cpp fit" : " (estimate)";
   const ramPart = ramMib != null ? ` · RAM ${fmtGb(a.host_used_mib)} / ${fmtGb(ramMib, 0)}` : "";
   if (ramMib != null && a.host_used_mib > ramMib * 0.9) {
