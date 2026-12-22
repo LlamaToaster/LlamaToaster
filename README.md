@@ -156,11 +156,20 @@ If you use llamatoaster.com, this is what leaves your machine:
   account id, login and avatar. The OAuth scope requested is `read:user`
   only — **not** `user:email`, and nothing that grants access to your
   repositories.
+- **Who can see your tests**: they are stored on the hosted server, and its
+  operator (superadmin) can view every account's tests (see "Accounts &
+  multi-user" below). Other users only ever see anonymised community aggregates
+  with contributor counts. When the operator lets users choose, you can opt out
+  in Settings.
+- **If you use the AI Assistant**: your hardware, registered models, recent
+  benchmark results and anything you type to it are sent to the operator's
+  configured AI provider as chat context.
 
-What is *not* collected: your email address, your prompts or any content you
-generate (benchmarks run on synthetic tokens, and the Serve page's traffic stays on
-your machine), the model files themselves, or anything about
-your machine beyond the hardware inventory above.
+What is *not* collected: your email address (unless you sign up for email updates),
+your prompts or any content you generate, apart from what you type to the AI Assistant
+(benchmarks run on synthetic tokens, and the Serve page's traffic stays on your
+machine), the model files themselves, or anything about your machine beyond the
+hardware inventory above.
 
 ## Layout
 
