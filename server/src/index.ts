@@ -27,20 +27,37 @@ import { adminRoutes, isAdminHost } from "./routes/admin.js";
 import { statsRoutes } from "./routes/stats.js";
 import { rocmSupportRoutes } from "./routes/rocm-support.js";
 import { installRoutes } from "./routes/install.js";
+import { subscribeRoutes } from "./routes/subscribe.js";
 import { closeDb, getDb } from "./db/migrate.js";
 import { runMaintenanceSweep, REAP_INTERVAL_MS } from "./reaper.js";
 import { pruneRunLogs } from "./run-logs.js";
 import { authMiddleware } from "./auth-middleware.js";
+import { checkAuthConfig } from "./auth-config.js";
+import { allowlistRepo } from "./db/betaRepo.js";
+import { repo } from "./db/repo.js";
+import { UnauthorizedError } from "./errors.js";
 import { appErrorHandler } from "./error-handler.js";
 import { firstValueQuerystring } from "./querystring.js";
 import { startHfIndexService, stopHfIndexService } from "./hf-index.js";
 import { startHfHeaderService, stopHfHeaderService } from "./hf-header.js";
 import { startRocmSupportService, stopRocmSupportService } from "./rocm-support.js";
-import { isKnownSpaPath, sitemapXml } from "./seo.js";
+import { isKnownSpaPath, robotsTxt, sitemapXml } from "./seo.js";
+
+// Before anything is served: stops the start when the settings would leave a
+// public deployment without a login.
+const authConfig = ((): ReturnType<typeof checkAuthConfig> => {
+  try {
+    return checkAuthConfig();
+  } catch (err) {
+    console.error(`Refusing to start: ${err instanceof Error ? err.message : String(err)}`);
+    process.exit(1);
+  }
+})();
 
 const __dirname = dirname(fileURLToPath(import.meta.url));
 const clientDist = join(__dirname, "..", "..", "client", "dist");
 const adminDist = join(__dirname, "..", "..", "admin", "dist");
+const landingDir = process.env.LANDING_DIR ? process.env.LANDING_DIR : undefined;
 
 // Multi-user Stage 5 (MULTIUSER_PLAN.md §5.1) -- same derivation as
 // routes/admin.ts's own ADMIN_HOSTNAME (re-declared here rather than
@@ -75,10 +92,21 @@ const app = Fastify({
   routerOptions: { querystringParser: firstValueQuerystring },
 });
 
+// The main dashboard SPA lives under /app (with base: "/app/" in client/vite.config.ts),
+// leaving "/" free for the static marketing landing page (served directly by nginx in
+// production, or via LANDING_DIR in single-process dev).
 app.register(fastifyStatic, {
   root: clientDist,
-  prefix: "/",
+  prefix: "/app/",
 });
+
+if (landingDir && existsSync(landingDir)) {
+  app.register(fastifyStatic, {
+    root: landingDir,
+    prefix: "/",
+    decorateReply: false,
+  });
+}
 
 // Multi-user Stage 5 (MULTIUSER_PLAN.md §5.1): a SECOND static root, active
 // only for requests whose Host matches the admin hostname -- Fastify (via
@@ -145,6 +173,8 @@ app.register(rocmSupportRoutes);
 // The short /install.ps1 + /install.sh entry points a fresh worker machine
 // is told to run -- redirects to the bootstrap scripts in the public repo.
 app.register(installRoutes);
+// Public double opt-in email subscription endpoints (landing page form).
+app.register(subscribeRoutes);
 // Registered unconditionally (not gated on AUTH_ENABLED) -- GET
 // /api/auth/status is the SPA's own boot check and needs to answer even when
 // auth is off (MULTIUSER_PLAN.md §2.3's independent-deploy split), and the
@@ -169,8 +199,7 @@ app.register(adminRoutes);
 // auth at all) and Stage 2 can be deployed independently -- flipping this on
 // without a configured OAuth provider/PUBLIC_URL would lock every route
 // behind a login flow nothing can complete yet.
-const AUTH_ENABLED = process.env.AUTH_ENABLED === "true";
-if (AUTH_ENABLED) {
+if (authConfig.enabled) {
   app.addHook("preHandler", authMiddleware);
   // sessionRoutes (GET/DELETE /api/sessions, POST /api/sessions/revoke-all)
   // and deviceApprovalRoutes (GET /api/device/status, POST /api/device/approve)
@@ -179,6 +208,21 @@ if (AUTH_ENABLED) {
   app.register(sessionRoutes);
   app.register(deviceApprovalRoutes);
   app.log.info("AUTH_ENABLED=true -- user auth middleware active");
+  if (repo.appSettingsRepo.get().registrationAllowlistOnly) {
+    if (!process.env.SUPERADMIN_IDENTITIES?.trim() && allowlistRepo.list().length === 0) {
+      app.log.warn("closed-beta allowlist is on and empty, and SUPERADMIN_IDENTITIES is unset -- nobody can sign in. Add accounts with `npm run allowlist -- add <login>`, or set ALLOWLIST_ONLY=false for open sign-in");
+    }
+  } else {
+    app.log.warn("closed-beta allowlist is off -- any GitHub account can sign in");
+  }
+} else if (authConfig.offByOmission) {
+  // No login was configured, which is fine locally. A request with a proxy's
+  // headers means the app is behind nginx after all, so it is refused.
+  app.addHook("onRequest", async (req) => {
+    if (req.headers["x-forwarded-for"] !== undefined || req.headers["x-real-ip"] !== undefined) {
+      throw new UnauthorizedError("AUTH_ENABLED is not set on this server");
+    }
+  });
 }
 
 // GET /api/runs/:id and the tick leg of POST /api/runs/:id/items/:idx are
@@ -303,18 +347,57 @@ app.get("/sitemap.xml", (request, reply) => {
   return reply.type("application/xml").send(sitemapXml());
 });
 
+app.get("/robots.txt", (request, reply) => {
+  if (isAdminHost(request)) {
+    reply.code(404);
+    return { error: "not found" };
+  }
+  return reply.type("text/plain; charset=utf-8").send(robotsTxt());
+});
+
+// Backward-compatible redirect for workers/docs still pointing at /device.
+app.get("/device", (request, reply) => {
+  if (isAdminHost(request)) {
+    reply.code(404);
+    return { error: "not found" };
+  }
+  const qIdx = request.url.indexOf("?");
+  const qs = qIdx >= 0 ? request.url.slice(qIdx) : "";
+  return reply.redirect(`/app/device${qs}`, 302);
+});
+
+// Bare /app (no trailing slash) serves the app SPA shell directly.
+app.get("/app", (request, reply) => {
+  if (isAdminHost(request)) {
+    reply.code(404);
+    return { error: "not found" };
+  }
+  try {
+    return reply.type("text/html; charset=utf-8").send(readFileSync(indexHtmlPath, "utf8"));
+  } catch {
+    app.log.warn(`${indexHtmlPath} not found -- run "npm run build" to build the frontend before serving it`);
+    reply.code(404);
+    return { error: "not found" };
+  }
+});
+
 app.setNotFoundHandler((request, reply) => {
   if (request.method === "GET" && !request.url.startsWith("/api/")) {
     const onAdminHost = isAdminHost(request);
-    const path = onAdminHost ? adminIndexHtmlPath : indexHtmlPath;
-    try {
-      const indexHtml = readFileSync(path, "utf8");
-      // Unknown paths on the public site still get the app shell (so the
-      // router can show its own page) but with a real 404 status.
-      if (!onAdminHost && !isKnownSpaPath(request.url)) reply.code(404);
-      return reply.type("text/html").send(indexHtml);
-    } catch {
-      app.log.warn(`${path} not found -- run "npm run build" to build the frontend before serving it`);
+    if (onAdminHost) {
+      try {
+        return reply.type("text/html; charset=utf-8").send(readFileSync(adminIndexHtmlPath, "utf8"));
+      } catch {
+        app.log.warn(`${adminIndexHtmlPath} not found -- run "npm run build:admin" to build the admin frontend`);
+      }
+    } else if (request.url === "/app" || request.url.startsWith("/app/") || request.url.startsWith("/app?")) {
+      try {
+        const indexHtml = readFileSync(indexHtmlPath, "utf8");
+        if (!isKnownSpaPath(request.url)) reply.code(404);
+        return reply.type("text/html; charset=utf-8").send(indexHtml);
+      } catch {
+        app.log.warn(`${indexHtmlPath} not found -- run "npm run build" to build the frontend before serving it`);
+      }
     }
   }
   reply.code(404);

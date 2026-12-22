@@ -1,7 +1,9 @@
 import type { FastifyInstance, FastifyRequest } from "fastify";
 import { repo } from "../db/repo.js";
+import { accessRequestRepo, allowlistRepo } from "../db/betaRepo.js";
 import { generateState, safeEqual } from "../session.js";
 import { resolveAuthUser } from "../auth-middleware.js";
+import { authEnabled as isAuthEnabled } from "../auth-config.js";
 import { isSuperadminIdentity } from "../superadmin.js";
 import { isAdminHost } from "./admin.js";
 import type { AuthStatus, AuthUser } from "../../../shared/types.js";
@@ -124,7 +126,7 @@ export async function authRoutes(app: FastifyInstance): Promise<void> {
   // these routes still present (MULTIUSER_PLAN.md §2.3's own
   // independently-deployable Stage 1/Stage 2 split).
   app.get("/api/auth/status", async (req): Promise<AuthStatus> => {
-    const authEnabled = process.env.AUTH_ENABLED === "true";
+    const authEnabled = isAuthEnabled();
     const appSettings = repo.appSettingsRepo.get();
     if (!authEnabled) return { user: null, authEnabled, appSettings };
     return { user: resolveAuthUser(req)?.user ?? null, authEnabled, appSettings };
@@ -200,7 +202,7 @@ export async function authRoutes(app: FastifyInstance): Promise<void> {
       reply.clearCookie("oauth_link_user", { path: "/" });
 
       if (!code || !state || !cookieState || !safeEqual(state, cookieState)) {
-        return reply.redirect("/login?error=oauth_state");
+        return reply.redirect("/app/login?error=oauth_state");
       }
 
       // A link must finish in the very session that started it. Checked
@@ -213,7 +215,7 @@ export async function authRoutes(app: FastifyInstance): Promise<void> {
       if (linkIntent) {
         const current = resolveAuthUser(req);
         if (!current || current.session.id !== linkIntent.sessionId || current.user.id !== linkIntent.userId) {
-          return reply.redirect("/settings?error=link_session");
+          return reply.redirect("/app/settings?error=link_session");
         }
         linkUserId = linkIntent.userId;
       }
@@ -234,13 +236,13 @@ export async function authRoutes(app: FastifyInstance): Promise<void> {
         tokenJson = (await tokenRes.json()) as { access_token?: string; error?: string };
       } catch (err) {
         req.log.warn({ provider: provider.id, error: err instanceof Error ? err.message : String(err) }, "oauth token exchange failed");
-        return reply.redirect("/login?error=oauth_exchange");
+        return reply.redirect("/app/login?error=oauth_exchange");
       }
       // GitHub returns HTTP 200 with {error: "bad_verification_code"} on a
       // replayed/expired code -- naively destructuring access_token here
       // would turn that into a 500 on a NOT NULL violation three calls
       // later, instead of a clean redirect.
-      if (!tokenJson.access_token) return reply.redirect("/login?error=oauth_exchange");
+      if (!tokenJson.access_token) return reply.redirect("/app/login?error=oauth_exchange");
 
       let mapped: { providerUserId: string; login: string; avatarUrl: string | null } | null;
       try {
@@ -248,13 +250,13 @@ export async function authRoutes(app: FastifyInstance): Promise<void> {
           signal: AbortSignal.timeout(PROVIDER_TIMEOUT_MS),
           headers: { authorization: `Bearer ${tokenJson.access_token}`, accept: "application/json" },
         });
-        if (!profileRes.ok) return reply.redirect("/login?error=oauth_profile");
+        if (!profileRes.ok) return reply.redirect("/app/login?error=oauth_profile");
         mapped = provider.mapProfile(await profileRes.json());
       } catch (err) {
         req.log.warn({ provider: provider.id, error: err instanceof Error ? err.message : String(err) }, "oauth profile fetch failed");
-        return reply.redirect("/login?error=oauth_profile");
+        return reply.redirect("/app/login?error=oauth_profile");
       }
-      if (!mapped) return reply.redirect("/login?error=oauth_profile");
+      if (!mapped) return reply.redirect("/app/login?error=oauth_profile");
 
       // Multi-user Stage 5 (MULTIUSER_PLAN.md §5.1): the admin origin's own
       // branch, checked before the normal login/link path below and always
@@ -270,10 +272,10 @@ export async function authRoutes(app: FastifyInstance): Promise<void> {
         // session gets created.
         const account = repo.userRepo.findByIdentity(provider.id, mapped.providerUserId);
         if (!account || !isSuperadminIdentity(provider.id, mapped.providerUserId)) {
-          // Bounces to the MAIN site's own /login -- this origin's small
+          // Bounces to the MAIN site's own /app/login -- this origin's small
           // admin SPA has no login page of its own to redirect back to.
-          const mainUrl = process.env.PUBLIC_URL ?? "/";
-          return reply.redirect(`${mainUrl}/login?error=not_authorized`);
+          const mainUrl = process.env.PUBLIC_URL ?? "";
+          return reply.redirect(`${mainUrl}/app/login?error=not_authorized`);
         }
         // One independent session per device/browser: reusing a single active
         // session row and rotating its token on every login (the previous
@@ -306,7 +308,7 @@ export async function authRoutes(app: FastifyInstance): Promise<void> {
         // both fine -- userRepo.linkIdentity handles those two cases.
         const existingOwner = repo.userRepo.findByIdentity(provider.id, mapped.providerUserId);
         if (existingOwner && existingOwner.id !== linkUserId) {
-          return reply.redirect("/settings?error=already_linked");
+          return reply.redirect("/app/settings?error=already_linked");
         }
         const linked = repo.userRepo.linkIdentity(linkUserId, provider.id, mapped);
         user = {
@@ -317,6 +319,27 @@ export async function authRoutes(app: FastifyInstance): Promise<void> {
           shareBenchmarks: linked.shareBenchmarks,
         };
       } else {
+        // Closed-beta allowlist gate: checked BEFORE upsertByIdentity so
+        // uninvited accounts never mint a user row or session. Superadmins
+        // always bypass this so an operator can never lock themselves out.
+        if (repo.appSettingsRepo.get().registrationAllowlistOnly) {
+          const allowed =
+            isSuperadminIdentity(provider.id, mapped.providerUserId) ||
+            allowlistRepo.checkAndClaim(provider.id, mapped.providerUserId, mapped.login);
+          if (!allowed) {
+            accessRequestRepo.recordAttempt({
+              provider: provider.id,
+              providerUserId: mapped.providerUserId,
+              providerLogin: mapped.login,
+              avatarUrl: mapped.avatarUrl,
+            });
+            req.log.info(
+              { provider: provider.id, providerUserId: mapped.providerUserId, login: mapped.login },
+              "oauth sign-in blocked by closed-beta allowlist (request recorded)"
+            );
+            return reply.redirect("/app/login?error=closed_beta");
+          }
+        }
         const upserted = repo.userRepo.upsertByIdentity(provider.id, mapped);
         user = {
           id: upserted.id,
@@ -341,7 +364,7 @@ export async function authRoutes(app: FastifyInstance): Promise<void> {
 
       // Linking happened inside the session that asked for it -- keep it
       // rather than minting a second one.
-      if (linkUserId) return reply.redirect("/settings?linked=1");
+      if (linkUserId) return reply.redirect("/app/settings?linked=1");
 
       // One independent session per device/browser -- see the admin-origin
       // branch above for why the previous single-session-reuse behavior was
@@ -354,7 +377,7 @@ export async function authRoutes(app: FastifyInstance): Promise<void> {
         path: "/",
         maxAge: 30 * 24 * 3600,
       });
-      return reply.redirect("/");
+      return reply.redirect("/app");
     }
   );
 

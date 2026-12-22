@@ -1,4 +1,5 @@
 import { v4 as uuid } from "uuid";
+import { allowlistOnlyDefault } from "../auth-config.js";
 import { createHash } from "node:crypto";
 import { getDb } from "./migrate.js";
 import { deriveWorkerStatus, LEASE_MS } from "../liveness.js";
@@ -4337,6 +4338,9 @@ export const repo = {
       const rawPolicy = read("worker_vram_discrepancy_policy");
       const rawProbeMaxLoads = read("probe_max_loads");
       const parsedProbeMaxLoads = rawProbeMaxLoads === undefined ? NaN : Number(rawProbeMaxLoads);
+      const rawAllowlistOnly = read("registration_allowlist_only");
+      const registrationAllowlistOnly =
+        rawAllowlistOnly !== undefined ? rawAllowlistOnly === "1" : allowlistOnlyDefault();
       return {
         communitySharingAllowed: read("community_sharing_allowed") === "1",
         communityUserChoiceAllowed: read("community_user_choice_allowed") !== "0",
@@ -4349,6 +4353,7 @@ export const repo = {
           : DEFAULT_PROBE_MAX_LOADS, // documented default -- see that const's own comment
         breadMarksEnabled: read("bread_marks_enabled") !== "0",
         breadMarkStyle: readBreadMarkStyle(read("bread_mark_style")),
+        registrationAllowlistOnly,
       };
     },
 
@@ -4442,6 +4447,16 @@ export const repo = {
            ON CONFLICT(key) DO UPDATE SET value = excluded.value`
         )
         .run(String(value));
+      return repo.appSettingsRepo.get();
+    },
+
+    setRegistrationAllowlistOnly(enabled: boolean): AppSettings {
+      getDb()
+        .prepare(
+          `INSERT INTO meta (key, value) VALUES ('registration_allowlist_only', ?)
+           ON CONFLICT(key) DO UPDATE SET value = excluded.value`
+        )
+        .run(enabled ? "1" : "0");
       return repo.appSettingsRepo.get();
     },
   },

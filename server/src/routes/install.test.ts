@@ -41,10 +41,26 @@ describe("GET /install.ps1 and /install.sh", () => {
     );
   });
 
+  it("redirects /helper.ps1 to the standalone helper installer in the extension repo", async () => {
+    const res = await fetch(`${baseUrl}/helper.ps1`, { redirect: "manual" });
+    expect(res.status).toBe(302);
+    expect(res.headers.get("location")).toBe(
+      "https://raw.githubusercontent.com/LlamaToaster/extension/main/helper/install.ps1"
+    );
+  });
+
+  it("redirects /helper.sh to the standalone helper installer in the extension repo", async () => {
+    const res = await fetch(`${baseUrl}/helper.sh`, { redirect: "manual" });
+    expect(res.status).toBe(302);
+    expect(res.headers.get("location")).toBe(
+      "https://raw.githubusercontent.com/LlamaToaster/extension/main/helper/install.sh"
+    );
+  });
+
   // 302, not 301: the ref (or the file path) has to stay changeable for
   // people who already fetched it once -- see the route's own comment.
   it("uses a non-permanent redirect so the target stays changeable", async () => {
-    for (const path of ["/install.ps1", "/install.sh"]) {
+    for (const path of ["/install.ps1", "/install.sh", "/helper.ps1", "/helper.sh"]) {
       const res = await fetch(`${baseUrl}${path}`, { redirect: "manual" });
       expect(res.status).not.toBe(301);
       expect(res.status).not.toBe(308);

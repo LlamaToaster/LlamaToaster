@@ -1,9 +1,12 @@
 import type {
   AdminStats,
+  AdminSubscribersResponse,
   AdminTestSummary,
   AdminTestFilters,
   AdminUserSummary,
   AppSettings,
+  BetaAccessRequest,
+  BetaAllowlistEntry,
   Model,
   Worker,
 } from "./types";
@@ -110,4 +113,32 @@ export const api = {
       headers: { "content-type": "application/json" },
       body: JSON.stringify(patch),
     }),
+
+  listAllowlist: (): Promise<{ entries: BetaAllowlistEntry[] }> => request("/api/admin/allowlist"),
+
+  addAllowlistEntry: (identifier: string, note: string): Promise<{ entry: BetaAllowlistEntry }> =>
+    request("/api/admin/allowlist", {
+      method: "POST",
+      headers: { "content-type": "application/json" },
+      body: JSON.stringify({ identifier, note }),
+    }),
+
+  removeAllowlistEntry: (id: string): Promise<{ ok: boolean }> =>
+    request(`/api/admin/allowlist/${seg(id)}`, { method: "DELETE" }),
+
+  listAccessRequests: (): Promise<{ requests: BetaAccessRequest[] }> => request("/api/admin/access-requests"),
+
+  approveAccessRequest: (id: string, note = ""): Promise<{ entry: BetaAllowlistEntry }> =>
+    request(`/api/admin/access-requests/${seg(id)}/approve`, {
+      method: "POST",
+      headers: { "content-type": "application/json" },
+      body: JSON.stringify({ note }),
+    }),
+
+  dismissAccessRequest: (id: string): Promise<{ ok: boolean }> =>
+    request(`/api/admin/access-requests/${seg(id)}`, { method: "DELETE" }),
+
+  listSubscribers: (): Promise<AdminSubscribersResponse> => request("/api/admin/subscribers"),
+
+  subscribersExportUrl: (): string => "/api/admin/subscribers/export",
 };

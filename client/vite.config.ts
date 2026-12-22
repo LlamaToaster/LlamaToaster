@@ -8,6 +8,7 @@ import tailwindcss from "@tailwindcss/vite";
 const apiProxyTarget = process.env.VITE_API_PROXY_TARGET ?? "http://127.0.0.1:3000";
 
 export default defineConfig({
+  base: "/app/",
   plugins: [react(), tailwindcss()],
   server: {
     proxy: {
@@ -26,6 +27,8 @@ export default defineConfig({
       // dev origin.
       "/install.ps1": apiProxyTarget,
       "/install.sh": apiProxyTarget,
+      "/helper.ps1": apiProxyTarget,
+      "/helper.sh": apiProxyTarget,
     },
   },
   build: {

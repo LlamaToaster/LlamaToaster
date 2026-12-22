@@ -787,3 +787,61 @@ CREATE TABLE IF NOT EXISTS daemon_usage (
 CREATE INDEX IF NOT EXISTS idx_daemon_usage_read ON daemon_usage(worker_id, model_id, at);
 CREATE INDEX IF NOT EXISTS idx_daemon_usage_at ON daemon_usage(at);
 CREATE INDEX IF NOT EXISTS idx_daemon_usage_hash ON daemon_usage(worker_id, load_hash);
+
+-- Closed-beta allowlist for /app GitHub OAuth sign-in. Entries can be seeded by
+-- GitHub login before the user's numeric provider_user_id is known; on their
+-- first sign-in the numeric ID is bound permanently so username renames cannot
+-- hijack an invite slot. Superadmins (SUPERADMIN_IDENTITIES) always bypass this.
+CREATE TABLE IF NOT EXISTS beta_allowlist (
+  id TEXT PRIMARY KEY,
+  provider TEXT NOT NULL DEFAULT 'github',
+  provider_user_id TEXT,
+  provider_login TEXT,
+  note TEXT,
+  created_at INTEGER NOT NULL,
+  claimed_at INTEGER
+);
+CREATE UNIQUE INDEX IF NOT EXISTS idx_beta_allowlist_uid
+  ON beta_allowlist(provider, provider_user_id) WHERE provider_user_id IS NOT NULL;
+CREATE UNIQUE INDEX IF NOT EXISTS idx_beta_allowlist_login
+  ON beta_allowlist(provider, LOWER(provider_login)) WHERE provider_login IS NOT NULL;
+
+-- Unapproved GitHub accounts that attempted to sign in while closed-beta
+-- allowlist mode is active. Lets the operator review and 1-click approve them
+-- in supervise / CLI without creating a user account or session first.
+CREATE TABLE IF NOT EXISTS beta_access_requests (
+  id TEXT PRIMARY KEY,
+  provider TEXT NOT NULL DEFAULT 'github',
+  provider_user_id TEXT NOT NULL,
+  provider_login TEXT,
+  avatar_url TEXT,
+  first_seen_at INTEGER NOT NULL,
+  last_seen_at INTEGER NOT NULL,
+  attempts INTEGER NOT NULL DEFAULT 1
+);
+CREATE UNIQUE INDEX IF NOT EXISTS idx_beta_access_requests_uid
+  ON beta_access_requests(provider, provider_user_id);
+CREATE INDEX IF NOT EXISTS idx_beta_access_requests_seen
+  ON beta_access_requests(last_seen_at DESC);
+
+-- Double opt-in release-update / closed-beta email list (landing page form).
+-- Confirm and unsubscribe tokens are stored only as SHA-256 hashes, matching
+-- sessions.token_hash.
+CREATE TABLE IF NOT EXISTS email_subscribers (
+  id TEXT PRIMARY KEY,
+  email TEXT NOT NULL,
+  status TEXT NOT NULL DEFAULT 'pending', -- 'pending' | 'confirmed' | 'unsubscribed'
+  source TEXT,
+  confirm_token_hash TEXT,
+  confirm_expires_at INTEGER,
+  last_sent_at INTEGER,
+  unsubscribe_token_hash TEXT NOT NULL,
+  created_at INTEGER NOT NULL,
+  confirmed_at INTEGER,
+  unsubscribed_at INTEGER
+);
+CREATE UNIQUE INDEX IF NOT EXISTS idx_email_subscribers_email ON email_subscribers(email);
+CREATE UNIQUE INDEX IF NOT EXISTS idx_email_subscribers_confirm
+  ON email_subscribers(confirm_token_hash) WHERE confirm_token_hash IS NOT NULL;
+CREATE UNIQUE INDEX IF NOT EXISTS idx_email_subscribers_unsub
+  ON email_subscribers(unsubscribe_token_hash);

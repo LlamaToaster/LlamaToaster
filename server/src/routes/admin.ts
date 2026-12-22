@@ -1,5 +1,6 @@
 import type { FastifyInstance, FastifyRequest } from "fastify";
 import { repo } from "../db/repo.js";
+import { accessRequestRepo, allowlistRepo, subscriberRepo } from "../db/betaRepo.js";
 import { resolveAuthUser, allUsersScope } from "../auth-middleware.js";
 import type { AuthenticatedRequest, UserScope } from "../auth-middleware.js";
 import { NotFoundError, ForbiddenError } from "../errors.js";
@@ -171,6 +172,9 @@ export async function adminRoutes(app: FastifyInstance): Promise<void> {
         error: `breadMarkStyle must have golden (shine|butter|plain), darkFix (shrink|crust|both|none), step ${BREAD_STEP_RANGE.min}-${BREAD_STEP_RANGE.max}, falloff ${BREAD_FALLOFF_RANGE.min}-${BREAD_FALLOFF_RANGE.max}, direction (ltr|rtl)`,
       });
     }
+    if (body.registrationAllowlistOnly !== undefined && typeof body.registrationAllowlistOnly !== "boolean") {
+      return reply.code(400).send({ error: "registrationAllowlistOnly must be a boolean" });
+    }
     if (body.communitySharingAllowed !== undefined) {
       repo.appSettingsRepo.setCommunitySharingAllowed(body.communitySharingAllowed);
     }
@@ -192,6 +196,82 @@ export async function adminRoutes(app: FastifyInstance): Promise<void> {
     if (body.breadMarkStyle !== undefined) {
       repo.appSettingsRepo.setBreadMarkStyle(body.breadMarkStyle);
     }
+    if (body.registrationAllowlistOnly !== undefined) {
+      repo.appSettingsRepo.setRegistrationAllowlistOnly(body.registrationAllowlistOnly);
+    }
     return repo.appSettingsRepo.get();
+  });
+
+  // --- Closed-beta allowlist management --------------------------------------
+  app.get("/api/admin/allowlist", async () => ({ entries: allowlistRepo.list() }));
+
+  app.post<{ Body: { provider?: unknown; identifier?: unknown; providerUserId?: unknown; providerLogin?: unknown; note?: unknown } }>(
+    "/api/admin/allowlist",
+    async (req, reply) => {
+      const body = req.body ?? {};
+      const provider = typeof body.provider === "string" && body.provider.trim() ? body.provider.trim().toLowerCase() : "github";
+      const note = typeof body.note === "string" ? body.note.trim().slice(0, 200) || null : null;
+
+      let providerUserId = typeof body.providerUserId === "string" ? body.providerUserId.trim() || null : null;
+      let providerLogin = typeof body.providerLogin === "string" ? body.providerLogin.trim().replace(/^@+/, "") || null : null;
+
+      if (!providerUserId && !providerLogin && typeof body.identifier === "string") {
+        const cleaned = body.identifier.trim().replace(/^@+/, "");
+        if (/^\d+$/.test(cleaned)) providerUserId = cleaned;
+        else if (cleaned) providerLogin = cleaned;
+      }
+
+      if (!providerUserId && !providerLogin) {
+        return reply.code(400).send({ error: "provide a GitHub username or numeric user ID" });
+      }
+      if (providerUserId && !/^\d+$/.test(providerUserId)) {
+        return reply.code(400).send({ error: "providerUserId must be numeric" });
+      }
+      if (providerLogin && !/^[a-zA-Z0-9-]{1,39}$/.test(providerLogin)) {
+        return reply.code(400).send({ error: "invalid GitHub username format" });
+      }
+
+      const entry = allowlistRepo.add({ provider, providerUserId, providerLogin, note });
+      return { entry };
+    }
+  );
+
+  app.delete<{ Params: { id: string } }>("/api/admin/allowlist/:id", async (req, reply) => {
+    const removed = allowlistRepo.remove(req.params.id);
+    if (!removed) return reply.code(404).send({ error: "entry not found" });
+    return { ok: true };
+  });
+
+  // --- Pending GitHub access requests (unapproved /app sign-in attempts) ----
+  app.get("/api/admin/access-requests", async () => ({ requests: accessRequestRepo.list() }));
+
+  app.post<{ Params: { id: string }; Body: { note?: unknown } }>(
+    "/api/admin/access-requests/:id/approve",
+    async (req, reply) => {
+      const note = typeof req.body?.note === "string" ? req.body.note.trim().slice(0, 200) || null : null;
+      const entry = accessRequestRepo.approve(req.params.id, note);
+      if (!entry) return reply.code(404).send({ error: "request not found" });
+      return { entry };
+    }
+  );
+
+  app.delete<{ Params: { id: string } }>("/api/admin/access-requests/:id", async (req, reply) => {
+    const removed = accessRequestRepo.dismiss(req.params.id);
+    if (!removed) return reply.code(404).send({ error: "request not found" });
+    return { ok: true };
+  });
+
+  // --- Email subscribers (double opt-in landing list) ------------------------
+  app.get("/api/admin/subscribers", async () => ({
+    counts: subscriberRepo.counts(),
+    subscribers: subscriberRepo.list(),
+  }));
+
+  app.get("/api/admin/subscribers/export", async (_req, reply) => {
+    const emails = subscriberRepo.listConfirmedEmails();
+    const body = ["email", ...emails].join("\n") + "\n";
+    reply.header("content-type", "text/csv; charset=utf-8");
+    reply.header("content-disposition", 'attachment; filename="llamatoaster-subscribers-confirmed.csv"');
+    return body;
   });
 }

@@ -134,7 +134,7 @@ generating and persisting the session credentials.
   check runs, so it doesn't even reveal that the surface exists.
 - **Put the app behind nginx/Caddy + TLS for any public deployment** — see
   "Deploying publicly" above. A tailnet-only deployment (bind to your VPS's
-  Tailscale IP, no reverse proxy, `AUTH_ENABLED` left off) remains a valid,
+  Tailscale IP, no reverse proxy, `AUTH_ENABLED=false` set explicitly) remains a valid,
   simpler alternative if you don't need multiple real-world accounts —
   Tailscale's own WireGuard encryption covers that topology. The worker
   installer refuses a plain `http://` `--url` other than

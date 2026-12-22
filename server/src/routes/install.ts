@@ -23,7 +23,8 @@ import type { FastifyInstance } from "fastify";
 // Kept in sync with client/src/components/WorkerCard.tsx's
 // buildSetupScenarios (the single source of truth for the copy-paste
 // commands shown in the UI) and README.md.
-const RAW_BASE = "https://raw.githubusercontent.com/LlamaToaster/LlamaToaster";
+const RAW_APP = "https://raw.githubusercontent.com/LlamaToaster/LlamaToaster";
+const RAW_EXT = "https://raw.githubusercontent.com/LlamaToaster/extension";
 
 // The ref the redirect points at. "main" rather than a pinned commit SHA so
 // a fix to the installer reaches new machines without a server deploy --
@@ -31,18 +32,20 @@ const RAW_BASE = "https://raw.githubusercontent.com/LlamaToaster/LlamaToaster";
 // made, since it hardcoded /main/ too.
 const REF = "main";
 
-const SCRIPTS: Record<string, { file: string; shell: string }> = {
-  "/install.ps1": { file: "worker/bootstrap.ps1", shell: "PowerShell" },
-  "/install.sh": { file: "worker/bootstrap.sh", shell: "bash" },
+const SCRIPTS: Record<string, { base: string; file: string; shell: string }> = {
+  "/install.ps1": { base: RAW_APP, file: "worker/bootstrap.ps1", shell: "PowerShell" },
+  "/install.sh": { base: RAW_APP, file: "worker/bootstrap.sh", shell: "bash" },
+  "/helper.ps1": { base: RAW_EXT, file: "helper/install.ps1", shell: "PowerShell" },
+  "/helper.sh": { base: RAW_EXT, file: "helper/install.sh", shell: "sh" },
 };
 
 export async function installRoutes(app: FastifyInstance): Promise<void> {
-  for (const [path, { file }] of Object.entries(SCRIPTS)) {
+  for (const [path, { base, file }] of Object.entries(SCRIPTS)) {
     app.get(path, async (_req, reply) => {
       // 302, not 301: a permanent redirect gets cached by intermediaries and
       // by curl/PowerShell's own handling, which would make changing the ref
       // (or moving the file) unfixable for anyone who fetched it once.
-      return reply.redirect(`${RAW_BASE}/${REF}/${file}`, 302);
+      return reply.redirect(`${base}/${REF}/${file}`, 302);
     });
   }
 }

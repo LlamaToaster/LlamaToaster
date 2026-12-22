@@ -9,7 +9,7 @@ import type { DeviceStartInput } from "../validate-worker-state.js";
 import { NotFoundError, ConflictError, BadRequestError, ForbiddenError, HttpError, UnauthorizedError } from "../errors.js";
 import { reenrolMessage } from "../../../shared/machineKey.js";
 import type { AuthenticatedRequest } from "../auth-middleware.js";
-import { userOrIpKeyGenerator, assertOwnsWorker } from "../auth-middleware.js";
+import { userOrIpKeyGenerator, assertOwnsWorker, assertOwnerPassesAllowlist } from "../auth-middleware.js";
 import type {
   DeviceStartResponse,
   DeviceTokenSuccess,
@@ -127,7 +127,7 @@ export async function deviceRoutes(app: FastifyInstance): Promise<void> {
       return {
         device_code: deviceCode,
         user_code: userCode,
-        verification_uri: "/device",
+        verification_uri: "/app/device",
         interval: 5,
         expires_in: 900,
         ...(approved ? { approved: true } : {}),
@@ -196,6 +196,7 @@ export async function deviceRoutes(app: FastifyInstance): Promise<void> {
           return { error: "authorization_pending" };
         }
         const target = repo.workerRepo.getEnrolmentById(attempt.workerId);
+        if (target?.userId) assertOwnerPassesAllowlist(target.userId);
         // redeemReenrolment is the single-use point: it ends the machine's
         // old sessions and consumes the attempt in one transaction.
         if (!target?.userId || !repo.workerRepo.redeemReenrolment(attempt.id)) {
@@ -219,6 +220,7 @@ export async function deviceRoutes(app: FastifyInstance): Promise<void> {
       }
       // worker.userId is guaranteed set once approvedAt is (both written
       // together by workerRepo.approve).
+      assertOwnerPassesAllowlist(worker.userId!);
       const { token, refresh } = repo.sessionRepo.create(worker.userId!, {
         isWorker: true,
         workerId: worker.id,

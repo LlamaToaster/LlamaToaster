@@ -98,7 +98,7 @@ export function Settings() {
     try {
       await fetch("/auth/logout", { method: "POST" });
     } finally {
-      window.location.href = "/login";
+      window.location.href = `${import.meta.env.BASE_URL}login`;
     }
   }
 
@@ -107,7 +107,7 @@ export function Settings() {
     setError(null);
     try {
       await api.deleteAccount();
-      window.location.href = "/login";
+      window.location.href = `${import.meta.env.BASE_URL}login`;
     } catch (err) {
       setError(err instanceof Error ? err.message : String(err));
       setDeleting(false);

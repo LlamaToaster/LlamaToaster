@@ -70,7 +70,7 @@ describe("POST /api/device/start", () => {
     const body = await startDevice("start-machine-1");
     expect(body.device_code).toHaveLength(43); // base64url(32 bytes), see session.ts's generateEnrolmentCode
     expect(body.user_code).toMatch(/^[A-Z0-9]{4}-[A-Z0-9]{4}$/);
-    expect(body.verification_uri).toBe("/device");
+    expect(body.verification_uri).toBe("/app/device");
     expect(body.interval).toBe(5);
     expect(body.expires_in).toBe(900);
   });

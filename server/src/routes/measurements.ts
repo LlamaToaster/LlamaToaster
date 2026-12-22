@@ -15,9 +15,9 @@
 
 import type { FastifyInstance, FastifyRequest, FastifyReply } from "fastify";
 import { repo } from "../db/repo.js";
-import { hashToken } from "../session.js";
 import { BadRequestError, ForbiddenError, NotFoundError, UnauthorizedError } from "../errors.js";
 import { assertOwnsWorker, sessionScope } from "../auth-middleware.js";
+import { findWorkerSession } from "../worker-auth.js";
 import type { UserScope } from "../auth-middleware.js";
 import type {
   ProbeAttemptReport,
@@ -62,8 +62,8 @@ function requireEnrolledWorkerSession(request: FastifyRequest): Worker {
   const auth = request.headers.authorization;
   const token = auth?.startsWith("Bearer ") ? auth.slice("Bearer ".length) : undefined;
   if (!token) throw new UnauthorizedError("missing worker token");
-  const session = repo.sessionRepo.getByTokenHash(hashToken(token));
-  if (!session || session.expiresAt < Date.now() || !session.isWorker || !session.workerId) {
+  const session = findWorkerSession(token);
+  if (!session) {
     throw new UnauthorizedError(
       "this route requires an enrolled worker session -- the shared deployment secret is not accepted for verified measurements"
     );

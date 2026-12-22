@@ -9,17 +9,18 @@ const SIZES = {
 
 export function BrandLogo({ size = "sidebar" }: { size?: keyof typeof SIZES }) {
   const s = SIZES[size];
+  const base = import.meta.env.BASE_URL;
   return (
     <span className={`flex items-center ${s.gap}`}>
       <img
-        src="/logo-llama-44.png"
-        srcSet="/logo-llama-88.png 2x, /logo-llama-132.png 3x"
+        src={`${base}logo-llama-44.png`}
+        srcSet={`${base}logo-llama-88.png 2x, ${base}logo-llama-132.png 3x`}
         alt=""
         width={s.llama}
         height={s.llama}
         className="block flex-none rounded-full"
       />
-      <img src="/logo-wordmark.png" alt="LlamaToaster" height={s.wordmark} style={{ height: s.wordmark, width: "auto" }} className="block" />
+      <img src={`${base}logo-wordmark.png`} alt="LlamaToaster" height={s.wordmark} style={{ height: s.wordmark, width: "auto" }} className="block" />
     </span>
   );
 }
