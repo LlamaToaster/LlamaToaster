@@ -1,8 +1,8 @@
-# Registers this worker's VRAM host with Chrome, Edge, Brave and Chromium so the
-# LlamaToaster Chrome extension can read VRAM -- installed before or after the
-# worker, either order works (Chrome reads the registration on every call).
-# Current user only, no admin. Called by setup-worker.ps1 and update-worker.ps1;
-# safe to re-run. -Uninstall removes it.
+# Registers the LlamaToaster local VRAM helper with Chrome, Edge, Brave and Chromium so the
+# extension can read VRAM -- installed before or after the extension, either order works
+# (Chrome reads the registration on every call). Current user only, no admin.
+# Called by helper/install.ps1 and the LlamaToaster worker setup/update scripts; safe to re-run.
+# -Uninstall removes the registration.
 param([switch]$Uninstall)
 $ErrorActionPreference = 'Stop'
 $name = 'com.llamatoaster.vram'
@@ -16,7 +16,13 @@ $manifest = Join-Path $dir "$name.json"
 $browsers = 'Google\Chrome', 'Microsoft\Edge', 'BraveSoftware\Brave-Browser', 'Chromium'
 
 if ($Uninstall) {
-  foreach ($b in $browsers) { Remove-Item "HKCU:\Software\$b\NativeMessagingHosts\$name" -ErrorAction SilentlyContinue }
+  foreach ($b in $browsers) {
+    $key = "HKCU:\Software\$b\NativeMessagingHosts\$name"
+    $cur = try { (Get-ItemProperty -Path $key -Name '(default)' -ErrorAction Stop).'(default)' } catch { $null }
+    if ($cur -and ($cur -ieq $manifest)) {
+      Remove-Item $key -ErrorAction SilentlyContinue
+    }
+  }
   Remove-Item $manifest -ErrorAction SilentlyContinue
   exit 0
 }

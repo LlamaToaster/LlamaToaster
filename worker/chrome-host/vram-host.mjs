@@ -1,6 +1,6 @@
-// LlamaToaster VRAM host (Chrome native messaging, Linux and macOS).
-// Registered by the worker installer/updater (register.sh) so the LlamaToaster
-// Chrome extension can read VRAM. Node built-ins only, read-only.
+// LlamaToaster local VRAM helper (Chrome native messaging, Linux and macOS).
+// Installed standalone via helper/install.sh, or registered by the LlamaToaster worker.
+// Node built-ins only, read-only, offline (makes no network requests).
 //   Linux: AMD and Intel (amdgpu, xe, i915) via DRM sysfs, NVIDIA via nvidia-smi.
 //   macOS: unified memory via sysctl + vm_stat, GPU limit from Metal itself.
 import { execFileSync } from "node:child_process";

@@ -1,7 +1,7 @@
-# LlamaToaster VRAM host (Chrome native messaging, Windows). Registered by the
-# worker installer/updater (register.ps1) so the LlamaToaster Chrome extension can read VRAM.
+# LlamaToaster local VRAM helper (Chrome native messaging, Windows).
+# Installed standalone via helper/install.ps1, or registered by the LlamaToaster worker.
 # Reads every GPU through DXGI (Intel, AMD, NVIDIA, any vendor) and the Windows
-# "GPU Adapter Memory" counters for live usage. Read-only, no dependencies.
+# "GPU Adapter Memory" counters for live usage. Read-only, offline, no dependencies.
 $ErrorActionPreference = 'Stop'
 
 Add-Type -TypeDefinition @'
