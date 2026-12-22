@@ -5,10 +5,10 @@ import { repo } from "../db/repo.js";
 import { queueEvents } from "../queue-events.js";
 import { runLogDir, runLogPath } from "../run-logs.js";
 import { bodyBytes, chargeIngest, RUN_ITEM_ROW_BYTES } from "../ingest-budget.js";
-import { safeEqual, hashToken } from "../session.js";
+import { safeEqual } from "../session.js";
 import { userOrIpKeyGenerator, resolveAuthUser, assertOwnsWorker, sessionScope } from "../auth-middleware.js";
 import type { UserScope } from "../auth-middleware.js";
-import { assertSharedTokenMayActAs } from "../worker-auth.js";
+import { assertSharedTokenMayActAs, findWorkerSession } from "../worker-auth.js";
 import { BadRequestError, ConflictError, ForbiddenError, NotFoundError, UnauthorizedError } from "../errors.js";
 import type {
   TriggerPayload,
@@ -747,8 +747,8 @@ export async function testsRoutes(app: FastifyInstance): Promise<void> {
     if (!token) throw new UnauthorizedError("missing worker token");
 
     let worker: Worker | undefined;
-    const session = repo.sessionRepo.getByTokenHash(hashToken(token));
-    if (session && session.expiresAt >= Date.now() && session.isWorker && session.workerId) {
+    const session = findWorkerSession(token);
+    if (session) {
       worker = repo.workerRepo.getWorker(session.workerId);
     }
     if (!worker) {
@@ -1630,16 +1630,20 @@ export async function testsRoutes(app: FastifyInstance): Promise<void> {
       const token = auth?.startsWith("Bearer ") ? auth.slice("Bearer ".length) : undefined;
       if (!token) throw new UnauthorizedError("missing worker token");
 
+      // The token first: an unknown caller must not learn which runs exist.
+      const session = findWorkerSession(token);
+      if (!session) {
+        const expected = process.env.WORKER_SHARED_TOKEN;
+        if (!expected || !safeEqual(token, expected)) throw new UnauthorizedError("invalid worker token");
+      }
+
       const run = repo.getTest(undefined, id);
       if (!run) return reply.code(404).send({ error: "run not found" });
 
       let authorizedAsWorkerId: string | null | undefined;
-      const session = repo.sessionRepo.getByTokenHash(hashToken(token));
-      if (session && session.expiresAt >= Date.now() && session.isWorker && session.workerId) {
+      if (session) {
         authorizedAsWorkerId = session.workerId;
       } else {
-        const expected = process.env.WORKER_SHARED_TOKEN;
-        if (!expected || !safeEqual(token, expected)) throw new UnauthorizedError("invalid worker token");
         authorizedAsWorkerId = run.worker_id;
         if (run.worker_id) assertSharedTokenMayActAs(run.worker_id);
       }

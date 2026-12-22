@@ -2,7 +2,18 @@ import type { FastifyRequest } from "fastify";
 import { safeEqual, hashToken } from "./session.js";
 import { UnauthorizedError, BadRequestError } from "./errors.js";
 import { repo } from "./db/repo.js";
+import type { SessionRecord } from "./db/repo.js";
+import { assertOwnerPassesAllowlist } from "./auth-middleware.js";
 import type { Worker } from "../../shared/types.js";
+
+// The live worker session behind a bearer token, or null. Every route that
+// accepts one goes through here, so the owner's access is checked on all of them.
+export function findWorkerSession(token: string): (SessionRecord & { workerId: string }) | null {
+  const session = repo.sessionRepo.getByTokenHash(hashToken(token));
+  if (!session || session.expiresAt < Date.now() || !session.isWorker || !session.workerId) return null;
+  assertOwnerPassesAllowlist(session.userId);
+  return { ...session, workerId: session.workerId };
+}
 
 // Stage 3 (MULTIUSER_PLAN.md §3.4/§1.15): dual-mode, so already-deployed
 // Stage 1 workers (WORKER_SHARED_TOKEN + self-announced machine_id) keep
@@ -27,8 +38,8 @@ export function resolveWorkerSession(req: FastifyRequest): Worker | null {
   const auth = req.headers.authorization;
   const token = auth?.startsWith("Bearer ") ? auth.slice("Bearer ".length) : undefined;
   if (!token) return null;
-  const session = repo.sessionRepo.getByTokenHash(hashToken(token));
-  if (!session || session.expiresAt < Date.now() || !session.isWorker || !session.workerId) return null;
+  const session = findWorkerSession(token);
+  if (!session) return null;
   const worker = repo.workerRepo.getWorker(session.workerId);
   if (!worker) return null;
   repo.sessionRepo.touch(session);
@@ -40,8 +51,8 @@ export async function authenticateWorker(req: FastifyRequest): Promise<Worker> {
   const token = auth?.startsWith("Bearer ") ? auth.slice("Bearer ".length) : undefined;
   if (!token) throw new UnauthorizedError("missing worker token");
 
-  const session = repo.sessionRepo.getByTokenHash(hashToken(token));
-  if (session && session.expiresAt >= Date.now() && session.isWorker && session.workerId) {
+  const session = findWorkerSession(token);
+  if (session) {
     const worker = repo.workerRepo.getWorker(session.workerId);
     if (worker) {
       repo.sessionRepo.touch(session);

@@ -3,6 +3,7 @@ import { repo } from "../db/repo.js";
 import { hashToken } from "../session.js";
 import { deleteRunLog } from "../run-logs.js";
 import { UnauthorizedError, NotFoundError } from "../errors.js";
+import { assertOwnerPassesAllowlist } from "../auth-middleware.js";
 import type { AuthenticatedRequest } from "../auth-middleware.js";
 import type { SessionInfo, IdentityInfo } from "../../../shared/types.js";
 
@@ -48,6 +49,7 @@ export async function sessionRoutes(app: FastifyInstance): Promise<void> {
     const replayed = repo.sessionRepo.getByPrevRefreshHash(hash);
     if (replayed) {
       if (replayed.rotatedAt != null && Date.now() - replayed.rotatedAt < REFRESH_GRACE_MS && replayed.expiresAt >= Date.now()) {
+        assertOwnerPassesAllowlist(replayed.userId);
         const rotated = repo.sessionRepo.rotate(replayed.id);
         return { session_token: rotated.token, refresh_token: rotated.refresh, expires_at: rotated.expiresAt };
       }
@@ -71,6 +73,7 @@ export async function sessionRoutes(app: FastifyInstance): Promise<void> {
     // writes a new expiry, so an expired token would otherwise work on its
     // second try (audit 2026-10-11 N16).
     if (session.expiresAt < Date.now()) throw new UnauthorizedError("refresh token expired");
+    assertOwnerPassesAllowlist(session.userId);
     repo.sessionRepo.touch(session);
 
     // sessions.id is STABLE across rotation -- a caller that stored it

@@ -30,6 +30,7 @@
     "install:client": "npm install --prefix client",
     "install:admin": "npm install --prefix admin",
     "install:worker": "npm install --prefix worker --omit=dev --ignore-scripts",
+    "allowlist": "tsx scripts/allowlist.ts",
     "postinstall": "npm run install:worker && npm install --prefix client && npm install --prefix admin"
   },
   "dependencies": {

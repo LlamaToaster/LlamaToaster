@@ -3,6 +3,8 @@ import { UnauthorizedError, ForbiddenError } from "./errors.js";
 import { hashToken } from "./session.js";
 import { repo } from "./db/repo.js";
 import type { SessionRecord } from "./db/repo.js";
+import { allowlistRepo } from "./db/betaRepo.js";
+import { authEnabled } from "./auth-config.js";
 import { isSuperadminIdentity } from "./superadmin.js";
 import type { AuthUser } from "../../shared/types.js";
 
@@ -35,6 +37,10 @@ export const PUBLIC_PATHS = new Set([
   "/api/device/token",
   // Security finding C1: the nonce a reconnecting worker signs with its key.
   "/api/device/challenge",
+  // Public double opt-in release-updates / beta waitlist form on the landing page.
+  "/api/subscribe",
+  "/api/subscribe/confirm",
+  "/api/subscribe/unsubscribe",
 ]);
 
 // Routes outside the /api/worker/ prefix that are STILL worker-authenticated
@@ -107,6 +113,27 @@ export function extractToken(req: FastifyRequest): string | undefined {
   return (req as FastifyRequest & { cookies?: Record<string, string> }).cookies?.lt_session;
 }
 
+// The closed-beta gate holds for every request, not just the sign-in: taking an
+// account off the allowlist (or switching the gate on) cuts off its browser
+// sessions and its machines at once instead of when their tokens run out.
+function passesAllowlist(identities: { provider: string; providerUserId: string }[]): boolean {
+  return (
+    !repo.appSettingsRepo.get().registrationAllowlistOnly ||
+    identities.some(
+      (i) => isSuperadminIdentity(i.provider, i.providerUserId) || allowlistRepo.isApproved(i.provider, i.providerUserId)
+    )
+  );
+}
+
+// The same gate for a machine's owner. 403, not 401: a worker answers a 401 by
+// re-enrolling, while on a 403 it keeps its credential and carries on by itself
+// once the account is approved again. Without logins there is no gate.
+export function assertOwnerPassesAllowlist(userId: string): void {
+  if (authEnabled() && !passesAllowlist(repo.userRepo.getIdentities(userId))) {
+    throw new ForbiddenError("this machine's account no longer has access");
+  }
+}
+
 // The actual token -> session -> user -> isSuperadmin resolution, shared by
 // authMiddleware below and by GET /api/auth/status (routes/auth.ts): status
 // is itself a PUBLIC_PATH (an unauthenticated caller must get `{user: null}`
@@ -136,6 +163,8 @@ export function resolveAuthUser(req: FastifyRequest): { user: AuthUser; session:
   // never partially.
   const identities = repo.userRepo.getIdentities(userRecord.id);
   const isSuperadmin = identities.some((i) => isSuperadminIdentity(i.provider, i.providerUserId));
+
+  if (!passesAllowlist(identities)) return null;
 
   const user: AuthUser = {
     id: userRecord.id,

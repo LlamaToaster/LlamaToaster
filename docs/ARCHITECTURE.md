@@ -186,7 +186,8 @@ through [`repo.ts`](../server/src/db/repo.ts) — no route builds SQL itself.
 
 ## Auth, tenancy, and the admin surface
 
-`AUTH_ENABLED` is the switch. Unset, the app is exactly what it originally
+`AUTH_ENABLED` is the switch (`server/src/auth-config.ts`; the server refuses
+to start without a login on a public address). Off, the app is exactly what it originally
 was: single-user, no login, every machine and test visible to whoever opens
 the dashboard. Set, everything below applies.
 

@@ -28,6 +28,8 @@ export default defineConfig({
         test: {
           name: "node",
           environment: "node",
+          // The gate is on by default; tests that are about it switch it on.
+          env: { ALLOWLIST_ONLY: "false" },
           globalSetup: ["./vitest.global-setup.ts"],
           // Explicit roots rather than a bare default, so a stray test file
           // added outside these three packages fails loudly (unmatched) rather

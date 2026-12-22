@@ -186,3 +186,30 @@ describe("resolveAuthUser", () => {
     expect(resolveAuthUser(fakeReq)).toBeNull();
   });
 });
+
+describe("closed-beta gate on existing sessions", () => {
+  it("ends a session once its account leaves the allowlist, and holds for accounts that predate the gate", async () => {
+    const { allowlistRepo } = await import("./db/betaRepo.js");
+    const user = repo.userRepo.upsertByIdentity("github", { providerUserId: "88001", login: "gated", avatarUrl: null });
+    const { token } = repo.sessionRepo.create(user.id, { label: "browser" });
+    const status = async () =>
+      (await fetch(`${baseUrl}/api/protected`, { headers: { cookie: `lt_session=${token}` } })).status;
+
+    expect(await status()).toBe(200); // gate off
+    repo.appSettingsRepo.setRegistrationAllowlistOnly(true);
+    try {
+      expect(await status()).toBe(401); // signed in before the gate, never approved
+      // A login-only invite is not a match until a sign-in binds the numeric id.
+      const invite = allowlistRepo.add({ providerLogin: "gated" });
+      expect(await status()).toBe(401);
+      allowlistRepo.remove(invite.id);
+
+      const entry = allowlistRepo.add({ providerUserId: "88001" });
+      expect(await status()).toBe(200);
+      allowlistRepo.remove(entry.id);
+      expect(await status()).toBe(401);
+    } finally {
+      repo.appSettingsRepo.setRegistrationAllowlistOnly(false);
+    }
+  });
+});

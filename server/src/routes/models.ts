@@ -11,6 +11,7 @@ import { isMtpDraftModel } from "../../../shared/types.js";
 import type { Model, RegisterModelInput } from "../../../shared/types.js";
 import { isPlausibleLayerCount } from "../../../shared/gguf.js";
 import { userOrIpKeyGenerator, resolveAuthUser, assertOwnsWorker } from "../auth-middleware.js";
+import { authEnabled } from "../auth-config.js";
 import { ForbiddenError, UnauthorizedError } from "../errors.js";
 import { resolveWorkerSession } from "../worker-auth.js";
 import { queueEvents } from "../queue-events.js";
@@ -437,7 +438,7 @@ export async function modelsRoutes(app: FastifyInstance): Promise<void> {
     async (request, reply) => {
       // Listed in WORKER_AUTHENTICATED_ROUTES so the middleware lets a worker
       // session through; that makes this handler the gate for both callers.
-      if (process.env.AUTH_ENABLED === "true" && !resolveAuthUser(request) && !resolveWorkerSession(request)) {
+      if (authEnabled() && !resolveAuthUser(request) && !resolveWorkerSession(request)) {
         throw new UnauthorizedError("no session");
       }
       const hashes = request.body?.hashes;

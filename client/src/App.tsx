@@ -73,11 +73,10 @@ export default function App() {
   const needsLogin = authStatus !== null && authStatus.authEnabled && authStatus.user === null;
   const signedIn = authStatus?.user != null;
 
-  // MULTIUSER_PLAN.md §2.8: an unauthenticated visitor hitting any route
-  // gets redirected to /login. Runs as an effect (not during render) since
-  // it's a navigation, and `replace` so the protected route they originally
-  // hit isn't left sitting in back-button history under a login wall. The
-  // route they were on is remembered for after sign-in.
+  // The public landing page lives at "/" (served statically by nginx); this SPA
+  // is mounted at "/app" (BrowserRouter basename="/app"), so every route inside
+  // it requires a session when AUTH_ENABLED is on. The route they originally hit
+  // is remembered for after sign-in.
   useEffect(() => {
     if (needsLogin && location.pathname !== "/login") {
       saveReturnPath(location.pathname + location.search + location.hash);
@@ -85,7 +84,7 @@ export default function App() {
     }
   }, [needsLogin, location.pathname, location.search, location.hash, navigate]);
 
-  // The OAuth callback always lands on "/"; go back to where the visitor was
+  // The OAuth callback always lands on "/app"; go back to where the visitor was
   // sent away from, if anywhere.
   useEffect(() => {
     if (!signedIn) return;
@@ -101,7 +100,7 @@ export default function App() {
     );
   }
 
-  // /login (and the moment right before the redirect effect above fires) is
+  // /app/login (and the moment right before the redirect effect above fires) is
   // a standalone full-screen page -- no Sidebar/ChatPanel chrome, since
   // there's no authenticated app to navigate yet.
   if (location.pathname === "/login" || needsLogin) {

@@ -231,10 +231,12 @@ this app originally worked):
   app (see "Deploying publicly" below) — never `0.0.0.0` directly.
 - `DB_PATH` — SQLite file location (default `./llamatoaster.db`).
 - `LOG_LEVEL` — `debug` | `info` (default) | `warn` | `error`.
-- `AUTH_ENABLED` — unset/false: no login, single-tenant, every machine and
+- `AUTH_ENABLED` — unset: no login, on this computer only. `false`: no login,
+  also on a private network (`BIND_HOST`); single-tenant, every machine and
   run visible to whoever's using the dashboard (the original behavior).
   `true`: GitHub sign-in required, every user sees only their own data. See
-  "Accounts & multi-user" below before turning this on.
+  "Accounts & multi-user" below before turning this on. The server refuses to
+  start without a login when `PUBLIC_URL` or `ADMIN_PUBLIC_URL` is a public address.
 - `AI_API_KEY` / `AI_BASE_URL` / `AI_MODEL` — optional, enable the dashboard's
   AI Assistant panel. Read from a `.env` file at the repo root (copy
   [`.env.example`](.env.example)) or the shell/systemd env — both work
@@ -253,7 +255,11 @@ email/verification step. To enable it:
    OAuth Apps). Callback URL must be exactly `<PUBLIC_URL>/auth/github/callback`.
 2. Set `AUTH_ENABLED=true`, `GITHUB_CLIENT_ID`, `GITHUB_CLIENT_SECRET`, and
    `PUBLIC_URL` (your server's real origin, e.g. `https://llamatoaster.com`).
-3. Restart the server. Visiting it now redirects an unauthenticated browser
+3. Choose who may sign in. By default only accounts on the allowlist can
+   (`npm run allowlist -- add <github-login>`), plus superadmins. For open
+   sign-in with any GitHub account set `ALLOWLIST_ONLY=false`. Taking an account
+   off the list cuts off its browser sessions and its machines at once.
+4. Restart the server. Visiting it now redirects an unauthenticated browser
    to `/login`.
 
 Each account sees only its own machines, runs, and models it registered —

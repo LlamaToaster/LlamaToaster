@@ -2457,6 +2457,9 @@ export interface AppSettings {
   // How the bread marks are drawn -- default DEFAULT_BREAD_MARK_STYLE. Set on
   // the admin console's Bread marks page.
   breadMarkStyle: import("./breadMarks.js").BreadMarkStyle;
+  // Closed-beta sign-in gate: when true, only SUPERADMIN_IDENTITIES and
+  // accounts listed in `beta_allowlist` can sign in to /app via OAuth.
+  registrationAllowlistOnly: boolean;
 }
 
 // GET /api/sessions -- one row per live session for the caller's own
@@ -2596,6 +2599,44 @@ export interface AdminUserSummary {
   avatarUrl: string | null;
   createdAt: number;
   lastLoginAt: number | null;
+}
+
+export interface BetaAllowlistEntry {
+  id: string;
+  provider: string;
+  providerUserId: string | null;
+  providerLogin: string | null;
+  note: string | null;
+  createdAt: number;
+  claimedAt: number | null;
+}
+
+export interface BetaAccessRequest {
+  id: string;
+  provider: string;
+  providerUserId: string;
+  providerLogin: string | null;
+  avatarUrl: string | null;
+  firstSeenAt: number;
+  lastSeenAt: number;
+  attempts: number;
+}
+
+export type EmailSubscriberStatus = "pending" | "confirmed" | "unsubscribed";
+
+export interface EmailSubscriberSummary {
+  id: string;
+  email: string;
+  status: EmailSubscriberStatus;
+  source: string | null;
+  createdAt: number;
+  confirmedAt: number | null;
+  unsubscribedAt: number | null;
+}
+
+export interface AdminSubscribersResponse {
+  counts: { confirmed: number; pending: number; unsubscribed: number };
+  subscribers: EmailSubscriberSummary[];
 }
 
 // Multi-user Stage 5 (MULTIUSER_PLAN.md §5.4) -- the AI assistant's one

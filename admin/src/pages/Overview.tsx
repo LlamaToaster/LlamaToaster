@@ -1,7 +1,15 @@
 import { useEffect, useMemo, useState } from "react";
 import { Link } from "react-router-dom";
 import { api, ApiError } from "../api";
-import type { AdminStats, AdminTestSummary, AppSettings, TestStatus } from "../types";
+import type {
+  AdminStats,
+  AdminSubscribersResponse,
+  AdminTestSummary,
+  AppSettings,
+  BetaAccessRequest,
+  BetaAllowlistEntry,
+  TestStatus,
+} from "../types";
 import { SignIn } from "../components/SignIn";
 // The main site's own status pill and id shortener, so a test reads the same
 // in this table as it does on its owner's Tests page.
@@ -86,6 +94,13 @@ export function Overview() {
   const [runs, setTests] = useState<AdminTestSummary[]>([]);
   const [settings, setSettings] = useState<AppSettings | null>(null);
   const [settingsError, setSettingsError] = useState<string | null>(null);
+  const [allowlist, setAllowlist] = useState<BetaAllowlistEntry[]>([]);
+  const [accessRequests, setAccessRequests] = useState<BetaAccessRequest[]>([]);
+  const [allowInput, setAllowInput] = useState("");
+  const [allowNote, setAllowNote] = useState("");
+  const [allowError, setAllowError] = useState<string | null>(null);
+  const [allowBusy, setAllowBusy] = useState(false);
+  const [subscribers, setSubscribers] = useState<AdminSubscribersResponse | null>(null);
 
   const [userFilter, setUserFilter] = useState("");
   const [workerFilter, setWorkerFilter] = useState("");
@@ -93,11 +108,21 @@ export function Overview() {
   const [statusFilter, setStatusFilter] = useState("");
 
   useEffect(() => {
-    Promise.all([api.getStats(), api.listTests(), api.getSettings()])
-      .then(([s, r, settingsResult]) => {
+    Promise.all([
+      api.getStats(),
+      api.listTests(),
+      api.getSettings(),
+      api.listAllowlist(),
+      api.listAccessRequests(),
+      api.listSubscribers(),
+    ])
+      .then(([s, r, settingsResult, allowRes, reqRes, subRes]) => {
         setStats(s);
         setTests(r.runs);
         setSettings(settingsResult);
+        setAllowlist(allowRes.entries);
+        setAccessRequests(reqRes.requests);
+        setSubscribers(subRes);
         setPhase("ready");
       })
       .catch((err) => {
@@ -213,6 +238,56 @@ export function Overview() {
     }
   }
 
+  async function handleAddAllowlist(e: React.FormEvent) {
+    e.preventDefault();
+    if (!allowInput.trim() || allowBusy) return;
+    setAllowBusy(true);
+    setAllowError(null);
+    try {
+      await api.addAllowlistEntry(allowInput.trim(), allowNote.trim());
+      const res = await api.listAllowlist();
+      setAllowlist(res.entries);
+      setAllowInput("");
+      setAllowNote("");
+    } catch (err) {
+      setAllowError(err instanceof Error ? err.message : String(err));
+    } finally {
+      setAllowBusy(false);
+    }
+  }
+
+  async function handleRemoveAllowlist(id: string) {
+    setAllowError(null);
+    try {
+      await api.removeAllowlistEntry(id);
+      setAllowlist((prev) => prev.filter((item) => item.id !== id));
+    } catch (err) {
+      setAllowError(err instanceof Error ? err.message : String(err));
+    }
+  }
+
+  async function handleApproveRequest(id: string) {
+    setAllowError(null);
+    try {
+      await api.approveAccessRequest(id);
+      const [allowRes, reqRes] = await Promise.all([api.listAllowlist(), api.listAccessRequests()]);
+      setAllowlist(allowRes.entries);
+      setAccessRequests(reqRes.requests);
+    } catch (err) {
+      setAllowError(err instanceof Error ? err.message : String(err));
+    }
+  }
+
+  async function handleDismissRequest(id: string) {
+    setAllowError(null);
+    try {
+      await api.dismissAccessRequest(id);
+      setAccessRequests((prev) => prev.filter((item) => item.id !== id));
+    } catch (err) {
+      setAllowError(err instanceof Error ? err.message : String(err));
+    }
+  }
+
   if (phase === "loading") {
     return <div className="flex min-h-screen items-center justify-center text-sm text-muted">Loading…</div>;
   }
@@ -252,6 +327,21 @@ export function Overview() {
           </p>
         )}
         <div className="mt-3 flex flex-col gap-2">
+          <div className="flex items-center justify-between rounded-lg border border-border px-3 py-2.5">
+            <div>
+              <div className="text-sm font-medium text-fg">Closed beta (GitHub allowlist only)</div>
+              <div className="text-xs text-muted">
+                When on, only SUPERADMIN_IDENTITIES and GitHub accounts listed in the allowlist below can
+                sign in to /app. Unapproved accounts are redirected to /app/login?error=closed_beta without
+                creating a user row or session.
+              </div>
+            </div>
+            <Toggle
+              checked={settings?.registrationAllowlistOnly ?? false}
+              onChange={() => void handleToggleSetting("registrationAllowlistOnly")}
+              disabled={settings === null}
+            />
+          </div>
           <div className="flex items-center justify-between rounded-lg border border-border px-3 py-2.5">
             <div>
               <div className="text-sm font-medium text-fg">Allow community benchmark sharing</div>
@@ -360,6 +450,192 @@ export function Overview() {
               disabled={settings === null}
               className="w-24 flex-none rounded-lg border border-border bg-surface px-2.5 py-1.5 text-sm text-fg"
             />
+          </div>
+        </div>
+      </section>
+
+      <section className="mt-8 grid gap-6 lg:grid-cols-2">
+        <div className="rounded-xl border border-border bg-surface p-4">
+          <div className="flex items-center justify-between gap-2">
+            <h2 className="text-lg font-semibold text-fg">Beta allowlist ({allowlist.length})</h2>
+            <span className="text-xs text-muted">
+              {settings?.registrationAllowlistOnly ? "Enforced" : "Off (open sign-in)"}
+            </span>
+          </div>
+          <p className="mt-1 text-xs text-muted">
+            Add a GitHub username or numeric user ID. Usernames bind to the account's numeric ID on first sign-in.
+          </p>
+          <form onSubmit={(e) => void handleAddAllowlist(e)} className="mt-3 flex flex-wrap gap-2">
+            <input
+              type="text"
+              value={allowInput}
+              onChange={(e) => setAllowInput(e.target.value)}
+              placeholder="@github-user or numeric ID"
+              className="min-w-[180px] flex-1 rounded-lg border border-border bg-bg px-2.5 py-1.5 text-sm text-fg"
+            />
+            <input
+              type="text"
+              value={allowNote}
+              onChange={(e) => setAllowNote(e.target.value)}
+              placeholder="Note (optional)"
+              className="min-w-[130px] flex-1 rounded-lg border border-border bg-bg px-2.5 py-1.5 text-sm text-fg"
+            />
+            <button
+              type="submit"
+              disabled={allowBusy || !allowInput.trim()}
+              className="rounded-lg bg-accent px-3 py-1.5 text-sm font-semibold text-accent-fg disabled:opacity-50"
+            >
+              Add
+            </button>
+          </form>
+          {allowError && <p className="mt-2 text-xs text-danger">{allowError}</p>}
+          <div className="mt-3 max-h-64 overflow-y-auto rounded-lg border border-border">
+            <table className="w-full text-left text-xs">
+              <thead className="bg-surface-raised uppercase tracking-wide text-muted">
+                <tr>
+                  <th className="px-2.5 py-1.5">Account</th>
+                  <th className="px-2.5 py-1.5">Status</th>
+                  <th className="px-2.5 py-1.5">Note</th>
+                  <th className="px-2.5 py-1.5 text-right">Action</th>
+                </tr>
+              </thead>
+              <tbody>
+                {allowlist.map((entry) => (
+                  <tr key={entry.id} className="border-t border-border">
+                    <td className="px-2.5 py-1.5 font-mono text-fg">
+                      {entry.providerLogin ? `@${entry.providerLogin}` : ""}
+                      {entry.providerUserId ? (
+                        <span className="ml-1 text-muted">#{entry.providerUserId}</span>
+                      ) : null}
+                    </td>
+                    <td className="px-2.5 py-1.5 text-muted">
+                      {entry.claimedAt ? "active" : "approved"}
+                    </td>
+                    <td className="px-2.5 py-1.5 text-muted">{entry.note ?? "—"}</td>
+                    <td className="px-2.5 py-1.5 text-right">
+                      <button
+                        type="button"
+                        onClick={() => void handleRemoveAllowlist(entry.id)}
+                        className="text-danger hover:underline"
+                      >
+                        Remove
+                      </button>
+                    </td>
+                  </tr>
+                ))}
+                {allowlist.length === 0 && (
+                  <tr>
+                    <td colSpan={4} className="px-2.5 py-4 text-center text-muted">
+                      No allowlisted accounts yet (superadmins always have access).
+                    </td>
+                  </tr>
+                )}
+              </tbody>
+            </table>
+          </div>
+
+          <div className="mt-5 border-t border-border pt-4">
+            <div className="flex items-center justify-between gap-2">
+              <h3 className="text-sm font-semibold text-fg">
+                Pending sign-in attempts ({accessRequests.length})
+              </h3>
+              <span className="text-xs text-muted">1-click approve</span>
+            </div>
+            <div className="mt-2 max-h-56 overflow-y-auto rounded-lg border border-border">
+              <table className="w-full text-left text-xs">
+                <thead className="bg-surface-raised uppercase tracking-wide text-muted">
+                  <tr>
+                    <th className="px-2.5 py-1.5">GitHub account</th>
+                    <th className="px-2.5 py-1.5">Tries</th>
+                    <th className="px-2.5 py-1.5">Last seen</th>
+                    <th className="px-2.5 py-1.5 text-right">Action</th>
+                  </tr>
+                </thead>
+                <tbody>
+                  {accessRequests.map((req) => (
+                    <tr key={req.id} className="border-t border-border">
+                      <td className="px-2.5 py-1.5 font-mono text-fg">
+                        {req.providerLogin ? `@${req.providerLogin}` : ""}
+                        <span className="ml-1 text-muted">#{req.providerUserId}</span>
+                      </td>
+                      <td className="px-2.5 py-1.5 text-muted">{req.attempts}</td>
+                      <td className="px-2.5 py-1.5 text-muted">
+                        {new Date(req.lastSeenAt).toLocaleDateString()}
+                      </td>
+                      <td className="px-2.5 py-1.5 text-right">
+                        <button
+                          type="button"
+                          onClick={() => void handleApproveRequest(req.id)}
+                          className="mr-3 font-semibold text-accent hover:underline"
+                        >
+                          Approve
+                        </button>
+                        <button
+                          type="button"
+                          onClick={() => void handleDismissRequest(req.id)}
+                          className="text-muted hover:text-danger hover:underline"
+                        >
+                          Dismiss
+                        </button>
+                      </td>
+                    </tr>
+                  ))}
+                  {accessRequests.length === 0 && (
+                    <tr>
+                      <td colSpan={4} className="px-2.5 py-4 text-center text-muted">
+                        No unapproved sign-in attempts yet.
+                      </td>
+                    </tr>
+                  )}
+                </tbody>
+              </table>
+            </div>
+          </div>
+        </div>
+
+        <div className="rounded-xl border border-border bg-surface p-4">
+          <div className="flex items-center justify-between gap-2">
+            <h2 className="text-lg font-semibold text-fg">Email updates</h2>
+            <a
+              href={api.subscribersExportUrl()}
+              className="rounded-lg border border-border px-2.5 py-1 text-xs font-semibold text-fg hover:border-accent/40 hover:text-accent"
+            >
+              Export confirmed CSV
+            </a>
+          </div>
+          <p className="mt-1 text-xs text-muted">
+            Double opt-in subscribers from the landing page:{" "}
+            <strong className="text-fg">{subscribers?.counts.confirmed ?? 0}</strong> confirmed ·{" "}
+            {subscribers?.counts.pending ?? 0} pending · {subscribers?.counts.unsubscribed ?? 0} unsubscribed
+          </p>
+          <div className="mt-3 max-h-64 overflow-y-auto rounded-lg border border-border">
+            <table className="w-full text-left text-xs">
+              <thead className="bg-surface-raised uppercase tracking-wide text-muted">
+                <tr>
+                  <th className="px-2.5 py-1.5">Email</th>
+                  <th className="px-2.5 py-1.5">Status</th>
+                  <th className="px-2.5 py-1.5">Joined</th>
+                </tr>
+              </thead>
+              <tbody>
+                {(subscribers?.subscribers ?? []).slice(0, 50).map((s) => (
+                  <tr key={s.id} className="border-t border-border">
+                    <td className="px-2.5 py-1.5 font-mono text-fg">{s.email}</td>
+                    <td className="px-2.5 py-1.5 text-muted">{s.status}</td>
+                    <td className="px-2.5 py-1.5 text-muted">
+                      {new Date(s.confirmedAt ?? s.createdAt).toLocaleDateString()}
+                    </td>
+                  </tr>
+                ))}
+                {(subscribers?.subscribers.length ?? 0) === 0 && (
+                  <tr>
+                    <td colSpan={3} className="px-2.5 py-4 text-center text-muted">
+                      No subscribers yet.
+                    </td>
+                  </tr>
+                )}
+              </tbody>
+            </table>
           </div>
         </div>
       </section>

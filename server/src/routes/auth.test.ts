@@ -157,7 +157,7 @@ describe("GET /auth/:provider/callback", () => {
       redirect: "manual",
       headers: { cookie: `oauth_state=${stateCookie}` },
     });
-    expect(res.headers.get("location")).toBe("/login?error=oauth_state");
+    expect(res.headers.get("location")).toBe("/app/login?error=oauth_state");
   });
 
   it("redirects with oauth_exchange error when the token endpoint returns no access_token (e.g. a replayed code)", async () => {
@@ -167,7 +167,7 @@ describe("GET /auth/:provider/callback", () => {
       redirect: "manual",
       headers: { cookie: `oauth_state=${stateCookie}` },
     });
-    expect(res.headers.get("location")).toBe("/login?error=oauth_exchange");
+    expect(res.headers.get("location")).toBe("/app/login?error=oauth_exchange");
   });
 
   it("gives both provider calls a timeout, so a stalled provider can't hold the login", async () => {
@@ -177,7 +177,7 @@ describe("GET /auth/:provider/callback", () => {
       redirect: "manual",
       headers: { cookie: `oauth_state=${stateCookie}` },
     });
-    expect(res.headers.get("location")).toBe("/");
+    expect(res.headers.get("location")).toBe("/app");
     expect(providerSignals).toHaveLength(2);
     for (const signal of providerSignals) expect(signal).toBeInstanceOf(AbortSignal);
   });
@@ -189,7 +189,7 @@ describe("GET /auth/:provider/callback", () => {
       redirect: "manual",
       headers: { cookie: `oauth_state=${stateCookie}` },
     });
-    expect(res.headers.get("location")).toBe("/login?error=oauth_profile");
+    expect(res.headers.get("location")).toBe("/app/login?error=oauth_profile");
   });
 
   it("a successful callback creates a user + session and redirects home", async () => {
@@ -199,7 +199,7 @@ describe("GET /auth/:provider/callback", () => {
       redirect: "manual",
       headers: { cookie: `oauth_state=${stateCookie}` },
     });
-    expect(res.headers.get("location")).toBe("/");
+    expect(res.headers.get("location")).toBe("/app");
     const sessionToken = cookieValue(res, "lt_session");
     expect(sessionToken).toBeDefined();
 
@@ -242,7 +242,7 @@ describe("GET /auth/:provider/callback", () => {
 
     mockProfileBody = { id: 9004, login: "link-secondary", avatar_url: null };
     const linkRes = await callback(linkStart, primary.token);
-    expect(linkRes.headers.get("location")).toBe("/settings?linked=1");
+    expect(linkRes.headers.get("location")).toBe("/app/settings?linked=1");
     // The session that asked to link is kept -- no second session minted.
     expect(cookieValue(linkRes, "lt_session")).toBeUndefined();
 
@@ -258,7 +258,7 @@ describe("GET /auth/:provider/callback", () => {
     const linkStart = await startLogin({ cookie: `lt_session=${b.token}` }, "?link=1");
     mockProfileBody = { id: 9005, login: "owner-a-again", avatar_url: null }; // same id as account A
     const linkRes = await callback(linkStart, b.token);
-    expect(linkRes.headers.get("location")).toBe("/settings?error=already_linked");
+    expect(linkRes.headers.get("location")).toBe("/app/settings?error=already_linked");
 
     const owner = repo.userRepo.findByIdentity("github", "9005");
     expect(owner?.id).not.toBe(b.userId);
@@ -275,7 +275,7 @@ describe("GET /auth/:provider/callback", () => {
       redirect: "manual",
       headers: { cookie: `oauth_state=${s.stateCookie}; oauth_link_user=${victim.userId}` },
     });
-    expect(res.headers.get("location")).toBe("/");
+    expect(res.headers.get("location")).toBe("/app");
     expect(repo.userRepo.findByIdentity("github", "9011")?.id).not.toBe(victim.userId);
     expect(repo.userRepo.getIdentities(victim.userId)).toHaveLength(1);
   });
@@ -289,7 +289,7 @@ describe("GET /auth/:provider/callback", () => {
       redirect: "manual",
       headers: { cookie: `oauth_state=${s.stateCookie}; oauth_link_user=${victim.userId}; lt_session=${attacker.token}` },
     });
-    expect(res.headers.get("location")).toBe("/settings?linked=1");
+    expect(res.headers.get("location")).toBe("/app/settings?linked=1");
     expect(repo.userRepo.findByIdentity("github", "9014")?.id).toBe(attacker.userId);
     expect(repo.userRepo.getIdentities(victim.userId)).toHaveLength(1);
   });
@@ -300,7 +300,7 @@ describe("GET /auth/:provider/callback", () => {
     const s = await startLogin({ cookie: `lt_session=${attacker.token}` }, "?link=1");
     mockProfileBody = { id: 9017, login: "attacker-3-alt", avatar_url: null };
     const res = await callback(s, victim.token);
-    expect(res.headers.get("location")).toBe("/settings?error=link_session");
+    expect(res.headers.get("location")).toBe("/app/settings?error=link_session");
     expect(repo.userRepo.findByIdentity("github", "9017")).toBeFalsy();
     expect(repo.userRepo.getIdentities(victim.userId)).toHaveLength(1);
   });
@@ -310,7 +310,7 @@ describe("GET /auth/:provider/callback", () => {
     const s = await startLogin({ cookie: `lt_session=${owner.token}` }, "?link=1");
     mockProfileBody = { id: 9019, login: "someone", avatar_url: null };
     const res = await callback(s);
-    expect(res.headers.get("location")).toBe("/settings?error=link_session");
+    expect(res.headers.get("location")).toBe("/app/settings?error=link_session");
     expect(cookieValue(res, "lt_session")).toBeUndefined();
     expect(repo.userRepo.findByIdentity("github", "9019")).toBeFalsy();
   });
@@ -323,7 +323,7 @@ describe("GET /auth/:provider/callback", () => {
     const res = await callback(s, owner.token);
     // Revoking the session cascades the intent away, so this is just a login
     // of identity 9021 as its own account -- never a link to owner's.
-    expect(res.headers.get("location")).toBe("/");
+    expect(res.headers.get("location")).toBe("/app");
     expect(repo.userRepo.findByIdentity("github", "9021")?.id).not.toBe(owner.userId);
     expect(repo.userRepo.getIdentities(owner.userId)).toHaveLength(1);
   });
@@ -332,12 +332,12 @@ describe("GET /auth/:provider/callback", () => {
     const owner = await loginAs(9022, "owner-6");
     const s = await startLogin({ cookie: `lt_session=${owner.token}` }, "?link=1");
     mockProfileBody = { id: 9023, login: "first", avatar_url: null };
-    expect((await callback(s, owner.token)).headers.get("location")).toBe("/settings?linked=1");
+    expect((await callback(s, owner.token)).headers.get("location")).toBe("/app/settings?linked=1");
 
     mockProfileBody = { id: 9024, login: "replay", avatar_url: null };
     const replay = await callback(s, owner.token);
     // No intent left, so this is an ordinary login of a brand-new identity.
-    expect(replay.headers.get("location")).toBe("/");
+    expect(replay.headers.get("location")).toBe("/app");
     expect(repo.userRepo.findByIdentity("github", "9024")?.id).not.toBe(owner.userId);
     expect(repo.userRepo.getIdentities(owner.userId)).toHaveLength(2);
   });
@@ -351,7 +351,7 @@ describe("GET /auth/:provider/callback", () => {
     expect(repo.sessionRepo.pruneExpiredLinkIntents()).toBeGreaterThanOrEqual(1);
     mockProfileBody = { id: 9026, login: "stale", avatar_url: null };
     const res = await callback(s, owner.token);
-    expect(res.headers.get("location")).toBe("/");
+    expect(res.headers.get("location")).toBe("/app");
     expect(repo.userRepo.getIdentities(owner.userId)).toHaveLength(1);
   });
 });
@@ -433,7 +433,7 @@ describe("admin origin OAuth branch (§5.1)", () => {
     });
     // Bounces to the MAIN site's absolute /login, not a relative one --
     // this origin's own admin SPA has no login page.
-    expect(res.headers.get("location")).toBe("http://localhost:9999/login?error=not_authorized");
+    expect(res.headers.get("location")).toBe("http://localhost:9999/app/login?error=not_authorized");
     expect(cookieValue(res, "lt_session")).toBeUndefined();
     expect(repo.userRepo.findByIdentity("github", "9101")).toBeUndefined();
 
@@ -449,7 +449,7 @@ describe("admin origin OAuth branch (§5.1)", () => {
       redirect: "manual",
       headers: { cookie: `oauth_state=${login.stateCookie}`, host: ADMIN_HOST },
     });
-    expect(res.headers.get("location")).toBe("http://localhost:9999/login?error=not_authorized");
+    expect(res.headers.get("location")).toBe("http://localhost:9999/app/login?error=not_authorized");
     expect(cookieValue(res, "lt_session")).toBeUndefined();
   });
 });
@@ -480,5 +480,76 @@ describe("POST /auth/logout", () => {
     // What a cross-site form gets: no cookie sent, so nothing to clear. A Set-Cookie
     // here would log the victim out anyway (audit 2026-11-01 E7).
     expect(res.headers.get("set-cookie")).toBeNull();
+  });
+});
+
+describe("closed-beta allowlist gate", () => {
+  afterEach(() => {
+    repo.appSettingsRepo.setRegistrationAllowlistOnly(false);
+  });
+
+  it("blocks unapproved GitHub accounts without creating a user or session, records a pending request, and allows sign-in after 1-click approve", async () => {
+    const { accessRequestRepo, allowlistRepo } = await import("../db/betaRepo.js");
+    repo.appSettingsRepo.setRegistrationAllowlistOnly(true);
+    mockProfileBody = { id: 77001, login: "unapproved-person", avatar_url: "https://example.invalid/u.png" };
+
+    const s1 = await startLogin();
+    const res1 = await callback(s1);
+    expect(res1.headers.get("location")).toBe("/app/login?error=closed_beta");
+    expect(cookieValue(res1, "lt_session")).toBeUndefined();
+    expect(repo.userRepo.findByIdentity("github", "77001")).toBeUndefined();
+
+    // Second attempt increments the attempt counter without creating duplicate rows.
+    const s2 = await startLogin();
+    const res2 = await callback(s2);
+    expect(res2.headers.get("location")).toBe("/app/login?error=closed_beta");
+
+    const pending = accessRequestRepo.list().find((r) => r.providerUserId === "77001");
+    expect(pending).toBeDefined();
+    expect(pending?.providerLogin).toBe("unapproved-person");
+    expect(pending?.attempts).toBe(2);
+
+    // 1-click approve moves them to beta_allowlist and clears the pending request.
+    const approved = accessRequestRepo.approve(pending!.id, "beta wave 1");
+    expect(approved?.providerUserId).toBe("77001");
+    expect(accessRequestRepo.list().find((r) => r.providerUserId === "77001")).toBeUndefined();
+
+    // Next sign-in succeeds immediately.
+    const s3 = await startLogin();
+    const res3 = await callback(s3);
+    expect(res3.headers.get("location")).toBe("/app");
+    expect(cookieValue(res3, "lt_session")).toBeDefined();
+
+    allowlistRepo.remove(approved!.id);
+  });
+
+  it("allows an account invited by GitHub login, binds its numeric ID, and blocks handle reuse", async () => {
+    const { allowlistRepo } = await import("../db/betaRepo.js");
+    repo.appSettingsRepo.setRegistrationAllowlistOnly(true);
+    const entry = allowlistRepo.add({ providerLogin: "InvitedTester", note: "wave 1" });
+
+    mockProfileBody = { id: 77002, login: "invitedtester", avatar_url: null };
+    const s1 = await startLogin();
+    const res1 = await callback(s1);
+    expect(res1.headers.get("location")).toBe("/app");
+    expect(cookieValue(res1, "lt_session")).toBeDefined();
+
+    // Numeric ID is now bound; a different GitHub ID claiming the same handle is rejected.
+    mockProfileBody = { id: 77003, login: "invitedtester", avatar_url: null };
+    const s2 = await startLogin();
+    const res2 = await callback(s2);
+    expect(res2.headers.get("location")).toBe("/app/login?error=closed_beta");
+    expect(cookieValue(res2, "lt_session")).toBeUndefined();
+
+    allowlistRepo.remove(entry.id);
+  });
+
+  it("always lets SUPERADMIN_IDENTITIES sign in even if not in beta_allowlist", async () => {
+    repo.appSettingsRepo.setRegistrationAllowlistOnly(true);
+    mockProfileBody = { id: 9100, login: "the-admin", avatar_url: null };
+    const s = await startLogin();
+    const res = await callback(s);
+    expect(res.headers.get("location")).toBe("/app");
+    expect(cookieValue(res, "lt_session")).toBeDefined();
   });
 });
