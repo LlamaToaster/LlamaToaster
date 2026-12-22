@@ -1,0 +1,52 @@
+name: Sync chrome-host
+
+# worker/chrome-host/ is a copy of the standalone local VRAM helper in
+# LlamaToaster/extension (helper/). This checks LlamaToaster/extension's main
+# once a day (or on demand) and opens/updates a PR when the copy is out of date.
+
+on:
+  schedule:
+    - cron: "27 5 * * *"
+  workflow_dispatch:
+
+permissions:
+  contents: write
+  pull-requests: write
+
+concurrency:
+  group: sync-chrome-host
+
+jobs:
+  sync:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v7
+
+      - uses: actions/checkout@v7
+        with:
+          repository: LlamaToaster/extension
+          ref: main
+          path: upstream
+          sparse-checkout: helper
+
+      - uses: actions/setup-node@v7
+        with:
+          node-version: 22
+
+      - name: Copy helper/ from the extension repo
+        id: sync
+        run: |
+          node scripts/sync-chrome-host.mjs upstream
+          echo "sha=$(git -C upstream rev-parse --short HEAD)" >> "$GITHUB_OUTPUT"
+          rm -rf upstream
+
+      - uses: peter-evans/create-pull-request@22a9089034f40e5a961c8808d113e2c98fb63676 # v7
+        with:
+          branch: sync/chrome-host
+          delete-branch: true
+          commit-message: "Sync worker/chrome-host/ from extension@${{ steps.sync.outputs.sha }}"
+          title: "Sync worker/chrome-host/ from extension@${{ steps.sync.outputs.sha }}"
+          body: |
+            The local VRAM helper changed on [LlamaToaster/extension@${{ steps.sync.outputs.sha }}](https://github.com/LlamaToaster/extension/commit/${{ steps.sync.outputs.sha }}).
+            This copies `helper/` into `worker/chrome-host/` (`scripts/sync-chrome-host.mjs`).
+          add-paths: worker/chrome-host
