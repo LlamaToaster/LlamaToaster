@@ -1,7 +1,7 @@
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { resolveMailFrom, sendMail } from "./mailer.js";
 
-const DEFAULT = "Evgeni // LlamaToaster <toast@llamatoaster.com>";
+const DEFAULT = "LlamaToaster <toast@llamatoaster.com>";
 
 afterEach(() => {
   vi.unstubAllEnvs();
@@ -29,6 +29,6 @@ describe("resolveMailFrom", () => {
     await sendMail({ to: "a@example.com", subject: "s", text: "t" });
 
     const body = JSON.parse(String(fetchMock.mock.calls[0]![1].body));
-    expect(body.sender).toEqual({ name: "Evgeni // LlamaToaster", email: "toast@llamatoaster.com" });
+    expect(body.sender).toEqual({ name: "LlamaToaster", email: "toast@llamatoaster.com" });
   });
 });

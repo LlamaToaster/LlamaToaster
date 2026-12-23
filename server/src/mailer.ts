@@ -28,7 +28,7 @@ export function setBrevoSyncForTest(hook: BrevoSyncHook | null): void {
   customBrevoSync = hook;
 }
 
-const DEFAULT_MAIL_FROM = "Evgeni // LlamaToaster <toast@llamatoaster.com>";
+const DEFAULT_MAIL_FROM = "LlamaToaster <toast@llamatoaster.com>";
 
 // The pm2 config keeps quotes from orchestrator.env as part of the value, so
 // drop a pair that wraps the whole of it. An empty value means the default.
