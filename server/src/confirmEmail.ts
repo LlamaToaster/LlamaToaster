@@ -42,6 +42,8 @@ export function confirmEmail(to: string, confirmUrl: string, unsubUrl: string): 
   const meanwhile = "Meanwhile, the free browser extension shows which model and quant fit your machine.";
   const url = escapeHtml(confirmUrl);
   const link = (href: string, label: string) => `<a href="${href}" style="color:${C.faint};text-decoration:none">${label}</a>`;
+  // Mail clients turn a bare domain into a link of their own, in blue.
+  const whyHtml = why.replace("llamatoaster.com", `<a href="${SITE}" style="color:${C.amber};text-decoration:none">llamatoaster.com</a>`);
   const cell = (content: string) => `<td align="center" style="${BODY};font-size:14px;line-height:1.4;white-space:nowrap">${content}</td>`;
 
   return {
@@ -77,7 +79,7 @@ ${FONTS}
 
 <tr><td bgcolor="${C.surface}" style="background:${C.surface};border:1px solid ${C.line};border-radius:14px;padding:32px 28px;${BODY};font-size:17px;line-height:1.5;color:${C.text2}">
 <h1 style="margin:0 0 16px;${DISPLAY};font-size:36px;line-height:1.05;font-weight:600;color:${C.text}">${slogan.join("<br>")}</h1>
-<p style="margin:0 0 24px">${why}</p>
+<p style="margin:0 0 24px">${whyHtml}</p>
 <table ${TABLE}><tr><td bgcolor="${C.amber}" style="background:${C.amber};border-radius:3px;mso-padding-alt:15px 26px">
 <a href="${url}" style="display:inline-block;padding:15px 26px;${DISPLAY};font-size:17px;line-height:1.2;font-weight:600;letter-spacing:1.3px;text-transform:uppercase;text-decoration:none;color:${C.onAmber}">Confirm my email</a>
 </td></tr></table>
