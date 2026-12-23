@@ -155,7 +155,7 @@ export interface PlacementVerifyResult {
   testedAt?: number;
   /** The in-flight run_item's own live detail text (e.g. "probe load 5: ctx
    * 16,384 / 49 layers"), refreshed by Benchmark.tsx's poll while status is
-   * still "pending" -- see worker/src/index.ts's sendTick call in
+   * still "pending" -- see worker/src/jobs/probe.ts's sendTick call in
    * executeRunProbeJob. Absent until the worker's first tick lands. */
   liveDetail?: string;
   /** Scheduled (queued behind an earlier batch member, not yet claimed) vs

@@ -1,6 +1,6 @@
 // Cheap, honestly-approximate VRAM-fit estimate shared by the client's
 // pre-flight banner (NewRun.tsx, warning + auto-cap) and the worker's
-// post-run discrepancy check (index.ts's finalizeSweepItemResult) -- one
+// post-run discrepancy check (jobs/sweepItem.ts's finalizeSweepItemResult) -- one
 // formula so the two numbers can never silently drift apart. Motivated by a
 // diagnosed real case: a 14.2GB MoE model on a 10GB GPU had llama.cpp report
 // "31/31 layers offloaded" (no error) while the actually-measured

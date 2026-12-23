@@ -106,7 +106,7 @@ export function buildServerArgs(input: ServerArgsInput): string[] {
     // 5 ("debug"), not 4 ("trace") -- see serverBench.ts's buildArgs for why:
     // only level 5 also prints llama.cpp's own per-layer "assigned to device"
     // ground truth (bench.ts's LAYER_DEVICE_LINE_RE), which is what lets
-    // worker/src/index.ts's probe path report an exact resident-layer count
+    // worker/src/jobs/probe.ts report an exact resident-layer count
     // instead of a byte-ratio estimate. bench.ts's appendBoundedOutput caps
     // the live capture so level 5's extra per-token trace can't grow it
     // unbounded.

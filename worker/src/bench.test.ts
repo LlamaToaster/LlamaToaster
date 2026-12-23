@@ -133,7 +133,7 @@ describe("modelLoadArgsFromHelp", () => {
   });
 });
 
-// Shared by the sweep/bench crash path (worker/src/index.ts's runSweepItem,
+// Shared by the sweep/bench crash path (worker/src/jobs/sweepItem.ts's runSweepItem,
 // which classifies a full BenchResult) and the N2 probe path
 // (runOneProbeLoad), so both read the exact same verdict off a minimal
 // {stderr, signal, timedOut} shape rather than each keeping its own copy.

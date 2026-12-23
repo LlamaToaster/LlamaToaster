@@ -92,6 +92,15 @@ The pure logic lives in `shared/fitParams.ts`, `kvSupport.ts`, `moePlacement.ts`
 `threadPlan.ts`, `speedRun.ts` and `optimizeFlow.ts`; the worker side in
 `worker/src/fitMap.ts` and `cpuTopology.ts`.
 
+## Inside the worker
+
+`worker/src/index.ts` is the process: config, sign-in, heartbeat and the job loop.
+What a job does lives in `worker/src/jobs/`, one module per kind of job. A job gets
+two things: `WorkerServices` (`jobs/services.ts`), all it may use of the process, and
+its own `JobControl` (`jobControl.ts`), which carries stop and pause and ends with the
+job. Tests pass a fake of the first (`jobs/testWorker.ts`), so they need no GPU and no
+server.
+
 ## Serving a model (the Serve page)
 
 A machine can also run a model for external agents. The server stays out of the

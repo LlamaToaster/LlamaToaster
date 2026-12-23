@@ -120,7 +120,7 @@ export function TestItemStatusPill({ status }: { status: TestItemStatus }) {
 // across several lines and pushes every other column in that row down with
 // it; a failure's real detail belongs in the worker's own log (now with a
 // "debug log: <path>" line at the end of every test pointing at its full
-// raw dump -- see worker/src/index.ts) or a hover, not baked into the table
+// raw dump -- see worker/src/jobs/sweepItem.ts) or a hover, not baked into the table
 // layout.
 export function shortItemErrorLabel(status: TestItemStatus): string {
   switch (status) {
@@ -137,7 +137,7 @@ export function shortItemErrorLabel(status: TestItemStatus): string {
     default:
       // "done" with a non-empty `error` is a warning on an otherwise-
       // successful item (e.g. a suspect MTP reading), not a failure -- see
-      // finalizeSweepItemResult in worker/src/index.ts, which stores
+      // finalizeSweepItemResult in worker/src/jobs/sweepItem.ts, which stores
       // bench.warning as `error` regardless of status.
       return "done — warning";
   }
@@ -154,7 +154,7 @@ export function describeItemPhase(item: TestItem): string {
       return item.detail === "warmup" ? "warming up" : item.detail || "loading model";
     case "processing":
       // detail here is always just the "run X/Y" repeat marker (see
-      // worker/src/index.ts's runSweepItem) -- redundant now that every row
+      // worker/src/jobs/sweepItem.ts's runSweepItem) -- redundant now that every row
       // shows its own repeat-progress dot strip, so it's dropped rather
       // than appended.
       return "processing prompt";
@@ -352,7 +352,7 @@ export const REPEAT_PROGRESS_RE = /run (\d+)\/(\d+)/;
 // every sweep item in that run). Every finished/queued sweep item
 // contributes exactly one unit (its overall combo outcome) -- but the
 // single currently-running item (at most one at a time, since items
-// process sequentially, see worker/src/index.ts's per-item loop) expands
+// process sequentially, see worker/src/jobs/sweep.ts's per-item loop) expands
 // into one unit per repeat (-r) as soon as it starts running, so a sweep
 // with one combo repeated 14 times shows 14 dots from the start (warmup
 // included), not just 1 -- "runs" in this app's own language means repeats
@@ -416,7 +416,7 @@ function deriveTestType(nPrompt: number, nGen: number): "pp" | "tg" | "pg" {
 // sub-benchmarks under llama-bench -- every repeat's pp phase completes
 // before any repeat's tg phase starts (confirmed against the "benchmark N/2:
 // prompt run x/y" / "generation run x/y" stderr markers this parses, see
-// worker/src/index.ts's PP_RUN_RE/TG_RUN_RE). So while a pg item is live and
+// worker/src/jobs/sweepItem.ts's PP_RUN_RE/TG_RUN_RE). So while a pg item is live and
 // its current phase is known (status "processing" or "generating"), each
 // repeat's dot is split into independent pp/tg halves instead of one tone --
 // a single tone can't represent "pp done, tg 2/5" for the same repeat.

@@ -546,7 +546,7 @@ describe("failedForHostBackedLayers", () => {
   });
 });
 
-// spawnRuntimeServer's readiness-failure path (the bug worker/src/index.ts's
+// spawnRuntimeServer's readiness-failure path (the bug worker/src/jobs/probe.ts's
 // runOneProbeLoad used to hit): the child dies before its health port ever
 // answers, so the ONLY way its diagnostic output can reach the caller is if
 // the thrown error itself carries it -- `server` never gets assigned in that
@@ -753,7 +753,7 @@ describe("diedAfterPinnedRefusal", () => {
 });
 
 // The context tests used to have no recovery at all: one LlamaServerOutputError
-// propagated out and index.ts marked the whole probe ladder fatal, abandoning
+// propagated out and jobs/probe.ts marked the whole probe ladder fatal, abandoning
 // every remaining placement over a single request. The MTP path had had a retry
 // ladder for months.
 describe("parser-failure recovery", () => {

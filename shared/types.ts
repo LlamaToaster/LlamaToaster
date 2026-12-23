@@ -1100,7 +1100,7 @@ export interface TestItem {
   ram_free_before_mib?: number | null;
   vram_free_before_mib?: number | null;
   // Measured per-repeat throughput from the most recently completed repeat
-  // (see worker/src/index.ts's repeat-marker parsing) -- refined every
+  // (see worker/src/jobs/sweepItem.ts's repeat-marker parsing) -- refined every
   // repeat, undefined until the first repeat of the current phase finishes.
   live_tps?: number | null;
   error?: string;
@@ -1137,7 +1137,7 @@ export interface TestItemTerminalInput {
   error?: string;
   // Tier-2 device-name upgrade (see Test.backend_device_name) -- only ever
   // sent alongside status "done" from the llama-bench path, when that item's
-  // llama-bench JSON output included a gpu_info string (worker/src/index.ts's
+  // llama-bench JSON output included a gpu_info string (worker/src/jobs/sweepItem.ts's
   // runSweepItem). Absent on every other item; the server applies it as a
   // plain UPDATE onto the parent run, not per-item.
   backend_device_name?: string;

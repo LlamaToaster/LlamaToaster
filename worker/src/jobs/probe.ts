@@ -39,11 +39,7 @@ import {
 } from "../runtimeBench.js";
 import { MemorySampler, captureFreeMemoryBaseline } from "../sampler.js";
 import { postProbeResult, getProbeDedup } from "../vps-client.js";
-import { TICK_INTERVAL_MS, type WorkerServices } from "./services.js";
-
-function sleep(ms: number): Promise<void> {
-  return new Promise((resolve) => setTimeout(resolve, ms));
-}
+import { sleep, TICK_INTERVAL_MS, type WorkerServices } from "./services.js";
 
 // Logged right before each probe load so the run log shows a predicted
 // figure next to the real outcome the next line reports -- surfaces exactly

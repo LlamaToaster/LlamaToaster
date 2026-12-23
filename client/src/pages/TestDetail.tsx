@@ -473,7 +473,7 @@ function memoryCells(item: TestItem, result: ResultRow | undefined): MemoryCells
 // (nullish -> -1, sorts to one end) instead of display strings, for the
 // header-click sort below. `results` may hold up to two rows for one idx
 // (a pp row and a tg row from the same llama-bench process, see
-// worker/src/index.ts's runSweepItem) -- picked apart by test_type below.
+// worker/src/jobs/sweepItem.ts's runSweepItem) -- picked apart by test_type below.
 function mergedSortValue(item: TestItem, results: ResultRow[] | undefined, key: string): number | string {
   const anyResult = results?.[0];
   const ppResult = results?.find((r) => r.test_type === "pp");
@@ -759,7 +759,7 @@ export function TestDetail() {
   }
 
   // A single sweep item can now yield up to two results (a pp row and a tg
-  // row from one llama-bench process, see worker/src/index.ts's
+  // row from one llama-bench process, see worker/src/jobs/sweepItem.ts's
   // runSweepItem) sharing the same idx -- group rather than overwrite.
   // Hoisted above chartConfig so both the chart and the merged table below
   // group on the same idx keys.
@@ -819,7 +819,7 @@ export function TestDetail() {
 
   const itemsCompleted = items.filter((it) => TERMINAL_ITEM_STATUSES.has(it.status)).length;
   // Items report in idx order (one llama-bench process at a time -- see
-  // worker/src/index.ts's per-item loop), so the first non-terminal one is
+  // worker/src/jobs/sweep.ts's per-item loop), so the first non-terminal one is
   // whichever is currently in flight.
   const currentItem = items.find((it) => !TERMINAL_ITEM_STATUSES.has(it.status) && it.status !== "queued");
 
@@ -939,7 +939,7 @@ export function TestDetail() {
 
   // Distinct from statusCounts.failed: a "done" item can still carry a
   // warning in its error field (e.g. an MTP reading flagged suspect -- see
-  // worker/src/index.ts's bench.warning handling), which shows up as red
+  // worker/src/jobs/sweepItem.ts's bench.warning handling), which shows up as red
   // text in the table below but isn't a failure. The per-run log has real
   // extra detail in that case too, so the download link should cover it.
   const hasFlaggedItems = useMemo(() => items.some((it) => !!it.error), [items]);

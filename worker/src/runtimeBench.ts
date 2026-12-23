@@ -315,7 +315,7 @@ function describeLlamaServerError(rawMessage: string): string {
 // Three attempts, each with a different prompt, then one grammar-constrained
 // attempt as a last resort. Mirrors the MTP path's ladder (serverBench.ts) --
 // which the context tests never had: before this, a single
-// LlamaServerOutputError propagated straight out and index.ts marked the whole
+// LlamaServerOutputError propagated straight out and jobs/probe.ts marked the whole
 // probe ladder fatal, so one unlucky request abandoned every remaining
 // placement.
 //
@@ -967,14 +967,14 @@ export interface ProbeAttemptOutcome {
   stderrTail?: string;
   /** N2 batch dedup -- set when this "attempt" was never actually loaded,
    * but reused verbatim from an earlier sibling run's own measurement of
-   * this exact (candidateCtx, ngl) point (see worker/src/index.ts's
+   * this exact (candidateCtx, ngl) point (see worker/src/jobs/probe.ts's
    * findDedupMatch). Names the sibling run it came from. */
   reusedFromRunId?: string | null;
   /** True when this rung's GPU memory was not all in VRAM: MEASURED when
    * probeSucceeded could hold llama.cpp's buffer report against a per-process
    * dedicated reading (gpuInSystemRamMib is set, and the rung failed), else
    * INFERRED from an observed VRAM peak far below computeDualPoolFit's
-   * prediction, which only ever warns. worker/src/index.ts's
+   * prediction, which only ever warns. worker/src/jobs/probe.ts's
    * describeProbeVramDiscrepancy explains the inferred case.
    * vramDiscrepancyPolicy's retry/fail escalation never applies here -- that is
    * the sweep path's. */
@@ -1262,7 +1262,7 @@ export function failedForHostBackedLayers(attempt: Pick<ProbeAttemptOutcome, "ok
 }
 
 // Shared BenchResult shaping so both runtime paths report through
-// worker/src/index.ts's existing finalization unchanged.
+// worker/src/jobs/sweepItem.ts's existing finalization unchanged.
 export function toBenchResult(input: {
   results: IngestResultInput[];
   stderr: string;

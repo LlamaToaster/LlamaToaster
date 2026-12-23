@@ -32,7 +32,7 @@ import {
 // support at all (confirmed against its actual upstream source), so an
 // "mtp: on" sweep item can't go through worker/src/bench.ts's normal path.
 // Returns the same BenchResult shape runBench does so the caller
-// (worker/src/index.ts) can reuse its existing OOM classification and
+// (worker/src/jobs/sweepItem.ts) can reuse its existing OOM classification and
 // results-reporting logic unchanged regardless of which path ran.
 
 export interface ServerBenchRunInput {
@@ -267,7 +267,7 @@ async function buildArgs(input: ServerBenchRunInput): Promise<string[]> {
     // a byte-ratio guess. 5 trades a bounded amount of extra per-token noise
     // (see bench.ts's appendBoundedOutput, which now caps the live capture
     // regardless of level) for an exact count instead of an estimate. See
-    // logDiagnosticOutput in worker/src/index.ts for how the mirrored worker
+    // logDiagnosticOutput in worker/src/benchOutput.ts for how the mirrored worker
     // log stays uncluttered either way.
     "--verbosity",
     "5",
@@ -415,7 +415,7 @@ interface RateReading {
 // implausible (observed live: every tg repeat hitting the timer bug
 // described above) then produced literally zero data for that test_type,
 // with the item still reporting "done" (see finalizeSweepItemResult in
-// worker/src/index.ts, which only checks results.length > 0). Now always
+// worker/src/jobs/sweepItem.ts, which only checks results.length > 0). Now always
 // returns the computed value when one exists at all, flagged suspect
 // instead of erased, so the caller can still show a real number -- labeled
 // as questionable -- instead of a silent gap. Returns undefined only when
@@ -749,7 +749,7 @@ export async function runServerBench(input: ServerBenchRunInput): Promise<BenchR
     // preferred ground truth for the VRAM-discrepancy check.
     const modelBufferSizes = parseModelBufferSizes(stderr) ?? undefined;
     // "(claimed)" -- same honesty rule as the llama-bench path's live line
-    // (worker/src/index.ts's matchOffloadLine handler): llama.cpp's own
+    // (worker/src/jobs/sweepItem.ts's matchOffloadLine handler): llama.cpp's own
     // "offloaded X/Y" reflects buffer assignment only, never actual VRAM
     // residency. The post-allocation buffer report (modelBufferSizes) is
     // already in hand here, so each model's actual-resident estimate is
@@ -983,7 +983,7 @@ export async function runServerBench(input: ServerBenchRunInput): Promise<BenchR
       ram_free_before_mib: null,
       vram_free_before_mib: null,
       // Memory/offload fields are filled in by the caller
-      // (worker/src/index.ts's finalizeSweepItemResult), same as the ram/
+      // (worker/src/jobs/sweepItem.ts's finalizeSweepItemResult), same as the ram/
       // vram placeholders above -- see worker/src/bench.ts's parseLlamaBench
       // for the identical pattern on the non-MTP path.
       system_memory_total_mb: null,
@@ -1093,7 +1093,7 @@ export async function runServerBench(input: ServerBenchRunInput): Promise<BenchR
     // Unlike bench.ts's llama-bench path -- which never manually kills its
     // process except via the shared timeout above -- this module kills the
     // server on *every* caught error as normal cleanup, so blindly
-    // reporting SIGKILL here would make worker/src/index.ts's
+    // reporting SIGKILL here would make worker/src/jobs/sweepItem.ts's
     // classifyFailure (signal === SIGKILL => "failed_oom") misfire on every
     // single MTP failure regardless of actual cause. Confirmed live: a
     // llama-server 500 ("model produced output that does not match the

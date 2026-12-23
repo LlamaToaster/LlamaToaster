@@ -43,7 +43,7 @@ export interface SweepItem {
 // order llama-bench itself would expand a CSV-args sweep in, with mtp last
 // since it has no llama-bench CLI equivalent at all -- an "on" item routes to
 // worker/src/serverBench.ts (llama-server) instead of llama-bench, see
-// worker/src/index.ts's per-item loop. n_gpu_layers_draft nests innermost of
+// worker/src/jobs/sweep.ts's per-item loop. n_gpu_layers_draft nests innermost of
 // all, after mtp: it's only ever relevant to an "on" item, so grouping it
 // last means a sweep that leaves it at a single value (the common case when
 // MTP is off or unused) produces no duplicate items -- only a sweep that

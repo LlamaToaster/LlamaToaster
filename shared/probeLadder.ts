@@ -1,7 +1,7 @@
 // The context test's search, as pure functions of the loads already made, so
 // the whole ladder is testable without a GPU and a stored probe can be replayed
 // from its probe_attempts rows. The process/HTTP plumbing that consumes this
-// lives in worker/src/index.ts.
+// lives in worker/src/jobs/probe.ts.
 //
 // Two answers come out of the same loads (docs/CONTEXT_TEST_REDESIGN.md §10):
 //
