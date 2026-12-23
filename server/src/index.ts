@@ -105,6 +105,10 @@ if (landingDir && existsSync(landingDir)) {
     root: landingDir,
     prefix: "/",
     decorateReply: false,
+    // The signup email uses the site's fonts, and a mail client loads them cross-origin.
+    setHeaders: (reply, path) => {
+      if (path.endsWith(".woff2")) reply.header("access-control-allow-origin", "*");
+    },
   });
 }
 
