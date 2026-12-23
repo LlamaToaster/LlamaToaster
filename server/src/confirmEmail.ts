@@ -81,9 +81,9 @@ ${FONTS}
 <p style="margin:14px 0 0;font-size:15px;color:${C.muted}">${ignore}</p>
 
 <table ${TABLE} width="100%" style="margin-top:28px"><tr><td style="border-top:1px solid ${C.line};padding-top:24px;${BODY};font-size:16px;line-height:1.5;color:${C.text2}">
-<p style="margin:0 0 14px">${meanwhile}</p>
-<table ${TABLE}><tr><td style="border:1px solid ${C.line};border-radius:3px;mso-padding-alt:11px 20px">
-<a href="${STORE}" style="display:inline-block;padding:11px 20px;${DISPLAY};font-size:15px;line-height:1.2;font-weight:600;letter-spacing:1.2px;text-transform:uppercase;text-decoration:none;color:${C.text}">Add to browser</a>
+<p style="margin:0 0 16px;font-size:17px;color:${C.text}">${meanwhile}</p>
+<table ${TABLE}><tr><td style="border:2px solid ${C.amber};border-radius:3px;mso-padding-alt:13px 24px">
+<a href="${STORE}" style="display:inline-block;padding:13px 24px;${DISPLAY};font-size:17px;line-height:1.2;font-weight:600;letter-spacing:1.3px;text-transform:uppercase;text-decoration:none;color:${C.amber}">Add to browser</a>
 </td></tr></table>
 </td></tr></table>
 </td></tr>
