@@ -28,6 +28,15 @@ export function setBrevoSyncForTest(hook: BrevoSyncHook | null): void {
   customBrevoSync = hook;
 }
 
+const DEFAULT_MAIL_FROM = "Evgeni // LlamaToaster <toast@llamatoaster.com>";
+
+// The pm2 config keeps quotes from orchestrator.env as part of the value, so
+// drop a pair that wraps the whole of it. An empty value means the default.
+export function resolveMailFrom(raw = process.env.MAIL_FROM): string {
+  const value = (raw ?? "").trim().replace(/^(["'])(.*)\1$/, "$2").trim();
+  return value || DEFAULT_MAIL_FROM;
+}
+
 function parseFromHeader(from: string): { name?: string; email: string } {
   const m = from.match(/^\s*"?([^"<]+?)"?\s*<([^>]+)>\s*$/);
   if (m) return { name: sanitizeHeader(m[1]!), email: sanitizeHeader(m[2]!) };
@@ -306,7 +315,7 @@ export function isMailerConfigured(): boolean {
 export async function sendMail(msg: MailMessage): Promise<MailSendResult> {
   if (customSender) return customSender(msg);
 
-  const from = process.env.MAIL_FROM ?? "Evgeni // LlamaToaster <toast@llamatoaster.com>";
+  const from = resolveMailFrom();
   if (process.env.BREVO_API_KEY) {
     await sendViaBrevo(from, msg);
     return { delivered: true, transport: "brevo" };

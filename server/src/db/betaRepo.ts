@@ -419,6 +419,15 @@ export const subscriberRepo = {
     return { action: "send" };
   },
 
+  // Lifts the resend cooldown when the email was not sent, so that the next try
+  // sends again instead of claiming one is on its way. Matching on the token
+  // leaves a newer attempt for the same address alone.
+  markSendFailed(confirmTokenHash: string): void {
+    getDb()
+      .prepare(`UPDATE email_subscribers SET last_sent_at = NULL WHERE confirm_token_hash = ?`)
+      .run(confirmTokenHash);
+  },
+
   confirmByTokenHash(tokenHash: string, now = Date.now()): { ok: true; email: string } | { ok: false; reason: "invalid" | "expired" } {
     const db = getDb();
     const row = db

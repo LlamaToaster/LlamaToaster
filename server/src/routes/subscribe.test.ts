@@ -17,6 +17,7 @@ let setBrevoSyncForTest: typeof import("../mailer.js")["setBrevoSyncForTest"];
 const sent: MailMessage[] = [];
 const brevoEvents: Array<{ action: "subscribe" | "unsubscribe"; email: string }> = [];
 let brevoShouldThrow = false;
+let mailShouldThrow = false;
 
 beforeAll(async () => {
   ({ subscriberRepo } = await import("../db/betaRepo.js"));
@@ -24,6 +25,7 @@ beforeAll(async () => {
   const { subscribeRoutes } = await import("./subscribe.js");
 
   setMailSenderForTest(async (msg) => {
+    if (mailShouldThrow) throw new Error("simulated mail outage");
     sent.push(msg);
     return { delivered: true, transport: "custom" };
   });
@@ -44,6 +46,7 @@ beforeEach(() => {
   sent.length = 0;
   brevoEvents.length = 0;
   brevoShouldThrow = false;
+  mailShouldThrow = false;
 });
 
 afterAll(async () => {
@@ -128,6 +131,27 @@ describe("double opt-in email subscription", () => {
       { action: "subscribe", email: "alice@example.com" },
       { action: "unsubscribe", email: "alice@example.com" },
     ]);
+  });
+
+  it("sends again right away after a failed send", async () => {
+    const subscribe = () =>
+      fetch(`${baseUrl}/api/subscribe`, {
+        method: "POST",
+        headers: { "content-type": "application/json" },
+        body: JSON.stringify({ email: "carol@example.com" }),
+      });
+
+    mailShouldThrow = true;
+    expect((await subscribe()).status).toBe(503);
+    expect((await subscribe()).status).toBe(503);
+
+    mailShouldThrow = false;
+    expect((await subscribe()).status).toBe(200);
+    expect(sent).toHaveLength(1);
+
+    // The cooldown applies again once an email has gone out.
+    expect((await subscribe()).status).toBe(200);
+    expect(sent).toHaveLength(1);
   });
 
   it("still confirms and unsubscribes in SQLite even if Brevo API sync fails transiently", async () => {
