@@ -4,6 +4,7 @@ import { tmpdir } from "node:os";
 import { join } from "node:path";
 import Fastify, { type FastifyInstance } from "fastify";
 import type { MailMessage } from "../mailer.js";
+import { DailyCounter, EMAILS_PER_ADDRESS, SIGNUPS_PER_NETWORK, networkKey } from "../signup-limits.js";
 
 const tmpDir = mkdtempSync(join(tmpdir(), "llamatoaster-subscribe-test-"));
 process.env.DB_PATH = join(tmpDir, "test.db");
@@ -14,6 +15,7 @@ let baseUrl: string;
 let subscriberRepo: typeof import("../db/betaRepo.js")["subscriberRepo"];
 let setMailSenderForTest: typeof import("../mailer.js")["setMailSenderForTest"];
 let setBrevoSyncForTest: typeof import("../mailer.js")["setBrevoSyncForTest"];
+const HEADERS = { "content-type": "application/json", origin: "https://llamatoaster.com" };
 const sent: MailMessage[] = [];
 const brevoEvents: Array<{ action: "subscribe" | "unsubscribe"; email: string }> = [];
 let brevoShouldThrow = false;
@@ -34,7 +36,8 @@ beforeAll(async () => {
     brevoEvents.push({ action, email });
   });
 
-  app = Fastify({ logger: false });
+  // As behind nginx: each test can come from its own address.
+  app = Fastify({ logger: false, trustProxy: ["127.0.0.1", "::1"] });
   await app.register(subscribeRoutes);
   await app.listen({ port: 0, host: "127.0.0.1" });
   const addr = app.server.address();
@@ -64,7 +67,7 @@ describe("double opt-in email subscription", () => {
   it("validates email syntax and ignores honeypot submissions", async () => {
     const bad = await fetch(`${baseUrl}/api/subscribe`, {
       method: "POST",
-      headers: { "content-type": "application/json" },
+      headers: HEADERS,
       body: JSON.stringify({ email: "not-an-email" }),
     });
     expect(bad.status).toBe(400);
@@ -72,7 +75,7 @@ describe("double opt-in email subscription", () => {
 
     const bot = await fetch(`${baseUrl}/api/subscribe`, {
       method: "POST",
-      headers: { "content-type": "application/json" },
+      headers: HEADERS,
       body: JSON.stringify({ email: "bot@example.com", company: "SpamCorp" }),
     });
     expect(bot.status).toBe(200);
@@ -83,7 +86,7 @@ describe("double opt-in email subscription", () => {
   it("completes subscribe -> confirm -> unsubscribe lifecycle and throttles repeat sends", async () => {
     const sub = await fetch(`${baseUrl}/api/subscribe`, {
       method: "POST",
-      headers: { "content-type": "application/json" },
+      headers: HEADERS,
       body: JSON.stringify({ email: "Alice@Example.COM", source: "landing_family" }),
     });
     expect(sub.status).toBe(200);
@@ -93,7 +96,7 @@ describe("double opt-in email subscription", () => {
     // Immediate repeat should be throttled (no second email).
     const repeat = await fetch(`${baseUrl}/api/subscribe`, {
       method: "POST",
-      headers: { "content-type": "application/json" },
+      headers: HEADERS,
       body: JSON.stringify({ email: "alice@example.com" }),
     });
     expect(repeat.status).toBe(200);
@@ -117,7 +120,7 @@ describe("double opt-in email subscription", () => {
     // Submitting an already-confirmed email sends nothing and keeps the same response shape.
     const again = await fetch(`${baseUrl}/api/subscribe`, {
       method: "POST",
-      headers: { "content-type": "application/json" },
+      headers: HEADERS,
       body: JSON.stringify({ email: "alice@example.com" }),
     });
     expect(again.status).toBe(200);
@@ -137,7 +140,7 @@ describe("double opt-in email subscription", () => {
     const subscribe = () =>
       fetch(`${baseUrl}/api/subscribe`, {
         method: "POST",
-        headers: { "content-type": "application/json" },
+        headers: HEADERS,
         body: JSON.stringify({ email: "carol@example.com" }),
       });
 
@@ -158,7 +161,7 @@ describe("double opt-in email subscription", () => {
     brevoShouldThrow = true;
     const sub = await fetch(`${baseUrl}/api/subscribe`, {
       method: "POST",
-      headers: { "content-type": "application/json" },
+      headers: HEADERS,
       body: JSON.stringify({ email: "bob@example.com" }),
     });
     expect(sub.status).toBe(200);
@@ -172,5 +175,67 @@ describe("double opt-in email subscription", () => {
     const unsub = await fetch(`${baseUrl}${unsubPath}`);
     expect(unsub.status).toBe(200);
     expect(subscriberRepo.listConfirmedEmails()).not.toContain("bob@example.com");
+  });
+
+  const post = (email: string, ip: string, headers: Record<string, string> = HEADERS) =>
+    fetch(`${baseUrl}/api/subscribe`, {
+      method: "POST",
+      headers: { ...headers, "x-forwarded-for": ip },
+      body: JSON.stringify({ email }),
+    });
+
+  it("turns away requests that don't come from the site's own page", async () => {
+    const json = { "content-type": "application/json" };
+    expect((await post("dave@example.com", "203.0.113.1", json)).status).toBe(403);
+    expect((await post("dave@example.com", "203.0.113.1", { ...json, origin: "https://evil.example" })).status).toBe(403);
+    expect((await post("dave@example.com", "203.0.113.1", { ...json, origin: "null" })).status).toBe(403);
+    expect(sent).toHaveLength(0);
+  });
+
+  it("limits signups per network, and leaves other networks alone", async () => {
+    for (let i = 0; i < SIGNUPS_PER_NETWORK; i++) {
+      expect((await post(`net${i}@example.com`, `2001:db8:1:2::${i + 1}`)).status).toBe(200);
+    }
+    expect((await post("net-over@example.com", "2001:db8:1:2:ffff::1")).status).toBe(429);
+    expect(sent).toHaveLength(SIGNUPS_PER_NETWORK);
+    expect((await post("net-other@example.com", "2001:db8:1:3::1")).status).toBe(200);
+  });
+
+  it("limits emails to one address, and keeps the last link working", async () => {
+    const { getDb } = await import("../db/migrate.js");
+    for (let i = 0; i < EMAILS_PER_ADDRESS + 2; i++) {
+      expect((await post("victim@example.com", `198.51.100.${i + 1}`)).status).toBe(200);
+      getDb().prepare("UPDATE email_subscribers SET last_sent_at = 0 WHERE email = 'victim@example.com'").run();
+    }
+    expect(sent).toHaveLength(EMAILS_PER_ADDRESS);
+    const path = sent.at(-1)!.text.match(/https:\/\/llamatoaster\.com(\/api\/subscribe\/confirm\?token=[^\s]+)/)![1]!;
+    expect((await fetch(`${baseUrl}${path}`)).status).toBe(200);
+  });
+
+  it("stops sending at the daily total", async () => {
+    process.env.SUBSCRIBE_DAILY_MAX = "1";
+    try {
+      expect((await post("late@example.com", "192.0.2.50")).status).toBe(503);
+      expect(sent).toHaveLength(0);
+    } finally {
+      delete process.env.SUBSCRIBE_DAILY_MAX;
+    }
+  });
+});
+
+describe("signup limits", () => {
+  it("groups IPv6 by /64 and keeps IPv4 whole", () => {
+    expect(networkKey("203.0.113.7")).toBe("203.0.113.7");
+    expect(networkKey("::ffff:203.0.113.7")).toBe("203.0.113.7");
+    expect(networkKey("2001:db8::1")).toBe("2001:db8:0:0::/64");
+    expect(networkKey("2001:0db8:0:0:1:2:3:4")).toBe("2001:db8:0:0::/64");
+    expect(networkKey("::1")).toBe("0:0:0:0::/64");
+  });
+
+  it("starts over after a day", () => {
+    const counter = new DailyCounter();
+    counter.add("a", 1_000);
+    expect(counter.add("a", 2_000)).toBe(2);
+    expect(counter.get("a", 1_000 + 24 * 60 * 60 * 1000)).toBe(0);
   });
 });

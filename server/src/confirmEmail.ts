@@ -2,6 +2,7 @@ import type { MailMessage } from "./mailer.js";
 import { escapeHtml } from "./escapeHtml.js";
 
 const SITE = "https://llamatoaster.com";
+const GITHUB = "https://github.com/LlamaToaster";
 const PRIVACY = "https://github.com/LlamaToaster/extension/blob/main/store/PRIVACY_POLICY.md";
 const STORE = "https://chromewebstore.google.com/detail/llamatoaster/lmgiomdgkifkclhigbnagcafibbegjmg";
 
@@ -15,6 +16,7 @@ const C = {
   text: "#f4efe6",
   text2: "#d2c8b9",
   muted: "#ab9f8d",
+  faint: "#8a7f70",
   amber: "#f5a623",
   onAmber: "#1a1305",
 };
@@ -39,14 +41,15 @@ export function confirmEmail(to: string, confirmUrl: string, unsubUrl: string): 
   const ignore = "The link works for 24 hours. Didn't sign up? Just ignore this email.";
   const meanwhile = "Meanwhile, the free browser extension shows which model and quant fit your machine.";
   const url = escapeHtml(confirmUrl);
-  const link = (href: string, label: string) => `<a href="${href}" style="color:${C.text2};text-decoration:underline">${label}</a>`;
+  const link = (href: string, label: string) => `<a href="${href}" style="color:${C.faint};text-decoration:none">${label}</a>`;
+  const cell = (content: string) => `<td align="center" style="${BODY};font-size:14px;line-height:1.4;white-space:nowrap">${content}</td>`;
 
   return {
     to,
     subject: "Confirm your LlamaToaster updates",
     text:
       `${slogan.join("\n")}\n\n${why}\n\nConfirm: ${confirmUrl}\n\n${ignore}\n\n` +
-      `${meanwhile}\n${STORE}\n\n--\nLlamaToaster: ${SITE}\nPrivacy: ${PRIVACY}\nUnsubscribe: ${unsubUrl}\n`,
+      `${meanwhile}\n${STORE}\n\n--\nLlamaToaster: ${SITE}\nGitHub: ${GITHUB}\nPrivacy: ${PRIVACY}\nUnsubscribe: ${unsubUrl}\n`,
     html: `<!DOCTYPE html>
 <html lang="en">
 <head>
@@ -88,10 +91,15 @@ ${FONTS}
 </td></tr></table>
 </td></tr>
 
-<tr><td style="padding:24px 4px 0;${BODY};font-size:14px;line-height:1.55;color:${C.muted}">
+<tr><td align="center" style="padding:24px 0 0;text-align:center;${BODY};font-size:14px;line-height:1.55;color:${C.faint}">
 <p style="margin:0 0 4px">Button not working? Open this link:</p>
-<p style="margin:0 0 20px;word-break:break-all">${link(url, url)}</p>
-<p style="margin:0">${link(SITE, "llamatoaster.com")} &nbsp;&middot;&nbsp; ${link(PRIVACY, "Privacy")} &nbsp;&middot;&nbsp; ${link(escapeHtml(unsubUrl), "Unsubscribe")}</p>
+<p style="margin:0 0 24px;word-break:break-all">${link(url, url)}</p>
+<table ${TABLE} width="460" align="center" style="width:100%;max-width:460px;margin:0 auto"><tr>
+${cell(link(SITE, "llamatoaster.com"))}
+${cell(link(GITHUB, `<img src="${SITE}/assets/img/github-32.png" width="16" height="16" alt="" style="border:0;vertical-align:-3px;margin-right:6px">GitHub`))}
+${cell(link(PRIVACY, "Privacy"))}
+${cell(link(escapeHtml(unsubUrl), "Unsubscribe"))}
+</tr></table>
 </td></tr>
 
 </table>

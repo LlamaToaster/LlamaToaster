@@ -4,6 +4,7 @@ import { subscriberRepo } from "../db/betaRepo.js";
 import { hashToken } from "../session.js";
 import { confirmEmail } from "../confirmEmail.js";
 import { escapeHtml } from "../escapeHtml.js";
+import { DailyCounter, EMAILS_PER_ADDRESS, SIGNUPS_PER_NETWORK, emailsTotal, isOwnOrigin, networkKey } from "../signup-limits.js";
 import { sendMail, syncBrevoSubscribe, syncBrevoUnsubscribe } from "../mailer.js";
 
 const CONFIRM_TTL_MS = 24 * 60 * 60 * 1000;
@@ -47,15 +48,23 @@ function renderStatusPage(title: string, heading: string, body: string, ctaHref 
 }
 
 export async function subscribeRoutes(app: FastifyInstance): Promise<void> {
+  const byNetwork = new DailyCounter();
+  const byAddress = new DailyCounter();
+  const total = new DailyCounter();
+
   // Public double opt-in signup endpoint called by the landing page form.
   app.post<{ Body: { email?: unknown; company?: unknown; source?: unknown } }>(
     "/api/subscribe",
     {
       bodyLimit: 2_048,
-      config: { rateLimit: { max: 5, timeWindow: "1 minute" } },
+      config: { rateLimit: { max: 5, timeWindow: "1 minute", keyGenerator: (req) => networkKey(req.ip) } },
     },
     async (req, reply) => {
       const body = (req.body ?? {}) as { email?: unknown; company?: unknown; source?: unknown };
+
+      if (!isOwnOrigin(req.headers.origin, req.headers.host, publicOrigin())) {
+        return reply.code(403).send({ ok: false, error: "Please sign up on llamatoaster.com." });
+      }
 
       // Honeypot field: bots fill hidden inputs; silently accept without touching DB or mail.
       if (typeof body.company === "string" && body.company.trim().length > 0) {
@@ -65,6 +74,19 @@ export async function subscribeRoutes(app: FastifyInstance): Promise<void> {
       const rawEmail = typeof body.email === "string" ? body.email.trim().toLowerCase() : "";
       if (!rawEmail || rawEmail.length > 254 || !EMAIL_RE.test(rawEmail)) {
         return reply.code(400).send({ ok: false, error: "Please enter a valid email address." });
+      }
+
+      // Checked before the address is looked up, so that a limit tells nothing about it.
+      if (byNetwork.add(networkKey(req.ip)) > SIGNUPS_PER_NETWORK) {
+        return reply.code(429).send({ ok: false, error: "Too many signups from your network today. Please try again tomorrow." });
+      }
+      if (total.get("all") >= emailsTotal()) {
+        req.log.warn({ limit: emailsTotal() }, "daily signup email limit reached (SUBSCRIBE_DAILY_MAX)");
+        return reply.code(503).send({ ok: false, error: "Too many signups today. Please try again tomorrow." });
+      }
+      // Before the upsert: that would replace the token in the email already sent.
+      if (byAddress.get(rawEmail) >= EMAILS_PER_ADDRESS) {
+        return { ok: true, message: SENT_MESSAGE };
       }
 
       const source =
@@ -88,8 +110,10 @@ export async function subscribeRoutes(app: FastifyInstance): Promise<void> {
         const origin = publicOrigin();
         const confirmUrl = `${origin}/api/subscribe/confirm?token=${encodeURIComponent(confirmToken)}`;
         const unsubUrl = `${origin}/api/subscribe/unsubscribe?token=${encodeURIComponent(unsubscribeToken)}`;
+        total.add("all");
         try {
           const result = await sendMail(confirmEmail(rawEmail, confirmUrl, unsubUrl));
+          byAddress.add(rawEmail);
           if (!result.delivered) {
             req.log.warn(
               { email: rawEmail, confirmUrl },
