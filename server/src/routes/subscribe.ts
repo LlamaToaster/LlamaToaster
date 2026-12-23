@@ -119,6 +119,7 @@ export async function subscribeRoutes(app: FastifyInstance): Promise<void> {
             );
           }
         } catch (err) {
+          subscriberRepo.markSendFailed(hashToken(confirmToken));
           req.log.error(
             { email: rawEmail, error: err instanceof Error ? err.message : String(err) },
             "failed to send subscription confirmation email"
