@@ -97,7 +97,7 @@ ${FONTS}
 <p style="margin:0 0 4px">Button not working? Open this link:</p>
 <p style="margin:0 0 24px;word-break:break-all">${link(url, url)}</p>
 <table ${TABLE} width="460" align="center" style="width:100%;max-width:460px;margin:0 auto"><tr>
-${cell(link(SITE, "llamatoaster.com"))}
+${cell(link(SITE, "LlamaToaster.com"))}
 ${cell(link(GITHUB, `<img src="${SITE}/assets/img/github-32.png" width="16" height="16" alt="" style="border:0;vertical-align:-3px;margin-right:6px">GitHub`))}
 ${cell(link(PRIVACY, "Privacy"))}
 ${cell(link(escapeHtml(unsubUrl), "Unsubscribe"))}
