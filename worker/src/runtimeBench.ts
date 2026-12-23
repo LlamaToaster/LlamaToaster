@@ -90,7 +90,7 @@ const NO_HOST_RETRY_PAUSE_MS = 45_000;
 // the process's captured output the instant it's thrown -- spawnRuntimeServer
 // never gets to construct/return a RuntimeServerHandle in this path, so
 // without this the caller has no way to reach stderr()/exit info at all (see
-// worker/src/index.ts's runOneProbeLoad, which used to see `server` stuck at
+// jobs/probe.ts's runOneProbeLoad, which used to see `server` stuck at
 // null for exactly this reason and so could never classify OOM here).
 export class RuntimeServerStartupError extends Error {
   readonly stderr: string;
@@ -1045,7 +1045,7 @@ export interface ProbeAttemptOutcome {
    * trade for a prompt-heavy workload. */
   prefillCliff?: boolean;
   /** How many of `ngl`'s claimed layers actually landed in a GPU buffer,
-   * per worker/src/index.ts's computeResidentLayers -- the same claimed-vs-
+   * per benchOutput.ts's computeResidentLayers -- the same claimed-vs-
    * landed check the sweep path already surfaces as ResultRow's
    * gpu_layers_resident_est, now available for a probe rung too. EXACT when
    * this build printed its per-layer "assigned to device" lines under -v,

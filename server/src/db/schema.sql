@@ -602,7 +602,7 @@ CREATE TABLE IF NOT EXISTS probe_attempts (
   -- reused verbatim from an earlier sibling run under the same batch root
   -- that already measured this exact (candidate_ctx, ngl) point (see
   -- server/src/routes/measurements.ts's GET .../probe-dedup and
-  -- worker/src/index.ts's executeRunProbeJob). NULL for every genuinely
+  -- worker/src/jobs/probe.ts). NULL for every genuinely
   -- measured rung, which is every rung a worker predating this column ever
   -- reported.
   reused_from_run_id TEXT REFERENCES runs(id) ON DELETE SET NULL,
