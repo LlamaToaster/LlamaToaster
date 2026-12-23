@@ -17,7 +17,8 @@ import {
   type StreamedRequestInput,
 } from "./runtimeBench.js";
 import type { StreamSample } from "./loadDriver.js";
-import { CURVE_METHOD_VERSION, FILL_CURVE_METHOD_VERSION } from "../../shared/types.js";
+import { CURVE_METHOD_VERSION, FILL_CURVE_METHOD_VERSION, type IngestResultInput } from "../../shared/types.js";
+import { isResultLabel } from "../../shared/exchange.js";
 import type { SweepItem } from "../../shared/sweep.js";
 
 // A fake llama-server. Every request is recorded, and the reply carries the
@@ -57,10 +58,38 @@ const BLOCKS = [
   Array.from({ length: 37 }, (_, i) => 3000 + i),
 ];
 
+const CURVE_ITEM: SweepItem = {
+  idx: 0,
+  n_prompt: 128,
+  n_gen: 16,
+  n_depth: 0,
+  concurrency: 1,
+  threads: 6,
+  n_gpu_layers: 29,
+  batch_size: 2048,
+  ubatch_size: 512,
+  cache_type_k: "q8_0",
+  cache_type_v: "f16",
+  flash_attn: "on",
+  mtp: "off",
+  n_gpu_layers_draft: 0,
+  n_cpu_moe: 0,
+};
+// What the server demands of every row before it stores one (shared/exchange.ts):
+// empty labels here lost every curve and ladder result from 2026-11-08 on.
+function expectStorable(rows: IngestResultInput[]) {
+  expect(rows.length).toBeGreaterThan(0);
+  for (const row of rows) {
+    for (const label of [row.cache_type_k, row.cache_type_v, row.flash_attn, row.mtp]) expect(isResultLabel(label), label).toBe(true);
+    expect(row).toMatchObject({ n_threads: 6, n_gpu_layers: 29, batch_size: 2048, ubatch_size: 512, cache_type_k: "q8_0", cache_type_v: "f16" });
+  }
+}
+
 describe("N1 curve-point execution", () => {
   it("runs every repeat cache-free, on its own prompt, and measures both rates from each one", async () => {
     const server = fakeServer();
     const execution = await executeCurvePoint({
+      item: CURVE_ITEM,
       effectiveCtx: 8_192,
       nGen: 512,
       repeats: 5,
@@ -77,6 +106,7 @@ describe("N1 curve-point execution", () => {
     expect(server.requests.every((r) => r.nPredict === 512)).toBe(true);
     expect(new Set(server.requests.map((r) => r.promptTokens.join(","))).size).toBe(5);
 
+    expectStorable(execution.results);
     const pp = execution.results.find((r) => r.test_type === "pp")!;
     const tg = execution.results.find((r) => r.test_type === "tg")!;
     // Both rows now draw on EVERY repeat, where v5 had one pp sample and
@@ -111,6 +141,7 @@ describe("N1 curve-point execution", () => {
       };
     };
     const execution = await executeCurvePoint({
+      item: CURVE_ITEM,
       effectiveCtx: 2_048,
       nGen: 1,
       repeats: 2,
@@ -127,6 +158,7 @@ describe("N1 curve-point execution", () => {
   it("flags a generation rate that reads faster than its own request's prefill", async () => {
     const server = fakeServer({ ppTps: 15, tgTps: 1_000 });
     const execution = await executeCurvePoint({
+      item: CURVE_ITEM,
       effectiveCtx: 2_048,
       nGen: 16,
       repeats: 2,
@@ -152,6 +184,7 @@ describe("N1 curve-point execution", () => {
       slot: 0,
     });
     const execution = await executeCurvePoint({
+      item: CURVE_ITEM,
       effectiveCtx: 4_096,
       nGen: 64,
       repeats: 2,
@@ -176,6 +209,7 @@ describe("N1 curve-point execution", () => {
       slot: 0,
     });
     const execution = await executeCurvePoint({
+      item: CURVE_ITEM,
       effectiveCtx: 2_048,
       nGen: 64,
       repeats: 2,
@@ -195,6 +229,7 @@ describe("N1 curve-point execution", () => {
     const server = fakeServer();
     const all = new Set(BLOCKS.flat());
     await executeCurvePoint({
+      item: CURVE_ITEM,
       effectiveCtx: 256,
       nGen: 8,
       repeats: 2,
@@ -214,6 +249,7 @@ describe("N1 curve-point execution", () => {
     vi.stubGlobal("fetch", fetchMock);
     try {
       await executeCurvePoint({
+        item: CURVE_ITEM,
         effectiveCtx: 256,
         nGen: 8,
         repeats: 2,
@@ -231,6 +267,7 @@ describe("N1 curve-point execution", () => {
   it("stamps the curve vintage so ordinary runtime rows can never land in a curve", async () => {
     const server = fakeServer();
     const execution = await executeCurvePoint({
+      item: CURVE_ITEM,
       effectiveCtx: 4_096,
       nGen: 128,
       repeats: 3,
@@ -257,6 +294,7 @@ describe("N1 curve-point execution", () => {
       slot: 0,
     });
     const execution = await executeCurvePoint({
+      item: CURVE_ITEM,
       effectiveCtx: 2_048,
       nGen: 64,
       repeats: 2,
@@ -289,6 +327,7 @@ describe("N5 knee ladder execution", () => {
       };
     };
     const rows = await executeKneeLadder({
+      item: CURVE_ITEM,
       nPrompt: 4_096,
       nGen: 128,
       repeats: 1,
@@ -299,6 +338,7 @@ describe("N5 knee ladder execution", () => {
     });
     expect(maxInFlight).toBe(4);
     expect(rows.map((r) => r.concurrency)).toEqual([1, 2, 4]);
+    expectStorable(rows);
     expect(rows.every((r) => r.ttft_ms_p95 != null && r.ttft_n! > 0)).toBe(true);
   });
 
@@ -318,7 +358,7 @@ describe("N5 knee ladder execution", () => {
         slot: input.slot ?? 0,
       };
     };
-    await executeKneeLadder({ nPrompt: 64, nGen: 8, repeats: 1, slots: [4], port: 1, fillerBlocks: BLOCKS, completion });
+    await executeKneeLadder({ item: CURVE_ITEM, nPrompt: 64, nGen: 8, repeats: 1, slots: [4], port: 1, fillerBlocks: BLOCKS, completion });
     expect(new Set(prompts).size).toBe(4);
   });
 });
@@ -804,6 +844,7 @@ describe("parser-failure recovery", () => {
       return { ...sample(), promptN: input.promptTokens.length };
     };
     const execution = await executeCurvePoint({
+      item: CURVE_ITEM,
       effectiveCtx: 256,
       nGen: 8,
       repeats: 2,
@@ -1129,7 +1170,7 @@ describe("curve-point row sample fields (RESULT_PROVENANCE_PLAN Phase 3)", () =>
       const predictedMs = call++ === 1 ? 0.001 : (input.nPredict / 40) * 1000;
       return { ttftMs: promptMs, e2eMs: promptMs + predictedMs, tokensPredicted: input.nPredict, promptN, promptMs, predictedN: input.nPredict, predictedMs, slot: 0 };
     };
-    const execution = await executeCurvePoint({ effectiveCtx: 1024, nGen: 64, repeats: 5, port: 1, fillerBlocks: BLOCKS, completion });
+    const execution = await executeCurvePoint({ item: CURVE_ITEM, effectiveCtx: 1024, nGen: 64, repeats: 5, port: 1, fillerBlocks: BLOCKS, completion });
     const tg = execution.results.find((r) => r.test_type === "tg")!;
     expect(tg.sample_count).toBe(5);
     expect(tg.suspect_count).toBe(1);

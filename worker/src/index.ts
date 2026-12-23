@@ -2538,6 +2538,7 @@ async function executeRuntimeBenchmarkJob(
           nGen,
           repeats,
           port: server.port,
+          item: runtimeItem,
           log,
         });
 
@@ -2649,6 +2650,7 @@ async function executeRuntimeBenchmarkJob(
       repeats,
       slots,
       port: config.mtp_server_port ?? DEFAULT_MTP_SERVER_PORT,
+      item: runtimeItem,
       log,
       beforeSlotCount: async (slotCount) => {
         await serverRef.current?.stop();
@@ -2977,7 +2979,7 @@ async function executeSpeedRunJob(payload: BenchmarkJob, spec: SpeedRunSpec): Pr
         // for the same config once warm), which would both widen the spread
         // and handicap whichever candidate happens to run first.
         sendTick(payload.run_id, i, { status: "processing", detail: "warm-up request" });
-        await executeCurvePoint({ effectiveCtx: 256, nGen: 16, repeats: 1, port: server.port, log }).catch((err) =>
+        await executeCurvePoint({ effectiveCtx: 256, nGen: 16, repeats: 1, port: server.port, item, log }).catch((err) =>
           log.warn(`${label}: warm-up request failed (measuring anyway): ${err instanceof Error ? err.message : String(err)}`)
         );
         sendTick(payload.run_id, i, { status: "processing", detail: `${spec.prompt_tokens}-token prompt · ${spec.repeats} repeat(s)` });
@@ -2986,6 +2988,7 @@ async function executeSpeedRunJob(payload: BenchmarkJob, spec: SpeedRunSpec): Pr
           nGen: spec.n_gen,
           repeats: spec.repeats,
           port: server.port,
+          item,
           log,
         });
         await sampler.readAfterTimedWork();
@@ -3000,19 +3003,7 @@ async function executeSpeedRunJob(payload: BenchmarkJob, spec: SpeedRunSpec): Pr
         if (execution.results.length === 0) {
           throw new Error(`the server answered every repeat but reported no usable timing: ${execution.warning ?? "no readings at all"}`);
         }
-        // The curve harness leaves the placement columns blank; a speed-run
-        // row is only interpretable alongside the config it measured.
-        const results = execution.results.map((r) => ({
-          ...r,
-          method_version: SPEED_RUN_METHOD_VERSION,
-          n_threads: item.threads,
-          n_gpu_layers: item.n_gpu_layers,
-          batch_size: item.batch_size,
-          ubatch_size: item.ubatch_size,
-          cache_type_k: item.cache_type_k,
-          cache_type_v: item.cache_type_v,
-          flash_attn: item.flash_attn,
-        }));
+        const results = execution.results.map((r) => ({ ...r, method_version: SPEED_RUN_METHOD_VERSION }));
         const bench = toBenchResult({ results, stderr, code: 0, signal: null, warning: execution.warning });
         await finalizeSweepItemResult(
           payload.run_id,
