@@ -2,21 +2,16 @@ import { randomBytes } from "node:crypto";
 import type { FastifyInstance } from "fastify";
 import { subscriberRepo } from "../db/betaRepo.js";
 import { hashToken } from "../session.js";
+import { confirmEmail } from "../confirmEmail.js";
+import { escapeHtml } from "../escapeHtml.js";
 import { sendMail, syncBrevoSubscribe, syncBrevoUnsubscribe } from "../mailer.js";
 
 const CONFIRM_TTL_MS = 24 * 60 * 60 * 1000;
+const SENT_MESSAGE = "Check your inbox to confirm your email address. Nothing there? Look in spam.";
 const EMAIL_RE = /^[^\s@]+@[^\s@]+\.[^\s@]{2,}$/;
 
 function publicOrigin(): string {
   return (process.env.PUBLIC_URL ?? "https://llamatoaster.com").replace(/\/+$/, "");
-}
-
-function escapeHtml(s: string): string {
-  return s
-    .replace(/&/g, "&amp;")
-    .replace(/</g, "&lt;")
-    .replace(/>/g, "&gt;")
-    .replace(/"/g, "&quot;");
 }
 
 // Standalone confirmation/unsubscribe landing view, styled in LlamaToaster's
@@ -64,7 +59,7 @@ export async function subscribeRoutes(app: FastifyInstance): Promise<void> {
 
       // Honeypot field: bots fill hidden inputs; silently accept without touching DB or mail.
       if (typeof body.company === "string" && body.company.trim().length > 0) {
-        return { ok: true, message: "Check your inbox to confirm your email address." };
+        return { ok: true, message: SENT_MESSAGE };
       }
 
       const rawEmail = typeof body.email === "string" ? body.email.trim().toLowerCase() : "";
@@ -94,24 +89,7 @@ export async function subscribeRoutes(app: FastifyInstance): Promise<void> {
         const confirmUrl = `${origin}/api/subscribe/confirm?token=${encodeURIComponent(confirmToken)}`;
         const unsubUrl = `${origin}/api/subscribe/unsubscribe?token=${encodeURIComponent(unsubscribeToken)}`;
         try {
-          const result = await sendMail({
-            to: rawEmail,
-            subject: "Confirm your LlamaToaster updates",
-            text:
-              `Confirm your email address to receive LlamaToaster release updates and closed-beta invites:\n\n` +
-              `${confirmUrl}\n\n` +
-              `This link expires in 24 hours. If you didn't request this, you can safely ignore this email.\n\n` +
-              `Unsubscribe anytime: ${unsubUrl}\n`,
-            html:
-              `<p>Confirm your email address to receive LlamaToaster release updates and closed-beta invites:</p>` +
-              `<p><a href="${escapeHtml(confirmUrl)}">Confirm email address</a></p>` +
-              `<p style="color:#666;font-size:13px">This link expires in 24 hours. If you didn't request this, you can ignore this email.</p>` +
-              `<p style="color:#666;font-size:12px"><a href="${escapeHtml(unsubUrl)}">Unsubscribe</a></p>`,
-            headers: {
-              "List-Unsubscribe": `<${unsubUrl}>`,
-              "List-Unsubscribe-Post": "List-Unsubscribe=One-Click",
-            },
-          });
+          const result = await sendMail(confirmEmail(rawEmail, confirmUrl, unsubUrl));
           if (!result.delivered) {
             req.log.warn(
               { email: rawEmail, confirmUrl },
@@ -131,7 +109,7 @@ export async function subscribeRoutes(app: FastifyInstance): Promise<void> {
         }
       }
 
-      return { ok: true, message: "Check your inbox to confirm your email address." };
+      return { ok: true, message: SENT_MESSAGE };
     }
   );
 
