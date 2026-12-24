@@ -1,5 +1,6 @@
-import { useState, type FormEvent } from "react";
+import { useEffect, useState, type FormEvent } from "react";
 import { useSearchParams } from "react-router-dom";
+import { api } from "../api/client";
 import { BrandLogo } from "../components/BrandLogo";
 
 // MULTIUSER_PLAN.md §2.8: sign-up and log-in are the same flow -- there is
@@ -56,6 +57,16 @@ export function Login() {
   const [invalid, setInvalid] = useState(false);
   const [submitting, setSubmitting] = useState(false);
   const [subStatus, setSubStatus] = useState<{ kind: "ok" | "err"; text: string } | null>(null);
+  // Sharing is on by default for a new account, so this page says so before sign-in.
+  // Only where the operator runs the community database at all.
+  const [sharingOn, setSharingOn] = useState(false);
+
+  useEffect(() => {
+    api
+      .getAuthStatus()
+      .then((s) => setSharingOn(s.appSettings.communitySharingAllowed))
+      .catch(() => {});
+  }, []);
 
   function markInvalid() {
     setInvalid(true);
@@ -172,6 +183,22 @@ export function Login() {
                 </a>
               ))}
             </div>
+
+            {sharingOn && (
+              <p className="mt-4 text-[0.875rem] leading-relaxed text-fg-2">
+                Tests you run also count towards shared community benchmarks: your GPU model, platform,
+                the model tested and its results, without your name or account. You can turn this off at any
+                time in Settings.{" "}
+                <a
+                  href="https://github.com/LlamaToaster/LlamaToaster#what-is-collected-and-what-isnt"
+                  target="_blank"
+                  rel="noopener noreferrer"
+                  className="underline underline-offset-2 hover:text-accent"
+                >
+                  What is collected
+                </a>
+              </p>
+            )}
 
             <p className="mt-4 text-[0.875rem] leading-relaxed text-muted">
               Only approved GitHub accounts can sign in during closed beta. No passwords, no extra profile data.

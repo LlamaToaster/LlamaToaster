@@ -135,7 +135,7 @@ export async function sessionRoutes(app: FastifyInstance): Promise<void> {
   // AuthUser shape so the client can update its local state from the
   // response rather than re-fetching /api/auth/status. Turning it ON also
   // requires both of the operator's own gates, communitySharingAllowed and
-  // communityUserChoiceAllowed (Settings hides the toggle client-side for
+  // communityUserChoiceAllowed (Settings disables the toggle client-side for
   // the same reason, but this is the enforcement a direct API call can't
   // bypass); turning it OFF is always allowed regardless of either gate,
   // since that can only ever narrow what's shared.

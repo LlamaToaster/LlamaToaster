@@ -4168,8 +4168,9 @@ export const repo = {
   // combination suppressed effectively every row until the database is very
   // large, which made the shared results base -- the entire point of the
   // hosted instance -- answer nothing. What actually protects a contributor
-  // sits upstream of the floor and is still unconditional: explicit consent
-  // (users.share_benchmarks), a projection carrying no identity, account id
+  // sits upstream of the floor and is still unconditional: the user's own
+  // flag (users.share_benchmarks, on by default, announced on the sign-in
+  // page, can always be turned off), a projection carrying no identity, account id
   // or hostname, caller self-exclusion, and `build` deliberately kept out of
   // the group key. Every row also carries contributor_count, so a consumer
   // can say "one machine reported this" instead of implying a consensus.

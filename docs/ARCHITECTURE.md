@@ -231,8 +231,8 @@ else inspects it. It is read-only, and it shows machines, not users.
 **Community aggregates** — the cross-user comparison data the AI assistant can
 cite — are the one place where data crosses tenant lines. The constraints are
 enforced in the SQL itself, in `repo.ts`'s `communityRepo`: the operator must
-enable the feature, each contributing user must consent
-(`users.share_benchmarks`), the calling user's own rows are always excluded,
+enable the feature, each contributing user must have sharing on
+(`users.share_benchmarks`: on by default, and Settings can always turn it off), the calling user's own rows are always excluded,
 and the projection carries no username, account id, hostname or build tag —
 only an average per (model, backend, test type, platform, GPU model) group,
 with the number of contributors it came from.

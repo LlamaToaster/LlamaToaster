@@ -21,8 +21,17 @@ It tells you whether a GGUF model will run on your machine before you download
 it, finds the best [llama.cpp](https://github.com/ggml-org/llama.cpp) settings for
 your hardware, and measures the speed you will really get.
 
-👉 **[llamatoaster.com](https://llamatoaster.com)** — the hosted instance.
-Sign in with GitHub, connect a machine, start testing.
+## Start here
+
+| What you want | Where | What it takes |
+|---|---|---|
+| Check whether a model fits | **[Fit Calculator](https://huggingface.co/spaces/evgen105/LlamaToaster-FitCalculator)** in your browser | Nothing: no install, no account |
+| See it on every Hugging Face GGUF page | **[Chrome extension](https://chromewebstore.google.com/detail/llamatoaster/lmgiomdgkifkclhigbnagcafibbegjmg)** | One click to install, no account |
+| Measure real speed and find the best settings | **[llamatoaster.com](https://llamatoaster.com)** (closed beta), or [your own server](#two-ways-to-run-it) | An approved GitHub account and a worker on your machine. Your own server needs no approval |
+
+**The hosted instance is in closed beta:** only approved GitHub accounts can sign in.
+Try to sign in to request access, or leave your email on the
+[sign-in page](https://llamatoaster.com/app/login) for an invite.
 
 ## The questions it settles
 
@@ -115,7 +124,8 @@ and thousands of them are a map of local inference.
 
 ## Two ways to run it
 
-**Use the hosted instance** — nothing to deploy. Sign in at
+**Use the hosted instance** — nothing to deploy. It is in closed beta, so your
+GitHub account has to be approved first. Sign in at
 [llamatoaster.com](https://llamatoaster.com), then run one command on the
 machine you want to benchmark (Windows PowerShell shown; macOS/Linux and the
 full flow are under
@@ -158,9 +168,11 @@ If you use llamatoaster.com, this is what leaves your machine:
   repositories.
 - **Who can see your tests**: they are stored on the hosted server, and its
   operator (superadmin) can view every account's tests (see "Accounts &
-  multi-user" below). Other users only ever see anonymised community aggregates
-  with contributor counts. When the operator lets users choose, you can opt out
-  in Settings.
+  multi-user" below). Other users only ever see community aggregates with
+  contributor counts, never your name, account or hostname. An aggregate can
+  describe a single machine, so a rare GPU could be recognizable. Contributing is
+  on by default; the sign-in page says so, and you can turn it off in Settings
+  at any time.
 - **If you use the AI Assistant**: your hardware, registered models, recent
   benchmark results and anything you type to it are sent to the operator's
   configured AI provider as chat context.
@@ -589,9 +601,9 @@ driven by the SPA, not called directly).
 
 Every write is scoped to the caller's own account in SQL, machine enrolment
 is worker-initiated (device flow, nothing sensitive crosses browser→
-terminal), community benchmark data is consent-gated and exposed only as
-identity-free aggregates, and the superadmin surface lives on a separate
-hostname that 404s for anyone else.
+terminal), and the superadmin surface lives on a separate hostname that 404s
+for anyone else. Contributing to community benchmarks is on by default, can be
+turned off in Settings, and exposes only aggregates without names or accounts.
 Full detail, plus how to put the app behind TLS for a public deployment, is
 in [`docs/DEPLOYMENT.md`](docs/DEPLOYMENT.md).
 
