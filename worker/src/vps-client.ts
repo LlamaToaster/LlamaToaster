@@ -122,7 +122,7 @@ export async function getProbeDedup(url: string, token: string, runId: string, t
 }
 
 // N2 live progress -- one rung, posted as it happens (see
-// worker/src/index.ts's executeRunProbeJob), so the TestDetail page can show
+// jobs/probe.ts's executeRunProbeJob), so the TestDetail page can show
 // rows appearing during the ladder instead of all at once when
 // postProbeResult finally lands at the end. Best-effort by design (short
 // timeout, caller swallows the error) -- losing one tick just means the

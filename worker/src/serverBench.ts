@@ -127,7 +127,7 @@ function formatOffloadForLog(
 ): string {
   if (!offload.main) return "unknown (no offload line seen)";
   // Exact per-layer count when the build printed its assignment lines, byte-
-  // ratio estimate otherwise -- mirrors index.ts's computeResidentLayers.
+  // ratio estimate otherwise -- mirrors benchOutput.ts's computeResidentLayers.
   const residentSuffix = (info: OffloadInfo | null | undefined, buffers: ModelBufferSizes | null | undefined): string => {
     if (!info || info.gpu_layers_loaded <= 0 || !buffers) return "";
     const resident =

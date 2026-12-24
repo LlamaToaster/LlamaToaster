@@ -2227,7 +2227,7 @@ export interface ProbeAttemptReport {
   vram_discrepancy?: boolean;
   /** How many of `ngl`'s claimed layers actually landed in a GPU buffer, per
    * llama.cpp's own post-allocation buffer-size report (worker/src/bench.ts's
-   * parseModelBufferSizes, via worker/src/index.ts's computeResidentLayers) --
+   * parseModelBufferSizes, via worker/src/benchOutput.ts's computeResidentLayers) --
    * the same claimed-vs-landed check ResultRow.gpu_layers_resident_est already
    * runs on the sweep path. Null when ngl<=0, an older worker, or the load
    * failed before tensor loading finished. */
