@@ -791,7 +791,7 @@ export interface ResultRow {
   gpu_memory_host_pinned_mib?: number | null;
   gpu_memory_cpu_mapped_mib?: number | null;
   // Actual GPU layers loaded and the model's real total layer count, both
-  // read from llama.cpp's own runtime output (worker/src/index.ts's
+  // read from llama.cpp's own runtime output (worker/src/bench.ts's
   // parseOffloadLayers, scraping "load_tensors: offloaded X/Y layers to
   // GPU") -- never inferred/calculated. total_model_layers is deliberately
   // NOT sourced from models.metadata.n_layer: confirmed live that llama.cpp's
@@ -806,7 +806,7 @@ export interface ResultRow {
   // prints one such line per model it loads, and an MTP item loads two (the
   // base model and its --model-draft companion). Only ever populated by the
   // llama-server/MTP path (worker/src/serverBench.ts via
-  // worker/src/index.ts's parseOffloadLayers, which disambiguates the two
+  // worker/src/bench.ts's parseOffloadLayers, which disambiguates the two
   // lines by total layer count -- a draft/companion model is always far
   // smaller than the base model it's paired with). Both undefined on every
   // non-MTP row (nothing to report) and on an MTP row where the draft
@@ -1100,7 +1100,7 @@ export interface TestItem {
   ram_free_before_mib?: number | null;
   vram_free_before_mib?: number | null;
   // Measured per-repeat throughput from the most recently completed repeat
-  // (see worker/src/index.ts's repeat-marker parsing) -- refined every
+  // (see worker/src/jobs/sweepItem.ts's repeat-marker parsing) -- refined every
   // repeat, undefined until the first repeat of the current phase finishes.
   live_tps?: number | null;
   error?: string;
@@ -1137,7 +1137,7 @@ export interface TestItemTerminalInput {
   error?: string;
   // Tier-2 device-name upgrade (see Test.backend_device_name) -- only ever
   // sent alongside status "done" from the llama-bench path, when that item's
-  // llama-bench JSON output included a gpu_info string (worker/src/index.ts's
+  // llama-bench JSON output included a gpu_info string (worker/src/jobs/sweepItem.ts's
   // runSweepItem). Absent on every other item; the server applies it as a
   // plain UPDATE onto the parent run, not per-item.
   backend_device_name?: string;

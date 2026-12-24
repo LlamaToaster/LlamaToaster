@@ -1,5 +1,3 @@
-import { mkdtempSync, rmSync, writeFileSync } from "node:fs";
-import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { afterAll, beforeEach, describe, expect, it, vi } from "vitest";
 import type { ProbeDedupPoint } from "../../../shared/api-v8.js";
@@ -8,7 +6,7 @@ import type { ProbeResultInput, TestProbeJobPayload } from "../../../shared/type
 import { JobControl } from "../jobControl.js";
 import type { ProbeAttemptOutcome } from "../runtimeBench.js";
 import { executeRunProbeJob } from "./probe.js";
-import type { WorkerServices } from "./services.js";
+import { testWorker } from "./testWorker.js";
 
 // The search loop with no GPU and no server: everything it measures with is
 // replaced, so what is left is which loads it asks for and what it reports.
@@ -31,28 +29,13 @@ vi.mock("../llama-builds.js", () => ({
 vi.mock("../local-header.js", () => ({ applyLocalHeader: async (model: unknown) => model }));
 vi.mock("../log.js", () => ({ log: { info() {}, warn() {}, error() {}, debug() {} }, setRunLogFile() {} }));
 
-const dir = mkdtempSync(join(tmpdir(), "llamatoaster-probe-test-"));
-const modelPath = join(dir, "model.gguf");
-writeFileSync(modelPath, "");
-afterAll(() => rmSync(dir, { recursive: true, force: true }));
-
 let maxLoads = 40;
 const ticks: number[] = [];
-const pushed: string[] = [];
-const worker: WorkerServices = {
-  url: "http://server",
-  buildsDir: dir,
-  serverPort: 1,
+const { worker, dir, pushed, remove } = testWorker({
   probeMaxLoads: () => maxLoads,
-  resolveModelPath: async () => modelPath,
-  runLogFilePath: (id) => join(dir, `${id}.log`),
-  withAuth: (call) => call("token"),
-  sendTick: () => {},
   sendProbeAttemptTick: (_run, seq) => void ticks.push(seq),
-  safeItemTerminal: async () => {},
-  updateJobReport: () => {},
-  pushTestLogIfPresent: async (id) => void pushed.push(id),
-};
+});
+afterAll(remove);
 
 beforeEach(() => {
   reports.length = 0;

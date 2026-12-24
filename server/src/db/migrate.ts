@@ -209,7 +209,7 @@ const COLUMN_MIGRATIONS: ColumnSpec[] = [
   { table: "results", column: "gpu_layers_loaded", ddlType: "INTEGER" },
   { table: "results", column: "total_model_layers", ddlType: "INTEGER" },
   // The MTP/draft companion model's own actual offload -- see
-  // shared/types.ts's ResultRow doc comment and worker/src/index.ts's
+  // shared/types.ts's ResultRow doc comment and worker/src/bench.ts's
   // parseOffloadLayers.
   { table: "results", column: "gpu_layers_loaded_draft", ddlType: "INTEGER" },
   { table: "results", column: "total_model_layers_draft", ddlType: "INTEGER" },
@@ -525,7 +525,7 @@ function applyColumnMigrations(database: Database.Database): void {
 // item<->result join for every already-completed run. Recover it from the
 // one ordering invariant that already held before idx existed: the worker
 // processes run_items strictly in idx order, one at a time (see
-// worker/src/index.ts's sweep loop), so a run's results rows -- ordered by
+// worker/src/jobs/sweep.ts's sweep loop), so a run's results rows -- ordered by
 // created_at -- line up 1:1 with that run's 'done' run_items ordered by idx.
 // Only touches rows still missing idx, so this is a no-op on every boot
 // after the first.

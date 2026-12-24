@@ -336,7 +336,7 @@ export const api = {
   // Pauses an in-flight (or still-queued) download -- the worker leaves its
   // .part file in place, so re-calling downloadHfFile for the same
   // repo/file later resumes instead of restarting (see server/src/routes/
-  // workers.ts's pause route and worker/src/index.ts's executeDownloadModelJob).
+  // workers.ts's pause route and worker/src/jobs/download.ts's executeDownloadModelJob).
   pauseDownload: (workerId: string, jobId: string): Promise<{ ok: true }> =>
     request(`/api/workers/${encodeURIComponent(workerId)}/downloads/${encodeURIComponent(jobId)}/pause`, {
       method: "POST",

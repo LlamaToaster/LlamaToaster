@@ -28,7 +28,7 @@ export interface BenchRunInput {
   // One sweep combination -- see shared/sweep.ts's expandSweep. A whole
   // sweep is now one runBench call per item rather than one CSV-args call
   // for the entire sweep, so a crash on one combo can't take the rest down
-  // with it (see worker/src/index.ts's per-item loop).
+  // with it (see worker/src/jobs/sweep.ts's per-item loop).
   item: SweepItem;
   repeats: number;
   llamaBenchPath: string;
@@ -65,7 +65,7 @@ export interface BenchRunInput {
 const DEFAULT_TIMEOUT_MS = 30 * 60 * 1000;
 
 // Common prefix of every progress line llama-bench's --progress flag prints
-// (see buildArgs/supportsProgressFlag above and index.ts's PP_RUN_RE/
+// (see buildArgs/supportsProgressFlag above and jobs/sweepItem.ts's PP_RUN_RE/
 // TG_RUN_RE/WARMUP_RE/STARTING_RE, which parse the same lines for their own,
 // more specific purposes): "benchmark 1/1: starting", "benchmark 1/1: warmup
 // prompt run", "benchmark 1/1: prompt run 3/10", "benchmark 1/1: generation
@@ -77,7 +77,7 @@ const PROGRESS_LINE_RE = /^benchmark\s+\d+\/\d+:/i;
 
 // Whether a given llama-bench build understands --progress (added upstream
 // well after some older installed builds were released -- see
-// worker/src/index.ts's marker-line parsing for what it unlocks). Probed
+// worker/src/jobs/sweepItem.ts's marker-line parsing for what it unlocks). Probed
 // once per path and cached for the worker process's lifetime: if a build
 // doesn't support it, passing it anyway would fail argument parsing and
 // break every run on that build, so this is checked rather than assumed.
@@ -109,7 +109,7 @@ export async function supportsProgressFlag(llamaBenchPath: string): Promise<bool
 // above and for the same reason: passing an unrecognized flag would fail
 // argument parsing and break every run on that build. -v is what unlocks
 // the "load_tensors: offloaded X/Y layers to GPU" line this app now reads
-// for gpu_layers_loaded/total_model_layers (see worker/src/index.ts's
+// for gpu_layers_loaded/total_model_layers (see
 // parseOffloadLayers) -- confirmed live that llama-bench prints none of
 // that detail at default verbosity at all.
 const verboseFlagSupport = new Map<string, boolean>();
@@ -203,7 +203,7 @@ export interface BenchResult {
   signal: NodeJS.Signals | null;
   // True when this worker's own bench_timeout_ms fired and killed the
   // process -- distinct from an OS-level OOM kill, which also shows up as a
-  // SIGKILL but with timedOut left false. See worker/src/index.ts's OOM
+  // SIGKILL but with timedOut left false. See worker/src/jobs/sweepItem.ts's OOM
   // classification.
   timedOut: boolean;
   results: IngestResultInput[];
@@ -216,7 +216,7 @@ export interface BenchResult {
   // llama-bench's own JSON output's exact device-name strings (e.g. "AMD
   // Radeon RX 6600 XT", "AMD Ryzen 5 5600X 6-Core Processor") -- confirmed
   // live these are always present in that JSON, no flags needed. Used by
-  // worker/src/index.ts's runSweepItem for the Tier-2 backend_device_name
+  // worker/src/jobs/sweepItem.ts's runSweepItem for the Tier-2 backend_device_name
   // upgrade (see shared/types.ts's Test.backend_device_name). Undefined on
   // the llama-server/MTP path, which has no JSON output at all, and
   // undefined here too if stdout failed to parse.
@@ -233,7 +233,7 @@ export interface BenchResult {
   // below) -- undefined for the exact same reasons offload above can be:
   // never populated on a build too old for the required verbosity flag, or
   // an item that failed before tensor loading finished. Ground truth for
-  // worker/src/index.ts's VRAM-discrepancy check and its always-on
+  // worker/src/jobs/sweepItem.ts's VRAM-discrepancy check and its always-on
   // claimed-vs-actual offload figures, preferred over the
   // external-VRAM-sample-based estimate whenever present. Split per model
   // (main vs MTP draft companion) so each model's own residency is
@@ -312,7 +312,7 @@ export function classifyFailure(input: FailureClassificationInput): "failed_oom"
 // printing its own line.
 const OFFLOAD_LAYERS_RE = /load_tensors: offloaded (\d+)\/(\d+) layers to GPU/g;
 // Non-global sibling of the above, for matching a single already-isolated
-// line (e.g. worker/src/index.ts's live onStderrLine scan) without having to
+// line (e.g. worker/src/jobs/sweepItem.ts's live onStderrLine scan) without having to
 // worry about a shared regex's lastIndex state across repeated .exec calls.
 const OFFLOAD_LAYERS_LINE_RE = /load_tensors: offloaded (\d+)\/(\d+) layers to GPU/;
 
@@ -366,7 +366,7 @@ export function parseOffloadLayers(stderr: string, hasMtpDraft: boolean): Offloa
 }
 
 // Live sibling of parseOffloadLayers, for a caller streaming stderr one line
-// at a time (worker/src/index.ts's onStderrLine) that wants to surface
+// at a time (worker/src/jobs/sweepItem.ts's onStderrLine) that wants to surface
 // offload as soon as it's known -- right when model loading finishes, well
 // before the first benchmark repeat -- rather than only after the whole
 // process has exited. Only ever finds the *first* model's own line this way
@@ -388,7 +388,7 @@ export function matchOffloadLine(line: string): OffloadInfo | null {
 // actually allocated -- this line is emitted after allocation, so a weight
 // buffer the scheduler assigned to the GPU but that a backend-level failure
 // bounced back to the CPU shows up here as CPU_Mapped, not CUDA0. This is
-// the ground-truth signal worker/src/index.ts's finalizeSweepItemResult
+// the ground-truth signal worker/src/jobs/sweepItem.ts's finalizeSweepItemResult
 // prefers for its VRAM-discrepancy check over the external VRAM-sample-based
 // estimate, when available. VERIFIED against real captured transcripts from
 // this repo's own b10605 build (llama-bench and llama-server with a real
@@ -637,7 +637,7 @@ export function parseGpuBufferReport(
 
 // ---------------------------------------------------------------------------
 // VRAM-discrepancy postmortem extraction. When a claimed-full offload turns
-// out not-resident (index.ts's finalizeSweepItemResult discrepancy check),
+// out not-resident (jobs/sweepItem.ts's finalizeSweepItemResult discrepancy check),
 // the evidence explaining WHY is scattered through hundreds of per-tensor
 // stderr lines. These patterns pull out only the diagnostic ones -- device
 // enumeration, allocation failures, the claim line itself, the per-backend
@@ -695,7 +695,7 @@ export function extractCudaDiagnosticLines(stderr: string): string[] {
 // confirmed live against a 541-tensor/402-repackable-tensor model that this
 // alone is >900 near-identical lines. Harmless noise on a successful run
 // (nothing here reads it), but on a *failed* one this raw stderr becomes
-// the item's stored `error` verbatim (see worker/src/index.ts's
+// the item's stored `error` verbatim (see worker/src/jobs/sweepItem.ts's
 // runSweepItem), so it previously buried the one line that actually
 // explained the failure underneath a tensor-by-tensor transcript. Collapses
 // each contiguous run of 2+ matching lines into a single count-bearing
@@ -935,7 +935,7 @@ export function parseLlamaBench(stdout: string, nCpuMoe: number, repeats?: numbe
       flash_attn: String(entry.flash_attn ?? "off"),
       // Always "off" here -- this whole path only ever runs for mtp:"off"
       // sweep items (an "on" item takes worker/src/serverBench.ts's
-      // llama-server path instead, see worker/src/index.ts's per-item loop),
+      // llama-server path instead, see worker/src/jobs/sweep.ts's per-item loop),
       // and llama-bench's own JSON output has no such field to read anyway.
       mtp: "off",
       // llama-bench has no draft-model concept at all -- always 0 here, same
@@ -948,7 +948,7 @@ export function parseLlamaBench(stdout: string, nCpuMoe: number, repeats?: numbe
       avg_tps: entry.avg_ts ?? 0,
       stddev_tps: entry.stddev_ts ?? 0,
       // Memory/offload fields are filled in by the caller
-      // (worker/src/index.ts's finalizeSweepItemResult) from its own
+      // (worker/src/jobs/sweepItem.ts's finalizeSweepItemResult) from its own
       // MemorySampler/baseline reading and parseOffloadLayers -- llama-bench's
       // JSON output doesn't report any of this itself.
       ram_peak_mib: 0,

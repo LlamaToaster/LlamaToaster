@@ -18,7 +18,7 @@ export interface ResultExportRow {
   n_threads: number;
   n_gpu_layers: number;
   // Read from llama.cpp's own runtime output, never inferred -- see
-  // worker/src/index.ts's parseOffloadLayers. Always the *base* model's
+  // worker/src/bench.ts's parseOffloadLayers. Always the *base* model's
   // figures, even on an MTP row -- see gpu_layers_loaded_draft/
   // total_model_layers_draft below for the draft companion's own.
   gpu_layers_loaded: number | null;

@@ -73,11 +73,23 @@ describe("runFitMap", () => {
     expect(second.kv[0]).toHaveLength(128);
   });
 
-  it("stops between calls when asked", async () => {
-    let n = 0;
-    const { out, points } = await run({ shouldStop: () => ++n > 2 });
-    expect(out.stopped).toBe(true);
-    expect(points).toHaveLength(2);
+  // Six f16 points, two baselines with 63 pairs each, then the points of the other KV sizes.
+  it.each([
+    ["the first point", 1, 0, 0],
+    ["a later point", 3, 2, 0],
+    ["a KV baseline", 7, 6, 0],
+    ["the last KV pair", 6 + 128, 6, 0],
+    ["the very last call", 6 + 128 + 17 * 3, 6 + 17 * 3 - 1, 1],
+  ])("a stop during %s ends the map there and takes nothing from the killed call", async (_when, at, kept, kvReports) => {
+    let calls = 0;
+    const { out, points, kv } = await run({
+      shouldStop: () => calls >= at,
+      call: async (args) => (++calls === at ? { stdout: "", log: "", code: null, timedOut: false, ms: 1 } : fakeCall(args)),
+    });
+    expect(out).toMatchObject({ stopped: true, calls: at });
+    expect(points).toHaveLength(kept);
+    expect(points.every((p) => p.verdict !== "error")).toBe(true);
+    expect(kv).toHaveLength(kvReports);
   });
 
   it("a timed-out call becomes an error point and the map continues", async () => {
