@@ -491,11 +491,30 @@ export type CompletionFn = (input: StreamedRequestInput) => Promise<StreamSample
 
 // --- N1: one curve point ----------------------------------------------------
 
+// The configuration columns of a result row. The server refuses a row whose cache
+// types are not real labels, so a choreographed point names what it ran with.
+function configOfItem(item: SweepItem) {
+  return {
+    n_threads: item.threads,
+    n_gpu_layers: item.n_gpu_layers,
+    batch_size: item.batch_size,
+    ubatch_size: item.ubatch_size,
+    cache_type_k: item.cache_type_k,
+    cache_type_v: item.cache_type_v,
+    flash_attn: item.flash_attn,
+    mtp: "off",
+    n_gpu_layers_draft: 0,
+    n_cpu_moe: item.n_cpu_moe,
+  };
+}
+
 export interface CurvePointExecutionInput {
   effectiveCtx: number;
   nGen: number;
   repeats: number;
   port: number;
+  /** The configuration the server runs -- stamped onto every row. */
+  item: SweepItem;
   promptOffset?: number;
   completion?: CompletionFn;
   /**
@@ -556,16 +575,7 @@ export async function executeCurvePoint(input: CurvePointExecutionInput): Promis
   const results: IngestResultInput[] = [];
   const shared = {
     n_depth: 0,
-    n_threads: 0,
-    n_gpu_layers: 0,
-    batch_size: 0,
-    ubatch_size: 0,
-    cache_type_k: "",
-    cache_type_v: "",
-    flash_attn: "",
-    mtp: "off",
-    n_gpu_layers_draft: 0,
-    n_cpu_moe: 0,
+    ...configOfItem(input.item),
     // Choreographed points stamp their own vintage -- §0.1. Bumped to 7 when
     // every repeat became cache-free and tg moved to the server's own decode
     // timer; v5's tg readings were measured over a window that held no
@@ -808,6 +818,8 @@ export interface KneeExecutionInput {
   repeats: number;
   slots: number[];
   port: number;
+  /** The configuration the servers run -- stamped onto every row. */
+  item: SweepItem;
   promptOffset?: number;
   completion?: CompletionFn;
   /** See CurvePointExecutionInput.fillerBlocks. */
@@ -852,16 +864,7 @@ export async function executeKneeLadder(input: KneeExecutionInput): Promise<Inge
     const summary = summarizeStreams(batchSamples);
     const shared = {
       n_depth: 0,
-      n_threads: 0,
-      n_gpu_layers: 0,
-      batch_size: 0,
-      ubatch_size: 0,
-      cache_type_k: "",
-      cache_type_v: "",
-      flash_attn: "",
-      mtp: "off",
-      n_gpu_layers_draft: 0,
-      n_cpu_moe: 0,
+      ...configOfItem(input.item),
       method_version: KNEE_METHOD_VERSION,
       concurrency: slots,
       ttft_ms_p50: summary.ttftP50Ms,
