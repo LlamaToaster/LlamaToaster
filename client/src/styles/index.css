@@ -413,7 +413,7 @@ input[type="range"] {
 }
 
 /* Download progress bar before the worker has reported a byte total yet
-   (Models.tsx). A full-width pulsing block here reads as "100%, then it
+   (ActiveDownloads.tsx). A full-width pulsing block here reads as "100%, then it
    drops" once real progress replaces it -- an indeterminate sliding stripe
    at partial width avoids implying either 0% or 100% while data is
    unknown. */

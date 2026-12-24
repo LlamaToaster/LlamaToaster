@@ -15,7 +15,7 @@ first one.
 | --- | --- | --- |
 | `server/` | Fastify API + SQLite (better-sqlite3). Also serves `client/dist` and `admin/dist` as static files. | one box, publicly reachable (or tailnet-reachable) |
 | `worker/` | long-polls the server for jobs, spawns `llama-bench` / `llama-server`, reports results | every benchmark box: your GPU rig, a cloud instance, the server's own machine |
-| `client/` | React + Vite + Tailwind SPA — the dashboard every signed-in user sees | built to static files, served by `server/` |
+| `client/` | React + Vite + Tailwind SPA — the dashboard every signed-in user sees. The Models page and the test page keep only their own state and layout; their parts are in `client/src/components/models/` and `client/src/components/testDetail/` | built to static files, served by `server/` |
 | `admin/` | React + Vite + Tailwind SPA — superadmin-only, read-only, cross-tenant | built to static files, served by `server/` on a **separate hostname** |
 | `shared/` | TypeScript types and pure logic (sweep expansion, config hashing, scoring, VRAM estimation) imported by all of the above. Types are imported from `shared/types.ts`; their definitions live by topic in `shared/types/` | — |
 
