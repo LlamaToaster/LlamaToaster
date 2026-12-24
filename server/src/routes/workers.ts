@@ -349,7 +349,7 @@ export async function workersRoutes(app: FastifyInstance): Promise<void> {
   // cancel_requested column a benchmark job's Stop button already uses
   // (requestCancel), delivered to the worker on its next heartbeat
   // (routes/queue.ts). The worker leaves the partial file's .part on disk
-  // rather than deleting it (worker/src/index.ts's executeDownloadModelJob),
+  // rather than deleting it (worker/src/jobs/download.ts's executeDownloadModelJob),
   // so "Resume" is just re-queuing the same download -- it picks the .part
   // file back up via an HTTP Range request automatically.
   app.post<{ Params: { id: string; jobId: string } }>(

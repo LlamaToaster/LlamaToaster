@@ -212,15 +212,16 @@ describe("runBench idle-timeout watchdog", () => {
   }
 
   it("does not kill a run whose total time exceeds the idle budget as long as it keeps progressing", async () => {
-    // Three repeats at 120ms apart -- each gap comfortably under the 300ms
-    // idle timeout below, but the 360ms+ total would have tripped the OLD
-    // flat from-spawn timer at the same 300ms value.
+    // Three repeats at 700ms apart -- each gap comfortably under the 1500ms
+    // idle timeout below, but the 2100ms+ total would have tripped the OLD
+    // flat from-spawn timer at the same value. The budget also has to cover
+    // starting node, which takes several hundred ms on a busy machine.
     const script = `
       const delay = (ms) => new Promise((r) => setTimeout(r, ms));
       (async () => {
         process.stderr.write("benchmark 1/1: starting\\n");
         for (let i = 1; i <= 3; i++) {
-          await delay(120);
+          await delay(700);
           process.stderr.write(\`benchmark 1/1: prompt run \${i}/3\\n\`);
         }
         process.stdout.write("[]");
@@ -232,7 +233,7 @@ describe("runBench idle-timeout watchdog", () => {
       repeats: 3,
       llamaBenchPath: "unused-with-spawnFn",
       backend: "cuda",
-      timeoutMs: 300,
+      timeoutMs: 1500,
       spawnFn: scriptSpawnFn(script),
     });
     expect(result.timedOut).toBe(false);

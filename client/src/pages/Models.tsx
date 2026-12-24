@@ -142,7 +142,7 @@ function openGroupKey(group: ModelGroup, workerId: string): string {
 // "model.Q4_K_M.gguf" across different repos -- or when the same repo/file
 // was sent to two different workers at once. Either case silently merged two
 // unrelated transfers into one dictionary slot. Matches the worker's own
-// `${hf_repo}/${hf_file}` progressKey (see worker/src/index.ts's
+// `${hf_repo}/${hf_file}` progressKey (see worker/src/jobs/download.ts's
 // executeDownloadModelJob), prefixed with the worker id.
 function downloadKey(workerId: string, repoId: string, path: string): string {
   return `${workerId}::${repoId}/${path}`;
@@ -858,7 +858,7 @@ export function Models() {
     // byte transfer is done, not that the server has finished registering
     // the model (that still needs the worker's callback to reach
     // POST /api/models/download-callback and hit repo.registerModel -- see
-    // worker/src/index.ts's runModelDownload). The pass above can race ahead
+    // worker/src/jobs/download.ts's executeDownloadModelJob). The pass above can race ahead
     // of that and miss the new row/location; this second pass catches it.
     setTimeout(() => {
       void loadModels();
@@ -1236,7 +1236,7 @@ export function Models() {
       // "Resume" (Models page's active-downloads section below) -- calling
       // this again for the same worker/repo/file just re-queues a fresh
       // download_model job, which the worker's own .part-file detection
-      // (worker/src/index.ts's executeDownloadModelJob) picks up and
+      // (worker/src/jobs/download.ts's executeDownloadModelJob) picks up and
       // continues rather than restarting from byte 0.
       const { job_id } = await api.downloadHfFile(workerId, repoId, file.path);
       setDownloading((d) => ({

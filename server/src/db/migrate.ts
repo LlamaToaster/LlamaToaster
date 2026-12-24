@@ -209,7 +209,7 @@ const COLUMN_MIGRATIONS: ColumnSpec[] = [
   { table: "results", column: "gpu_layers_loaded", ddlType: "INTEGER" },
   { table: "results", column: "total_model_layers", ddlType: "INTEGER" },
   // The MTP/draft companion model's own actual offload -- see
-  // shared/types.ts's ResultRow doc comment and worker/src/index.ts's
+  // shared/types.ts's ResultRow doc comment and worker/src/bench.ts's
   // parseOffloadLayers.
   { table: "results", column: "gpu_layers_loaded_draft", ddlType: "INTEGER" },
   { table: "results", column: "total_model_layers_draft", ddlType: "INTEGER" },

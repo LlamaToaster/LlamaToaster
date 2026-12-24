@@ -109,7 +109,7 @@ export async function supportsProgressFlag(llamaBenchPath: string): Promise<bool
 // above and for the same reason: passing an unrecognized flag would fail
 // argument parsing and break every run on that build. -v is what unlocks
 // the "load_tensors: offloaded X/Y layers to GPU" line this app now reads
-// for gpu_layers_loaded/total_model_layers (see worker/src/index.ts's
+// for gpu_layers_loaded/total_model_layers (see
 // parseOffloadLayers) -- confirmed live that llama-bench prints none of
 // that detail at default verbosity at all.
 const verboseFlagSupport = new Map<string, boolean>();

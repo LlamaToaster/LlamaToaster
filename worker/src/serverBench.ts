@@ -255,7 +255,7 @@ async function buildArgs(input: ServerBenchRunInput): Promise<string[]> {
     "--metrics",
     // Unconditional, not probed like bench.ts's supportsVerboseFlag: default
     // verbosity (3, "info") prints none of the "load_tensors: offloaded
-    // X/Y layers to GPU" detail worker/src/index.ts's parseOffloadLayers
+    // X/Y layers to GPU" detail worker/src/bench.ts's parseOffloadLayers
     // needs. --help documents the scale as 0=generic, 1=error, 2=warning,
     // 3=info (default), 4=trace, 5=debug. Level 4 was used for a while
     // (confirmed live against b10405 that it surfaces the offload line plus
