@@ -14,7 +14,7 @@
   "dependencies": {
     "adm-zip": "^0.6.1",
     "better-sqlite3": "^13.2.0",
-    "systeminformation": "^6.1.1",
-    "tsx": "4.23.15"
+    "systeminformation": "^6.2.0",
+    "tsx": "4.23.16"
   }
 }
