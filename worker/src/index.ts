@@ -1444,7 +1444,7 @@ async function withAuth<T>(fn: (token: string) => Promise<T>): Promise<T> {
 const HEARTBEAT_INTERVAL_MS = 10_000;
 // While a download is active, this is the only channel that carries its
 // progress to the server (see activeDownloadReports/updateDownloadReport
-// above and the client's poll comment in Models.tsx) -- 10s made the
+// above and the client's poll comment in useDownloads.ts) -- 10s made the
 // progress bar sit at 0 for up to 10s after a download starts and made
 // speed look like it's stalling/spiking, since the client's 2s poll was
 // mostly re-reading the same stale sample. A short cadence specifically
