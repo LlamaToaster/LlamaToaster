@@ -155,6 +155,16 @@ describe("a model download", () => {
     expect(reported).toMatchObject([{ ok: false, error: "paused by user" }]);
   });
 
+  it("a pause also ends the wait of the hash lookup before it", async () => {
+    serve = () => {
+      setTimeout(() => abort.abort(new Error("paused by user")), 30);
+      return new Response("", { status: 429, headers: { "retry-after": "300" } });
+    };
+    await expect(run(null as never)).rejects.toThrow();
+    expect(ranges).toHaveLength(1);
+    expect(reported).toMatchObject([{ ok: false, error: "paused by user" }]);
+  });
+
   it("fails when the server never heard about the finished file", async () => {
     worker.reportResult = async (result) => {
       reported.push(result);

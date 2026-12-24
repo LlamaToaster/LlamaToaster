@@ -1,3 +1,4 @@
+import { setTimeout as sleepUntil } from "node:timers/promises";
 import { log } from "./log.js";
 
 const HF_REPO_PATTERN = /^[A-Za-z0-9][A-Za-z0-9_.-]*\/[A-Za-z0-9][A-Za-z0-9_.-]*$/;
@@ -59,21 +60,28 @@ function parseHfNextLink(header: string | null): string | null {
   return m?.[1] ?? null;
 }
 
-export async function fetchExpectedSha256(repoId: string, filename: string, timeoutMs = 15_000): Promise<string | null> {
+// `signal` ends the lookup early, a rate-limit wait included: it then returns null.
+export async function fetchExpectedSha256(
+  repoId: string,
+  filename: string,
+  signal: AbortSignal,
+  timeoutMs = 15_000
+): Promise<string | null> {
+  const requestSignal = () => AbortSignal.any([signal, AbortSignal.timeout(timeoutMs)]);
   try {
     const encRepo = repoId.split("/").map(encodeURIComponent).join("/");
     let url: string | null = `https://huggingface.co/api/models/${encRepo}/tree/main?recursive=true`;
     let pages = 0;
     while (url) {
-      let res = await fetch(url, { headers: getWorkerHfHeaders(), signal: AbortSignal.timeout(timeoutMs) });
+      let res = await fetch(url, { headers: getWorkerHfHeaders(), signal: requestSignal() });
       if (res.status === 429) {
         const tRaw = res.headers.get("ratelimit") ?? res.headers.get("RateLimit") ?? "";
         const tm = tRaw.match(/t\s*=\s*(\d+)/i) ?? res.headers.get("retry-after")?.match(/(\d+)/);
         const waitSec = tm ? Number(tm[1]) : 15;
         const waitMs = Number.isFinite(waitSec) && waitSec > 0 && waitSec <= 300 ? waitSec * 1000 : 15000;
         log.warn(`[hf] fetchExpectedSha256 429 for ${repoId}/${filename} -- retrying after ${Math.ceil(waitMs / 1000)}s`);
-        await new Promise((r) => setTimeout(r, waitMs));
-        res = await fetch(url, { headers: getWorkerHfHeaders(), signal: AbortSignal.timeout(timeoutMs) });
+        await sleepUntil(waitMs, undefined, { signal });
+        res = await fetch(url, { headers: getWorkerHfHeaders(), signal: requestSignal() });
       }
       if (!res.ok) return null;
       // A non-array body here means HF changed its response shape or an error

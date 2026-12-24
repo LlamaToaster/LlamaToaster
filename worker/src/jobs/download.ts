@@ -80,7 +80,7 @@ export async function executeDownloadModelJob(
   try {
     // The server resolves it at enqueue time (and enforces it on the
     // callback); an older server doesn't, so fall back to asking HF.
-    expectedSha256 = payload.expected_sha256 ?? (await fetchExpectedSha256(payload.hf_repo, payload.hf_file));
+    expectedSha256 = payload.expected_sha256 ?? (await fetchExpectedSha256(payload.hf_repo, payload.hf_file, signal));
     if (expectedSha256) log.info(`expected SHA256 for ${progressKey}: ${expectedSha256}`);
     else log.info(`no expected SHA256 available for ${progressKey} (non-LFS or HF lookup failed)`);
   } catch {

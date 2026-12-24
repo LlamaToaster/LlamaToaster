@@ -144,11 +144,13 @@ export async function runFitMap(input: FitMapInput): Promise<FitMapOutcome> {
   let done = 0;
   const tick = (detail: string) => report.progress(done, Math.max(total, done), detail);
 
-  const fitOne = async (ctx: number, fa: FitFaMode, ctk: string, ctv: string): Promise<FitPoint> => {
+  const fitOne = async (ctx: number, fa: FitFaMode, ctk: string, ctv: string): Promise<void> => {
     await input.waitWhilePaused?.();
     const args = buildFitArgs({ modelPath: input.modelPath, ctx, fa, ctk, ctv, marginMib: margin, deviceArgs: input.deviceArgs });
     calls++;
     const res = await call(args);
+    // A stop kills the call, so what it printed is not an answer.
+    if (input.shouldStop()) return;
     let p: FitPoint;
     if (res.timedOut) {
       p = errorPoint(ctx, fa, ctk, ctv, margin, `llama-fit-params gave no answer within ${Math.round(FIT_CALL_TIMEOUT_MS / 1000)} s`);
@@ -169,7 +171,6 @@ export async function runFitMap(input: FitMapInput): Promise<FitMapOutcome> {
     points.push(p);
     await report.point(p);
     done++;
-    return p;
   };
 
   // Steps 1 / 1': the default cache, FA on and off, largest context first.
@@ -203,6 +204,8 @@ export async function runFitMap(input: FitMapInput): Promise<FitMapOutcome> {
         for (const [ctk, ctv] of kvCandidatePairs()) {
           if (input.shouldStop()) return { points, kv, calls, stopped: true };
           const parsed = ctk === "f16" && ctv === "f16" ? baseline : (tick(`KV support · FA ${fa} · ${ctk} / ${ctv}`), await probe(ctk, ctv));
+          // The server keeps these rows and reuses them, so a killed call must not become one.
+          if (input.shouldStop()) return { points, kv, calls, stopped: true };
           const row = classifyKvProbe({ ctk, ctv, fa, probe: parsed, baseline, backend: input.backend });
           kv.push(row);
         }
@@ -225,6 +228,7 @@ export async function runFitMap(input: FitMapInput): Promise<FitMapOutcome> {
       }
     }
   }
+  if (input.shouldStop()) return { points, kv, calls, stopped: true };
   report.progress(done, done, "fit map complete");
   return { points, kv, calls, stopped: false };
 }
