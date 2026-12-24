@@ -621,8 +621,8 @@ export function ProbeAttempts({ testId, refreshKey }: ProbeAttemptsProps) {
       </p>
       <p className="mt-2 text-[11px] leading-relaxed text-muted">
         <b className="text-fg">In system RAM</b> is measured, not estimated, as growth over the probe's{" "}
-        <b className="text-fg">anchor</b> — its first two loads, at 1 layer and the smallest context. Two accounts
-        of that growth are compared: how much this process's shared GPU memory grew, and how much of llama.cpp's
+        <b className="text-fg">anchor</b> — its first two loads, at 1 layer and the smallest context (loaded again
+        after a pause, since the driver may place memory differently by then). Two accounts of that growth are compared: how much this process's shared GPU memory grew, and how much of llama.cpp's
         growing claim dedicated VRAM did not take. Real spill moves both; the smaller one is the spill. Past a
         tolerance measured on the probe itself — how far the two accounts disagree, how far the readings moved,
         and how far the anchor's two loads differed — the load <b className="text-fg">fails</b>; within it, it

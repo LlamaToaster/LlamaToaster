@@ -228,7 +228,7 @@ export async function executeRunProbeJob(
     throw new Error("a probe needs llama-server, and this build has no llama-server binary");
   }
   // Narrowed to a local const: TS doesn't carry the guard above's narrowing
-  // of resolvedBuild.server_path through the loadThisRung closure below.
+  // of resolvedBuild.server_path through the loadAt closure below.
   const serverPath = resolvedBuild.server_path;
 
   // The removed modes (max_gpu, max_context, balanced) and a payload with no
@@ -333,6 +333,51 @@ export async function executeRunProbeJob(
   // load's spill is judged against it. Null until then -- or for the whole probe
   // when the anchor could not be measured, leaving every verdict unmeasured.
   let spillAnchor: SpillAnchor | null = null;
+  // Where the same placement's memory lands is repeatable back to back but not
+  // from one sitting to the next, so a pause ends what the anchor can vouch for.
+  let anchorStale = false;
+
+  function loadAt(
+    point: { ctx: number; ngl: number },
+    how: Pick<ProbeLoadInput, "claimOnly" | "anchorRole" | "spillAnchor"> & { estimate: ProbeLoadInput["estimate"] }
+  ): Promise<ProbeAttemptOutcome> {
+    return load(worker, job, {
+      payload,
+      modelPath,
+      serverPath,
+      candidateCtx: point.ctx,
+      ngl: point.ngl,
+      label,
+      listDevicesFreeMib,
+      freeByDevice,
+      ladderNglMax: nglMax,
+      ladderMaxCtx: maxCtx,
+      ...how,
+    });
+  }
+
+  // The anchor loads again, outside the search: they answer nothing about the
+  // model, so they are neither ladder history nor part of the load budget. Null
+  // when they could not be measured.
+  async function remeasureAnchor(roles: readonly ("first" | "control")[]): Promise<SpillAnchor | null> {
+    const { candidateCtx: ctx } = attempts[0];
+    const ngl = attempts[0].ngl ?? 0;
+    let fresh: SpillAnchor | null = null;
+    for (const [i, role] of roles.entries()) {
+      log.info(`${label}: measuring the anchor again after the pause (${ctx}/${ngl}, load ${i + 1} of ${roles.length})`);
+      worker.sendTick(payload.run_id, 0, {
+        status: "benchmarking",
+        detail: `after the pause: anchor load ${i + 1} of ${roles.length}`,
+      });
+      const estimate = estimateProbeMemoryNeed(payload, ctx, ngl);
+      const attempt = await loadAt({ ctx, ngl }, { estimate, claimOnly: false, anchorRole: role, spillAnchor: fresh });
+      if (job.stopped || !attempt.ok || !attempt.spillAnchor) return null;
+      fresh = attempt.spillAnchor;
+      log.info(`${label}: ${describeSpillAnchor(fresh, role)}`);
+    }
+    return fresh;
+  }
+
   try {
     for (;;) {
       // Checked before every rung, same as the sweep-item loop -- a
@@ -349,6 +394,13 @@ export async function executeRunProbeJob(
       const planned = probeOutcome({ ...ladderInput, history: attempts.map(toLadderAttempt) });
       const rung = planned.next;
       if (!rung) break;
+      // Only with a load still to make: a finished search reports even while paused.
+      if (job.paused) {
+        log.info(`${label}: paused before candidate ${rung.ctx}/${rung.ngl}`);
+        await job.waitWhilePaused();
+        anchorStale = spillAnchor != null;
+        continue;
+      }
       const claimOnly = planned.nextClaimOnly === true;
       const anchorRole: "first" | "control" | null = planned.nextIsAnchor
         ? attempts.some((a) => a.candidateCtx === rung.ctx && a.ngl === rung.ngl)
@@ -421,6 +473,18 @@ export async function executeRunProbeJob(
         worker.sendProbeAttemptTick(payload.run_id, attempts.length - 1, toProbeAttemptReport(reusedAttempt));
         continue;
       }
+      // A claim-only load is never judged for spill, so it can go first.
+      if (anchorStale && !claimOnly) {
+        anchorStale = false;
+        // Between the two anchor loads, only the first is redone: the search still
+        // has the second to make.
+        const fresh = await remeasureAnchor(anchorRole === "control" ? ["first"] : ["first", "control"]);
+        if (fresh) spillAnchor = fresh;
+        else if (!job.stopped) {
+          log.warn(`${label}: the anchor could not be measured again after the pause -- judging the next loads against the one from before it`);
+        }
+        continue;
+      }
       const estimate = estimateProbeMemoryNeed(payload, rung.ctx, rung.ngl);
       const estimateNote = describeEstimatedMemoryNeed(estimate);
       log.info(
@@ -440,24 +504,7 @@ export async function executeRunProbeJob(
           `probe load ${attempts.length + 1} of up to ${worker.probeMaxLoads()}: ctx ${rung.ctx.toLocaleString()} / ${rung.ngl} layers` +
           (isControl ? " (control)" : ""),
       });
-      const loadThisRung = () =>
-        load(worker, job, {
-          payload,
-          modelPath,
-          serverPath,
-          candidateCtx: rung.ctx,
-          ngl: rung.ngl,
-          estimate,
-          label,
-          claimOnly,
-          anchorRole,
-          spillAnchor,
-          listDevicesFreeMib,
-          freeByDevice,
-          ladderNglMax: nglMax,
-          ladderMaxCtx: maxCtx,
-        });
-      let attempt = await loadThisRung();
+      let attempt = await loadAt(rung, { estimate, claimOnly, anchorRole, spillAnchor });
       // A stop mid-load kills the child the same way an OOM would, so this
       // attempt's ok/oom fields describe the kill, not the config -- discard
       // it rather than recording a fake failure for a candidate that was

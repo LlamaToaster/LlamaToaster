@@ -65,8 +65,12 @@ type Load = NonNullable<Parameters<typeof executeRunProbeJob>[3]>;
 /** A machine whose GPU holds `fits` layers: more than that spills. */
 function machine(fits: number, onLoad: (n: number) => Partial<ProbeAttemptOutcome> | void = () => {}) {
   const loads: { ctx: number; ngl: number }[] = [];
+  /** Per load: its part in the anchor, or which load's anchor it was judged against. */
+  const judged: string[] = [];
   const load: Load = async (_worker, _job, input) => {
     loads.push({ ctx: input.candidateCtx, ngl: input.ngl });
+    const n = loads.length;
+    judged.push(input.anchorRole === "first" ? "first" : `${input.anchorRole ?? "growth"} over ${input.spillAnchor?.claimMib}`);
     const ok = input.ngl <= fits;
     return {
       candidateCtx: input.candidateCtx,
@@ -80,12 +84,13 @@ function machine(fits: number, onLoad: (n: number) => Partial<ProbeAttemptOutcom
       genTps: 20,
       generated: true,
       loadKind: "full",
-      spillAnchor: input.anchorRole ? ANCHOR : undefined,
+      // An anchor is named after the load that made it.
+      spillAnchor: input.anchorRole === "first" ? { ...ANCHOR, claimMib: n } : input.anchorRole ? input.spillAnchor : undefined,
       error: ok ? undefined : "spilled",
       ...onLoad(loads.length),
     } as ProbeAttemptOutcome;
   };
-  return { loads, load };
+  return { loads, judged, load };
 }
 
 describe("executeRunProbeJob", () => {
@@ -120,6 +125,93 @@ describe("executeRunProbeJob", () => {
     await executeRunProbeJob(worker, job, payload(), load);
     expect(loads).toHaveLength(0);
     expect(reports[0]).toMatchObject({ status: "stopped", verified_ctx_tokens: null });
+  });
+
+  describe("a pause", () => {
+    /** Pauses during load `at` and resumes a moment later, reading what had been loaded by then. */
+    const pausing = (at: number, onLoad: (n: number) => Partial<ProbeAttemptOutcome> | void = () => {}) => {
+      const job = new JobControl("j");
+      const seen = { whilePaused: 0 };
+      const m = machine(17, (n) => {
+        if (n === at) {
+          job.setPaused(true);
+          setTimeout(() => {
+            seen.whilePaused = m.loads.length;
+            job.setPaused(false);
+          }, 60);
+        }
+        return onLoad(n);
+      });
+      return { ...m, job, seen };
+    };
+    const plain = async () => {
+      const m = machine(17);
+      await executeRunProbeJob(worker, new JobControl("j"), payload(), m.load);
+      reports.length = ticks.length = 0;
+      return m;
+    };
+
+    it("holds before the next load, then measures the anchor again and goes on where it was", async () => {
+      const { loads: usual } = await plain();
+      const { loads, judged, load, job, seen } = pausing(4);
+      await executeRunProbeJob(worker, job, payload(), load);
+      expect(seen.whilePaused).toBe(4);
+      expect(judged.slice(0, 8)).toEqual(["first", "control over 1", "growth over 1", "growth over 1", "first", "control over 5", "growth over 5", "growth over 5"]);
+      expect([loads[4], loads[5]]).toEqual([usual[0], usual[0]]);
+      // The search itself is the same one: the repeated anchor is not part of it.
+      expect(loads.filter((_, i) => i !== 4 && i !== 5)).toEqual(usual);
+      expect(reports[0]).toMatchObject({ status: "verified", verified_ngl: 17 });
+      expect(reports[0].attempts).toHaveLength(usual.length);
+      expect(ticks).toEqual(usual.map((_, i) => i));
+    });
+
+    it("between the two anchor loads repeats only the first", async () => {
+      const { judged, load, job } = pausing(1);
+      await executeRunProbeJob(worker, job, payload(), load);
+      expect(judged.slice(0, 4)).toEqual(["first", "first", "control over 2", "growth over 2"]);
+      expect(reports[0]).toMatchObject({ status: "verified", verified_ngl: 17 });
+    });
+
+    it("before anything was loaded changes nothing", async () => {
+      const { loads: usual } = await plain();
+      const { loads, load } = machine(17);
+      const job = new JobControl("j");
+      job.setPaused(true);
+      setTimeout(() => job.setPaused(false), 60);
+      await executeRunProbeJob(worker, job, payload(), load);
+      expect(loads).toEqual(usual);
+    });
+
+    it("does not hold back a search that has finished", async () => {
+      const { loads: usual } = await plain();
+      const job = new JobControl("j");
+      const { load } = machine(17, (n) => void (n === usual.length && job.setPaused(true)));
+      await executeRunProbeJob(worker, job, payload(), load);
+      expect(reports[0]).toMatchObject({ status: "verified", verified_ngl: 17 });
+    });
+
+    it("keeps the old anchor when a new one cannot be measured", async () => {
+      const { judged, load, job } = pausing(4, (n) => (n === 6 ? { ok: false, spillAnchor: undefined } : undefined));
+      await executeRunProbeJob(worker, job, payload(), load);
+      expect(judged.slice(4, 7)).toEqual(["first", "control over 5", "growth over 1"]);
+      expect(reports[0]).toMatchObject({ status: "verified", verified_ngl: 17 });
+    });
+
+    it("a stop ends it, also while the anchor is measured again", async () => {
+      const waiting = new JobControl("j");
+      const held = machine(17, (n) => {
+        if (n !== 3) return;
+        waiting.setPaused(true);
+        setTimeout(() => waiting.requestStop(), 20);
+      });
+      await executeRunProbeJob(worker, waiting, payload(), held.load);
+      expect(held.loads).toHaveLength(3);
+
+      const { loads, load, job } = pausing(4, (n) => void (n === 5 && job.requestStop()));
+      await executeRunProbeJob(worker, job, payload(), load);
+      expect(loads).toHaveLength(5);
+      expect(reports.map((r) => [r.status, r.attempts!.length])).toEqual([["stopped", 3], ["stopped", 4]]);
+    });
   });
 
   it("a failure no placement can fix ends the search at once", async () => {
