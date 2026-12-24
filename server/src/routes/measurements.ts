@@ -330,7 +330,7 @@ export async function measurementRoutes(app: FastifyInstance): Promise<void> {
       // The run itself finalizes through the ordinary item path, so a probe
       // shows up in the Runs list badged like anything else. "stopped" maps
       // to the ordinary "cancelled" item status -- the same one the sweep-item
-      // loop's own stopRequested branch uses (worker/src/index.ts) -- so
+      // loop's own job.stopped branch uses (worker/src/index.ts) -- so
       // finalizeTest's existing no-cancelReason branch (repo.ts) reads it as a
       // genuine user stop rather than a bench failure. "failed_unsupported"
       // passes straight through: TerminalTestItemStatus has its own value for

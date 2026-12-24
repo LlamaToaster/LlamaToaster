@@ -130,6 +130,7 @@ import {
 import { detectHardware, detectBackend, mergeListedDevices } from "./hardware.js";
 import { readGgufInfo } from "./gguf.js";
 import { applyLocalHeader } from "./local-header.js";
+import { JobControl } from "./jobControl.js";
 import { createLocalModelCache } from "./local-cache.js";
 import { runStartupReconciliation, getModelFilesWithState, lookupHashes } from "./model-scanner.js";
 import {
@@ -776,18 +777,10 @@ const DEFAULT_MTP_SERVER_PORT = 8899;
 // (collectState below). Set/cleared only by workerMain's own loop.
 let busy = false;
 
-// Test-level pause/stop control -- reset at the start of every benchmark job
-// (see executeBenchmarkJob below). llama-bench runs every repeat (-r) of one
-// sweep item inside a single process invocation, so there's no safe way to
-// pause mid-item without corrupting that repeat's timing -- pause only takes
-// effect between items. Stop kills the in-flight process immediately via the
-// same SIGKILL path bench.ts's own timeout uses. Both are now driven by the
-// heartbeat's control response (requestStop/the heartbeat loop below)
-// instead of an inbound HTTP call -- the machinery reacting to them is
-// otherwise unchanged.
-let pauseRequested = false;
-let stopRequested = false;
-let activeBenchProc: import("node:child_process").ChildProcess | null = null;
+// Stop and pause for the job running right now (see jobControl.ts), null between
+// jobs. Driven by the heartbeat's control response; the executors are handed the
+// object itself rather than reading this.
+let currentJob: JobControl | null = null;
 
 // What the heartbeat loop reports as ActiveJobReport while a job is running
 // -- job_id is set once when a job is claimed (workerMain) and never
@@ -1576,6 +1569,7 @@ function probeStderrTail(stderr: string): string {
 // retry (see SweepItemOutcome.retryForVramFallback) -- it gates the
 // retry_once_then_fail decision and annotates the recorded error text.
 async function finalizeSweepItemResult(
+  job: JobControl,
   runId: string,
   item: SweepItem,
   label: string,
@@ -1851,7 +1845,7 @@ async function finalizeSweepItemResult(
       vramDiscrepancyPolicy,
       hardFallback,
       attempt > 0,
-      vramFallbackConfirmedPersistent
+      job.vramFallbackPersistent
     );
     if (decision.action === "retry_once") {
       // Exact layer figure when llama.cpp's own assignments say so -- this is
@@ -1872,11 +1866,11 @@ async function finalizeSweepItemResult(
       const policyNote =
         `item marked failed without recording results (vram_discrepancy_policy=${vramDiscrepancyPolicy}` +
         `${attempt > 0 ? ", fallback reproduced on retry" : ""}` +
-        `${vramFallbackConfirmedPersistent ? ", persistent in this run" : ""})`;
+        `${job.vramFallbackPersistent ? ", persistent in this run" : ""})`;
       const failError = [combinedWarning, policyNote].filter(Boolean).join(" -- ");
       log.error(`${label} failed by VRAM-discrepancy policy: ${failError}`);
-      if (attempt > 0 && !vramFallbackConfirmedPersistent) {
-        vramFallbackConfirmedPersistent = true;
+      if (attempt > 0 && !job.vramFallbackPersistent) {
+        job.vramFallbackPersistent = true;
         log.warn(
           `${label}: VRAM fallback reproduced across a retry -- later items in this run will fail immediately instead of each paying their own retry`
         );
@@ -1919,8 +1913,8 @@ async function finalizeSweepItemResult(
   // A user-requested stop kills this exact process (SIGKILL, via the
   // heartbeat's cancel_job_ids control) -- report it as "cancelled", not a
   // genuine failure, so it doesn't read as something having gone wrong.
-  const status: TerminalTestItemStatus = stopRequested ? "cancelled" : classifyFailure(bench);
-  const errorMessage = stopRequested
+  const status: TerminalTestItemStatus = job.stopped ? "cancelled" : classifyFailure(bench);
+  const errorMessage = job.stopped
     ? "cancelled by user"
     : bench.code === 0
       ? `${processName} exited cleanly but produced no parseable result`
@@ -2023,14 +2017,6 @@ let vramDiscrepancyPolicy: VramDiscrepancyPolicy = "warn";
 // very first successful beat either way.
 let probeMaxLoads: number = PROBE_MAX_LOADS;
 
-// Test-scoped memo for retry_once_then_fail: set once a retry REPRODUCES the
-// hard fallback signature, proving the cause is deterministic on this machine
-// right now -- later items in the same run then fail immediately instead of
-// each paying their own extra bench just to re-confirm the same thing.
-// Reset at the start of every benchmark job, so a fix applied between runs
-// gets a fresh chance to heal items via retry.
-let vramFallbackConfirmedPersistent = false;
-
 // What runSweepItem/runSweepItemViaServer resolve to -- status as before,
 // plus a retry signal that only ever appears when finalizeSweepItemResult
 // decided (per vramDiscrepancyPolicy) that this item must be re-run ONCE and
@@ -2045,7 +2031,7 @@ interface SweepItemOutcome {
 // its progress live, and always resolves (never throws) regardless of
 // outcome -- so the caller's loop over every item in the sweep can continue
 // unconditionally instead of one bad combination aborting the rest.
-async function runSweepItem(input: TestSweepItemInput): Promise<SweepItemOutcome> {
+async function runSweepItem(job: JobControl, input: TestSweepItemInput): Promise<SweepItemOutcome> {
   const { runId, item, backend } = input;
   const label = `run ${runId} item ${item.idx}`;
   const itemStartedAt = Date.now();
@@ -2106,7 +2092,7 @@ async function runSweepItem(input: TestSweepItemInput): Promise<SweepItemOutcome
       timeoutMs: input.timeoutMs,
       extraArgs: input.extraArgs,
       onSpawn: (proc) => {
-        activeBenchProc = proc;
+        job.attach(proc);
         sampler.start(proc.pid, backend, TICK_INTERVAL_MS);
         let tickCount = 0;
         tickTimer = setInterval(() => {
@@ -2212,7 +2198,7 @@ async function runSweepItem(input: TestSweepItemInput): Promise<SweepItemOutcome
       log,
     });
     if (tickTimer) clearInterval(tickTimer);
-    activeBenchProc = null;
+    job.detach();
     const stats = sampler.stop();
     const outcome = bench.code === 0 && bench.results.length > 0 ? "ok" : "failed";
     const rawJsonPath = writeRawJson(
@@ -2225,6 +2211,7 @@ async function runSweepItem(input: TestSweepItemInput): Promise<SweepItemOutcome
     );
     logDiagnosticOutput(label, "llama-bench", bench.stderr);
     const result = await finalizeSweepItemResult(
+      job,
       runId,
       item,
       label,
@@ -2249,19 +2236,19 @@ async function runSweepItem(input: TestSweepItemInput): Promise<SweepItemOutcome
     return result;
   } catch (err) {
     if (tickTimer) clearInterval(tickTimer);
-    activeBenchProc = null;
+    job.detach();
     const stats = sampler.stop();
     const message = err instanceof Error ? err.message : String(err);
-    log.error(`${label}: TEST SUMMARY -- engine=llama-bench status=failed\n  params: ${formatItemParams(item)}\n  error: ${message}`);
+    const end = job.unfinished("failed", message);
+    log.error(`${label}: TEST SUMMARY -- engine=llama-bench status=${end.status}\n  params: ${formatItemParams(item)}\n  error: ${message}`);
     await safeItemTerminal(runId, item.idx, {
-      status: "failed",
-      error: message,
+      ...end,
       ram_peak_mib: stats.ram_peak_mib,
       vram_peak_mib: stats.vram_peak_mib,
       ram_avg_mib: stats.ram_avg_mib,
       vram_avg_mib: stats.vram_avg_mib,
     });
-    return { status: "failed" };
+    return { status: end.status };
   }
 }
 
@@ -2295,7 +2282,7 @@ interface TestSweepItemViaServerInput {
 // reporting is simpler here: serverBench.ts drives its own repeat loop
 // directly, so ticks come from a plain callback rather than regex-scraped
 // subprocess stderr.
-async function runSweepItemViaServer(input: TestSweepItemViaServerInput): Promise<SweepItemOutcome> {
+async function runSweepItemViaServer(job: JobControl, input: TestSweepItemViaServerInput): Promise<SweepItemOutcome> {
   const { runId, item, backend } = input;
   const label = `run ${runId} item ${item.idx} (mtp)`;
   const attempt = input.attempt ?? 0;
@@ -2333,7 +2320,7 @@ async function runSweepItemViaServer(input: TestSweepItemViaServerInput): Promis
       mainGpu: input.mainGpu,
       timeoutMs: input.timeoutMs,
       onSpawn: (proc) => {
-        activeBenchProc = proc;
+        job.attach(proc);
         sampler.start(proc.pid, backend, TICK_INTERVAL_MS);
       },
       beforeStop: () => sampler.readAfterTimedWork(),
@@ -2361,7 +2348,7 @@ async function runSweepItemViaServer(input: TestSweepItemViaServerInput): Promis
       },
       log,
     });
-    activeBenchProc = null;
+    job.detach();
     const stats = sampler.stop();
     const outcome = bench.code === 0 && bench.results.length > 0 ? "ok" : "failed";
     const rawJsonPath = writeRawJson(
@@ -2374,6 +2361,7 @@ async function runSweepItemViaServer(input: TestSweepItemViaServerInput): Promis
     );
     logDiagnosticOutput(label, "llama-server", bench.stderr);
     const result = await finalizeSweepItemResult(
+      job,
       runId,
       item,
       label,
@@ -2393,19 +2381,19 @@ async function runSweepItemViaServer(input: TestSweepItemViaServerInput): Promis
     log.info(`${label}: debug log: ${rawJsonPath}`);
     return result;
   } catch (err) {
-    activeBenchProc = null;
+    job.detach();
     const stats = sampler.stop();
     const message = err instanceof Error ? err.message : String(err);
-    log.error(`${label}: TEST SUMMARY -- engine=llama-server status=failed\n  params: ${formatItemParams(item)}\n  error: ${message}`);
+    const end = job.unfinished("failed", message);
+    log.error(`${label}: TEST SUMMARY -- engine=llama-server status=${end.status}\n  params: ${formatItemParams(item)}\n  error: ${message}`);
     await safeItemTerminal(runId, item.idx, {
-      status: "failed",
-      error: message,
+      ...end,
       ram_peak_mib: stats.ram_peak_mib,
       vram_peak_mib: stats.vram_peak_mib,
       ram_avg_mib: stats.ram_avg_mib,
       vram_avg_mib: stats.vram_avg_mib,
     });
-    return { status: "failed" };
+    return { status: end.status };
   }
 }
 
@@ -2441,6 +2429,7 @@ async function pushTestLogIfPresent(runId: string): Promise<void> {
 // warm-cache repeats N1 needs MUST NOT silently change ordinary runtime runs'
 // reuse semantics.
 async function executeRuntimeBenchmarkJob(
+  job: JobControl,
   payload: BenchmarkJob,
   mode: "context_curve" | "knee"
 ): Promise<void> {
@@ -2493,6 +2482,11 @@ async function executeRuntimeBenchmarkJob(
     const alreadyFinished = new Set(payload.completed_idx ?? []);
     for (let i = 0; i < contexts.length; i++) {
       if (alreadyFinished.has(i)) continue;
+      await job.waitWhilePaused();
+      if (job.stopped) {
+        await safeItemTerminal(payload.run_id, i, { status: "cancelled", error: "cancelled by user" });
+        continue;
+      }
       const nPrompt = contexts[i];
       const item = { ...template, idx: i };
       const label = `run ${payload.run_id} item ${item.idx} (context_curve)`;
@@ -2525,7 +2519,7 @@ async function executeRuntimeBenchmarkJob(
           mainGpu: payload.main_gpu,
           log,
           onSpawn: (proc) => {
-            activeBenchProc = proc;
+            job.attach(proc);
             sampler.start(proc.pid, payload.llama_cpp_backend, TICK_INTERVAL_MS);
           },
         });
@@ -2545,7 +2539,7 @@ async function executeRuntimeBenchmarkJob(
         await sampler.readAfterTimedWork();
         const stderr = server.stderr();
         await server.stop();
-        activeBenchProc = null;
+        job.detach();
         const stats = sampler.stop();
         // No rows at all means every repeat came back without a timing this
         // point could use -- a failed measurement, not a finished one. Raised
@@ -2565,6 +2559,7 @@ async function executeRuntimeBenchmarkJob(
           warning: execution.warning,
         });
         await finalizeSweepItemResult(
+          job,
           payload.run_id,
           { ...item, n_prompt: nPrompt, n_gen: nGen },
           label,
@@ -2580,14 +2575,14 @@ async function executeRuntimeBenchmarkJob(
           detectedCpuIsa
         );
       } catch (err) {
-        activeBenchProc = null;
+        job.detach();
         const stats = sampler.stop();
         await server?.stop();
         const message = err instanceof Error ? err.message : String(err);
-        log.error(`${label}: TEST SUMMARY -- engine=llama-server status=failed\n  error: ${message}`);
+        const end = job.unfinished("failed", message);
+        log.error(`${label}: TEST SUMMARY -- engine=llama-server status=${end.status}\n  error: ${message}`);
         await safeItemTerminal(payload.run_id, item.idx, {
-          status: "failed",
-          error: message,
+          ...end,
           ram_peak_mib: stats.ram_peak_mib,
           vram_peak_mib: stats.vram_peak_mib,
           ram_avg_mib: stats.ram_avg_mib,
@@ -2599,7 +2594,7 @@ async function executeRuntimeBenchmarkJob(
         // context size (confirmed live across every placement for the model
         // that surfaced this). Remaining contexts would just re-discover the
         // identical failure one at a time, so skip them instead.
-        if (err instanceof LlamaServerOutputError) {
+        if (err instanceof LlamaServerOutputError && !job.stopped) {
           log.info(`${label}: model-level failure, not context-specific -- skipping the remaining context sizes`);
           for (let j = i + 1; j < contexts.length; j++) {
             await safeItemTerminal(payload.run_id, j, {
@@ -2654,6 +2649,8 @@ async function executeRuntimeBenchmarkJob(
       log,
       beforeSlotCount: async (slotCount) => {
         await serverRef.current?.stop();
+        await job.waitWhilePaused();
+        if (job.stopped) throw new Error("cancelled by user");
         serverRef.current = await spawnRuntimeServer({
           llamaServerPath: resolvedBuild.server_path!,
           modelPath,
@@ -2663,7 +2660,7 @@ async function executeRuntimeBenchmarkJob(
           mainGpu: payload.main_gpu,
           log,
           onSpawn: (proc) => {
-            activeBenchProc = proc;
+            job.attach(proc);
             if (slotCount === slots[0]) sampler.start(proc.pid, payload.llama_cpp_backend, TICK_INTERVAL_MS);
           },
         });
@@ -2674,10 +2671,11 @@ async function executeRuntimeBenchmarkJob(
 
     const stderr = serverRef.current?.stderr() ?? "";
     await serverRef.current?.stop();
-    activeBenchProc = null;
+    job.detach();
     const stats = sampler.stop();
     const bench = toBenchResult({ results, stderr, code: 0, signal: null, warning: undefined });
     await finalizeSweepItemResult(
+      job,
       payload.run_id,
       { ...item, n_prompt: nPrompt, n_gen: nGen },
       label,
@@ -2693,14 +2691,14 @@ async function executeRuntimeBenchmarkJob(
       detectedCpuIsa
     );
   } catch (err) {
-    activeBenchProc = null;
+    job.detach();
     const stats = sampler.stop();
     await serverRef.current?.stop();
     const message = err instanceof Error ? err.message : String(err);
-    log.error(`${label}: TEST SUMMARY -- engine=llama-server status=failed\n  error: ${message}`);
+    const end = job.unfinished("failed", message);
+    log.error(`${label}: TEST SUMMARY -- engine=llama-server status=${end.status}\n  error: ${message}`);
     await safeItemTerminal(payload.run_id, item.idx, {
-      status: "failed",
-      error: message,
+      ...end,
       ram_peak_mib: stats.ram_peak_mib,
       vram_peak_mib: stats.vram_peak_mib,
       ram_avg_mib: stats.ram_avg_mib,
@@ -2718,7 +2716,7 @@ async function executeRuntimeBenchmarkJob(
 // -c = the spec's ctx at that item's placement/KV, so every curve is measured
 // in exactly the configuration it names; the item's own n_prompt/n_gen are
 // not used, the spec decides how far and in how many slices the prompt grows.
-async function executeFillCurveJob(payload: BenchmarkJob, spec: FillCurveSpec): Promise<void> {
+async function executeFillCurveJob(job: JobControl, payload: BenchmarkJob, spec: FillCurveSpec): Promise<void> {
   const modelPath = await resolveModelPath(payload.model);
   if (!existsSync(modelPath)) throw new Error(`model file not found at ${modelPath}`);
   // This machine's own read of the file beats the server's shared copy.
@@ -2729,9 +2727,6 @@ async function executeFillCurveJob(payload: BenchmarkJob, spec: FillCurveSpec): 
     throw new Error("a fill curve needs llama-server, and this build has no llama-server binary");
   }
 
-  pauseRequested = false;
-  stopRequested = false;
-  activeBenchProc = null;
   const items = expandSweep(payload.sweep);
   const fill = fillTarget(spec.ctx);
   const steps = fillCurveSteps(spec);
@@ -2747,8 +2742,8 @@ async function executeFillCurveJob(payload: BenchmarkJob, spec: FillCurveSpec): 
     for (const item of items) {
       if (alreadyFinished.has(item.idx)) continue;
       const label = `run ${payload.run_id} item ${item.idx} (fill_curve)`;
-      while (pauseRequested && !stopRequested) await sleep(500);
-      if (stopRequested) {
+      await job.waitWhilePaused();
+      if (job.stopped) {
         await safeItemTerminal(payload.run_id, item.idx, { status: "cancelled", error: "cancelled by user" });
         continue;
       }
@@ -2779,7 +2774,7 @@ async function executeFillCurveJob(payload: BenchmarkJob, spec: FillCurveSpec): 
           contextSizeOverride: spec.ctx,
           log,
           onSpawn: (proc) => {
-            activeBenchProc = proc;
+            job.attach(proc);
             sampler.start(proc.pid, payload.llama_cpp_backend, TICK_INTERVAL_MS);
           },
         });
@@ -2793,7 +2788,7 @@ async function executeFillCurveJob(payload: BenchmarkJob, spec: FillCurveSpec): 
           port: server.port,
           item,
           log,
-          shouldStop: () => stopRequested,
+          shouldStop: () => job.stopped,
           beforeSlice: process.env.LLAMATOASTER_SLICE_MEM_DUMP
             ? async ({ repeat, filled }) => {
                 // Experiments only: one memory reading between slices, never inside a timed request.
@@ -2836,7 +2831,7 @@ async function executeFillCurveJob(payload: BenchmarkJob, spec: FillCurveSpec): 
         await sampler.readAfterTimedWork();
         const stderr = server.stderr();
         await server.stop();
-        activeBenchProc = null;
+        job.detach();
         const stats = sampler.stop();
         if (execution.stopped) {
           await safeItemTerminal(payload.run_id, item.idx, { status: "cancelled", error: "cancelled by user" });
@@ -2850,6 +2845,7 @@ async function executeFillCurveJob(payload: BenchmarkJob, spec: FillCurveSpec): 
           warning: execution.warning,
         });
         await finalizeSweepItemResult(
+          job,
           payload.run_id,
           item,
           label,
@@ -2865,7 +2861,7 @@ async function executeFillCurveJob(payload: BenchmarkJob, spec: FillCurveSpec): 
           detectedCpuIsa
         );
       } catch (err) {
-        activeBenchProc = null;
+        job.detach();
         const stats = sampler.stop();
         await server?.stop();
         const message = err instanceof Error ? err.message : String(err);
@@ -2876,10 +2872,10 @@ async function executeFillCurveJob(payload: BenchmarkJob, spec: FillCurveSpec): 
           err instanceof RuntimeServerStartupError
             ? classifyFailure({ timedOut: false, signal: err.signal, stderr: err.stderr })
             : "failed";
-        log.error(`${label}: TEST SUMMARY -- engine=llama-server status=${status}\n  error: ${message}`);
+        const end = job.unfinished(status, message);
+        log.error(`${label}: TEST SUMMARY -- engine=llama-server status=${end.status}\n  error: ${message}`);
         await safeItemTerminal(payload.run_id, item.idx, {
-          status: stopRequested ? "cancelled" : status,
-          error: stopRequested ? "cancelled by user" : message,
+          ...end,
           ram_peak_mib: stats.ram_peak_mib,
           vram_peak_mib: stats.vram_peak_mib,
           ram_avg_mib: stats.ram_avg_mib,
@@ -2900,7 +2896,7 @@ async function executeFillCurveJob(payload: BenchmarkJob, spec: FillCurveSpec): 
 // context, then `repeats` cache-free requests of prompt_tokens + n_gen. Every
 // candidate -- the baseline included -- is measured by the same harness, so
 // the numbers compare directly.
-async function executeSpeedRunJob(payload: BenchmarkJob, spec: SpeedRunSpec): Promise<void> {
+async function executeSpeedRunJob(job: JobControl, payload: BenchmarkJob, spec: SpeedRunSpec): Promise<void> {
   const modelPath = await resolveModelPath(payload.model);
   if (!existsSync(modelPath)) throw new Error(`model file not found at ${modelPath}`);
   payload.model = await applyLocalHeader(payload.model, modelPath);
@@ -2909,9 +2905,6 @@ async function executeSpeedRunJob(payload: BenchmarkJob, spec: SpeedRunSpec): Pr
   if (!resolvedBuild.server_path) throw new Error("a speed run needs llama-server, and this build has no llama-server binary");
   const serverPath = resolvedBuild.server_path;
 
-  pauseRequested = false;
-  stopRequested = false;
-  activeBenchProc = null;
   const template = expandSweep(payload.sweep)[0];
   setRunLogFile(runLogFilePath(payload.run_id));
   detectedCpuIsa = await readCpuIsa(resolvedBuild.bench_path).catch(() => null);
@@ -2942,8 +2935,8 @@ async function executeSpeedRunJob(payload: BenchmarkJob, spec: SpeedRunSpec): Pr
         ubatch_size: c.ub ?? DEFAULT_UBATCH,
       };
       const label = `run ${payload.run_id} item ${i} (speed run: ${c.label})`;
-      while (pauseRequested && !stopRequested) await sleep(500);
-      if (stopRequested) {
+      await job.waitWhilePaused();
+      if (job.stopped) {
         await safeItemTerminal(payload.run_id, i, { status: "cancelled", error: "cancelled by user" });
         continue;
       }
@@ -2968,7 +2961,7 @@ async function executeSpeedRunJob(payload: BenchmarkJob, spec: SpeedRunSpec): Pr
           extraArgs: candidateExtraServerArgs(c),
           log,
           onSpawn: (proc) => {
-            activeBenchProc = proc;
+            job.attach(proc);
             sampler.start(proc.pid, payload.llama_cpp_backend, TICK_INTERVAL_MS);
           },
         });
@@ -2994,9 +2987,9 @@ async function executeSpeedRunJob(payload: BenchmarkJob, spec: SpeedRunSpec): Pr
         await sampler.readAfterTimedWork();
         const stderr = server.stderr();
         await server.stop();
-        activeBenchProc = null;
+        job.detach();
         const stats = sampler.stop();
-        if (stopRequested) {
+        if (job.stopped) {
           await safeItemTerminal(payload.run_id, i, { status: "cancelled", error: "cancelled by user" });
           continue;
         }
@@ -3006,6 +2999,7 @@ async function executeSpeedRunJob(payload: BenchmarkJob, spec: SpeedRunSpec): Pr
         const results = execution.results.map((r) => ({ ...r, method_version: SPEED_RUN_METHOD_VERSION }));
         const bench = toBenchResult({ results, stderr, code: 0, signal: null, warning: execution.warning });
         await finalizeSweepItemResult(
+          job,
           payload.run_id,
           item,
           label,
@@ -3021,7 +3015,7 @@ async function executeSpeedRunJob(payload: BenchmarkJob, spec: SpeedRunSpec): Pr
           detectedCpuIsa
         );
       } catch (err) {
-        activeBenchProc = null;
+        job.detach();
         const stats = sampler.stop();
         await server?.stop();
         const message = err instanceof Error ? err.message : String(err);
@@ -3029,10 +3023,10 @@ async function executeSpeedRunJob(payload: BenchmarkJob, spec: SpeedRunSpec): Pr
           err instanceof RuntimeServerStartupError
             ? classifyFailure({ timedOut: false, signal: err.signal, stderr: err.stderr })
             : "failed";
-        log.error(`${label}: TEST SUMMARY -- engine=llama-server status=${status}\n  error: ${message}`);
+        const end = job.unfinished(status, message);
+        log.error(`${label}: TEST SUMMARY -- engine=llama-server status=${end.status}\n  error: ${message}`);
         await safeItemTerminal(payload.run_id, i, {
-          status: stopRequested ? "cancelled" : status,
-          error: stopRequested ? "cancelled by user" : message,
+          ...end,
           ram_peak_mib: stats.ram_peak_mib,
           vram_peak_mib: stats.vram_peak_mib,
           ram_avg_mib: stats.ram_avg_mib,
@@ -3051,16 +3045,13 @@ async function executeSpeedRunJob(payload: BenchmarkJob, spec: SpeedRunSpec): Pr
 // candidate -- "t" items are generation-only (-p 0 -n 128), "tb" items
 // prompt-only (-p 512 -n 0), where llama-bench's -t is the batch thread count.
 // One process per candidate with its own affinity mask.
-async function executeThreadSweepJob(payload: BenchmarkJob, spec: ThreadSweepSpec): Promise<void> {
+async function executeThreadSweepJob(job: JobControl, payload: BenchmarkJob, spec: ThreadSweepSpec): Promise<void> {
   const modelPath = await resolveModelPath(payload.model);
   if (!existsSync(modelPath)) throw new Error(`model file not found at ${modelPath}`);
   payload.model = await applyLocalHeader(payload.model, modelPath);
   const resolvedBuild = getInstalledBuild(buildsDir, payload.llama_cpp_build);
   if (!resolvedBuild) throw new Error(`build ${payload.llama_cpp_build} is not installed on this worker`);
 
-  pauseRequested = false;
-  stopRequested = false;
-  activeBenchProc = null;
   const template = expandSweep(payload.sweep)[0];
   const rawDir = config.raw_json_dir ?? join(config.model_dir, "raw");
   setRunLogFile(runLogFilePath(payload.run_id));
@@ -3071,8 +3062,8 @@ async function executeThreadSweepJob(payload: BenchmarkJob, spec: ThreadSweepSpe
     for (let i = 0; i < spec.items.length; i++) {
       if (alreadyFinished.has(i)) continue;
       const t = spec.items[i];
-      while (pauseRequested && !stopRequested) await sleep(500);
-      if (stopRequested) {
+      await job.waitWhilePaused();
+      if (job.stopped) {
         await safeItemTerminal(payload.run_id, i, { status: "cancelled", error: "cancelled by user" });
         continue;
       }
@@ -3112,8 +3103,8 @@ async function executeThreadSweepJob(payload: BenchmarkJob, spec: ThreadSweepSpe
         tensorBreakdown: payload.model.metadata.tensor_layer_bytes ?? null,
         extraArgs: threadSweepBenchArgs(spec.placement.ot, t),
       };
-      const outcome = await runSweepItem({ ...benchArgs, attempt: 0 });
-      if (outcome.retryForVramFallback) await runSweepItem({ ...benchArgs, attempt: 1 });
+      const outcome = await runSweepItem(job, { ...benchArgs, attempt: 0 });
+      if (outcome.retryForVramFallback) await runSweepItem(job, { ...benchArgs, attempt: 1 });
     }
   } finally {
     setRunLogFile(null);
@@ -3125,7 +3116,7 @@ async function executeThreadSweepJob(payload: BenchmarkJob, spec: ThreadSweepSpe
 // Steps 1 / 1' / 4 / 5: llama-fit-params only, no model load. Points stream
 // to the server in small batches as they come in; the run's single item
 // carries progress and the final outcome.
-async function executeFitMapJob(payload: FitMapJobPayload): Promise<void> {
+async function executeFitMapJob(job: JobControl, payload: FitMapJobPayload): Promise<void> {
   const resolvedBuild = getInstalledBuild(buildsDir, payload.llama_cpp_build);
   if (!resolvedBuild) throw new Error(`build ${payload.llama_cpp_build} is not installed on this worker`);
   const runId = payload.run_id;
@@ -3138,9 +3129,6 @@ async function executeFitMapJob(payload: FitMapJobPayload): Promise<void> {
     return;
   }
 
-  pauseRequested = false;
-  stopRequested = false;
-  activeBenchProc = null;
   setRunLogFile(runLogFilePath(runId));
   // The file itself when it is here, else its header from Hugging Face.
   let prepared: PreparedModel;
@@ -3203,8 +3191,8 @@ async function executeFitMapJob(payload: FitMapJobPayload): Promise<void> {
       kvKnown: payload.kv_known,
       ramBudgetMib: payload.ram_budget_mib ?? null,
       call: makeFitCaller(fitPath, {
-        onSpawn: (proc) => (activeBenchProc = proc),
-        onExit: () => (activeBenchProc = null),
+        onSpawn: (proc) => job.attach(proc),
+        onExit: () => job.detach(),
       }),
       report: {
         point: async (p) => {
@@ -3233,10 +3221,8 @@ async function executeFitMapJob(payload: FitMapJobPayload): Promise<void> {
           sendTick(runId, 0, { status: "processing", detail: `${detail} · ${done} of ~${total} calls` });
         },
       },
-      shouldStop: () => stopRequested,
-      waitWhilePaused: async () => {
-        while (pauseRequested && !stopRequested) await sleep(500);
-      },
+      shouldStop: () => job.stopped,
+      waitWhilePaused: () => job.waitWhilePaused(),
       log,
     });
     for (let attempt = 0; attempt < 3 && pending.length > 0; attempt++) await flush(true);
@@ -3255,11 +3241,10 @@ async function executeFitMapJob(payload: FitMapJobPayload): Promise<void> {
     log.error(`run ${runId}: fit map failed: ${message}`);
     await flush(true);
     await safeItemTerminal(runId, 0, {
-      status: stopRequested ? "cancelled" : "failed",
-      error: stopRequested ? "cancelled by user" : message,
+      ...job.unfinished("failed", message),
     });
   } finally {
-    activeBenchProc = null;
+    job.detach();
     await prepared.cleanup().catch(() => {});
     setRunLogFile(null);
     updateJobReport({ phase: "finalizing", detail: "pushing run log" });
@@ -3312,8 +3297,8 @@ async function modelPathOrHeader(model: Model, slot: string, opts: { exactOnly?:
 // docs/plans/HEADER_FIT_PLAN.md -- one llama-fit-params call per model at one
 // context (FA on, f16 KV), for the model list's verdicts. Each answer is
 // posted as it comes; one model failing never stops the rest.
-async function executeFitCheckJob(payload: FitCheckJobPayload): Promise<void> {
-  if (payload.target_keys) return executeModelFitJob(payload, payload.target_keys);
+async function executeFitCheckJob(job: JobControl, payload: FitCheckJobPayload): Promise<void> {
+  if (payload.target_keys) return executeModelFitJob(job, payload, payload.target_keys);
   const base = { ctx: payload.ctx, margin_mib: payload.margin_mib, llama_cpp_build: payload.llama_cpp_build };
   const post = async (r: FitCheckResult) => {
     for (let attempt = 0; attempt < 3; attempt++) {
@@ -3337,15 +3322,14 @@ async function executeFitCheckJob(payload: FitCheckJobPayload): Promise<void> {
     for (const m of payload.models) await post({ ...base, model_id: m.id, source: null, vram_free_mib: null, point: null, error: DAEMON_FIT_REFUSAL });
     return;
   }
-  stopRequested = false;
   const deviceArgs = payload.main_gpu != null ? ["-sm", "none", "-mg", String(payload.main_gpu)] : [];
   const loadArgs = await modelLoadArgs(fitPath);
   const call = makeFitCaller(fitPath, {
-    onSpawn: (proc) => (activeBenchProc = proc),
-    onExit: () => (activeBenchProc = null),
+    onSpawn: (proc) => job.attach(proc),
+    onExit: () => job.detach(),
   });
   for (const [i, model] of payload.models.entries()) {
-    if (stopRequested) break;
+    if (job.stopped) break;
     const label = model.hf_file ?? model.filename ?? model.id;
     updateJobReport({ phase: "benchmarking", item_idx: i, items_total: payload.models.length, detail: `sizing ${label}` });
     let prepared: PreparedModel | null = null;
@@ -3386,7 +3370,7 @@ async function executeFitCheckJob(payload: FitCheckJobPayload): Promise<void> {
       await prepared?.cleanup().catch(() => {});
     }
   }
-  activeBenchProc = null;
+  job.detach();
 }
 
 // The "maximum context" line of a fit check (shared/types.ts FitCeiling; the
@@ -3447,7 +3431,7 @@ async function sizeTrainedContext(
 // maximum context when that is smaller, with what the machine has available.
 // llama.cpp's --list-devices has no row for the CPU, so RAM is the OS's reading.
 // Each answer is posted as it comes; one target failing never stops the rest.
-async function executeModelFitJob(payload: FitCheckJobPayload, targetKeys: string[]): Promise<void> {
+async function executeModelFitJob(job: JobControl, payload: FitCheckJobPayload, targetKeys: string[]): Promise<void> {
   const base = {
     ctx: payload.ctx,
     margin_mib: payload.margin_mib,
@@ -3485,7 +3469,6 @@ async function executeModelFitJob(payload: FitCheckJobPayload, targetKeys: strin
     for (const key of targetKeys) await post({ ...base, target_key: key, source: null, memory, point: null, error: DAEMON_FIT_REFUSAL });
     return;
   }
-  stopRequested = false;
   const devices = (await readListDevices(fitPath).catch(() => [])).map((d) => ({
     name: d.name,
     description: d.description,
@@ -3495,11 +3478,11 @@ async function executeModelFitJob(payload: FitCheckJobPayload, targetKeys: strin
   const loadArgs = await modelLoadArgs(fitPath);
   const deviceArgs = payload.main_gpu != null ? ["-sm", "none", "-mg", String(payload.main_gpu)] : [];
   const call = makeFitCaller(fitPath, {
-    onSpawn: (proc) => (activeBenchProc = proc),
-    onExit: () => (activeBenchProc = null),
+    onSpawn: (proc) => job.attach(proc),
+    onExit: () => job.detach(),
   });
   for (const [i, model] of payload.models.entries()) {
-    if (stopRequested) break;
+    if (job.stopped) break;
     const key = targetKeys[i];
     const label = model.hf_file ?? model.filename ?? model.id;
     updateJobReport({ phase: "benchmarking", item_idx: i, items_total: payload.models.length, detail: `will it fit: ${label}` });
@@ -3561,24 +3544,24 @@ async function executeModelFitJob(payload: FitCheckJobPayload, targetKeys: strin
       await prepared?.cleanup().catch(() => {});
     }
   }
-  activeBenchProc = null;
+  job.detach();
 }
 
-async function executeBenchmarkJob(payload: BenchmarkJob): Promise<void> {
+async function executeBenchmarkJob(job: JobControl, payload: BenchmarkJob): Promise<void> {
   if (payload.mode === "speed_run") {
     if (!payload.speed_run) throw new Error("speed_run job is missing its speed_run spec");
-    return executeSpeedRunJob(payload, payload.speed_run);
+    return executeSpeedRunJob(job, payload, payload.speed_run);
   }
   if (payload.mode === "thread_sweep") {
     if (!payload.thread_sweep) throw new Error("thread_sweep job is missing its thread_sweep spec");
-    return executeThreadSweepJob(payload, payload.thread_sweep);
+    return executeThreadSweepJob(job, payload, payload.thread_sweep);
   }
   if (payload.mode === "context_curve" || payload.mode === "knee") {
-    return executeRuntimeBenchmarkJob(payload, payload.mode);
+    return executeRuntimeBenchmarkJob(job, payload, payload.mode);
   }
   if (payload.mode === "fill_curve") {
     if (!payload.fill_curve) throw new Error("fill_curve job is missing its fill_curve spec");
-    return executeFillCurveJob(payload, payload.fill_curve);
+    return executeFillCurveJob(job, payload, payload.fill_curve);
   }
   const modelPath = await resolveModelPath(payload.model);
   if (!existsSync(modelPath)) {
@@ -3615,15 +3598,6 @@ async function executeBenchmarkJob(payload: BenchmarkJob): Promise<void> {
   // is the RUNNING build's own compiled-in + runtime-detected dispatch, not
   // the host CPU's marketing sheet.
   detectedCpuIsa = await readCpuIsa(effectiveBuild.path).catch(() => null);
-
-  pauseRequested = false;
-  stopRequested = false;
-  activeBenchProc = null;
-  // Fresh per-run chance for retry_once_then_fail to heal items -- a
-  // fallback confirmed persistent during an EARLIER run (then fixed, e.g. by
-  // freeing VRAM or changing the driver's sysmem-fallback policy) must not
-  // pre-fail this run's items without their own retry.
-  vramFallbackConfirmedPersistent = false;
 
   const items = expandSweep(payload.sweep);
   setRunLogFile(runLogFilePath(payload.run_id));
@@ -3667,16 +3641,14 @@ async function executeBenchmarkJob(payload: BenchmarkJob): Promise<void> {
       // Checked before *every* item (not just once) since pausing can hold
       // here for a while -- a stop requested while paused must still take
       // effect immediately rather than waiting out the pause.
-      if (stopRequested) {
+      if (job.stopped) {
         log.info(`run ${payload.run_id}: stopped, cancelling item ${item.idx} (not started)`);
         await safeItemTerminal(payload.run_id, item.idx, { status: "cancelled", error: "cancelled by user" });
         tally("cancelled");
         continue;
       }
-      while (pauseRequested && !stopRequested) {
-        await sleep(500);
-      }
-      if (stopRequested) {
+      await job.waitWhilePaused();
+      if (job.stopped) {
         log.info(`run ${payload.run_id}: stopped while paused, cancelling item ${item.idx} (not started)`);
         await safeItemTerminal(payload.run_id, item.idx, { status: "cancelled", error: "cancelled by user" });
         tally("cancelled");
@@ -3707,12 +3679,12 @@ async function executeBenchmarkJob(payload: BenchmarkJob): Promise<void> {
           modelSizeBytes: payload.model.size_bytes,
           tensorBreakdown: payload.model.metadata.tensor_layer_bytes ?? null,
         };
-        let outcome = await runSweepItemViaServer({ ...serverArgs, attempt: 0 });
+        let outcome = await runSweepItemViaServer(job, { ...serverArgs, attempt: 0 });
         // retry_once_then_fail's single re-run (see SweepItemOutcome) --
         // whatever this second attempt resolves to is what gets tallied and
         // (via finalization) reported; the first attempt posted nothing.
         if (outcome.retryForVramFallback) {
-          outcome = await runSweepItemViaServer({ ...serverArgs, attempt: 1 });
+          outcome = await runSweepItemViaServer(job, { ...serverArgs, attempt: 1 });
         }
         tally(outcome.status);
       } else {
@@ -3730,9 +3702,9 @@ async function executeBenchmarkJob(payload: BenchmarkJob): Promise<void> {
           modelSizeBytes: payload.model.size_bytes,
           tensorBreakdown: payload.model.metadata.tensor_layer_bytes ?? null,
         };
-        let outcome = await runSweepItem({ ...benchArgs, attempt: 0 });
+        let outcome = await runSweepItem(job, { ...benchArgs, attempt: 0 });
         if (outcome.retryForVramFallback) {
-          outcome = await runSweepItem({ ...benchArgs, attempt: 1 });
+          outcome = await runSweepItem(job, { ...benchArgs, attempt: 1 });
         }
         tally(outcome.status);
       }
@@ -3747,9 +3719,9 @@ async function executeBenchmarkJob(payload: BenchmarkJob): Promise<void> {
     const ranHere = items.length - alreadyFinished.size;
     const resumedNote = alreadyFinished.size > 0 ? ` (resumed; ${alreadyFinished.size} finished earlier)` : "";
     log.info(
-      `run ${payload.run_id} finished all ${ranHere} test(s)${resumedNote}${stopRequested ? " (stopped early)" : ""}: ${breakdown}`
+      `run ${payload.run_id} finished all ${ranHere} test(s)${resumedNote}${job.stopped ? " (stopped early)" : ""}: ${breakdown}`
     );
-    log.info(formatRunLogFooter(payload.run_id, ranHere, payload.sweep.repeats, statusCounts, stopRequested));
+    log.info(formatRunLogFooter(payload.run_id, ranHere, payload.sweep.repeats, statusCounts, job.stopped));
   } finally {
     setRunLogFile(null);
     updateJobReport({ phase: "finalizing", detail: "pushing run log" });
@@ -4274,7 +4246,7 @@ function describeProbeVramDiscrepancy(
 // moves, how far, and when to stop. This function is only the loop that turns
 // its decisions into real model loads, so the strategy stays testable without
 // a GPU.
-async function executeRunProbeJob(payload: TestProbeJobPayload): Promise<void> {
+async function executeRunProbeJob(job: JobControl, payload: TestProbeJobPayload): Promise<void> {
   const modelPath = await resolveModelPath(payload.model);
   if (!existsSync(modelPath)) throw new Error(`model file not found at ${modelPath}`);
   // This machine's own read of the file beats the server's shared copy.
@@ -4303,11 +4275,6 @@ async function executeRunProbeJob(payload: TestProbeJobPayload): Promise<void> {
   const label = `probe ${payload.run_id}`;
   setRunLogFile(runLogFilePath(payload.run_id));
   const attempts: ProbeAttemptOutcome[] = [];
-  // Fresh per-run, same reasoning as the sweep job's own reset above: a
-  // fallback confirmed persistent in an EARLIER run (sweep or probe -- this
-  // flag is shared across job types on this worker) must not pre-fail this
-  // run's rungs without their own retry.
-  vramFallbackConfirmedPersistent = false;
 
   // N2 batch dedup -- an earlier sibling scenario in the same batch may
   // already have measured some of the (ctx, ngl) points this ladder is
@@ -4402,11 +4369,11 @@ async function executeRunProbeJob(payload: TestProbeJobPayload): Promise<void> {
     for (;;) {
       // Checked before every rung, same as the sweep-item loop above -- a
       // stop request only kills whatever candidate is loading RIGHT NOW
-      // (requestStop's activeBenchProc.kill), so without this the ladder just
+      // (JobControl.requestStop), so without this the ladder just
       // keeps trying lower and lower layer counts on its own until it either
       // converges or exhausts maxLoads, reporting a real (but user-uninvited)
       // failed/failed_oom instead of the stop the user actually asked for.
-      if (stopRequested) {
+      if (job.stopped) {
         stoppedMidLadder = true;
         break;
       }
@@ -4506,7 +4473,7 @@ async function executeRunProbeJob(payload: TestProbeJobPayload): Promise<void> {
           (isControl ? " (control)" : ""),
       });
       const loadThisRung = () =>
-        runOneProbeLoad({
+        runOneProbeLoad(job, {
           payload,
           modelPath,
           serverPath,
@@ -4527,7 +4494,7 @@ async function executeRunProbeJob(payload: TestProbeJobPayload): Promise<void> {
       // attempt's ok/oom fields describe the kill, not the config -- discard
       // it rather than recording a fake failure for a candidate that was
       // never actually let run to completion.
-      if (stopRequested) {
+      if (job.stopped) {
         stoppedMidLadder = true;
         log.info(`${label}: candidate ${rung.ctx}/${rung.ngl} discarded -- stopped mid-load`);
         break;
@@ -4751,7 +4718,7 @@ function probePlacementFor(payload: TestProbeJobPayload, index: number): { ngl: 
   return toPlacementArgs(state, detectMoe(payload.model.metadata.tensor_layer_bytes ?? null));
 }
 
-async function runOneProbeLoad(input: ProbeLoadInput): Promise<ProbeAttemptOutcome> {
+async function runOneProbeLoad(job: JobControl, input: ProbeLoadInput): Promise<ProbeAttemptOutcome> {
   const { payload, candidateCtx, estimate } = input;
   // ngl stays the ladder coordinate on the stored row; placed is what loads.
   const ngl = input.ngl;
@@ -4805,7 +4772,7 @@ async function runOneProbeLoad(input: ProbeLoadInput): Promise<ProbeAttemptOutco
       extraArgs: placed.ot ? ["-ot", placed.ot] : undefined,
       log,
       onSpawn: (proc) => {
-        activeBenchProc = proc;
+        job.attach(proc);
         sampler.start(proc.pid, payload.llama_cpp_backend, TICK_INTERVAL_MS);
         trace.start(proc.pid, payload.llama_cpp_backend);
       },
@@ -5083,7 +5050,7 @@ async function runOneProbeLoad(input: ProbeLoadInput): Promise<ProbeAttemptOutco
     };
   } finally {
     trace.stop();
-    activeBenchProc = null;
+    job.detach();
     await server?.stop();
   }
 }
@@ -5091,7 +5058,7 @@ async function runOneProbeLoad(input: ProbeLoadInput): Promise<ProbeAttemptOutco
 // BENCHMARKING_PLAN_V8.md N4 -- quality as a LABELED SYNTHETIC PROXY, never a
 // score and never inside a ranking argmax. A perplexity number without its
 // corpus hash is meaningless, so the hash rides the payload and the row.
-async function executeMeasureQualityJob(payload: MeasureQualityJobPayload): Promise<void> {
+async function executeMeasureQualityJob(job: JobControl, payload: MeasureQualityJobPayload): Promise<void> {
   const modelPath = await resolveModelPath(payload.model);
   if (!existsSync(modelPath)) throw new Error(`model file not found at ${modelPath}`);
   // This machine's own read of the file beats the server's shared copy.
@@ -5127,7 +5094,7 @@ async function executeMeasureQualityJob(payload: MeasureQualityJobPayload): Prom
     // RAM and keeps it locked for the run's duration instead of left swappable.
     args.push(...(await modelLoadArgs(perplexityPath)));
     log.info(`${label}: llama-perplexity ${args.join(" ")}`);
-    const output = await runPerplexity(perplexityPath, args);
+    const output = await runPerplexity(job, perplexityPath, args);
     const ppl = parsePerplexity(output);
     if (ppl == null) {
       throw new Error("llama-perplexity produced no parseable PPL value");
@@ -5142,6 +5109,10 @@ async function executeMeasureQualityJob(payload: MeasureQualityJobPayload): Prom
     };
     await withAuth((token) => postQualityResult(config.url, token, payload.run_id, report));
     log.info(`${label}: ppl=${ppl.toFixed(4)} against ${payload.datasetHash}`);
+  } catch (err) {
+    if (!job.stopped) throw err;
+    log.info(`${label}: stopped by user`);
+    await safeItemTerminal(payload.run_id, 0, { status: "cancelled", error: "cancelled by user" });
   } finally {
     setRunLogFile(null);
     await pushTestLogIfPresent(payload.run_id);
@@ -5171,10 +5142,10 @@ function resolveQualityDatasetPath(datasetHash: string): string | null {
   return null;
 }
 
-function runPerplexity(path: string, args: string[]): Promise<string> {
+function runPerplexity(job: JobControl, path: string, args: string[]): Promise<string> {
   return new Promise((resolvePromise, rejectPromise) => {
     const proc = spawn(path, args, { stdio: ["ignore", "pipe", "pipe"], windowsHide: true });
-    activeBenchProc = proc;
+    job.attach(proc);
     let output = "";
     proc.stdout?.on("data", (chunk: Buffer) => {
       output += chunk.toString();
@@ -5184,7 +5155,7 @@ function runPerplexity(path: string, args: string[]): Promise<string> {
     });
     proc.on("error", rejectPromise);
     proc.on("close", (code) => {
-      activeBenchProc = null;
+      job.detach();
       if (code === 0) resolvePromise(output);
       else rejectPromise(new Error(`llama-perplexity exited ${code}`));
     });
@@ -5242,10 +5213,10 @@ async function executeRefreshModelsJob(): Promise<void> {
 // with one would be a real bug, not something to silently execute serially.
 type SerialQueueJob = Exclude<QueueJob, { type: "download_model" }>;
 
-async function executeJob(job: SerialQueueJob): Promise<void> {
+async function executeJob(control: JobControl, job: SerialQueueJob): Promise<void> {
   switch (job.type) {
     case "benchmark":
-      return executeBenchmarkJob(job.payload);
+      return executeBenchmarkJob(control, job.payload);
     case "install_build":
       return executeInstallBuildJob(job.payload);
     case "activate_build":
@@ -5255,19 +5226,19 @@ async function executeJob(job: SerialQueueJob): Promise<void> {
     case "delete_model_file":
       return executeDeleteModelFileJob(job.payload);
     case "run_probe":
-      return executeRunProbeJob(job.payload);
+      return executeRunProbeJob(control, job.payload);
     case "measure_quality":
-      return executeMeasureQualityJob(job.payload);
+      return executeMeasureQualityJob(control, job.payload);
     case "fit_map":
-      return executeFitMapJob(job.payload);
+      return executeFitMapJob(control, job.payload);
     case "refresh_models":
       return executeRefreshModelsJob();
     case "shutdown_worker":
       return executeShutdownWorkerJob();
     case "fit_check":
-      return executeFitCheckJob(job.payload);
+      return executeFitCheckJob(control, job.payload);
     case "daemon_load":
-      return executeDaemonLoadJob(job.payload);
+      return executeDaemonLoadJob(control, job.payload);
     case "daemon_unload":
       return daemon.unload();
   }
@@ -5295,7 +5266,7 @@ const JOB_NEEDS_GPU_TO_ITSELF: Record<SerialQueueJob["type"], boolean> = {
   daemon_unload: false,
 };
 
-async function executeDaemonLoadJob(payload: DaemonLoadJobPayload): Promise<void> {
+async function executeDaemonLoadJob(job: JobControl, payload: DaemonLoadJobPayload): Promise<void> {
   if (Date.now() - payload.requested_at > MAX_LOAD_JOB_AGE_MS) {
     throw new Error("this load was requested too long ago, so it was skipped");
   }
@@ -5303,8 +5274,8 @@ async function executeDaemonLoadJob(payload: DaemonLoadJobPayload): Promise<void
   updateJobReport({ phase: "loading", detail: `Loading ${payload.spec.model_name}` });
   try {
     await daemon.load(payload.spec, {
-      onSpawn: (proc) => (activeBenchProc = proc),
-      isCancelled: () => stopRequested,
+      onSpawn: (proc) => job.attach(proc),
+      isCancelled: () => job.stopped,
     });
   } catch (err) {
     if (err instanceof DaemonLoadCancelled) throw new Error("load cancelled");
@@ -5312,7 +5283,7 @@ async function executeDaemonLoadJob(payload: DaemonLoadJobPayload): Promise<void
   } finally {
     // The process now belongs to the daemon: a later Stop on some other job must
     // not reach it through this variable.
-    activeBenchProc = null;
+    job.detach();
   }
 }
 
@@ -5329,9 +5300,8 @@ function jobInitialPhase(type: QueueJob["type"]): ActiveJobReport["phase"] {
 // e.g. one arriving just after this job already finished on its own,
 // naturally no-ops here rather than killing an unrelated process).
 function requestStop(jobId: string): void {
-  if (currentJobReport?.job_id !== jobId) return;
-  stopRequested = true;
-  activeBenchProc?.kill("SIGKILL");
+  if (currentJob?.jobId !== jobId) return;
+  currentJob.requestStop();
   log.info(`job ${jobId}: stop requested via heartbeat control`);
 }
 
@@ -5612,7 +5582,7 @@ async function heartbeatTick(): Promise<void> {
       requestStop(jobId);
       requestDownloadStop(jobId);
     }
-    pauseRequested = res.control.pause;
+    currentJob?.setPaused(res.control.pause);
     // Settings propagation channel (see HeartbeatResponse.app_settings) --
     // an unrecognized/absent value keeps whatever policy is current, so an
     // older server or a bad row can never reset a running worker to
@@ -5839,9 +5809,8 @@ async function workerMain(): Promise<void> {
 
       busy = true;
       currentJobReport = { job_id: job.job_id, phase: jobInitialPhase(job.type) };
-      pauseRequested = false;
-      stopRequested = false;
-      activeBenchProc = null;
+      const control = new JobControl(job.job_id);
+      currentJob = control;
       log.info(`claimed job ${job.job_id} (${job.type})`);
       // Same instant-visibility kick a download job gets: without it the
       // first progress beat (and the client's busy/progress banner) waits on
@@ -5851,7 +5820,7 @@ async function workerMain(): Promise<void> {
         let outcome: { ok: true } | { ok: false; error: string };
         try {
           if (JOB_NEEDS_GPU_TO_ITSELF[job.type]) await daemon.suspendForJob(job.type);
-          await executeJob(job);
+          await executeJob(control, job);
           log.info(`job ${job.job_id} (${job.type}) completed`);
           outcome = { ok: true };
         } catch (err) {
@@ -5864,9 +5833,7 @@ async function workerMain(): Promise<void> {
       } finally {
         busy = false;
         currentJobReport = null;
-        pauseRequested = false;
-        stopRequested = false;
-        activeBenchProc = null;
+        currentJob = null;
         // Same instant-visibility kick as claiming a job above -- several job
         // types (delete_model_file, refresh_models, delete_build,
         // activate_build) change state a heartbeat reports (model_files,
@@ -5998,7 +5965,7 @@ async function shutdown(signal: string, exitCode = 0): Promise<void> {
   if (shuttingDown) return;
   shuttingDown = true;
   log.info(`received ${signal}, shutting down...`);
-  activeBenchProc?.kill("SIGKILL");
+  currentJob?.kill();
   await Promise.race([daemon.shutdown().catch(() => undefined), sleep(3_000)]);
   await Promise.race([killProcessesUnder(buildsDir).catch(() => []), sleep(5_000)]);
   process.exit(exitCode);

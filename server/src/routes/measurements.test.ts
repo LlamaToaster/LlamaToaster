@@ -653,7 +653,7 @@ describe("POST /api/runs/:id/probe-result (N2)", () => {
   });
 
   // A user stop mid-ladder must read as "cancelled", never "failed"/"failed_oom"
-  // -- see worker/src/index.ts's stopRequested check inside executeRunProbeJob's
+  // -- see the job.stopped check inside executeRunProbeJob's
   // ladder loop. Distinguishing this from an ordinary failure is the whole
   // point: a stop means "nobody let the search finish", not "this doesn't fit
   // anywhere".

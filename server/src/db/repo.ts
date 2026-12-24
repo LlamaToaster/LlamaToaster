@@ -2327,7 +2327,7 @@ export const repo = {
   //
   // cancelReason distinguishes *why* items ended up 'cancelled': omitted
   // (the default) means a genuine per-item user stop (worker/src/index.ts's
-  // stopRequested loop, reported one item at a time through the normal
+  // JobControl loop, reported one item at a time through the normal
   // recordTestItemTerminal path) -- "stopped by user" is accurate there.
   // reconcileStaleTest passes an explicit reason instead, since its
   // 'cancelled' items were never actually confirmed stopped by anyone --
@@ -2654,7 +2654,7 @@ export const repo = {
     // poll to build HeartbeatResponse.control.pause. Persists until an
     // explicit resume -- unlike a job's one-shot cancel_requested, pause is
     // a standing state, matching the worker's own existing
-    // pauseRequested/resume semantics (worker/src/index.ts).
+    // pause/resume semantics (worker/src/jobControl.ts).
     setPauseRequested(workerId: string, paused: boolean): void {
       const database = getDb();
       const now = Date.now();
