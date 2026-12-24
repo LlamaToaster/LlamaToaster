@@ -1098,8 +1098,8 @@ export function TestDetail() {
             disabled={controlPending}
             title={
               paused
-                ? "Resume before the next sweep combination"
-                : "Pause before the next sweep combination -- the one currently in flight (including all its repeats) finishes first"
+                ? "Go on with the next measurement"
+                : "Pause before the next measurement -- the one running now (including all its repeats) finishes first"
             }
             className="rounded-lg border border-border-strong px-3 py-1.5 text-sm font-semibold text-fg hover:border-accent/40 hover:text-accent disabled:opacity-50"
           >

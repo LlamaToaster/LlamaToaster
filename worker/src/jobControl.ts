@@ -34,6 +34,11 @@ export class JobControl {
     this.kill();
   }
 
+  /** An executor that has more to do after a pause than go on (the probe) asks before waiting. */
+  get paused(): boolean {
+    return this.pauseRequested;
+  }
+
   setPaused(paused: boolean): void {
     this.pauseRequested = paused;
   }
