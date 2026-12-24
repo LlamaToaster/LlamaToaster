@@ -2417,19 +2417,14 @@ export interface AppSettings {
   // inside that section). Also enforced server-side
   // (POST /api/auth/share-benchmarks) so a direct API call can't bypass it.
   communitySharingAllowed: boolean;
-  // Whether individual users get their own say over communitySharingAllowed's
-  // default -- default true. Each user's own consent flag
-  // (users.share_benchmarks, schema.sql) defaults to on, so this doesn't
-  // decide whether sharing happens; it decides whether a user can see and
-  // change their own flag. On: Settings shows the "Contribute to the
-  // community benchmark database" toggle so each user can opt out (or back
-  // in). Off: that toggle is hidden -- each user's already-stored flag keeps
-  // being enforced exactly as-is (community aggregate queries never consult
-  // this field), there's just no self-service control to change it while
-  // it's hidden. Only meaningful while communitySharingAllowed is also on;
-  // the admin dashboard greys this toggle out otherwise. Also enforced
-  // server-side (POST /api/auth/share-benchmarks) alongside
-  // communitySharingAllowed, for the same reason.
+  // Whether a user who opted out may opt back in -- default true. Each user's
+  // own flag (users.share_benchmarks, schema.sql) defaults to on, and turning
+  // it OFF is always possible while communitySharingAllowed is on: the sign-in
+  // page promises that. Off here only blocks turning it back ON, in Settings
+  // and server-side (POST /api/auth/share-benchmarks). Community aggregate
+  // queries never consult this field. Only meaningful while
+  // communitySharingAllowed is also on; the admin dashboard greys this toggle
+  // out otherwise.
   communityUserChoiceAllowed: boolean;
   // Whether the self-service "delete my account" flow is exposed at all --
   // default true (matches the shipped v1 behavior). When false, Settings

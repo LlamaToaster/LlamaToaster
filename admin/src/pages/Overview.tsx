@@ -359,13 +359,11 @@ export function Overview() {
           </div>
           <div className="flex items-center justify-between rounded-lg border border-border px-3 py-2.5">
             <div>
-              <div className="text-sm font-medium text-fg">Allow users to decide whether to contribute</div>
+              <div className="text-sm font-medium text-fg">Allow users to turn sharing back on</div>
               <div className="text-xs text-muted">
-                Each user's own consent flag already defaults to shared. When on, users get a "Contribute
-                to the community benchmark database" toggle in Settings so they can individually opt out
-                (or back in). When off, that toggle is hidden and each user's already-stored preference
-                simply keeps being honored, with no self-service way to change it. Only takes effect while
-                "Allow community benchmark sharing" above is also on.
+                Sharing is on by default for every user, and anyone can turn it off in Settings. When this
+                is on, they can also turn it back on. When off, opting out is final for them. Only takes
+                effect while "Allow community benchmark sharing" above is also on.
               </div>
             </div>
             <Toggle

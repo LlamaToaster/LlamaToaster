@@ -185,27 +185,39 @@ export function Settings() {
         </div>
       </section>
 
-      {/* Both operator gates must be on: communitySharingAllowed is the whole
-          feature's master switch, communityUserChoiceAllowed is whether users
-          get a self-service say over their own (default-on) consent flag at
-          all -- see admin/src/App.tsx's own toggle descriptions. */}
-      {appSettings?.communitySharingAllowed && appSettings?.communityUserChoiceAllowed && (
+      {/* Shown whenever sharing is on: the sign-in page promises that it can be
+          turned off here. communityUserChoiceAllowed only decides whether a user
+          may turn it back on, which is also all the server enforces. */}
+      {appSettings?.communitySharingAllowed && (
         <section className="mt-8">
           <h2 className="text-sm font-semibold text-fg">Community benchmark data</h2>
           <p className="mt-1 text-sm text-muted">
-            All benchmarks run through this platform are automatically saved to our database, including
-            hardware configurations, OS details, models, and test results. Your privacy is strictly
-            protected: all shared data is fully anonymized, ensuring no other user can ever associate your
-            account or machines with your tests.
+            While this is on, your tests count towards the averages other users can ask the AI assistant
+            for: GPU model, platform, backend, model and results, never your name, account or hostname. An
+            average may come from a single machine, so a rare GPU could be recognizable.
           </p>
+          <p className="mt-2 text-sm text-muted">
+            Turning it off takes all your tests out of those averages. They stay in your account, where the
+            operator of this server can still see them.
+          </p>
+          {!appSettings.communityUserChoiceAllowed && (
+            <p className="mt-2 text-sm text-muted">
+              {shareBenchmarks === false
+                ? "Turning this back on is currently disabled by the operator."
+                : "Once off, you can't turn it back on yourself: the operator has disabled that."}
+            </p>
+          )}
           <div className="mt-3 flex items-center justify-between border-b border-border py-2.5">
             <span className="text-sm font-medium text-fg">Contribute to the community benchmark database</span>
             <button
               type="button"
               role="switch"
               aria-checked={shareBenchmarks ?? false}
+              aria-label="Contribute to the community benchmark database"
               onClick={() => void handleToggleShareBenchmarks()}
-              disabled={shareBenchmarks === null}
+              disabled={
+                shareBenchmarks === null || (!shareBenchmarks && !appSettings.communityUserChoiceAllowed)
+              }
               className={`relative h-6 w-11 flex-none rounded-full transition-colors disabled:opacity-50 ${
                 shareBenchmarks ? "bg-accent" : "bg-white/10"
               }`}
