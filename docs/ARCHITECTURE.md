@@ -144,7 +144,7 @@ inference path, so this keeps the pull-only rule and prompts never reach it:
 
 SQLite; schema in [`server/src/db/schema.sql`](../server/src/db/schema.sql),
 migrations in [`migrate.ts`](../server/src/db/migrate.ts). All access goes
-through [`repo.ts`](../server/src/db/repo.ts) — no route builds SQL itself.
+through [`repo.ts`](../server/src/db/repo.ts), whose queries live by topic in `server/src/db/repo/` — no route builds SQL itself.
 
 **Benchmarking**
 
