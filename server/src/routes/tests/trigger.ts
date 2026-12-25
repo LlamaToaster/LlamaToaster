@@ -30,6 +30,10 @@ export const triggerTestHandler = async (request: FastifyRequest<{ Body: Trigger
   if (!body || !body.model_id || !body.worker_id) {
     return reject("model_id and worker_id are required");
   }
+  // Both go straight into database lookups, which throw on anything but a string.
+  if (typeof body.model_id !== "string" || typeof body.worker_id !== "string") {
+    return reject("model_id and worker_id must be strings");
+  }
   if (!body.model_id || !body.sweep) {
     return reject("model_id and sweep are required");
   }

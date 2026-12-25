@@ -129,6 +129,23 @@ afterAll(async () => {
 });
 
 describe("POST /api/runs/trigger", () => {
+  // SQLite throws on a bound array or object, which used to surface as a 500.
+  it.each([[5], [true], [[]], [["model-1"]], [{}], [{ id: "model-1" }]])("answers 400 to an id that isn't a string: %j", async (id) => {
+    await heartbeat("trigger-bad-ids", { backend: "cpu", installed: true });
+    const worker = repo.workerRepo.getByMachineId("trigger-bad-ids")!;
+    const valid = { model_id: "model-1", worker_id: worker.id, sweep: baseSweep };
+    const withMtp = { ...valid, sweep: { ...baseSweep, mtp: ["on"] } };
+    for (const [body, error] of [
+      [{ ...valid, model_id: id }, "model_id and worker_id must be strings"],
+      [{ ...valid, worker_id: id }, "model_id and worker_id must be strings"],
+      [{ ...withMtp, mtp_model_id: id }, "mtp_model_id must be a string"],
+    ] as const) {
+      const res = await postJson("/api/runs/trigger", body);
+      expect(res.status).toBe(400);
+      expect(await res.json()).toEqual({ error });
+    }
+  });
+
   it("rejects an unknown worker_id", async () => {
     const res = await postJson("/api/runs/trigger", { model_id: "model-1", worker_id: "nope", sweep: baseSweep });
     expect(res.status).toBe(400);
@@ -714,6 +731,47 @@ function minimalResult(overrides: Record<string, unknown> = {}) {
 // (both members carry method_version: null until something has actually been
 // measured), so this is the one place it can ever be caught.
 describe("N3 comparison_member_failed fires when a member's own results reveal drift", () => {
+  // The route is registered with logLevel "silent", so with a real logger
+  // request.log prints nothing there. The shared app above has no logger at
+  // all, which hides the difference.
+  it("prints the warning although the route itself is silent", async () => {
+    repo.registerModel({ id: "cmp-log-a", filename: "a.gguf", size_bytes: 1000, source: "local", metadata: {} });
+    repo.registerModel({ id: "cmp-log-b", filename: "b.gguf", size_bytes: 1000, source: "local", metadata: {} });
+    await heartbeat("cmp-log-machine", { backend: "cpu", installed: true });
+    const worker = repo.workerRepo.getByMachineId("cmp-log-machine")!;
+
+    const lines: Record<string, unknown>[] = [];
+    const { testsRoutes } = await import("./tests.js");
+    const logged = Fastify({ logger: { level: "info", stream: { write: (line: string) => void lines.push(JSON.parse(line)) } } });
+    await logged.register(testsRoutes);
+    try {
+      const ids: string[] = [];
+      for (const model of ["cmp-log-a", "cmp-log-b"]) {
+        const res = await logged.inject({
+          method: "POST",
+          url: "/api/tests/trigger",
+          payload: { model_id: model, worker_id: worker.id, kind: "sweep", sweep: baseSweep, comparison_id: "cmp-log-1" },
+        });
+        expect(res.statusCode).toBe(201);
+        ids.push(res.json<{ run: { id: string } }>().run.id);
+      }
+      for (const [i, id] of ids.entries()) {
+        const res = await logged.inject({
+          method: "POST",
+          url: `/api/tests/${id}/items/0`,
+          headers: { authorization: "Bearer runs-test-secret" },
+          payload: { status: "done", results: [minimalResult({ method_version: i + 1 })] },
+        });
+        expect(res.statusCode).toBe(200);
+      }
+      expect(lines.filter((l) => l.msg === "comparison_member_failed")).toMatchObject([
+        { member_test_id: ids[1], reason: "method_version" },
+      ]);
+    } finally {
+      await logged.close();
+    }
+  });
+
   it("logs comparison_member_failed on the second member's completion when its method_version differs", async () => {
     repo.registerModel({ id: "cmp-model-a", filename: "a.gguf", size_bytes: 1000, source: "local", metadata: {} });
     repo.registerModel({ id: "cmp-model-b", filename: "b.gguf", size_bytes: 1000, source: "local", metadata: {} });

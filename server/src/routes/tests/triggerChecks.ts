@@ -124,6 +124,9 @@ export function resolveModels(
       if (!body.mtp_model_id) {
         return { error: 'sweep includes mtp:"on" but this model has no built-in MTP head -- pick an MTP/draft companion model first' };
       }
+      if (typeof body.mtp_model_id !== "string") {
+        return { error: "mtp_model_id must be a string" };
+      }
       mtpModel = repo.isModelVisibleTo(userId, body.mtp_model_id) ? repo.getModelForWorker(body.mtp_model_id, body.worker_id) : undefined;
       if (!mtpModel) {
         return { error: "unknown mtp_model_id" };
