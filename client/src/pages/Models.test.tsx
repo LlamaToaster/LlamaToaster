@@ -10,6 +10,7 @@ const mocks = vi.hoisted(() => ({
   searchHf: vi.fn(),
   listHfFiles: vi.fn(),
   downloadHfFile: vi.fn(),
+  pauseDownload: vi.fn(),
   getDownloadStatus: vi.fn(),
   deleteModelFileFromWorker: vi.fn(),
   getJobStatus: vi.fn(),
@@ -63,6 +64,7 @@ beforeEach(() => {
   );
   mocks.listHfFiles.mockResolvedValue([{ path: "First-Q4_K_M.gguf", size_bytes: 1000 }]);
   mocks.downloadHfFile.mockResolvedValue({ job_id: "j" });
+  mocks.pauseDownload.mockResolvedValue({});
   mocks.deleteModelFileFromWorker.mockResolvedValue({ job_id: "d" });
 });
 afterEach(() => {
@@ -156,5 +158,126 @@ describe("Models", () => {
     await passes();
     expect(screen.getByText("Invalid metadata JSON")).toBeTruthy();
     expect(mocks.registerModel).not.toHaveBeenCalled();
+  });
+
+  it.each([
+    ["another machine", "other"],
+    ["no machine", ""],
+  ])("resumes a download on its own machine with %s selected", async (_, selected) => {
+    mocks.listWorkers.mockResolvedValue([worker("box"), worker("other")]);
+    mocks.getDownloadStatus.mockResolvedValue({ status: "claimed" });
+    Element.prototype.scrollIntoView = vi.fn();
+    await open();
+    const picker = screen.getByLabelText("Download to worker");
+    fireEvent.change(picker, { target: { value: "box" } });
+    fireEvent.click(screen.getByText(/1 downloads/));
+    await passes();
+    fireEvent.click(button("Download Q4_K_M"));
+    await passes();
+    fireEvent.click(button("Pause downloading First-Q4_K_M.gguf"));
+    await passes();
+    fireEvent.change(picker, { target: { value: selected } });
+    mocks.downloadHfFile.mockClear().mockResolvedValue({ job_id: "j2" });
+    fireEvent.click(button("Resume"));
+    await passes();
+    expect(mocks.downloadHfFile.mock.calls).toEqual([["box", "maker/First-8B-GGUF", "First-Q4_K_M.gguf"]]);
+    // The same row goes on, under the new job.
+    expect(screen.getAllByRole("button", { name: /^Pause downloading/ })).toHaveLength(1);
+    expect(screen.queryByRole("button", { name: "Resume" })).toBeNull();
+    expect(screen.queryByText("Choose a worker above before downloading.")).toBeNull();
+    fireEvent.click(button("Pause downloading First-Q4_K_M.gguf"));
+    await passes();
+    expect(mocks.pauseDownload).toHaveBeenLastCalledWith("box", "j2");
+  });
+
+  describe("with a size filter that matches next to nothing", () => {
+    // An endless listing of 8B models, with a 70B one on the pages named.
+    const listing = (...with70B: number[]) => {
+      mocks.searchHf.mockImplementation(({ cursor }: { cursor?: string }) => {
+        const page = cursor ? Number(cursor) : 0;
+        const results = [repo(`maker/P${page}-8B-GGUF`)];
+        if (with70B.includes(page)) results.push(repo(`maker/Big${page}-70B-GGUF`));
+        const answer = { results, nextCursor: String(page + 1) };
+        return new Promise((r) => setTimeout(() => r(answer), 5));
+      });
+    };
+    // The page's other such slider, above this one, filters the models already here.
+    const sizeFrom = (stop: string) =>
+      fireEvent.change(screen.getAllByLabelText("Minimum parameters").at(-1)!, { target: { value: stop } });
+    const only70B = () => sizeFrom("7"); // 32B and up
+    const asked = () => mocks.searchHf.mock.calls.length;
+    // In small steps: the page only reacts to an answer between them.
+    const settle = async () => {
+      for (let i = 0; i < 40; i++) await passes(10);
+    };
+    beforeEach(() => {
+      // Full by itself, so that nothing is fetched before the filter is set.
+      const first = Array.from({ length: 15 }, (_, i) => repo(`maker/M${i}-8B-GGUF`));
+      mocks.searchHf.mockImplementation(
+        () => new Promise((r) => setTimeout(() => r({ results: first, nextCursor: "1" }), 5))
+      );
+    });
+
+    it("stops after eight pages, and looks through eight more on each Next", async () => {
+      await open();
+      listing(12);
+      mocks.searchHf.mockClear();
+      only70B();
+      await settle();
+      expect(asked()).toBe(8);
+      expect(screen.getByText(/try Next, or widen the filter above/)).toBeTruthy();
+
+      fireEvent.click(button("Next →"));
+      await settle();
+      expect(asked()).toBe(16);
+      expect(screen.getByText("Big12-70B-GGUF")).toBeTruthy();
+      expect(screen.getByText(/click Next to keep looking/)).toBeTruthy();
+    });
+
+    it("fills up a short page on Next before moving on, so that nothing is skipped", async () => {
+      await open();
+      listing();
+      mocks.searchHf.mockClear();
+      const shown = () => screen.queryAllByText(/^P\d+-8B-GGUF$/).map((a) => a.textContent);
+      fireEvent.click(button("Next →"));
+      await settle();
+      expect(asked()).toBe(8);
+      expect(screen.getByText("Page 2")).toBeTruthy();
+      expect(shown()).toEqual([1, 2, 3, 4, 5, 6, 7, 8].map((n) => `P${n}-8B-GGUF`));
+
+      fireEvent.click(button("Next →"));
+      await settle();
+      expect(asked()).toBe(15);
+      expect(screen.getByText("Page 2")).toBeTruthy();
+      expect(shown()).toHaveLength(15);
+      expect(screen.queryByText(/click Next to keep looking|No further results/)).toBeNull();
+
+      fireEvent.click(button("Next →"));
+      await settle();
+      expect(screen.getByText("Page 3")).toBeTruthy();
+      expect(shown()[0]).toBe("P16-8B-GGUF");
+    });
+
+    it("looks again after a new search", async () => {
+      await open();
+      listing();
+      only70B();
+      await settle();
+      mocks.searchHf.mockClear();
+      fireEvent.submit(screen.getByPlaceholderText("e.g. llama-3-8b").closest("form")!);
+      await settle();
+      expect(asked()).toBe(1 + 8);
+    });
+
+    it("looks again after the filter is changed", async () => {
+      await open();
+      listing();
+      only70B();
+      await settle();
+      mocks.searchHf.mockClear();
+      sizeFrom("6");
+      await settle();
+      expect(asked()).toBe(8);
+    });
   });
 });

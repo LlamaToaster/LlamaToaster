@@ -169,6 +169,24 @@ export function useHfSearch(initialPrefs: DisplayPrefs) {
   // -- a filter that matches almost nothing in the whole result set should
   // eventually give up rather than hammering HF's API in a loop.
   const MAX_AUTO_FETCH_PAGES = 8;
+  // Where the cap last stopped a fill. The effect below re-runs on the pages
+  // its own fill added, and without this it would start a new fill of eight
+  // each time, right through to the end of HF's results. The listing is told
+  // by its first page, which a fresh search replaces and a fill keeps.
+  const cappedFillRef = useRef<{ listing: HfPage; index: number; lo: number; hi: number } | null>(null);
+  const markFillCapped = (pages: HfPage[], index: number) => {
+    cappedFillRef.current = { listing: pages[0], index, lo: hfParamsLoIndex, hi: hfParamsHiIndex };
+  };
+  const isFillCapped = () => {
+    const at = cappedFillRef.current;
+    return (
+      at !== null &&
+      at.listing === hfPages[0] &&
+      at.index === hfPageIndex &&
+      at.lo === hfParamsLoIndex &&
+      at.hi === hfParamsHiIndex
+    );
+  };
 
   // Fetches further raw HF pages (via the last page's cursor) until the
   // filtered buffer covers a FULL display page at targetIndex, or the cursor
@@ -184,10 +202,11 @@ export function useHfSearch(initialPrefs: DisplayPrefs) {
   // so no more HF API calls are spent on a result set nobody is viewing.
   //
   // Called from two places: goToNextHfPage (targeting the page it's about
-  // to advance to) and the effect below (targeting whatever page is
-  // *already* current -- covers landing on an under-filled page without any
-  // Next click at all, e.g. right after a fresh search or a filter change,
-  // which is exactly the "empty page" bug this whole redesign exists to fix).
+  // to advance to, or the current one while that is short) and the effect
+  // below (targeting whatever page is *already* current -- covers landing on
+  // an under-filled page without any Next click at all, e.g. right after a
+  // fresh search or a filter change, which is exactly the "empty page" bug
+  // this whole redesign exists to fix).
   async function ensurePageFilled(
     targetIndex: number,
     epoch: number
@@ -225,16 +244,22 @@ export function useHfSearch(initialPrefs: DisplayPrefs) {
     hfBusyRef.current += 1;
     const fromIndex = hfPageIndex;
     const epoch = hfSearchEpochRef.current;
+    // A page the cap left short is topped up first: what is found next belongs
+    // on it, and moving on at once would skip past those results.
+    const isFull = filteredHfResults.length >= (fromIndex + 1) * HF_PAGE_SIZE;
+    const targetIndex = isFull ? fromIndex + 1 : fromIndex;
     try {
-      const { pages, filteredCount, capped } = await ensurePageFilled(fromIndex + 1, epoch);
+      const { pages, filteredCount, capped } = await ensurePageFilled(targetIndex, epoch);
       // The query/sort/filter changed while the fill was fetching -- these
       // pages belong to an old search world. Drop them rather than overwriting
       // newer state (which could also advance the index past what the new,
       // narrower filter matches, landing on a fully empty page).
       if (hfSearchEpochRef.current !== epoch) return;
       if (pages !== hfPages) setHfPages(pages);
-      if (filteredCount > (fromIndex + 1) * HF_PAGE_SIZE) {
-        setHfPageIndex(fromIndex + 1);
+      // This page has had its eight; the next click digs further.
+      if (capped) markFillCapped(pages, targetIndex);
+      if (isFull && filteredCount > targetIndex * HF_PAGE_SIZE) {
+        setHfPageIndex(targetIndex);
       } else if (capped) {
         // Reached MAX_AUTO_FETCH_PAGES with the cursor still live -- more
         // matches are plausibly a fetch or two away, so don't declare the
@@ -242,7 +267,7 @@ export function useHfSearch(initialPrefs: DisplayPrefs) {
         setHfMsg(
           "Haven't pulled enough matching results yet -- click Next to keep looking, or widen the filter above."
         );
-      } else {
+      } else if (filteredCount < (targetIndex + 1) * HF_PAGE_SIZE) {
         setHfMsg("No further results match your parameter filter.");
       }
     } catch (err) {
@@ -260,15 +285,17 @@ export function useHfSearch(initialPrefs: DisplayPrefs) {
   // sort/filter change reset to) could show a sparse or fully empty page
   // despite plenty of matches being just one more fetch away.
   useEffect(() => {
+    if (isFillCapped()) return;
     let cancelled = false;
     const epoch = hfSearchEpochRef.current;
     void (async () => {
       try {
-        const { pages } = await ensurePageFilled(hfPageIndex, epoch);
+        const { pages, capped } = await ensurePageFilled(hfPageIndex, epoch);
         // `cancelled` covers this effect being torn down by a newer run; the
         // epoch check additionally covers the search world changing without a
         // re-run of this effect (e.g. a fresh query landing via runFreshHfSearch).
         if (!cancelled && hfSearchEpochRef.current === epoch) {
+          if (capped) markFillCapped(pages, hfPageIndex);
           setHfPages((prev) => (pages === prev ? prev : pages));
         }
       } catch {
