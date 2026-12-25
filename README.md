@@ -1,5 +1,5 @@
 <p align="center">
-  <img src="assets/logo.png" alt="LlamaToaster" width="320">
+  <a href="https://llamatoaster.com"><img src="assets/readme-header.png" alt="LlamaToaster: Will it fit? At 128k, 22 of 31 layers on the GPU" width="560"></a>
 </p>
 
 <p align="center">
