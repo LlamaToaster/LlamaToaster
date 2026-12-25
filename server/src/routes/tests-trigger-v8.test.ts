@@ -116,7 +116,7 @@ afterAll(async () => {
   }
 });
 
-describe("§0.2 depth rule + §0.5 budgets at trigger", () => {
+describe("depth rule + budgets at trigger", () => {
   it("rejects n_depth > 0 on server-engine sweeps with the fix-naming copy", async () => {
     await heartbeat("v8-depth");
     const worker = repo.workerRepo.getByMachineId("v8-depth")!;
@@ -241,7 +241,7 @@ describe("§0.2 depth rule + §0.5 budgets at trigger", () => {
   });
 });
 
-describe("§0.5 duplicate-trigger guard", () => {
+describe("duplicate-trigger guard", () => {
   it("refuses a second same-kind run on the same (user, model, worker) and names the root", async () => {
     await heartbeat("v8-dup");
     const worker = repo.workerRepo.getByMachineId("v8-dup")!;
@@ -329,7 +329,7 @@ describe("M2 goals block", () => {
   });
 });
 
-describe("§0.7/N2 capability gates", () => {
+describe("capability gates", () => {
   it("refuses probes on workers without probe-v1 with the update copy", async () => {
     await heartbeat("v8-cap-old");
     const worker = repo.workerRepo.getByMachineId("v8-cap-old")!;
@@ -900,7 +900,7 @@ describe("N3 comparisons require the model already registered on the target work
   });
 });
 
-describe("§0.5 chain quotas", () => {
+describe("chain quotas", () => {
   it("enforces the <= 3 active roots quota per user (probes exempt)", async () => {
     drainActiveRuns();
     await heartbeat("v8-quota", { capabilities: ["benchmark", "probe-v1"] });

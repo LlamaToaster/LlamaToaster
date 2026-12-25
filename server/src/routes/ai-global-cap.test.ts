@@ -63,7 +63,7 @@ async function chat(headers: Record<string, string> = {}) {
   });
 }
 
-describe("POST /api/ai/chat -- global circuit breaker (§2.6)", () => {
+describe("POST /api/ai/chat -- global circuit breaker", () => {
   it("succeeds while under the cap, then 503s every caller once it's reached -- authenticated or not", async () => {
     const day = new Date().toISOString().slice(0, 10);
     expect(repo.aiUsageRepo.getGlobalDayCount(day)).toBe(0); // fresh DB, nothing seeded yet

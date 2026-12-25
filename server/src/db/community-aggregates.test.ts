@@ -113,7 +113,7 @@ function withFloor<T>(floor: number | null, fn: () => T): T {
   }
 }
 
-describe("repo.communityRepo (§5.4 consent + self-exclusion + the contributor floor)", () => {
+describe("repo.communityRepo (consent + self-exclusion + the contributor floor)", () => {
   const modelId = "community-model-1";
 
   beforeAll(() => {

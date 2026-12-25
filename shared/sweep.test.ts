@@ -129,7 +129,7 @@ describe("deriveTestType", () => {
   });
 });
 
-describe("n_depth axis (§0.2)", () => {
+describe("n_depth axis", () => {
   it("defaults an absent axis to [0], preserving legacy expansion order exactly", () => {
     const withAxis = expandSweep({ ...baseSweep, n_depth: [0] });
     const withoutAxis = expandSweep(baseSweep);

@@ -717,7 +717,7 @@ describe("appendBoundedOutput", () => {
   });
 });
 
-describe("parseLlamaBench per-repetition samples (RESULT_PROVENANCE_PLAN Phase 3)", () => {
+describe("parseLlamaBench per-repetition samples", () => {
   // Real llama-bench b9503 output, trimmed to the fields parsed here.
   const json = JSON.stringify([
     { n_prompt: 64, n_gen: 0, avg_ts: 1225.338233, stddev_ts: 4.097138, samples_ns: [52430400, 52158400, 52103800], samples_ts: [1220.67, 1227.03, 1228.32] },

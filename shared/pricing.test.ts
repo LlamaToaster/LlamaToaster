@@ -23,7 +23,7 @@ function candidate(over: Partial<RateCandidate> & { tps: number; test_type: "pp"
   };
 }
 
-describe("§0.6 rate selection order", () => {
+describe("rate selection order", () => {
   it("prefers the most recent server/spec-off rate", () => {
     const rate = priceRate(
       [
@@ -71,7 +71,7 @@ describe("§0.6 rate selection order", () => {
   });
 });
 
-describe("§0.6 cell pricing", () => {
+describe("cell pricing", () => {
   const pp = { tps: 310, source: "server_measured" as const, label: RATE_SOURCE_LABEL.server_measured };
   const tg = { tps: 39, source: "server_measured" as const, label: RATE_SOURCE_LABEL.server_measured };
 

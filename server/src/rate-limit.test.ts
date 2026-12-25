@@ -54,7 +54,7 @@ afterAll(async () => {
   }
 });
 
-describe("rate limiting (§2.6 wiring)", () => {
+describe("rate limiting (wiring)", () => {
   it("allows requests under the limit and 429s once it's exceeded", async () => {
     expect((await fetch(`${baseUrl}/ip-limited`)).status).toBe(200);
     expect((await fetch(`${baseUrl}/ip-limited`)).status).toBe(200);

@@ -36,7 +36,7 @@ function claimWorker(machineId: string, userId: string, hostname: string): void 
   getDb().prepare(`UPDATE workers SET user_id = ? WHERE id = ?`).run(userId, worker.id);
 }
 
-describe("buildContextSnapshot cross-user isolation (§4.6)", () => {
+describe("buildContextSnapshot cross-user isolation", () => {
   it("a user's context includes only their own machine, never another user's", () => {
     const ownerA = repo.userRepo.upsertByIdentity("github", { providerUserId: "ai-ctx-owner-a", login: "a", avatarUrl: null });
     claimWorker("ai-ctx-machine-a", ownerA.id, "alices-gpu-tower");

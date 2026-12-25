@@ -18,7 +18,7 @@ const base = {
   concurrency: 1,
 };
 
-describe("configHash (§0.4)", () => {
+describe("configHash", () => {
   it("is deterministic and hex", () => {
     const a = configHash(base);
     const b = configHash({ ...base });

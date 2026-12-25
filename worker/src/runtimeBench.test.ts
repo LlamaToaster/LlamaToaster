@@ -1160,7 +1160,7 @@ describe("fill curve execution", () => {
   });
 });
 
-describe("curve-point row sample fields (RESULT_PROVENANCE_PLAN Phase 3)", () => {
+describe("curve-point row sample fields", () => {
   it("counts clean and suspect readings, keeps repeat order, and names the clean set", async () => {
     let call = 0;
     const completion = async (input: StreamedRequestInput): Promise<StreamSample> => {

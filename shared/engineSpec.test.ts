@@ -10,7 +10,7 @@ import {
   specTypeFor,
 } from "./engineSpec.js";
 
-describe("engine/spec legality (§0.2)", () => {
+describe("engine/spec legality", () => {
   it("enumerates exactly the four legal pairs", () => {
     expect(LEGAL_ENGINE_PAIRS).toEqual([
       { engine: "bench", spec: "off" },
@@ -34,7 +34,7 @@ describe("engine/spec legality (§0.2)", () => {
   });
 });
 
-describe("cache-type closed set (§0.2)", () => {
+describe("cache-type closed set", () => {
   it("is the nine-value set", () => {
     expect(CACHE_TYPE_VALUES).toEqual(["f32", "bf16", "f16", "q8_0", "q5_0", "q5_1", "q4_1", "q4_0", "iq4_nl"]);
   });
@@ -47,7 +47,7 @@ describe("cache-type closed set (§0.2)", () => {
   });
 });
 
-describe("depth rule copy (§0.2)", () => {
+describe("depth rule copy", () => {
   it("names the fix in the rejection message", () => {
     expect(DEPTH_RULE_REJECTION_MESSAGE).toContain("llama-bench");
     expect(DEPTH_RULE_REJECTION_MESSAGE).toContain("n_depth to 0");

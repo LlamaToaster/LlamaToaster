@@ -109,7 +109,7 @@ afterAll(async () => {
   }
 });
 
-describe("§0.8 twin join and speedup statuses", () => {
+describe("twin join and speedup statuses", () => {
   it("pairs a speculative row with its server/off baseline and writes speedup ok on both", () => {
     makeRun("twin-ok");
     terminal("twin-ok", 0); // baseline (runtime run -> engine server)
@@ -217,7 +217,7 @@ describe("§0.8 twin join and speedup statuses", () => {
   });
 });
 
-describe("skipped items (§0.7)", () => {
+describe("skipped items", () => {
   it("skipped items are terminal, do not fail the run, and surface in the error line", () => {
     repo.registerModel({ id: "skip-model", filename: "s.gguf", size_bytes: 10, source: "local", metadata: {} });
     repo.createTest(undefined, {
@@ -275,7 +275,7 @@ describe("M6 thermal columns (storage)", () => {
   });
 });
 
-describe("RESULT_PROVENANCE_PLAN Phase 3: stats recomputed at ingest", () => {
+describe("stats recomputed at ingest", () => {
   it("stores the recomputed n-1 stddev when the worker sent a population stddev, keeping the worker's figure", () => {
     makeRun("p3-mismatch");
     // [10, 11, 12]: mean 11, sample stddev 1, population stddev sqrt(2/3)

@@ -43,7 +43,7 @@ describe("slot accounting (N1/N5)", () => {
 });
 
 describe("server arguments for the spec-off engine pair", () => {
-  it("never passes --spec-type: speculation is a different engine pair (§0.2)", () => {
+  it("never passes --spec-type: speculation is a different engine pair", () => {
     const args = buildServerArgs({ modelPath: "m.gguf", port: 8080, item, slots: 1 });
     expect(args).not.toContain("--spec-type");
     expect(args).not.toContain("--model-draft");
@@ -55,7 +55,7 @@ describe("server arguments for the spec-off engine pair", () => {
     expect(args[args.indexOf("-c") + 1]).toBe(String(4 * (8192 + 512 + 256)));
   });
 
-  it("only passes --no-context-shift when the binary probe says it exists (§0.7)", () => {
+  it("only passes --no-context-shift when the binary probe says it exists", () => {
     const without = buildServerArgs({ modelPath: "m.gguf", port: 8080, item, slots: 1 });
     expect(without).not.toContain("--no-context-shift");
     const with_ = buildServerArgs({
@@ -68,7 +68,7 @@ describe("server arguments for the spec-off engine pair", () => {
     expect(with_).toContain("--no-context-shift");
   });
 
-  it("only passes --fit off when the binary probe says --fit exists (§0.7)", () => {
+  it("only passes --fit off when the binary probe says --fit exists", () => {
     const without = buildServerArgs({ modelPath: "m.gguf", port: 8080, item, slots: 1 });
     expect(without).not.toContain("--fit");
     const with_ = buildServerArgs({
@@ -81,7 +81,7 @@ describe("server arguments for the spec-off engine pair", () => {
     expect(with_[with_.indexOf("--fit") + 1]).toBe("off");
   });
 
-  it("passes the probed model-loading flags through verbatim, and none when the probe found none (§0.7)", () => {
+  it("passes the probed model-loading flags through verbatim, and none when the probe found none", () => {
     const without = buildServerArgs({ modelPath: "m.gguf", port: 8080, item, slots: 1 });
     expect(without).not.toContain("--mlock");
     expect(without).not.toContain("--load-mode");

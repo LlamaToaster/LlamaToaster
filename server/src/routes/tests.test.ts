@@ -440,7 +440,7 @@ describe("run stop/pause/resume", () => {
 // owned by user A"). GET/list is covered above (userId threading); these
 // cover the mutating trio specifically, since a wrong scoping there would
 // let user B stop/pause/resume user A's run.
-describe("run stop/pause/resume cross-user isolation (§4.3)", () => {
+describe("run stop/pause/resume cross-user isolation", () => {
   async function sessionFor(login: string) {
     const user = repo.userRepo.upsertByIdentity("github", { providerUserId: login, login, avatarUrl: null });
     const { token } = repo.sessionRepo.create(user.id, { label: login });
@@ -522,7 +522,7 @@ describe("run stop/pause/resume cross-user isolation (§4.3)", () => {
   });
 });
 
-describe("run log push/pull (§1.10)", () => {
+describe("run log push/pull", () => {
   async function createTest(machineId: string) {
     await heartbeat(machineId, { backend: "cpu", installed: true });
     const worker = repo.workerRepo.getByMachineId(machineId)!;
@@ -604,7 +604,7 @@ describe("run log push/pull (§1.10)", () => {
 // fabricated results against any run. These tests cover the dual-mode check
 // that closes that gap: a Stage 3 worker session (resolves a specific
 // worker.id) or the Stage 1 shared secret (trusts the run's own worker_id).
-describe("POST /api/runs/:id/items/:idx worker auth (§4.3 fix)", () => {
+describe("POST /api/runs/:id/items/:idx worker auth", () => {
   async function createTest(machineId: string) {
     await heartbeat(machineId, { backend: "cpu", installed: true });
     const worker = repo.workerRepo.getByMachineId(machineId)!;

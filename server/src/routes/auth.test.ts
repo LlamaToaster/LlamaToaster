@@ -359,7 +359,7 @@ describe("GET /auth/:provider/callback", () => {
 // Multi-user Stage 5: the admin origin's own OAuth
 // branch -- lookup-only (never mints a new account), superadmin-gated, and
 // a host-only session cookie. Sends the admin Host header via hostFetch.
-describe("admin origin OAuth branch (§5.1)", () => {
+describe("admin origin OAuth branch", () => {
   async function startAdminLogin(extraHeaders: Record<string, string> = {}) {
     return startLogin({ host: ADMIN_HOST, ...extraHeaders });
   }
