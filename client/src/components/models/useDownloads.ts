@@ -258,8 +258,11 @@ export function useDownloads({
       workerPickerRef.current?.scrollIntoView({ behavior: "smooth", block: "center" });
       return;
     }
-    const workerId = downloadWorker;
     setPickWorkerWarning(false);
+    await startDownload(downloadWorker, repoId, file);
+  }
+
+  async function startDownload(workerId: string, repoId: string, file: HfFileEntry) {
     setHfMsg("");
     try {
       // Resolves once the download is queued, not once it's done -- the
@@ -297,9 +300,11 @@ export function useDownloads({
   async function handleResumeDownload(key: string) {
     const state = downloading[key];
     if (!state) return;
-    // handleDownload overwrites this same key (downloadKey is deterministic
-    // off worker/repo/path, not jobId) with a fresh, unpaused entry.
-    await handleDownload(state.repoId, state.file);
+    // On the download's own machine, which holds the partial file, whatever
+    // the picker says now. startDownload overwrites this same key (downloadKey
+    // is deterministic off worker/repo/path, not jobId) with a fresh, unpaused
+    // entry.
+    await startDownload(state.workerId, state.repoId, state.file);
   }
 
   async function handleCancelDownload(key: string) {
