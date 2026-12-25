@@ -449,7 +449,7 @@ export const api = {
   },
 
   // The worker pushes its log on job completion; this just reads it back
-  // off disk (see server/src/routes/tests.ts's GET /api/tests/:id/log).
+  // off disk (see server/src/routes/tests/readTests.ts's getTestLogHandler).
   testLogUrl: (id: string): string => `/api/tests/${encodeURIComponent(id)}/log`,
 
   getAiStatus: (): Promise<{ configured: boolean; model?: string; quota?: { remainingHour: number; remainingDay: number } }> =>

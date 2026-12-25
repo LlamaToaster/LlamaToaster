@@ -68,7 +68,7 @@ export const queueRepo = {
       // A 'benchmark', 'run_probe' or 'measure_quality' claim means the run
       // itself started executing -- those are the three job types that
       // actually carry out a run's own work (N2/N4 ride their own job type
-      // instead of 'benchmark', see routes/tests.ts's trigger route). An
+      // instead of 'benchmark', see routes/tests/enqueueRun.ts). An
       // 'install_build' job can share the same run_id (so the reaper can
       // reconcile the run if the install permanently fails, see
       // markJobFailed below) but claiming it must NOT flip the run to

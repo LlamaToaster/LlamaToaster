@@ -57,7 +57,7 @@ export function writeRawJson(runDir: string, name: string, data: unknown): strin
 // Multi-user Stage 4 (MULTIUSER_PLAN.md §4.3): now Bearer-authenticated like
 // every other pull-queue call below -- this route used to accept an
 // unauthenticated POST at all (a real gap the server-side fix closes; see
-// server/src/routes/tests.ts's own comment on it), so worker/src/index.ts's
+// server/src/routes/tests/reportItem.ts's own comment on it), so worker/src/index.ts's
 // callers now route through withAuth the same way postHeartbeat/pollQueue
 // already do.
 export async function postTestItemUpdate(
@@ -367,7 +367,7 @@ export async function reportJobResult(
   if (!res.ok) throw new HttpError(res.status, `job completion report failed (${res.status}): ${await res.text()}`);
 }
 
-// Pushes a completed run's gzipped log file -- see server/src/routes/tests.ts's
+// Pushes a completed run's gzipped log file -- see server/src/routes/tests/pushLog.ts,
 // POST /api/tests/:id/log. Identified by X-Machine-Id (not machine_id in a
 // JSON body, since the body here is raw gzip bytes) so the server can verify
 // this machine actually executed that run before accepting it.

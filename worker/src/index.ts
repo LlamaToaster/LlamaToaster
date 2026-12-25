@@ -87,7 +87,7 @@ try {
 // run never needs a manually placed dataset for the common case.
 ensureDefaultQualityCorpus(join(config.model_dir, "corpora"), join(__dirname, "..", "assets", "default-corpus.txt"), log);
 
-// run_id is always a uuid (server/src/routes/tests.ts's uuid()), but it also
+// run_id is always a uuid (server/src/routes/tests/trigger.ts's uuid()), but it also
 // names files on this machine (the run log here, raw dumps in vps-client.ts's
 // writeRawJson), so a bad one from a buggy or compromised server must not
 // reach a path. Every job handler builds this path first, inside executeJob,

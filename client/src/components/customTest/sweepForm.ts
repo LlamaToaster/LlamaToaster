@@ -121,7 +121,7 @@ const NUMERIC_FIELDS = [
 const STRING_FIELDS = ["cache_type_k", "cache_type_v", "flash_attn", "mtp"] as const;
 
 // Quick client-side shape check so a bad "Apply JSON" fails fast with a
-// specific message -- the server (routes/runs.ts's validateSweep) remains
+// specific message -- the server (routes/tests/sweepPayload.ts's validateSweep) remains
 // the actual source of truth and re-validates on submit regardless.
 export function validateSweepShape(s: unknown): string | null {
   if (!s || typeof s !== "object") return "sweep must be an object";

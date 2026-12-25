@@ -294,7 +294,7 @@ export const testProgressRepo = {
       // Tier-2 backend_device_name upgrade (see shared/types.ts's
       // Test.backend_device_name) -- a plain UPDATE, not COALESCE: the Tier-1
       // fallback is always written first at trigger time (createTest,
-      // routes/tests.ts's resolveBuildForRun), strictly before any item can
+      // routes/tests/resolveBuild.ts's resolveBuildForRun), strictly before any item can
       // go terminal, so this write is always the intended upgrade, never a
       // downgrade.
       if (input.backend_device_name) {
