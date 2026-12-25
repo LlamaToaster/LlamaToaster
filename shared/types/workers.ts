@@ -95,8 +95,8 @@ export interface Worker {
   // point at, just activeJobProgress's phase/bytes.
   activeTestId?: string;
   activeJobProgress?: ActiveJobReport;
-  // Concurrently-running download_model jobs (worker/src/index.ts's
-  // downloadJobPool) -- separate from activeJobProgress above, which is
+  // Concurrently-running download_model jobs (worker/src/process/downloads.ts's
+  // download pool) -- separate from activeJobProgress above, which is
   // reserved for the ONE serial (benchmark/build) job slot. A worker can
   // have several of these at once (up to its configured
   // max_concurrent_downloads) while activeJobProgress is undefined (status
@@ -157,7 +157,7 @@ export interface HeartbeatResponse {
   // also a cancelled one) -- Cancel Download vs Pause on the Models page:
   // both abort the same in-flight fetch, but only Cancel also tells the
   // worker to delete the .part file instead of keeping it for resume (see
-  // worker/src/index.ts's discard handling).
+  // worker/src/process/downloads.ts's discard handling).
   control: { cancel_job_ids: string[]; discard_job_ids: string[]; pause: boolean };
   lease_until: number;
   // Operator-controlled settings (see AppSettings) piggybacked on every
@@ -210,7 +210,7 @@ export interface RefreshResponse {
 // screen can offer merging into that existing worker instead of silently
 // creating an indistinguishable duplicate. This is the common case after a
 // user deletes a worker's install folder and re-runs setup: worker/
-// config.json's machine_id (worker/src/index.ts) is generated once and lives
+// config.json's machine_id (worker/src/process/config.ts) is generated once and lives
 // ONLY in that folder, so wiping it makes the next enrolment look like a
 // brand-new machine even though it's the same box -- see
 // server/src/db/repo.ts's workerRepo.findPossibleDuplicate.

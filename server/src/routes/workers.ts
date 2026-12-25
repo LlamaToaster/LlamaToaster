@@ -247,7 +247,7 @@ export async function workersRoutes(app: FastifyInstance): Promise<void> {
     }
   );
 
-  // Cached free-VRAM reading -- worker/src/index.ts's collectState() reports
+  // Cached free-VRAM reading -- worker/src/process/machineState.ts's collectState() reports
   // this on every idle heartbeat (see shared/types.ts's WorkerVramInfo doc
   // comment); there's no server->worker proxy to re-probe on demand anymore
   // (MULTIUSER_PLAN.md §1.11), so this just serves the last-known value.
@@ -339,7 +339,7 @@ export async function workersRoutes(app: FastifyInstance): Promise<void> {
       queueEvents.emit(worker.id);
       // job_id lets the client target this specific download with the pause
       // route below -- multiple downloads for the same worker can be queued
-      // and running concurrently now (worker/src/index.ts's downloadJobPool),
+      // and running concurrently now (worker/src/process/downloads.ts's pool),
       // so hf_repo/hf_file alone no longer uniquely identifies "the" download.
       return reply.code(202).send({ ok: true, queued: true, job_id: jobId });
     }
@@ -368,7 +368,7 @@ export async function workersRoutes(app: FastifyInstance): Promise<void> {
   );
 
   // Cancel Download -- unlike pause above, tells the worker to delete the
-  // .part file too (worker/src/index.ts's discard handling), so there's
+  // .part file too (worker/src/process/downloads.ts's discard handling), so there's
   // nothing left to resume; the client removes the row outright rather than
   // offering Resume. A still-'pending' download (never claimed, so no
   // partial file exists at all) is cancelled directly here instead of

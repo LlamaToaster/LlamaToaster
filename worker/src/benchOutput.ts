@@ -124,7 +124,7 @@ export function formatGpuEntry(g: { model: string; vendor: string; vram_mb?: num
 }
 
 // Where writeRawJson (worker/src/vps-client.ts) actually lands a given raw
-// dump -- bucketed by outcome so index.ts's pruneRawJson can apply a different
+// dump -- bucketed by outcome so process/rawJson.ts's pruneRawJson can apply a different
 // retention window to each without needing to ask the server "was this item
 // a failure" after the fact (the worker keeps no local run history otherwise).
 export function rawJsonSubdir(rawJsonDir: string, outcome: "ok" | "failed"): string {

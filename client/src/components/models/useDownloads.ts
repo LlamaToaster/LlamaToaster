@@ -124,7 +124,7 @@ export function useDownloads({
   // that heartbeat cadence wouldn't see any new data, so this ticks every 2s
   // (matching RunDetail's own live-poll interval) rather than the old 750ms.
   //
-  // Each entry is matched by jobId now (worker/src/index.ts's downloadJobPool
+  // Each entry is matched by jobId now (worker/src/process/downloads.ts's pool
   // reports every concurrently-active download's own progress, keyed by its
   // own job id) rather than string-matching a single shared activeJobProgress
   // -- several downloads on the SAME worker genuinely run and report progress
@@ -159,7 +159,7 @@ export function useDownloads({
           const prevSample = prevSampleRef.current[key];
           const now = Date.now();
           // The server-side number only moves once per worker heartbeat
-          // (worker/src/index.ts's HEARTBEAT_INTERVAL_MS/_ACTIVE_DOWNLOAD_MS),
+          // (worker/src/process/heartbeat.ts's HEARTBEAT_INTERVAL_MS/_ACTIVE_DOWNLOAD_MS),
           // which can still be slower than this 2s poll. Only recompute speed
           // when bytes actually advanced since the last real sample --
           // treating an unchanged poll as "0 B/s just now" (the old

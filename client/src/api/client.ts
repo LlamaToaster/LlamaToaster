@@ -344,7 +344,7 @@ export const api = {
 
   // Unlike pause, tells the worker to delete the partial .part file too --
   // nothing is left to resume (see server/src/routes/workers.ts's cancel
-  // route and worker/src/index.ts's discard handling).
+  // route and worker/src/process/downloads.ts's discard handling).
   cancelDownload: (workerId: string, jobId: string): Promise<{ ok: true }> =>
     request(`/api/workers/${encodeURIComponent(workerId)}/downloads/${encodeURIComponent(jobId)}/cancel`, {
       method: "POST",

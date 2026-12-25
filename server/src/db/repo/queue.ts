@@ -199,7 +199,7 @@ export const queueRepo = {
   // sees this job's id in the next heartbeat's cancel_job_ids either way),
   // but also flags discard_requested so the worker deletes the .part file
   // instead of keeping it for resume (see routes/queue.ts's heartbeat
-  // handler and worker/src/index.ts's discard handling). Only meaningful
+  // handler and worker/src/process/downloads.ts's discard handling). Only meaningful
   // for a download_model job -- the route calling this already checked
   // that (server/src/routes/workers.ts).
   requestDiscard(jobId: string): void {

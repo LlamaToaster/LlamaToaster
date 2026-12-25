@@ -25,7 +25,7 @@ export interface DownloadServices {
   reportResult(result: ModelDownloadCallbackInput): Promise<boolean>;
 }
 
-/** One download's own state. Several run at once, so none of it is shared (see index.ts's runDownloadJob). */
+/** One download's own state. Several run at once, so none of it is shared (see process/downloads.ts's runDownloadJob). */
 export interface DownloadControl {
   /** Aborted by a pause or a cancel. */
   readonly signal: AbortSignal;

@@ -123,7 +123,7 @@ export function isSharedMemoryGpu(
   return INTEGRATED_GPU_NAME_RE.test(`${g.vendor ?? ""} ${g.model ?? ""}`);
 }
 
-// Cached free-VRAM reading -- worker/src/index.ts's collectState() computes
+// Cached free-VRAM reading -- worker/src/process/machineState.ts's collectState() computes
 // this on every heartbeat/queue poll while idle (skipped while busy: not
 // meaningful for pre-flight fit-checking, and avoids a second concurrent
 // readGpuMemory call alongside MemorySampler's own). Server persists it on
