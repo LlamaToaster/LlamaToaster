@@ -214,7 +214,7 @@ export function ChatPanel({ narrow = false }: { narrow?: boolean } = {}) {
 
     try {
       // The system prompt and hardware/models/results context are now built
-      // server-side on every request (MULTIUSER_PLAN.md §2.7) -- the server
+      // server-side on every request -- the server
       // discards any system message a client sends anyway, so this only ever
       // sent a system role the server would immediately throw away. The
       // per-user "memory" block stays client-side (it's local browser

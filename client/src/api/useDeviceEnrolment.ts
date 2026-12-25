@@ -32,8 +32,8 @@ export function useDeviceEnrolment() {
 
   const validCode = CODE_RE.test(codeInput);
 
-  // Polls GET /api/device/status while a full-length code is present (§3.1
-  // step 4) -- stops as soon as it resolves to "approved" (whether from this
+  // Polls GET /api/device/status while a full-length code is present
+  // -- stops as soon as it resolves to "approved" (whether from this
   // tab's own Approve click below, or a second browser tab/device that
   // approved it first) or the input changes to something no longer a full
   // code.

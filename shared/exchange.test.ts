@@ -82,7 +82,7 @@ describe("N7 export bundle", () => {
   it("recomputes config_hash from the row's canonical form, not from a stored column", () => {
     const row = bundleRow();
     expect(row.config_hash).toMatch(/^[0-9a-f]{64}$/);
-    // A spec field is not part of §0.4's canonical form, so it cannot change
+    // A spec field is not part of the canonical form, so it cannot change
     // the hash even when carried alongside.
     const withSpec = stampConfigHash({ ...row, avg_tps: row.avg_tps } as BundleRow);
     expect(withSpec.config_hash).toBe(row.config_hash);

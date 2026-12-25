@@ -3,7 +3,7 @@ import { useSearchParams } from "react-router-dom";
 import { api } from "../api/client";
 import { BrandLogo } from "../components/BrandLogo";
 
-// MULTIUSER_PLAN.md §2.8: sign-up and log-in are the same flow -- there is
+// sign-up and log-in are the same flow -- there is
 // no separate registration screen. One button per configured provider (just
 // GitHub today); clicking it is a full-page navigation, not a fetch, since
 // the server needs to set the oauth_state cookie and redirect to the

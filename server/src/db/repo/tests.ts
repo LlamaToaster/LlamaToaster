@@ -9,10 +9,10 @@ export interface TestRow {
   root_run_id?: string | null;
   kind?: string | null;
   comparison_id?: string | null;
-  // Multi-user Stage 4/5: present on every real row (COLUMN_MIGRATIONS,
-  // §4.1) but deliberately absent from the public Test type mapTest produces
+  // Multi-user Stage 4/5: present on every real row (COLUMN_MIGRATIONS)
+  // but deliberately absent from the public Test type mapTest produces
   // (same "DB-internal only" posture as models.created_by) -- declared here
-  // only because adminRepo.listTests (§5.1) is the one place that reads it
+  // only because adminRepo.listTests is the one place that reads it
   // back out, for cross-tenant display.
   user_id?: string | null;
   worker_name: string;
@@ -139,7 +139,7 @@ export function isFinishedTest(test: Test): boolean {
 }
 
 export const testRepo = {
-  // Multi-user Stage 4 (MULTIUSER_PLAN.md §4.3): userId undefined means
+  // Multi-user Stage 4: userId undefined means
   // "single-tenant mode" -- either AUTH_ENABLED is off (authMiddleware never
   // runs, so no route ever has a real req.user to pass) or the caller is
   // system code with no request/user context at all (the reaper, a worker's
@@ -194,7 +194,7 @@ export const testRepo = {
   },
 
   // Every run under one chain root, whatever its kind -- the chain-scoped
-  // read §0.5 makes an indexed equality predicate (idx_runs_root).
+  // read, an indexed equality predicate (idx_runs_root).
   listTestsUnderRoot(userId: string | undefined, rootRunId: string): Test[] {
     const rows = getDb()
       .prepare(
@@ -210,7 +210,7 @@ export const testRepo = {
     return rows.map(mapTest);
   },
 
-  // §0.3 scoring universe for one chain: every run under the root whose kind
+  // Scoring universe for one chain: every run under the root whose kind
   // is 'sweep' (or NULL -- a standalone legacy run is its own sweep, so runs
   // that predate the kind column keep producing profiles), with N3's
   // comparison members excluded: trimmed comparison grids must not compete
@@ -232,7 +232,7 @@ export const testRepo = {
     return rows.map(mapTest);
   },
 
-  // §0.5 duplicate-trigger guard -- a caller's NON-terminal run matching
+  // Duplicate-trigger guard -- a caller's NON-terminal run matching
   // (user_id, model_id, worker_id) with the same non-NULL kind blocks a new
   // trigger; roots only (root_run_id IS NULL OR root_run_id = id); NULL-kind
   // matches only NULL-kind. The 409 body names the active root and kind.
@@ -257,7 +257,7 @@ export const testRepo = {
       | undefined;
   },
 
-  // §0.5 chain quotas -- ≤ 3 active roots per user; probes are exempt from
+  // Chain quotas -- ≤ 3 active roots per user; probes are exempt from
   // the active-roots quota (minutes-long by construction); a comparison
   // group counts once, not once per member.
   countActiveRoots(userId: string | undefined): number {
@@ -273,7 +273,7 @@ export const testRepo = {
     return row.n;
   },
 
-  // §0.5 -- chain depth of a prospective child whose parent resolves to this
+  // Chain depth of a prospective child whose parent resolves to this
   // root. Depth counts tuning→refine→sweep links; standalone roots are depth 0.
   getChainDepth(rootRunId: string): number {
     const rows = getDb()

@@ -1,4 +1,4 @@
-// BENCHMARKING_PLAN_V8.md N3 -- the model-vs-model comparison view, plus the
+// The model-vs-model comparison view, plus the
 // per-member fairness re-check. Storage is zero beyond runs.comparison_id:
 // every measurement is an ordinary `results` row on its own model_id.
 

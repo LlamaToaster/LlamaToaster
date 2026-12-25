@@ -82,7 +82,7 @@ export interface HardwareInfo {
 // KNOWN_BACKENDS in backends.ts, Backend accepts any string) is left unfiltered since
 // this app has no specific vendor-visibility mapping for it and wrongly
 // hiding a real device would be worse than not filtering at all. Used by
-// both client/src/pages/NewRun.tsx (building the GPU picker and the index it
+// both client/src/components/customTest/useGpuChoice.ts (building the GPU picker and the index it
 // sends as main_gpu) and worker/src/index.ts (resolving backend_device_name
 // for whatever main_gpu a run actually picked) so both sides agree on what
 // index N means.
@@ -128,9 +128,9 @@ export function isSharedMemoryGpu(
 // meaningful for pre-flight fit-checking, and avoids a second concurrent
 // readGpuMemory call alongside MemorySampler's own). Server persists it on
 // the worker row (workers.vram_json) and GET /api/workers/:id/vram just
-// serves that cached value -- no server->worker proxy exists post-Stage-1
-// (MULTIUSER_PLAN.md §1.11), so this can be a poll-cycle stale (up to
-// HEARTBEAT_INTERVAL_MS) rather than truly live. Consumed by NewRun.tsx's
+// serves that cached value -- no server->worker proxy exists post-Stage-1,
+// so this can be a poll-cycle stale (up to
+// HEARTBEAT_INTERVAL_MS) rather than truly live. Consumed by CustomTest.tsx's
 // pre-flight VRAM-fit banner (see shared/vramEstimate.ts). Deliberately NOT
 // the same type as worker/src/sampler.ts's FreeMemoryBaseline (which this
 // mirrors field-for-field) -- keeping the wire contract independent means

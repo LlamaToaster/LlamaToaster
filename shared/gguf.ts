@@ -2,7 +2,7 @@ import type { KvLayout, TensorLayerBreakdown } from "./vramEstimate.js";
 
 // Where the parser's bytes come from -- a local file on a worker
 // (worker/src/gguf.ts), or HTTP Range reads of a Hugging Face file on the
-// server (docs/PLAN_MODEL_METADATA_TRUST.md step 2). Read strictly
+// server. Read strictly
 // sequentially from byte 0; size() is the whole file's length (needed for
 // the last tensor's byte size). Deliberately Node-free (Uint8Array/DataView/
 // TextDecoder only) since shared/ is also compiled for the browser.
@@ -564,7 +564,7 @@ export async function parseGgufInfo(source: GgufByteSource, chunkBytes = READ_CH
     const swaPatternArrays = new Map<string, number[]>();
     const fullAttentionIntervals = new Map<string, number>();
     // Facts that decide whether llama.cpp keeps a per-token cache at all, and
-    // where (docs/FIT_VALIDATION_2026-10-14.md): explicit per-layer recurrent
+    // where: explicit per-layer recurrent
     // flags, and the two inputs of llama_model::create_memory's LFM2 rule.
     const recurrentLayerArrays = new Map<string, number[]>();
     const causalFlags = new Map<string, boolean>();

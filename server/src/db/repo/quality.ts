@@ -44,7 +44,7 @@ export const qualityRepo = {
     const tx = database.transaction(() => {
       // Baseline pairing (N4): KLD is measured against the f16-KV,
       // same-ctx, same-dataset row of the same model+build -- mirroring
-      // §0.8's twin discipline. "No baseline row => ppl only" is an
+      // The twin discipline. "No baseline row => ppl only" is an
       // ENFORCED invariant here, not merely a description of today's
       // worker behavior: a reported kld_vs_baseline is only ever stored
       // when a matching f16/f16 row genuinely exists, and an f16/f16 row

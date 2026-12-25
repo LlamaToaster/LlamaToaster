@@ -1,4 +1,4 @@
-// Audit 2026-11-01 (docs/AUDIT_REPORT_SERVE_2026-11-01.md). Each of these failed against
+// Audit 2026-11-01. Each of these failed against
 // the code before the audit's fixes.
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { createServer, type Server, type ServerResponse } from "node:http";

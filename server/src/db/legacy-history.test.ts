@@ -6,7 +6,7 @@ import type { repo as RepoType } from "./repo.js";
 import type { getDb as GetDbType } from "./migrate.js";
 import type { TestConfig } from "../../../shared/types.js";
 
-// Multi-user Stage 4 (MULTIUSER_PLAN.md §4.2): repo.claimLegacyHistory's own
+// Multi-user Stage 4: repo.claimLegacyHistory's own
 // isolated test file -- getDb() is a module-level singleton keyed on
 // DB_PATH at first call, so this needs its own throwaway DB.
 const tmpDir = mkdtempSync(join(tmpdir(), "llamatoaster-legacy-history-test-"));

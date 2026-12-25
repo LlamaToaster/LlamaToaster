@@ -5,7 +5,7 @@
 // adding a dotenv runtime dependency just for deployment tooling.
 //
 // Deliberately its OWN file, not a shared apps:[] array with the worker
-// (MULTIUSER_PLAN.md §6.0) -- server and worker are independent processes
+// -- server and worker are independent processes
 // that must be deployed, and fail, independently, same as the two separate
 // systemd units already do. `pm2 start deploy/ecosystem.server.config.cjs` /
 // `pm2 reload ...` / `pm2 delete ...` now touches only this process; a

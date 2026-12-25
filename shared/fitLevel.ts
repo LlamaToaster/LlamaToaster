@@ -1,4 +1,4 @@
-// "Will it fit?" on the Models page (docs/plans/MODEL_FIT_CHECK_PLAN.md): one of
+// "Will it fit?" on the Models page: one of
 // three levels from a llama-fit-params answer and what the machine has available.
 //
 // Fit only sizes the GPU: it never checks RAM against what is available, and its

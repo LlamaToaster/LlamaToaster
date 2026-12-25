@@ -1,4 +1,4 @@
-// BENCHMARKING_PLAN_V8.md N3 -- model-vs-model comparison across weight
+// model-vs-model comparison across weight
 // quants: a table of per-model best-config rows side by side, plus a Pareto
 // scatter of speed × memory.
 //

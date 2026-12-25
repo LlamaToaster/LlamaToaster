@@ -52,7 +52,7 @@ export type Backend = string;
 //
 // Originally worker-only (worker/src/hardware.ts, still re-exported from
 // there for that file's own callers) -- moved here so client/src/pages/
-// NewRun.tsx can run the exact same per-GPU logic client-side, instantly,
+// CustomTest.tsx can run the exact same per-GPU logic client-side, instantly,
 // when a user picks a specific GPU: see backendVisibleGpus in hardware.ts for the
 // inverse operation (given a backend, which already-detected GPUs can it
 // see) and shared/types.ts's own TriggerPayload.main_gpu_backend for how a

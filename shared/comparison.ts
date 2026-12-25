@@ -1,4 +1,4 @@
-// BENCHMARKING_PLAN_V8.md N3 -- model-vs-model comparison across weight
+// model-vs-model comparison across weight
 // quants. Zero new measurement: every row is an ordinary `results` row on its
 // own model_id, grouped by runs.comparison_id.
 //

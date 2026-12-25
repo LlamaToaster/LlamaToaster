@@ -14,7 +14,7 @@ interface UserRow {
   last_login_at: number | null;
 }
 
-// Server-internal -- isSuperadmin is NOT a column (MULTIUSER_PLAN.md §5.1),
+// Server-internal -- isSuperadmin is NOT a column,
 // so a row alone can never populate it; every caller that needs a real
 // AuthUser gets this back from getUser with isSuperadmin hardcoded false and
 // is expected to override it (see server/src/auth-middleware.ts), exactly
@@ -63,7 +63,7 @@ function mapIdentity(row: IdentityRow): Identity {
   };
 }
 
-// --- Multi-user Stage 2: users/identities (MULTIUSER_PLAN.md §2.1/§2.4) ---
+// --- Multi-user Stage 2: users/identities ---
 export const userRepo = {
   getUser(userId: string): UserRecord | undefined {
     const row = getDb().prepare(`SELECT * FROM users WHERE id = ?`).get(userId) as UserRow | undefined;
@@ -80,8 +80,8 @@ export const userRepo = {
   // Looked up before either upsertByIdentity or linkIdentity act -- lets
   // the CALLER (the OAuth callback route) decide what an existing link
   // means in context (a normal login vs. "this identity is already
-  // somebody else's account, reject the link" -- MULTIUSER_PLAN.md §2.4's
-  // own warning about naive auto-merge) rather than baking that policy
+  // somebody else's account, reject the link",
+  // since naive auto-merge is unsafe) rather than baking that policy
   // into the data layer.
   findByIdentity(provider: string, providerUserId: string): UserRecord | undefined {
     const row = getDb()
@@ -94,7 +94,7 @@ export const userRepo = {
     return row ? mapUser(row) : undefined;
   },
 
-  // Normal login/sign-up, one and the same (§2.1) -- a provider_user_id
+  // Normal login/sign-up, one and the same -- a provider_user_id
   // never seen before creates a fresh users+identities row pair in one
   // transaction; a recognized one refreshes the mutable profile (a GitHub
   // username or avatar change) and last_login_at. The provider's id is the
@@ -145,7 +145,7 @@ export const userRepo = {
     return this.getUser(userId)!;
   },
 
-  // Settings -> "Connect another account" (§2.4). Assumes the caller has
+  // Settings -> "Connect another account". Assumes the caller has
   // already used findByIdentity to confirm this identity isn't linked to a
   // DIFFERENT user -- attaches it to userId (or, if it's already linked to
   // userId itself, just refreshes provider_login).
@@ -175,7 +175,7 @@ export const userRepo = {
     return this.getUser(userId)!;
   },
 
-  // Settings' own toggle (§5.4) -- the one thing on the users row a
+  // Settings' own toggle -- the one thing on the users row a
   // caller can write about themselves. Default is 1 (opt-in by default,
   // disclosed in Settings' own copy), so this only ever needs to flip it.
   setShareBenchmarks(userId: string, value: boolean): UserRecord {
@@ -193,7 +193,7 @@ export const userRepo = {
   // same as any model with no known creator) FIRST, in the same
   // transaction, then delete the user -- which cascades sessions,
   // identities, workers, runs, results, and run_items automatically (all
-  // declared ON DELETE CASCADE, §4.1). Community aggregates need no
+  // declared ON DELETE CASCADE). Community aggregates need no
   // separate cleanup: they're computed live from runs/results, which are
   // already gone by the time any aggregate query runs again.
   deleteAccount(userId: string): void {
@@ -211,7 +211,7 @@ export const userRepo = {
 };
 
 export const legacyHistoryRepo = {
-  // Multi-user Stage 4 (MULTIUSER_PLAN.md §4.2): everything created before
+  // Multi-user Stage 4: everything created before
   // AUTH_ENABLED existed (or while it was off) has user_id/user_id-on-workers
   // NULL -- without this, the operator's entire pre-auth benchmark history
   // becomes invisible in the normal UI the moment they log in as a NEW user,

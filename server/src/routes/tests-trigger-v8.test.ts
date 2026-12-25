@@ -620,7 +620,7 @@ describe("§0.7/N2 capability gates", () => {
 
   // N1's "Measure missing points" prices every uncovered ladder cell and
   // must enqueue them as ONE run -- a run per context would 409 against
-  // itself past the first via the §0.5 duplicate-trigger guard.
+  // itself past the first via the duplicate-trigger guard.
   it("accepts a list of curve-point contexts and creates one run_item per context, all in one run", async () => {
     drainActiveRuns();
     await heartbeat("v8-cap-curve-multi", { capabilities: ["benchmark", "curve-v1"] });

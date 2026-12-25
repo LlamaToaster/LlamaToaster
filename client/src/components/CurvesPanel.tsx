@@ -1,4 +1,4 @@
-// BENCHMARKING_PLAN_V8.md N1 -- context curves as a first-class deliverable,
+// Context curves as a first-class deliverable,
 // and N5 -- the concurrency knee.
 //
 // A curve is NOT a new table: it is a deterministic grouping over `results`,

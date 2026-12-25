@@ -23,8 +23,8 @@ export function useDownloads({
   const workerPickerRef = useRef<HTMLSelectElement>(null);
 
   const [downloading, setDownloading] = useState<Record<string, DownloadState>>(loadPersistedDownloads);
-  // { bytes, total } -- read off the owning worker's activeJobProgress
-  // (MULTIUSER_PLAN.md §1.5), not a dedicated per-file progress endpoint
+  // { bytes, total } -- read off the owning worker's activeJobProgress,
+  // not a dedicated per-file progress endpoint
   // (deleted, see the poll effect below). total is null until the worker
   // reports Content-Length.
   const [progress, setProgress] = useState<Record<string, { bytes: number; total: number | null }>>({});
@@ -119,7 +119,7 @@ export function useDownloads({
   // Reads progress off the owning worker's activeDownloads (one
   // GET /api/workers read per tick, not one call per file) instead of a
   // dedicated per-file progress endpoint -- that endpoint doesn't exist
-  // anymore (MULTIUSER_PLAN.md §1.5/§1.11: workers push progress via their
+  // anymore (workers push progress via their
   // heartbeat, roughly every 10s, not continuously). Polling faster than
   // that heartbeat cadence wouldn't see any new data, so this ticks every 2s
   // (matching RunDetail's own live-poll interval) rather than the old 750ms.

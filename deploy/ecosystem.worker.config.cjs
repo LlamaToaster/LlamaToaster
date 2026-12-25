@@ -1,12 +1,12 @@
 // PM2 process definition for the worker only, as an alternative to
 // llamatoaster-worker.service (the systemd unit in this same folder) -- see
 // ecosystem.server.config.cjs's own header comment for why this is a
-// separate file rather than a shared apps:[] array (MULTIUSER_PLAN.md §6.0).
+// separate file rather than a shared apps:[] array.
 //
-// WORKER_CONFIG: as of MULTIUSER_PLAN.md §6.0, the VPS's own worker is no
+// WORKER_CONFIG: the VPS's own worker is no
 // longer a special-cased local/remote pair under the old tailnet model --
 // it's just one more machine enrolled under the operator's own account, the
-// same as any user's GPU box (§3). That means it needs a REAL config.json
+// same as any user's GPU box. That means it needs a REAL config.json
 // produced by actually running worker/bootstrap.sh on this VPS and
 // approving the resulting device-flow code from the operator's own logged-in
 // session (see /device, or "Reconnect" on the machine's card once enrolled)

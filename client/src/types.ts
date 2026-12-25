@@ -2,7 +2,7 @@
 // client file imports from here instead of poking a relative path back out
 // of client/ (whose depth varies per file) into ../../../shared directly.
 export * from "../../shared/types.js";
-// BENCHMARKING_PLAN_V8.md response contracts, same re-export convention.
+// Benchmarking response contracts, same re-export convention.
 export * from "../../shared/api-v8.js";
 export type { ScoringResult, ProfileCard, ScoredConfig, HiddenProfile, RejectionGate } from "../../shared/scoring.js";
 export type { CurvePoint, LadderCell, KneeResult, KneeSample } from "../../shared/curves.js";

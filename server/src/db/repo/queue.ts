@@ -23,14 +23,14 @@ interface WorkerJobRow {
   error: string | null;
 }
 
-// --- Multi-user Stage 1: persistent pull queue (MULTIUSER_PLAN.md §1.2/§1.4/§1.5/§1.7) ---
+// --- Multi-user Stage 1: persistent pull queue ---
 export const queueRepo = {
   // Atomic under Node's single-threaded/synchronous-transaction model:
   // better-sqlite3's `transaction()` runs its callback with no `await`
   // inside, so nothing else (including another concurrent
   // POST /api/worker/queue call) can interleave between the SELECT and the
   // UPDATE below -- two concurrent callers for the same worker can never
-  // both claim the same job (§1.17's exit criterion, tested in
+  // both claim the same job (tested in
   // queue.test.ts).
   //
   // Skips (never claims) a job that was cancelled while still pending --
@@ -39,7 +39,7 @@ export const queueRepo = {
   // lease-expiry requeues (see returnToPending), not claims.
   //
   // Flips the parent run to 'running' in the SAME transaction as the claim
-  // (MULTIUSER_PLAN.md §1.13) so the two can never disagree.
+  // so the two can never disagree.
   claimNextJob(workerId: string): QueueJob | undefined {
     const database = getDb();
     const tx = database.transaction((): QueueJob | undefined => {
@@ -111,8 +111,8 @@ export const queueRepo = {
     return tx();
   },
 
-  // Called on every heartbeat while a job is active (MULTIUSER_PLAN.md
-  // §1.5): extends the lease and records live progress. Returns undefined
+  // Called on every heartbeat while a job is active:
+  // extends the lease and records live progress. Returns undefined
   // when the server no longer considers this job live for this worker
   // (wrong worker, already terminal, or -- rare -- claimed by a different
   // attempt after a reaped lease) so the caller tells the worker to stop
@@ -154,7 +154,7 @@ export const queueRepo = {
   // Every non-terminal (pending/claimed) job for a run -- a run can have up
   // to two (install_build + benchmark, both stamped with the same run_id),
   // so stop/pause and the reaper need to account for either one, not just
-  // "the most recent." MULTIUSER_PLAN.md §1.14.
+  // "the most recent."
   getNonTerminalJobsForTest(runId: string): { id: string; workerId: string; status: string; jobType: string }[] {
     const rows = getDb()
       .prepare(
@@ -187,7 +187,7 @@ export const queueRepo = {
   },
 
   // Flags an already-claimed job for cancellation -- delivered to the
-  // worker on its next heartbeat (MULTIUSER_PLAN.md §1.5/§1.14), not
+  // worker on its next heartbeat, not
   // immediate. Also set on a still-pending job as a defensive no-op (in
   // case it's claimed a moment later, claimNextJob's WHERE clause above
   // will skip it rather than hand it out).
@@ -242,7 +242,7 @@ export const queueRepo = {
   // tracks the real liveness definition (see server/src/liveness.ts).
   // attempts >= 1 (not 0) deliberately excludes a job still awaiting its
   // very first claim -- that path is instead guarded at trigger time
-  // (server/src/routes/runs.ts rejects triggering against an
+  // (server/src/routes/tests/trigger.ts rejects triggering against an
   // already-offline worker), so a fresh job's worker going offline before
   // ever claiming anything is not this function's concern.
   listStuckPendingJobsForOfflineWorkers(
@@ -428,7 +428,7 @@ export const queueRepo = {
     })();
   },
 
-  // §1.7's own maintenance-sweep spec: "terminal-job pruning
+  // Maintenance sweep: "terminal-job pruning
   // (pruneCompletedOlderThan, 7 days)". A terminal job row (completed/
   // failed/cancelled) has no further use once its outcome has had time to
   // be seen -- unlike a pending/claimed row, nothing reads it again after

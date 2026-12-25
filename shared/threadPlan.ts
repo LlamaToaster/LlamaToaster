@@ -1,4 +1,4 @@
-// Step T of the optimization flow (docs/plans/OPTIMIZATION_FLOW_REDESIGN.md):
+// Step T of the optimization flow:
 // CPU thread defaults from the machine's topology, plus the optional sweep.
 //
 // Only physical cores are ever used -- one logical CPU per core, SMT siblings

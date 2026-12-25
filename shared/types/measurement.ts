@@ -35,14 +35,14 @@ export const SENSOR_MEASUREMENT_SOURCES = [
 ] as const;
 export type SensorMeasurementSource = (typeof SENSOR_MEASUREMENT_SOURCES)[number];
 
-// BENCHMARKING_PLAN_V8.md §0.1 -- increments whenever measurement semantics
+// Increments whenever measurement semantics
 // change (warmup added, TTFT derived→streamed, suspect filter applied to both
 // sides of a pair, stddev floor). Stamped by the worker on every ingested row;
 // rows of different vintages are surfaced together but never averaged together
 // in scoring or curves.
 export const METHOD_VERSION = 1;
 
-// N1's context-curve points are a real semantics change under §0.1, so they
+// N1's context-curve points are a real semantics change, so they
 // stamp this instead -- which is also what keeps ordinary runtime rows'
 // warm-biased TTFT out of curves without a dedicated marker column.
 // v5 (2026-09-17): dropped the warm_discard throwaway request ahead of the

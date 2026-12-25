@@ -1,4 +1,4 @@
-// BENCHMARKING_PLAN_V8.md N1 (context curves) and N5 (concurrency knee).
+// Context curves (N1) and the concurrency knee (N5).
 // Both are DERIVED READS over ordinary `results` rows -- no new table, and in
 // N5's case no stored verdict: the knee is computed on read, so a later
 // re-measurement moves it without anyone having to invalidate a cached

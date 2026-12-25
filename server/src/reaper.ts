@@ -6,7 +6,7 @@ import { OFFLINE_AFTER_MS } from "./liveness.js";
 // Replaces the deleted push-model self-healing path (the old /health probe
 // inside GET /api/runs/:id, and the /stop proxy's 409 handling) -- a crashed
 // or silently-dead worker's claimed job would otherwise sit "claimed"
-// forever with its run stuck "running". See MULTIUSER_PLAN.md §1.7.
+// forever with its run stuck "running".
 export const REAP_INTERVAL_MS = 15_000;
 export const MAX_ATTEMPTS = 2;
 
@@ -45,7 +45,7 @@ function abandonJob(job: ReapableJob, reason: string, log: ReaperLogger, event: 
   if (job.run_id) {
     // undefined userId -- the reaper has no request/user context, and a
     // stale job's run needs reconciling regardless of who owns it (see
-    // repo.ts's reconcileStaleTest doc comment, MULTIUSER_PLAN.md §4.3).
+    // repo.ts's reconcileStaleTest doc comment).
     repo.reconcileStaleTest(undefined, job.run_id, reason);
     repo.queueRepo.cancelPendingJobsForTest(job.run_id);
   }
@@ -85,8 +85,8 @@ export function reapExpiredLeases(log: ReaperLogger): void {
   // 'claimed' rows, so if that worker never comes back online (a genuine
   // crash, not a brief pm2/systemd restart blip), such a job would sit
   // 'pending' forever with nothing left to give it a second look -- its run
-  // stuck 'running' forever too (MULTIUSER_PLAN.md §1.17's "kill -9 mid-run"
-  // exit criterion). Swept here, gated on the worker's own last_heartbeat_at
+  // stuck 'running' forever too (a "kill -9 mid-run").
+  // Swept here, gated on the worker's own last_heartbeat_at
   // (the same liveness definition every other "is this worker alive" check
   // in the app uses) rather than a fixed delay.
   const stuck = repo.queueRepo.listStuckPendingJobsForOfflineWorkers(Date.now() - OFFLINE_AFTER_MS);
@@ -110,7 +110,7 @@ export function reapExpiredLeases(log: ReaperLogger): void {
 // before pruning -- see repo.ts's pruneCompletedOlderThan doc comment.
 export const TERMINAL_JOB_RETENTION_DAYS = 7;
 
-// §1.7's own spec: "The same scheduler also runs (from Stage 3/4 onward):
+// "The same scheduler also runs (from Stage 3/4 onward):
 // expired-enrolment pruning, terminal-job pruning (pruneCompletedOlderThan,
 // 7 days), and expired-session pruning -- which v3.3 never had, so
 // `sessions` would grow forever despite having an expires_at index." All

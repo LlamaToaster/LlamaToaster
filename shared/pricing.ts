@@ -1,4 +1,4 @@
-// BENCHMARKING_PLAN_V8.md §0.6 -- the ETA pricing rule. Pre-flight and live
+// The ETA pricing rule. Pre-flight and live
 // ETAs price from, in order:
 //
 //   1. the most recent {engine:"server", spec:"off"} pp rate for
@@ -59,7 +59,7 @@ const UNAVAILABLE_RATE: PricedRate = {
 function matches(candidate: RateCandidate, query: RateQuery): boolean {
   if (candidate.model_id !== query.model_id) return false;
   if (query.worker_id != null && candidate.worker_id !== query.worker_id) return false;
-  // The build is an OPTIONAL narrowing (§0.6's "[, llama_cpp_build]"): a
+  // The build is an OPTIONAL narrowing (the "[, llama_cpp_build]"): a
   // same-machine rate from another build still prices better than nothing.
   if (query.llama_cpp_build != null && candidate.llama_cpp_build != null) {
     if (candidate.llama_cpp_build !== query.llama_cpp_build) return false;
@@ -118,7 +118,7 @@ export function priceCell(input: CellPricingInput): PricedCell {
     input.tgRate.tps != null && input.tgRate.tps > 0 ? (input.nGen / input.tgRate.tps) * input.repeats : null;
 
   // A component priced from nothing makes the total unavailable: half a
-  // number presented as a whole one is exactly what §0.6 forbids.
+  // number presented as a whole one is exactly what this forbids.
   const unavailable: string[] = [];
   if (prefillSeconds == null && input.nPrompt > 0) unavailable.push("prompt processing");
   if (generationSeconds == null && input.nGen > 0) unavailable.push("generation");

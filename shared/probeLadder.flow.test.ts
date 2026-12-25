@@ -1,6 +1,6 @@
 // The optimization flow's step 2 on top of the frontier search: explicit
 // context stops (>= 4096), fit-seeded openers, per-stop caps, and the MoE
-// placement ladder as the search axis (docs/plans/OPTIMIZATION_FLOW_REDESIGN.md).
+// placement ladder as the search axis.
 import { describe, expect, it } from "vitest";
 import { claimFitsFree, nextLadderRung, probeOutcome, type LadderAttempt, type LadderInput, type LadderRung } from "./probeLadder.js";
 import { detectMoe, placementLadder, fromFit, ladderIndex } from "./moePlacement.js";
@@ -58,7 +58,7 @@ describe("frontier with explicit stops, seeds and caps", () => {
 });
 
 describe("MoE placement ladder as the search axis", () => {
-  // Qwen3.6-35B-A3B at 32k FA on, measured by fit-params (plan §1.3): ~3123 MiB
+  // Qwen3.6-35B-A3B at 32k FA on, measured by fit-params: ~3123 MiB
   // with every expert on CPU, ~370 MiB per expert layer brought back, the
   // boundary fractions in between; dense phase ~45 MiB per dense-only layer.
   const moe = detectMoe({ dense: Array(40).fill(30 * 2 ** 20), moe: Array(40).fill(364 * 2 ** 20), embed: 0, output: 0, other: 0 });

@@ -48,12 +48,12 @@ function validateModelDownloadCallback(payload: unknown): string | null {
 
 // Every route below that used to proxy an HTTP call to a worker now just
 // enqueues a job and returns 202 -- there is no more outbound HTTP to
-// workers anywhere in the server (MULTIUSER_PLAN.md §1.11). Rejecting an
+// workers anywhere in the server. Rejecting an
 // offline machine up front (same policy as /api/runs/trigger) gives the user
 // immediate, clear feedback instead of a job that silently sits in the
 // queue until the machine happens to reconnect.
 //
-// Multi-user Stage 4 (MULTIUSER_PLAN.md §4.4): also the ownership gate for
+// Multi-user Stage 4: also the ownership gate for
 // every action route below -- existence (404) is always checked before
 // ownership (403), and ownership before the offline check (409), so an
 // unauthorized caller never learns whether someone else's machine happens to
@@ -71,11 +71,11 @@ function requireOnlineWorker(userId: string | undefined, id: string) {
 export async function workersRoutes(app: FastifyInstance): Promise<void> {
   // One DB read of every machine's cached last-reported state -- no live
   // per-worker fan-out. Replaces the old Tailscale-discovery listing AND the
-  // per-worker GET /api/workers/:name/llama-cpp fetch it used to require
-  // (MULTIUSER_PLAN.md §1.16): hardware/installed builds/model files/status
+  // per-worker GET /api/workers/:name/llama-cpp fetch it used to require:
+  // hardware/installed builds/model files/status
   // are all already here.
   //
-  // Multi-user Stage 4 (MULTIUSER_PLAN.md §4.3/§4.4): scoped to the caller's
+  // Multi-user Stage 4: scoped to the caller's
   // own machines once authenticated -- every machine in single-tenant mode
   // (AUTH_ENABLED off), unchanged from before this scoping existed.
   app.get("/api/workers", async (request) => {
@@ -249,9 +249,9 @@ export async function workersRoutes(app: FastifyInstance): Promise<void> {
 
   // Cached free-VRAM reading -- worker/src/process/machineState.ts's collectState() reports
   // this on every idle heartbeat (see shared/types.ts's WorkerVramInfo doc
-  // comment); there's no server->worker proxy to re-probe on demand anymore
-  // (MULTIUSER_PLAN.md §1.11), so this just serves the last-known value.
-  // Consumed by NewRun.tsx's pre-flight VRAM-fit banner (shared/vramEstimate.ts).
+  // comment); there's no server->worker proxy to re-probe on demand anymore,
+  // so this just serves the last-known value.
+  // Consumed by CustomTest.tsx's pre-flight VRAM-fit banner (shared/vramEstimate.ts).
   app.get<{ Params: { id: string } }>("/api/workers/:id/vram", async (request, reply) => {
     const worker = repo.workerRepo.getWorker(request.params.id);
     if (!worker) return reply.code(404).send({ error: "unknown machine" });

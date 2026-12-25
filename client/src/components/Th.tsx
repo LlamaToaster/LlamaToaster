@@ -14,13 +14,13 @@ interface ThProps {
   onSort?: (key: string) => void;
   className?: string;
   // For a header cell that spans a grouped sub-header row beneath it (see
-  // RunDetail.tsx's RAM/VRAM column group) -- omitted everywhere else, same
+  // TestDetail.tsx's RAM/VRAM column group) -- omitted everywhere else, same
   // as leaving the HTML attribute off entirely.
   rowSpan?: number;
 }
 
-// One header cell for every sortable/described table in the app (Runs.tsx,
-// RunDetail.tsx's two tables) -- hover shows `description` via Tooltip,
+// One header cell for every sortable/described table in the app (Tests.tsx,
+// TestDetail.tsx's two tables) -- hover shows `description` via Tooltip,
 // clicking toggles sort via `onSort` when `sortKey` is given. `sortKey`/
 // `onSort` are plain strings rather than a generic <K> because TSX doesn't
 // support explicit type arguments on JSX tags -- each caller just narrows in

@@ -1,4 +1,4 @@
-// BENCHMARKING_PLAN_V8.md N5's extraction, and the substrate N1's curve
+// The shared load driver, and the substrate the context-curve
 // choreography runs on. Deliberately a separate module from serverBench.ts:
 // that file drives MTP speculative decoding and hardcodes --spec-type
 // draft-mtp, while everything here is the {engine:"server", spec:"off"} path.
@@ -50,15 +50,15 @@ export interface ServerArgsInput {
   >;
   slots: number;
   mainGpu?: number;
-  /** §0.7 probe result -- when false the flag is left off and its row flags instead. */
+  /** Probe result -- when false the flag is left off and its row flags instead. */
   supportsNoContextShift?: boolean;
-  /** §0.7 probe result for --fit -- see buildServerArgs's own comment on why
+  /** Probe result for --fit -- see buildServerArgs's own comment on why
    * this is forced off rather than left at llama-server's default. Unlike
    * supportsNoContextShift, no row-level caveat exists for "unsupported": a
    * build that doesn't have --fit at all has no auto-adjustment behavior to
    * begin with, so there's nothing left to flag. */
   supportsFit?: boolean;
-  /** §0.7-probed model-loading flags (binary-probe.ts's modelLoadArgs) --
+  /** Probed model-loading flags (binary-probe.ts's modelLoadArgs) --
    * read the model into RAM and keep it locked for the run's duration.
    * `--load-mode mlock` on current builds, --mlock/--no-mmap on older ones. No row-level caveat needed: unlike --no-context-shift,
    * there's no observable symptom to flag when a build lacks them. */
@@ -69,7 +69,7 @@ export interface ServerArgsInput {
 }
 
 // The {engine:"server", spec:"off"} argument set. No --spec-type here at all:
-// §0.2's legal pairs make speculation a different engine pair, and mixing the
+// The legal pairs make speculation a different engine pair, and mixing the
 // two behind one code path is exactly what "ships as separate code paths"
 // forbids.
 export function buildServerArgs(input: ServerArgsInput): string[] {
@@ -133,7 +133,7 @@ export function buildServerArgs(input: ServerArgsInput): string[] {
   // of whether --n-cpu-moe itself would otherwise have shielded -ot from the
   // fitter -- not verified against real source, made moot instead.
   if (input.supportsFit) args.push("--fit", fitOn ? "on" : "off");
-  // Probed, never assumed (§0.7): an unsupported flag disables its behavior
+  // Probed, never assumed: an unsupported flag disables its behavior
   // rather than failing the item.
   if (input.supportsNoContextShift) args.push("--no-context-shift");
   // mmap stays ON by default, unlike the speed-benchmark paths (bench.ts's
@@ -253,7 +253,7 @@ export type SuspectKind = "ceiling" | "faster_than_prefill" | "wall_clock";
 
 export interface RateReading {
   value: number;
-  /** Kept and reported rather than discarded -- §"suspect readings are kept and flagged". */
+  /** Kept and reported rather than discarded -- suspect readings are kept and flagged. */
   suspect: boolean;
   /** Set together with `reason` whenever suspect; both null when not. */
   kind: SuspectKind | null;

@@ -277,7 +277,7 @@ export async function finalizeSweepItemResult(
     // re-derives (one writer per column).
     const results: IngestResultInput[] = bench.results.map((r) => ({
       ...r,
-      // §0.1 -- every ingested row is stamped with the methodology that
+      // Every ingested row is stamped with the methodology that
       // produced it. Rows of different vintages are surfaced together but
       // never averaged together.
       method_version: r.method_version ?? METHOD_VERSION,

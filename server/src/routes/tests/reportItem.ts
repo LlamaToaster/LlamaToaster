@@ -17,7 +17,7 @@ import { capItemText, validateRunItemUpdate } from "./itemPayload.js";
 // and a terminal outcome (done/failed/failed_oom) -- discriminated by
 // `status`, matching shared/types.ts's TestItemTickInput/TestItemTerminalInput.
 //
-// Multi-user Stage 4 fix (MULTIUSER_PLAN.md §4.3): this route had NO worker
+// Multi-user Stage 4 fix: this route had NO worker
 // authentication at all before this -- not /api/worker/*-prefixed, not in
 // PUBLIC_PATHS, not in WORKER_AUTHENTICATED_ROUTES, so any caller (or, once
 // AUTH_ENABLED ships, any logged-in user) could report fabricated results
@@ -112,8 +112,8 @@ export const createPostTestItemHandler =
         }
         // No dispatchScheduledRun anymore -- there's no "next queued run" to
         // hand off explicitly. The worker's own pull loop just goes back to
-        // long-polling for its next job once this one's execution finishes
-        // (MULTIUSER_PLAN.md §1.9); the queue itself is what serializes it.
+        // long-polling for its next job once this one's execution finishes;
+        // the queue itself is what serializes it.
         return reply.code(200).send({ ok: true, run_status: updatedRun.status });
       }
 

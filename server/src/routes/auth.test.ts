@@ -11,7 +11,7 @@ process.env.DB_PATH = join(tmpDir, "test.db");
 process.env.PUBLIC_URL = "http://localhost:9999";
 process.env.GITHUB_CLIENT_ID = "test-client-id";
 process.env.GITHUB_CLIENT_SECRET = "test-client-secret";
-// Multi-user Stage 5 (MULTIUSER_PLAN.md §5.1): must be set before superadmin.js
+// Multi-user Stage 5: must be set before superadmin.js
 // and admin.js are ever imported -- both read their env vars into
 // module-level state at import time, not per-request (see each file's own
 // doc comment). Harmless for every OTHER describe block in this file: none
@@ -356,7 +356,7 @@ describe("GET /auth/:provider/callback", () => {
   });
 });
 
-// Multi-user Stage 5 (MULTIUSER_PLAN.md §5.1): the admin origin's own OAuth
+// Multi-user Stage 5: the admin origin's own OAuth
 // branch -- lookup-only (never mints a new account), superadmin-gated, and
 // a host-only session cookie. Sends the admin Host header via hostFetch.
 describe("admin origin OAuth branch (§5.1)", () => {

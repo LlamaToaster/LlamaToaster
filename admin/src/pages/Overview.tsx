@@ -82,7 +82,7 @@ function FilterSelect({
   );
 }
 
-// Multi-user Stage 5 (MULTIUSER_PLAN.md §5.1): a stats row, platform settings,
+// Multi-user Stage 5: a stats row, platform settings,
 // the filterable global tests table, an export button -- no chat panel and no
 // test-triggering UI. Every row opens that test's own page (pages/TestPage.tsx),
 // which renders it the way its owner sees it, read-only. This page is the

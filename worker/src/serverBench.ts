@@ -282,7 +282,7 @@ async function buildArgs(input: ServerBenchRunInput): Promise<string[]> {
   if (item.n_cpu_moe > 0) {
     args.push("--n-cpu-moe", String(item.n_cpu_moe));
   }
-  // §0.7 probe, same pattern as loadDriver.ts's buildServerArgs (see its own
+  // Probe, same pattern as loadDriver.ts's buildServerArgs (see its own
   // comment for the full rationale): --fit (default "on" on builds that have
   // it) auto-adjusts whichever of -ngl/-c/-ts/-ot were left unset to fit free
   // device memory. -ngl and -c are always explicit above, but -ot (what
@@ -295,7 +295,7 @@ async function buildArgs(input: ServerBenchRunInput): Promise<string[]> {
   if (await supportsFlag(input.llamaServerPath, "--fit").catch(() => false)) {
     args.push("--fit", "off");
   }
-  // Same §0.7 probe pattern and rationale as bench.ts: keeps the model (and
+  // Same probe pattern and rationale as bench.ts: keeps the model (and
   // draft model, if any) locked in RAM, and -- this being a speed benchmark
   // (MTP tok/s) -- forces mmap off so a run's timing doesn't depend on the OS
   // page cache an earlier load left behind. `--load-mode mlock` on current

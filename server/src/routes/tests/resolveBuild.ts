@@ -12,8 +12,8 @@ export type ResolvedBuild = Exclude<BuildOrError, { error: string }>;
 // Resolves which build a run should execute against, reading entirely from
 // the worker's own last-reported state (its heartbeat cache, see
 // repo.workerRepo) instead of a live HTTP round trip -- there is no outbound
-// HTTP to workers anywhere in the server under the pull model
-// (MULTIUSER_PLAN.md §1.12). Matches installed builds by tag/asset name,
+// HTTP to workers anywhere in the server under the pull model.
+// Matches installed builds by tag/asset name,
 // never by a stored "backend" field on InstalledBuild -- it doesn't exist,
 // see assetMatchesWorker.
 export async function resolveBuildForRun(

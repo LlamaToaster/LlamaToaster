@@ -13,10 +13,10 @@ CREATE TABLE IF NOT EXISTS models (
 
 CREATE TABLE IF NOT EXISTS runs (
   id TEXT PRIMARY KEY,
-  -- §0.5 -- denormalized at creation, immutable; points at the run itself
+  -- Denormalized at creation, immutable; points at the run itself
   -- for standalone runs. Chain-scoped reads are indexed equality predicates.
   root_run_id TEXT REFERENCES runs(id),
-  -- §0.5 -- 'tuning'|'refine'|'sweep'|'runtime'|'probe'|'quality'; NULL = standalone
+  -- 'tuning'|'refine'|'sweep'|'runtime'|'probe'|'quality'; NULL = standalone
   kind TEXT,
   -- N3 -- groups model-vs-model comparison members; NULL otherwise
   comparison_id TEXT,
@@ -40,11 +40,11 @@ CREATE TABLE IF NOT EXISTS results (
   test_type TEXT,                -- 'pp' | 'tg' | 'pg'
   n_prompt INTEGER,
   n_gen INTEGER,
-  -- §0.2 -- KV-prefill depth; always 0 on server-engine rows (depth rule)
+  -- KV-prefill depth; always 0 on server-engine rows (depth rule)
   n_depth INTEGER DEFAULT 0,
-  -- §0.1 -- worker-stamped methodology version; NULL = pre-v8-core
+  -- worker-stamped methodology version; NULL = pre-v8-core
   method_version INTEGER,
-  -- §0.8 twin-join columns (config_hash excludes spec fields, which is what
+  -- Twin-join columns (config_hash excludes spec fields, which is what
   -- makes the join work); speedup_status ∈ ok|unverified|unavailable
   config_hash TEXT,
   prompt_offset INTEGER,
@@ -80,7 +80,7 @@ CREATE TABLE IF NOT EXISTS results (
   -- curve grouping keys exactly (N1's read path stays an index range scan)
   worker_id TEXT REFERENCES workers(id) ON DELETE SET NULL,
   llama_cpp_build TEXT,
-  engine TEXT,                   -- 'bench' | 'server' (§0.2)
+  engine TEXT,                   -- 'bench' | 'server'
   n_threads INTEGER,
   n_gpu_layers INTEGER,
   batch_size INTEGER,
@@ -149,7 +149,7 @@ CREATE TABLE IF NOT EXISTS results (
   -- on an MTP row where the draft model's own runtime line wasn't captured.
   gpu_layers_loaded_draft INTEGER,
   total_model_layers_draft INTEGER,
-  -- RESULT_PROVENANCE_PLAN.md Phase 3 (shared/rowStats.ts): clean readings
+  -- Result provenance (shared/rowStats.ts): clean readings
   -- avg/stddev were recomputed from (JSON number[]), repeats the item asked
   -- for, whether every one produced a reading (0/1), whether the worker's
   -- own avg/stddev disagreed with the recomputation (0/1), and the worker's
@@ -178,7 +178,7 @@ CREATE TABLE IF NOT EXISTS run_items (
   idx INTEGER,
   n_prompt INTEGER,
   n_gen INTEGER,
-  n_depth INTEGER DEFAULT 0, -- KV-prefill depth, llama-bench only (§0.2)
+  n_depth INTEGER DEFAULT 0, -- KV-prefill depth, llama-bench only
   concurrency INTEGER DEFAULT 1, -- N5 concurrent streaming slots
   n_threads INTEGER,
   n_gpu_layers INTEGER,
@@ -208,7 +208,7 @@ CREATE TABLE IF NOT EXISTS run_items (
 
 CREATE INDEX IF NOT EXISTS idx_run_items_run ON run_items(run_id);
 
--- Multi-user Stage 1: pull queue -- see MULTIUSER_PLAN.md §1.2.
+-- Multi-user Stage 1: pull queue.
 
 -- One row per machine. In Stage 1 rows are created by the worker's first
 -- heartbeat (self-announce, keyed on the machine_id it persists locally).
@@ -226,13 +226,13 @@ CREATE TABLE IF NOT EXISTS workers (
   model_files_json TEXT,
   last_heartbeat_at INTEGER,                 -- liveness source of truth; status is DERIVED (see server/src/liveness.ts)
   active_job_id TEXT,                        -- what it is executing right now, or NULL
-  -- §0.7/N2/N4/N1 capability advertisement (probe-v1, quality-v1, curve-v1...)
+  -- Capability advertisement (probe-v1, quality-v1, curve-v1...)
   capabilities_json TEXT,
   -- M6 sensor availability (clock/temp per backend) declared up front
   sensors_json TEXT,
   -- N6 llama.cpp startup-banner ISA provenance
   cpu_isa TEXT,
-  pause_requested INTEGER NOT NULL DEFAULT 0, -- see MULTIUSER_PLAN.md §1.14 -- POST /api/runs/:id/pause|resume
+  pause_requested INTEGER NOT NULL DEFAULT 0, -- set by POST /api/runs/:id/pause|resume
   created_at INTEGER NOT NULL,
   updated_at INTEGER NOT NULL
 );
@@ -311,11 +311,11 @@ CREATE INDEX IF NOT EXISTS idx_worker_jobs_lease   ON worker_jobs(status, lease_
 CREATE INDEX IF NOT EXISTS idx_worker_jobs_run     ON worker_jobs(run_id, status);
 CREATE INDEX IF NOT EXISTS idx_workers_machine     ON workers(machine_id);
 
--- Multi-user Stage 2: auth -- see MULTIUSER_PLAN.md §2.1/§2.2.
+-- Multi-user Stage 2: auth.
 
 -- THE account. Provider-independent -- every other table (sessions, workers
 -- once Stage 4 adds user_id, ...) references users.id, never a provider's own
--- id directly. No is_superadmin column here -- see §5.1, evaluated per
+-- id directly. No is_superadmin column here: evaluated per
 -- request from env + linked identities, never a stored/cacheable flag.
 CREATE TABLE IF NOT EXISTS users (
   id TEXT PRIMARY KEY,
@@ -364,7 +364,7 @@ CREATE INDEX IF NOT EXISTS idx_sessions_user    ON sessions(user_id);
 CREATE INDEX IF NOT EXISTS idx_sessions_expires ON sessions(expires_at);
 CREATE INDEX IF NOT EXISTS idx_sessions_worker  ON sessions(worker_id);
 
--- Per-user/per-day/per-hour AI usage counters -- see MULTIUSER_PLAN.md §2.6.
+-- Per-user/per-day/per-hour AI usage counters.
 -- One row per (user_id, day, hour); incremented on every /api/ai/chat call
 -- that actually reaches the provider, checked before it.
 CREATE TABLE IF NOT EXISTS ai_usage (
@@ -422,7 +422,7 @@ CREATE TABLE IF NOT EXISTS catalog_row_budget (
   PRIMARY KEY (scope, hour)
 );
 
--- Multi-user Stage 4 (MULTIUSER_PLAN.md §4.2): tiny key-value store for
+-- Multi-user Stage 4: tiny key-value store for
 -- one-shot migration flags -- currently just "has the pre-auth legacy
 -- history been claimed by the first superadmin yet" (see migrate.ts's
 -- claimLegacyHistory, run from routes/auth.ts on that user's login, not at
@@ -610,7 +610,7 @@ CREATE TABLE IF NOT EXISTS probe_attempts (
 );
 CREATE INDEX IF NOT EXISTS idx_probe_attempts_run ON probe_attempts(run_id);
 
--- Optimization flow step 1 / 1' / 5 (docs/plans/OPTIMIZATION_FLOW_REDESIGN.md):
+-- Optimization flow step 1 / 1' / 5:
 -- one llama-fit-params answer per (context, cache setup) of a fit-kind run.
 -- A prediction, not a measurement -- no model is loaded to produce it. The
 -- margin is stored with every point so maps at different margins never mix.
@@ -643,7 +643,7 @@ CREATE TABLE IF NOT EXISTS fit_points (
   PRIMARY KEY (run_id, ctx, fa, ctk, ctv)
 );
 
--- docs/plans/HEADER_FIT_PLAN.md: the latest llama-fit-params answer for one
+-- The latest llama-fit-params answer for one
 -- model on one machine at one (context, margin, build) -- the model list's
 -- verdicts. A model not on the machine is sized from its GGUF header.
 CREATE TABLE IF NOT EXISTS fit_checks (
@@ -661,7 +661,7 @@ CREATE TABLE IF NOT EXISTS fit_checks (
   PRIMARY KEY (worker_id, model_id, ctx, margin_mib, llama_cpp_build)
 );
 
--- "Will it fit?" on the Models page (docs/plans/MODEL_FIT_CHECK_PLAN.md). Keyed by
+-- "Will it fit?" on the Models page. Keyed by
 -- target_key, not models(id): a file seen only in Hugging Face search is not in the
 -- catalog, and asking about it must not put it there -- the catalog is shared
 -- between users. Latest answer only.
@@ -716,7 +716,7 @@ CREATE TABLE IF NOT EXISTS model_registrations (
 );
 CREATE INDEX IF NOT EXISTS idx_model_registrations_model ON model_registrations(model_id);
 
--- The Serve page (docs/plans/MODEL_DAEMON_PLAN.md). No row exists until the owner
+-- The Serve page. No row exists until the owner
 -- uses the page, and until then the worker opens no port.
 CREATE TABLE IF NOT EXISTS daemon_config (
   worker_id TEXT PRIMARY KEY REFERENCES workers(id) ON DELETE CASCADE,

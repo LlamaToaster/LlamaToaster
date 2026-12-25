@@ -189,7 +189,7 @@ export async function buildArgs(input: BenchRunInput): Promise<string[]> {
   // of run-to-run variance a tok/s reading can't afford. Context tests
   // (loadDriver.ts's buildServerArgs) deliberately leave mmap at its default
   // ON instead -- see that function's own comment. Probed rather than
-  // assumed (§0.7): `--load-mode mlock` on current builds, --mlock /
+  // assumed: `--load-mode mlock` on current builds, --mlock /
   // --mmap 0 on older ones (see binary-probe.ts's modelLoadArgsFromHelp).
   args.push(...(await modelLoadArgs(input.llamaBenchPath)));
   if (input.extraArgs?.length) args.push(...input.extraArgs);

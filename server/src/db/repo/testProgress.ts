@@ -96,14 +96,14 @@ export const testProgressRepo = {
     const database = getDb();
     // undefined userId -- this is a worker-authenticated write, not a
     // browser request; the route verifies worker.id === run.worker_id itself
-    // before ever calling this (MULTIUSER_PLAN.md §4.3's own distinction:
+    // before ever calling this (the distinction:
     // worker-reported writes are authorized by worker identity, not user id).
     const run = testRepo.getTest(undefined, runId);
     if (!run) return undefined;
     // The public Test type deliberately doesn't expose user_id (kept
     // DB-internal, same as models.created_by) -- read it directly so every
     // `results` row inserted below can be denormalized-stamped with the same
-    // owner as its parent run (§4.3: results.user_id, unlike run_items',
+    // owner as its parent run (results.user_id, unlike run_items',
     // isn't set at creation time -- results rows don't exist until an item
     // goes terminal, here).
     const runUserId = (
@@ -186,10 +186,10 @@ export const testProgressRepo = {
         for (const resultInput of input.results) {
           const row = buildResultRow(runId, run.model_id, idx, resultInput);
           if (resultExists.get(runId, idx, row.test_type, row.n_depth ?? 0, row.concurrency ?? 1)) continue;
-          // §0.2/§0.8 -- one engine derivation feeds both the stored column
+          // One engine derivation feeds both the stored column
           // and the config hash, so twins can never disagree on engine.
           const engine = deriveEngineForResult(row, run);
-          // §0.8 -- server and worker agree via the one shared function; the
+          // Server and worker agree via the one shared function; the
           // server (re)computes here so a version-skewed worker that never
           // heard of config_hash still gets joinable rows.
           const hash = configHash(configHashInputFromResult(row, resultInput, engine));

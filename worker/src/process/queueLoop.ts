@@ -8,7 +8,7 @@
 // a benchmark job claimed while downloads are already running won't itself
 // start until any job ahead of it in this loop finishes -- only downloads
 // get to run alongside one another. Only ever polls the queue while able to
-// act on what it might get back (MULTIUSER_PLAN.md §1.3) -- heartbeating
+// act on what it might get back -- heartbeating
 // (busy or idle, and carrying every active download's own progress) is
 // entirely heartbeat.ts's separate loop.
 

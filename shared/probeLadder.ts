@@ -3,7 +3,7 @@
 // from its probe_attempts rows. The process/HTTP plumbing that consumes this
 // lives in worker/src/jobs/probe.ts.
 //
-// Two answers come out of the same loads (docs/CONTEXT_TEST_REDESIGN.md §10):
+// Two answers come out of the same loads:
 //
 //   target 2, FITS FREE VRAM -- the most layers whose llama.cpp GPU claim stays
 //     below what `llama-server --list-devices` reported free before the first
@@ -68,7 +68,7 @@ export const PROBE_LADDER_MIN_CTX = 1024;
  * (AppSettings.probeMaxLoads, propagated over the worker heartbeat); the server
  * enforces the live value independently. Raised from 24 when controls and the
  * per-context target 1 search arrived. A full Wizard curve took 46 loads on the
- * RX 6600 XT with Qwen3.6-35B-A3B (docs/CONTEXT_TEST_REDESIGN.md §10).
+ * RX 6600 XT with Qwen3.6-35B-A3B.
  */
 export const PROBE_MAX_LOADS = 40;
 

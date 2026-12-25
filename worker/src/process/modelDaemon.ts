@@ -35,7 +35,7 @@ export function createModelDaemon({
   resolveModelPath: LocalModels["resolveModelPath"];
   withAuth: WorkerAuth["withAuth"];
 }) {
-  // The Serve page's model daemon (docs/plans/MODEL_DAEMON_PLAN.md). Its state file
+  // The Serve page's model daemon. Its state file
   // sits next to config.json, with the same owner-only permissions.
   const daemonStore = new DaemonStore(join(dirname(configPath), "daemon-state.json"), (msg) => log.warn(msg));
   const daemon = new DaemonManager(

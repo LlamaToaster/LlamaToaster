@@ -3,7 +3,7 @@ import { api } from "../../api/client";
 import type { FitCheckResult, Model, Worker } from "../../types";
 import { machineKind, type FitAnswer } from "./machine";
 
-// docs/plans/HEADER_FIT_PLAN.md: the model list's verdicts from llama-fit-params
+// The model list's verdicts from llama-fit-params
 // on the machine itself. Asks for every listed model at its verdict context
 // (the server skips answers already on file), then polls until each has one.
 // Models without an answer yet -- or whose check failed -- keep the header

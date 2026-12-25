@@ -1,4 +1,4 @@
-// BENCHMARKING_PLAN_V8.md M6 -- adapter clock/temperature telemetry, read on
+// Adapter clock/temperature telemetry, read on
 // the same cadence and with the same vendor-split dispatch as the VRAM
 // reader (worker/src/vram.ts). There is no cross-platform GPU sensor source,
 // and systeminformation's own fields were already proven unusable on the

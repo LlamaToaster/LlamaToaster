@@ -85,7 +85,7 @@ function migrate(database: Database.Database): void {
   dropCaveatFlagsColumn(database);
 }
 
-// The caveat-flags mechanism (§0.10 registry, cache_evicted/context_shift/
+// The caveat-flags mechanism (registry, cache_evicted/context_shift/
 // thermally_throttled/etc. detection) was removed outright -- no replacement
 // column. better-sqlite3 bundles SQLite >= 3.35, which supports DROP COLUMN
 // directly; guarded by PRAGMA table_info so this is a no-op on every boot
@@ -153,7 +153,7 @@ const COLUMN_MIGRATIONS: ColumnSpec[] = [
   // approach as suspect_samples) -- see shared/types.ts's ResultRow doc
   // comment for how this differs from suspect_samples.
   { table: "results", column: "repeat_samples", ddlType: "TEXT" },
-  // RESULT_PROVENANCE_PLAN.md Phase 3 -- see schema.sql's matching block.
+  // See schema.sql's matching block.
   { table: "results", column: "clean_samples", ddlType: "TEXT" },
   { table: "results", column: "repeats_requested", ddlType: "INTEGER" },
   { table: "results", column: "repeats_complete", ddlType: "INTEGER" },
@@ -235,18 +235,18 @@ const COLUMN_MIGRATIONS: ColumnSpec[] = [
   // already treats as "don't offload the draft model".
   { table: "run_items", column: "n_gpu_layers_draft", ddlType: "INTEGER DEFAULT 0" },
   { table: "results", column: "n_gpu_layers_draft", ddlType: "INTEGER DEFAULT 0" },
-  // Multi-user Stage 1 (MULTIUSER_PLAN.md §1.2) -- which `workers` row
+  // Multi-user Stage 1 -- which `workers` row
   // dispatched this run. Nullable: legacy rows predating the workers table,
   // and any run whose worker was later deleted (ON DELETE SET NULL), simply
   // have no worker_id -- runs.worker_name stays the point-in-time snapshot
   // the export reads directly, so those rows remain fully readable.
   { table: "runs", column: "worker_id", ddlType: "TEXT REFERENCES workers(id) ON DELETE SET NULL" },
-  // Multi-user Stage 3 (MULTIUSER_PLAN.md §3.3) -- device-flow machine
+  // Multi-user Stage 3 -- device-flow machine
   // enrolment. NULL until approved (user_id) / not currently mid-enrolment
   // (the other four) -- a Stage 1 worker created via the shared secret has
   // all five NULL and is indistinguishable from any other not-yet-enrolled
   // machine, which is exactly what lets it adopt Stage 3 enrolment later
-  // with no separate migration path (§3.4's own point).
+  // with no separate migration path.
   { table: "workers", column: "user_id", ddlType: "TEXT REFERENCES users(id) ON DELETE CASCADE" },
   // When the current pause started (NULL when not paused) -- the reaper ends
   // a pause left for PAUSE_TIMEOUT_MS, and the UI shows "paused since".
@@ -256,7 +256,7 @@ const COLUMN_MIGRATIONS: ColumnSpec[] = [
   // has none for STALL_TIMEOUT_MS while not paused.
   { table: "worker_jobs", column: "progress_at", ddlType: "INTEGER" },
   // sha256(device_code) -- worker-held, never shown to a human, looked up by
-  // hash exactly like a session token (§2.2). NOT the same value as
+  // hash exactly like a session token. NOT the same value as
   // user_code below, which is the short human-facing code.
   { table: "workers", column: "enrolment_code_hash", ddlType: "TEXT" },
   { table: "workers", column: "user_code", ddlType: "TEXT" },
@@ -268,16 +268,16 @@ const COLUMN_MIGRATIONS: ColumnSpec[] = [
   // POST /api/worker/register-key for a machine enrolled before keys existed.
   { table: "workers", column: "public_key", ddlType: "TEXT" },
   { table: "workers", column: "key_registered_at", ddlType: "INTEGER" },
-  // Multi-user Stage 4 (MULTIUSER_PLAN.md §4.1) -- nullable: a run/result/
+  // Multi-user Stage 4 -- nullable: a run/result/
   // item predating auth (or created while AUTH_ENABLED is off) simply has no
   // owner, same "no migration forces a value" posture as runs.worker_id
-  // above. §4.2's legacy migration backfills these to the first superadmin's
+  // above. The legacy migration backfills these to the first superadmin's
   // id once one exists; until then NULL correctly reads as single-tenant.
   { table: "runs", column: "user_id", ddlType: "TEXT REFERENCES users(id) ON DELETE CASCADE" },
   { table: "results", column: "user_id", ddlType: "TEXT REFERENCES users(id) ON DELETE CASCADE" },
   { table: "run_items", column: "user_id", ddlType: "TEXT REFERENCES users(id) ON DELETE CASCADE" },
   // No ON DELETE clause (unlike the three above) -- matches the plan's own
-  // DDL exactly (§4.1): the model catalog is global, so a deleted user's
+  // DDL exactly: the model catalog is global, so a deleted user's
   // created_by attribution on a model nobody else has touched should block
   // that user's deletion rather than silently orphaning/cascading a shared
   // catalog row. No user-deletion feature exists yet, so this is currently
@@ -327,21 +327,21 @@ const COLUMN_MIGRATIONS: ColumnSpec[] = [
   // column, so every result insert on such an install would fail with "no
   // such column". Adding it here is a no-op wherever it already exists.
   { table: "results", column: "raw_json_path", ddlType: "TEXT" },
-  // --- BENCHMARKING_PLAN_V8.md §0/Part A/Part B ---
-  // §0.5 run identity -- root_run_id denormalized at creation, immutable;
+  // --- Benchmarking methodology columns ---
+  // Run identity -- root_run_id denormalized at creation, immutable;
   // NULL-kind standalone legacy runs read as their own root via
   // COALESCE(root_run_id, id) in queries.
   { table: "runs", column: "root_run_id", ddlType: "TEXT REFERENCES runs(id)" },
   { table: "runs", column: "kind", ddlType: "TEXT" },
   { table: "runs", column: "comparison_id", ddlType: "TEXT" },
-  // §0.1 methodology version -- NULL = pre-v8-core methodology.
+  // Methodology version -- NULL = pre-v8-core methodology.
   { table: "results", column: "method_version", ddlType: "INTEGER" },
-  // §0.2 KV-prefill depth (llama-bench only). DEFAULT 0 matches every other
+  // KV-prefill depth (llama-bench only). DEFAULT 0 matches every other
   // axis's "not applicable" convention; server rows always carry 0 anyway.
   { table: "run_items", column: "n_depth", ddlType: "INTEGER DEFAULT 0" },
   { table: "results", column: "n_depth", ddlType: "INTEGER DEFAULT 0" },
   { table: "run_items", column: "concurrency", ddlType: "INTEGER DEFAULT 1" },
-  // §0.8 twin join + §0.10 caveat flags + N5 concurrency + M6 thermal +
+  // Twin join + caveat flags + N5 concurrency + M6 thermal +
   // N6 ISA provenance. Every historical column stays NULL, which each
   // consumer reads as "unavailable/not applicable".
   { table: "results", column: "config_hash", ddlType: "TEXT" },
@@ -462,7 +462,7 @@ const COLUMN_MIGRATIONS: ColumnSpec[] = [
   // gpu_buffers_mib. See shared/types.ts's ProbeAttemptReport. NULL on every
   // rung reported before this migration.
   { table: "probe_attempts", column: "list_devices_free_mib", ddlType: "REAL" },
-  // Context tests v2 (docs/CONTEXT_TEST_REDESIGN.md §10): loads stopped once
+  // Context tests v2: loads stopped once
   // their claim was known, spill per phase, and the ladder's own bounds. See
   // shared/types.ts's ProbeAttemptReport. NULL on every earlier row.
   { table: "probe_attempts", column: "load_kind", ddlType: "TEXT" },
@@ -473,8 +473,8 @@ const COLUMN_MIGRATIONS: ColumnSpec[] = [
   { table: "probe_attempts", column: "ladder_ngl_max", ddlType: "INTEGER" },
   { table: "probe_attempts", column: "ladder_max_ctx", ddlType: "INTEGER" },
   { table: "probe_attempts", column: "claim_fits_free", ddlType: "INTEGER" },
-  // Spill as growth over the probe's anchor load (docs/CONTEXT_TEST_REDESIGN.md
-  // §7): which rule judged the row, and its two accounts s and d. NULL on every
+  // Spill as growth over the probe's anchor load:
+  // which rule judged the row, and its two accounts s and d. NULL on every
   // earlier row, whose spill columns hold the zero-based difference.
   { table: "probe_attempts", column: "spill_method", ddlType: "TEXT" },
   { table: "probe_attempts", column: "spill_shared_growth_mib", ddlType: "REAL" },
@@ -558,7 +558,7 @@ function backfillResultIdx(database: Database.Database): void {
   tx();
 }
 
-// Multi-user Stage 1 (MULTIUSER_PLAN.md §1.2): guards against a retried
+// Multi-user Stage 1: guards against a retried
 // terminal item report (safeItemTerminal, worker/src/process/serverReports.ts) inserting a
 // SECOND set of results rows for the same (run_id, idx, test_type) -- which
 // stops being theoretical once a worker talks to the server over the public
@@ -632,12 +632,12 @@ function createResultsItemUniqueIndex(database: Database.Database): void {
   database.exec(`CREATE UNIQUE INDEX IF NOT EXISTS idx_results_item ON results(${RESULTS_ITEM_KEY})`);
 }
 
-// Multi-user Stage 3 (MULTIUSER_PLAN.md §3.3): must run AFTER
+// Multi-user Stage 3: must run AFTER
 // applyColumnMigrations above -- these all reference columns that only exist
 // once that migration has applied, same "no such column" ordering issue
 // createResultsItemUniqueIndex's own comment already explains for
-// results.idx. The partial unique index is the actual security property
-// from §3.2: no two PENDING enrolments can ever share a user_code, so a
+// results.idx. The partial unique index is the actual security property:
+// no two PENDING enrolments can ever share a user_code, so a
 // correct guess of one is never ambiguous about which machine it approves.
 function createWorkerEnrolmentIndexes(database: Database.Database): void {
   database.exec(`CREATE INDEX IF NOT EXISTS idx_workers_enrolment ON workers(enrolment_code_hash)`);
@@ -705,7 +705,7 @@ function createHfGgufIndexDeletedAtIndex(database: Database.Database): void {
   database.exec(`CREATE INDEX IF NOT EXISTS idx_hf_gguf_index_deleted_at ON hf_gguf_index(deleted_at)`);
 }
 
-// Multi-user Stage 4 (MULTIUSER_PLAN.md §4.1) -- same "must run after
+// Multi-user Stage 4 -- same "must run after
 // applyColumnMigrations" ordering rule as the two index functions above:
 // user_id/created_by only exist as columns once that migration has applied.
 // idx_runs_worker was always missing (an oversight from Stage 1 -- runs.worker_id
@@ -719,11 +719,11 @@ function createMultiTenancyIndexes(database: Database.Database): void {
   database.exec(`CREATE INDEX IF NOT EXISTS idx_models_created_by ON models(created_by)`);
 }
 
-// BENCHMARKING_PLAN_V8.md §0.11 helper -- every new table (model_machine_limits,
+// Index helper -- every new table (model_machine_limits,
 // quality_results) and its indexes land in schema.sql's static DDL, but the
 // indexes over columns that only exist once COLUMN_MIGRATIONS has applied
-// must run here, after applyColumnMigrations. §0.5 chain-scoped reads are
-// equality predicates on root_run_id/kind/comparison_id; §0.8's twin join
+// must run here, after applyColumnMigrations. Chain-scoped reads are
+// equality predicates on root_run_id/kind/comparison_id; the twin join
 // ranges over config_hash; N1's curve read path is an index range scan over
 // exactly its five grouping keys.
 function createV8Indexes(database: Database.Database): void {

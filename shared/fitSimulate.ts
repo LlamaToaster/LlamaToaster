@@ -2,7 +2,7 @@
 // header facts (per-block weight bytes, per-block cache kinds, vocabulary) and
 // a machine's free memory, predict what `--fit` answers -- the fallback for
 // when llama-fit-params cannot run on the model (worker/src/headerFit.ts).
-// docs/plans/HEADER_FIT_PLAN.md; calibrated against llama-fit-params b9503
+// Calibrated against llama-fit-params b9503
 // (Vulkan) on 12 models, ~300 fixed placements (-ngl / -ncmoe) at 4k..256k.
 //
 // Placement, as llama.cpp does it: -ngl N puts the OUTPUT layer on the GPU

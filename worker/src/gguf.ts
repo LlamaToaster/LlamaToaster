@@ -3,7 +3,7 @@ import { basename, dirname, join } from "node:path";
 import { buildTensorLayerBreakdown, parseGgufInfo, rowTablesReadLazily, type GgufInfo } from "../../shared/gguf.js";
 
 // The GGUF header parser itself lives in shared/gguf.ts (the server also
-// reads headers, from Hugging Face -- docs/PLAN_MODEL_METADATA_TRUST.md).
+// reads headers, from Hugging Face).
 // This is just the local-file byte source for it.
 export { quantLabelFromFileType, type GgufInfo } from "../../shared/gguf.js";
 

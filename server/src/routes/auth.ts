@@ -8,7 +8,7 @@ import { isSuperadminIdentity } from "../superadmin.js";
 import { isAdminHost } from "./admin.js";
 import type { AuthStatus, AuthUser } from "../../../shared/types.js";
 
-// Same-origin decision (MULTIUSER_PLAN.md §0.5): secure is DERIVED, never
+// Same-origin decision: secure is DERIVED, never
 // hardcoded, so login still works on plain http://localhost in dev --
 // v3.3's hardcoded `secure: true` made that impossible.
 function cookiesSecure(): boolean {
@@ -26,7 +26,7 @@ function cookiesSecure(): boolean {
 // socket lives; the user gets a clean oauth_exchange/oauth_profile error instead.
 const PROVIDER_TIMEOUT_MS = 15_000;
 
-// Multi-user Stage 5 (MULTIUSER_PLAN.md §5.1): which base URL a given
+// Multi-user Stage 5: which base URL a given
 // request's OAuth round trip belongs to -- ADMIN_PUBLIC_URL when the request
 // came in on the admin hostname, PUBLIC_URL otherwise. Used identically by
 // the start handler (building the redirect_uri sent to the provider) and the
@@ -44,12 +44,12 @@ function originForRequest(req: FastifyRequest): string | undefined {
   return process.env.PUBLIC_URL;
 }
 
-// One small object per provider (§2.4) -- the route handlers below never
+// One small object per provider -- the route handlers below never
 // change when a provider is added; only mapProfile and this entry do.
 interface OAuthProvider {
   id: string;
   authorizeUrl: string;
-  scope: string; // profile only, never email (§2.1)
+  scope: string; // profile only, never email
   tokenUrl: string;
   profileUrl: string;
   clientId: string;
@@ -61,7 +61,7 @@ const PROVIDERS: Record<string, OAuthProvider> = {
   github: {
     id: "github",
     authorizeUrl: "https://github.com/login/oauth/authorize",
-    scope: "read:user", // NOT user:email -- see §2.1
+    scope: "read:user", // NOT user:email
     tokenUrl: "https://github.com/login/oauth/access_token",
     profileUrl: "https://api.github.com/user",
     clientId: process.env.GITHUB_CLIENT_ID ?? "",
@@ -75,7 +75,7 @@ const PROVIDERS: Record<string, OAuthProvider> = {
   },
   // google: { ... } -- same shape, different URLs/scope ("openid profile"),
   // different mapProfile (Google's stable id is the `sub` claim, not `id`).
-  // Nothing else in this file changes when it's added (§2.4).
+  // Nothing else in this file changes when it's added.
 };
 
 // Own keys only: the name comes off the URL, and /auth/constructor would
@@ -123,7 +123,7 @@ export async function authRoutes(app: FastifyInstance): Promise<void> {
   // Always registered, whether or not AUTH_ENABLED -- this is the SPA's own
   // boot check, and it needs to answer "is there even a login gate right
   // now" as much as "who is logged in", since AUTH_ENABLED can be off with
-  // these routes still present (MULTIUSER_PLAN.md §2.3's own
+  // these routes still present (the
   // independently-deployable Stage 1/Stage 2 split).
   app.get("/api/auth/status", async (req): Promise<AuthStatus> => {
     const authEnabled = isAuthEnabled();
@@ -134,7 +134,7 @@ export async function authRoutes(app: FastifyInstance): Promise<void> {
 
   app.get<{ Params: { provider: string }; Querystring: { link?: string } }>(
     "/auth/:provider",
-    // §2.6: 10/min per IP -- unauthenticated by nature (this is how login
+    // 10/min per IP -- unauthenticated by nature (this is how login
     // itself starts), so IP is the only key available; the default
     // keyGenerator (request.ip) is exactly right here.
     { config: { rateLimit: { max: 10, timeWindow: "1 minute" } } },
@@ -151,12 +151,12 @@ export async function authRoutes(app: FastifyInstance): Promise<void> {
       const secure = cookiesSecure();
       reply.setCookie("oauth_state", state, { httpOnly: true, secure, sameSite: "lax", path: "/", maxAge: 600 });
 
-      // Settings -> "Connect another account" (§2.4) -- carries the "attach
+      // Settings -> "Connect another account" -- carries the "attach
       // to my existing, currently-authenticated account" intent through the
       // redirect round trip. /auth/:provider is itself a PUBLIC_PATH (an
       // unauthenticated visitor must be able to reach it to log in at all),
       // so req.user is never populated by the middleware here -- resolved
-      // directly instead. Never on the admin origin (§5.1: "no account
+      // directly instead. Never on the admin origin ("no account
       // linking here either, linking is a main-site concept") -- guarded
       // explicitly rather than relying on the admin cookie jar's isolation
       // alone, since an admin-origin session visiting this URL with ?link=1
@@ -258,7 +258,7 @@ export async function authRoutes(app: FastifyInstance): Promise<void> {
       }
       if (!mapped) return reply.redirect("/app/login?error=oauth_profile");
 
-      // Multi-user Stage 5 (MULTIUSER_PLAN.md §5.1): the admin origin's own
+      // Multi-user Stage 5: the admin origin's own
       // branch, checked before the normal login/link path below and always
       // returning here regardless of outcome -- signing in on this hostname
       // must never fall through to upsertByIdentity (which would silently
@@ -288,7 +288,7 @@ export async function authRoutes(app: FastifyInstance): Promise<void> {
         // setCookie in this file. That absence is the entire isolation
         // mechanism: a Domain=llamatoaster.com attribute here would make
         // this cookie valid on the main site too and silently undo the
-        // whole point of a separate origin (§5.1).
+        // whole point of a separate origin.
         reply.setCookie("lt_session", token, {
           httpOnly: true,
           secure: cookiesSecure(),
@@ -302,7 +302,7 @@ export async function authRoutes(app: FastifyInstance): Promise<void> {
       let user: AuthUser;
       if (linkUserId) {
         // Reject linking an identity that's already someone ELSE's account
-        // (MULTIUSER_PLAN.md §2.4's own warning: silently re-pointing an
+        // (silently re-pointing an
         // existing identity would be an account-takeover primitive). Linking
         // it to the SAME account it's already on, or linking it fresh, are
         // both fine -- userRepo.linkIdentity handles those two cases.
@@ -350,7 +350,7 @@ export async function authRoutes(app: FastifyInstance): Promise<void> {
         };
       }
 
-      // Multi-user Stage 4 (MULTIUSER_PLAN.md §4.2): one-shot claim of every
+      // Multi-user Stage 4: one-shot claim of every
       // pre-auth (or pre-this-user) run/result/run_item/worker row, so the
       // operator's own history doesn't become invisible in the normal UI the
       // moment they log in as a brand-new user. Checked on EVERY login of a

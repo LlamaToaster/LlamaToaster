@@ -1,4 +1,4 @@
-// Storage for the Serve page (docs/plans/MODEL_DAEMON_PLAN.md). Everything hangs off
+// Storage for the Serve page. Everything hangs off
 // a worker row and cascades with it. The usage table holds counts and speeds only:
 // no prompt or completion text ever reaches this server.
 

@@ -1,5 +1,5 @@
 // Cheap, honestly-approximate VRAM-fit estimate shared by the client's
-// pre-flight banner (NewRun.tsx, warning + auto-cap) and the worker's
+// pre-flight banner (CustomTest.tsx, warning + auto-cap) and the worker's
 // post-run discrepancy check (jobs/sweepItem.ts's finalizeSweepItemResult) -- one
 // formula so the two numbers can never silently drift apart. Motivated by a
 // diagnosed real case: a 14.2GB MoE model on a 10GB GPU had llama.cpp report
@@ -394,7 +394,7 @@ export function estimateVramNeededMib(input: VramNeedEstimateInput): number | nu
 
 // Inverse of the above: the largest ngl whose estimate still fits under
 // freeVramMib. Used both by the pre-flight banner (a starting suggestion)
-// and the auto-cap action (NewRun.tsx). Clamped to [0, totalModelLayers].
+// and the auto-cap action (CustomTest.tsx). Clamped to [0, totalModelLayers].
 // Ignores nCpuMoe deliberately when a tensorBreakdown is given: this answers
 // "how many layers can I add", and a caller not yet offloading any MoE
 // experts to CPU should see the same ceiling regardless of what --n-cpu-moe

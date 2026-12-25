@@ -239,8 +239,8 @@ export function CustomTest() {
       rememberGoals(modelId, workerId, goals);
       setLastRunId(run.id);
       // Every trigger comes back 'scheduled' now -- it only flips to
-      // 'running' once the worker actually claims the job off its queue
-      // (MULTIUSER_PLAN.md §1.12/§1.13), which can take up to one queue-poll
+      // 'running' once the worker actually claims the job off its queue,
+      // which can take up to one queue-poll
       // cycle even for an idle machine.
       setMsg("Test scheduled ✓");
     } catch (err) {

@@ -12,7 +12,7 @@ import type { AuthUser } from "../../shared/types.js";
 // (req.routeOptions.url, e.g. "/api/runs/:id"), never the raw request URL,
 // which carries the query string and would make "/api/auth/status?x=1" miss
 // this set -- an allowlist a client can influence by adding a query string is
-// the wrong shape (MULTIUSER_PLAN.md §2.3). /auth/logout is added once its
+// the wrong shape. /auth/logout is added once its
 // route handler exists (see routes/auth.ts).
 export const PUBLIC_PATHS = new Set([
   "/health",
@@ -27,7 +27,7 @@ export const PUBLIC_PATHS = new Set([
   "/auth/:provider",
   "/auth/:provider/callback",
   "/auth/logout",
-  // Multi-user Stage 3 (MULTIUSER_PLAN.md §3.1/§2.3): device-initiated,
+  // Multi-user Stage 3: device-initiated,
   // before any session exists at all -- the worker calls these itself to
   // obtain and then redeem an enrolment code. GET /api/device/status and
   // POST /api/device/approve are deliberately NOT here -- those are
@@ -50,7 +50,7 @@ export const PUBLIC_PATHS = new Set([
 // a JSON req.body with a machine_id field to read the Stage 1 fallback's
 // identity from (the run-log push's body is raw gzip bytes; the item-tick
 // body is a TestItemUpdateInput, which never carried machine_id -- see
-// routes/runs.ts's own comments on each for how each resolves the caller
+// routes/tests/'s own comments on each for how each resolves the caller
 // instead). Keyed on (method, url) together, unlike the /api/worker/ prefix
 // check, because both URL patterns are ALSO used by a GET/browser-session
 // caller (log download, run detail polling) -- only the POST leg of each is
@@ -70,7 +70,7 @@ const WORKER_AUTHENTICATED_ROUTES = new Set([
   // "no session" under AUTH_ENABLED (the download itself succeeded, but the
   // model never got registered since the callback never got through).
   "POST /api/models/download-callback",
-  // BENCHMARKING_PLAN_V8.md N2/N4 -- worker-authed result ingestion. Both
+  // worker-authed result ingestion. Both
   // handlers enforce a STRICTER rule than authenticateWorker's dual mode:
   // an enrolled worker session only, never the shared deployment secret,
   // because these rows feed verified claims other tenants see.
@@ -97,7 +97,7 @@ const WORKER_AUTHENTICATED_ROUTES = new Set([
 
 // Cast target for req.user/req.session once authMiddleware (or a route that
 // calls resolveAuthUser directly, e.g. GET /api/auth/status) has populated
-// them -- matches MULTIUSER_PLAN.md §2.3's own `(req as AuthenticatedRequest)`
+// them -- matches the `(req as AuthenticatedRequest)`
 // pattern rather than a global Fastify type augmentation.
 export interface AuthenticatedRequest extends FastifyRequest {
   user: AuthUser;
@@ -158,7 +158,7 @@ export function resolveAuthUser(req: FastifyRequest): { user: AuthUser; session:
   const userRecord = repo.userRepo.getUser(session.userId);
   if (!userRecord) return null;
 
-  // Evaluated against EVERY identity linked to this account (§5.1) -- a
+  // Evaluated against EVERY identity linked to this account -- a
   // superadmin's account is superadmin on all its linked providers or none,
   // never partially.
   const identities = repo.userRepo.getIdentities(userRecord.id);
@@ -176,8 +176,8 @@ export function resolveAuthUser(req: FastifyRequest): { user: AuthUser; session:
   return { user, session };
 }
 
-// Rate-limit keyGenerator for a route the plan (§2.6) says is "keyed on
-// user" -- @fastify/rate-limit's own hook runs in onRequest, BEFORE
+// Rate-limit keyGenerator for a route keyed on the
+// user -- @fastify/rate-limit's own hook runs in onRequest, BEFORE
 // authMiddleware's preHandler ever populates req.user, so a keyGenerator
 // can't just read req.user; it does its own resolveAuthUser lookup instead.
 // Falls back to IP when there's no session at all (AUTH_ENABLED off, or an
@@ -187,7 +187,7 @@ export function userOrIpKeyGenerator(req: FastifyRequest): string {
   return resolveAuthUser(req)?.user.id ?? req.ip;
 }
 
-// Multi-user Stage 4 (MULTIUSER_PLAN.md §4.3/§4.4): shared ownership gate for
+// Multi-user Stage 4: shared ownership gate for
 // every route that acts on a specific machine (trigger a run, install/
 // activate/delete a build, download/delete a model file) -- undefined userId
 // (AUTH_ENABLED off) always passes, matching every other single-tenant-mode
@@ -240,13 +240,11 @@ export async function authMiddleware(req: FastifyRequest): Promise<void> {
   if ((req.method === "GET" || req.method === "HEAD") && !routeUrl.startsWith("/api/")) return;
   // Workers keep their own auth (worker-auth.ts's authenticateWorker,
   // called explicitly inside each handler), never this middleware's user
-  // session (MULTIUSER_PLAN.md §1.15: "the protocol... stay identical; only
-  // authenticateWorker() changes") -- as of Stage 3 that function itself is
+  // session -- as of Stage 3 that function itself is
   // dual-mode (a real worker session first, WORKER_SHARED_TOKEN as a
   // fallback for not-yet-migrated Stage 1 workers), but either way it's a
-  // worker credential, not this middleware's browser/user one. §2.3's own
-  // PUBLIC_PATHS snippet predates these exact route paths and doesn't list
-  // them, but gating them behind a USER session here would 401 every worker
+  // worker credential, not this middleware's browser/user one.
+  // Gating them behind a USER session here would 401 every worker
   // heartbeat/queue-poll before authenticateWorker ever runs, breaking
   // worker communication outright the moment AUTH_ENABLED flips on.
   if (routeUrl.startsWith("/api/worker/")) return;
@@ -258,7 +256,7 @@ export async function authMiddleware(req: FastifyRequest): Promise<void> {
   (req as AuthenticatedRequest).user = resolved.user;
   (req as AuthenticatedRequest).session = resolved.session;
 
-  // Sliding expiry (§2.5), throttled to at most one write per hour per
+  // Sliding expiry, throttled to at most one write per hour per
   // session inside touch() itself -- safe to call unconditionally here.
   repo.sessionRepo.touch(resolved.session);
 }

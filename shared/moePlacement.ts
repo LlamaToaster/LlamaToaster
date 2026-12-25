@@ -1,4 +1,4 @@
-// Step M of the optimization flow (docs/plans/OPTIMIZATION_FLOW_REDESIGN.md):
+// Step M of the optimization flow:
 // MoE detection and the placement ladder the real-load searches walk.
 //
 // The ladder copies llama.cpp's own fit (common/fit.cpp), so a fit answer maps

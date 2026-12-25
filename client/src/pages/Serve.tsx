@@ -14,7 +14,7 @@ import { defaultAlias, EMPTY_SAMPLING, type SamplingSettings, type SettingValues
 import type { DaemonUsageView, DaemonView } from "../../../shared/daemonTypes";
 import type { Model } from "../types";
 
-// The Serve page (docs/plans/MODEL_DAEMON_PLAN.md): load a model on a machine from
+// The Serve page: load a model on a machine from
 // here, and point external agents at the OpenAI-compatible endpoint on that machine.
 
 const POLL_MS = 3000;

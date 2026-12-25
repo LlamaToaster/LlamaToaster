@@ -29,7 +29,7 @@ function validateSweep(sweep: unknown): string | null {
       return `sweep.${field} must be a non-empty array of numbers`;
     }
   }
-  // §0.5 -- n_depth is an optional axis (legacy payloads omit it entirely).
+  // n_depth is an optional axis (legacy payloads omit it entirely).
   const depth = s.n_depth;
   if (depth !== undefined) {
     if (!Array.isArray(depth) || !depth.every((x) => typeof x === "number" && Number.isFinite(x) && x >= 0)) {
@@ -106,7 +106,7 @@ export function expandRequestedSweep(sweep: TriggerPayload["sweep"]): { error: s
   if (sweepError) {
     return { error: sweepError };
   }
-  // §0.5 hard cap, counted before expanding: capped axes still multiply
+  // Hard cap, counted before expanding: capped axes still multiply
   // out to far more items than memory holds.
   const itemCount = countSweepItems(sweep);
   if (itemCount > MAX_SWEEP_ITEMS) {
@@ -126,13 +126,13 @@ export function expandRequestedSweep(sweep: TriggerPayload["sweep"]): { error: s
         "sweep has no valid combinations -- flash_attn:\"off\" can't be paired with a quantized cache_type_k/cache_type_v (llama.cpp requires flash attention for a quantized KV cache); add flash_attn:\"on\" or use cache_type_k/v:\"f32\"/\"f16\"/\"bf16\"",
     };
   }
-  // §0.2 depth rule -- rejection copy names the fix.
+  // Depth rule -- rejection copy names the fix.
   const depthError = validateDepthRule(items);
   if (depthError) return { error: depthError };
   const concurrencyError = validateConcurrencyRule(items);
   if (concurrencyError) return { error: concurrencyError };
 
-  // §0.5 budgets -- the hard cap is checked above; 201-with-warning past
+  // Budgets -- the hard cap is checked above; 201-with-warning past
   // WARN_SWEEP_ITEMS.
   let budgetWarning: string | undefined;
   if (items.length > WARN_SWEEP_ITEMS) {

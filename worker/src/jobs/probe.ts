@@ -198,7 +198,7 @@ function probeStderrTail(stderr: string): string {
     : collapsed;
 }
 
-// BENCHMARKING_PLAN_V8.md N2 -- the usable-config probe. Engine pinned to
+// The usable-config probe. Engine pinned to
 // llama-server: the tok/s floor below is meaningless on llama-bench, which
 // has no request lifecycle. Success per rung means no OOM, no spill, and
 // generation above the floor, because "loads successfully" is not the same as

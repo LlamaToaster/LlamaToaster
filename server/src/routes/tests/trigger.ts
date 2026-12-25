@@ -21,7 +21,7 @@ import { assertWorkerSupports, resolveModels, validateRunBlocks, validateRunOpti
 export const triggerTestHandler = async (request: FastifyRequest<{ Body: TriggerPayload }>, reply: FastifyReply) => {
   const reject = (error: string) => reply.code(400).send({ error });
 
-  // Multi-user Stage 4 (MULTIUSER_PLAN.md §4.3): the run's owner. undefined
+  // Multi-user Stage 4: the run's owner. undefined
   // in single-tenant mode (AUTH_ENABLED off), matching every other
   // scoped call in this route.
   const authed = resolveAuthUser(request);
@@ -38,7 +38,7 @@ export const triggerTestHandler = async (request: FastifyRequest<{ Body: Trigger
     return reject("model_id and sweep are required");
   }
 
-  // §0.5 -- run kind. Absent/undefined = NULL standalone, byte-identical
+  // Run kind. Absent/undefined = NULL standalone, byte-identical
   // to every legacy payload.
   const kind = body.kind ?? null;
   const blocksError = validateRunBlocks(body);
@@ -106,7 +106,7 @@ export const triggerTestHandler = async (request: FastifyRequest<{ Body: Trigger
   }
 
   // Resolved ONCE, from the worker's own cached state -- no live HTTP
-  // round trip (MULTIUSER_PLAN.md §1.12). The only wait in this handler, so
+  // round trip. The only wait in this handler, so
   // it comes before the duplicate and quota checks: from here to the
   // inserts below nothing yields, so two simultaneous triggers can't both
   // pass them (audit 2026-09-27 L7).
@@ -119,7 +119,7 @@ export const triggerTestHandler = async (request: FastifyRequest<{ Body: Trigger
     throw new BadRequestError(resolved.error);
   }
 
-  // §0.5 duplicate-trigger guard -- same (user, model, worker) triple with
+  // Duplicate-trigger guard -- same (user, model, worker) triple with
   // the same non-NULL kind already running/scheduled. The 409 names the
   // active root and kind. Bypassed when this trigger is deliberately
   // attaching to the very batch that's already in flight -- that's not an
@@ -132,7 +132,7 @@ export const triggerTestHandler = async (request: FastifyRequest<{ Body: Trigger
     );
   }
 
-  // §0.5 chain quotas -- ≤ 3 active roots per user (probes exempt; a
+  // Chain quotas -- ≤ 3 active roots per user (probes exempt; a
   // comparison group counts once), depth ≤ 3 via the parent link.
   if (body.parent_run_id !== undefined && typeof body.parent_run_id !== "string") {
     return reject("parent_run_id must be a string");
@@ -157,7 +157,7 @@ export const triggerTestHandler = async (request: FastifyRequest<{ Body: Trigger
       return reject(`chain depth ${chainDepth} exceeds the maximum of ${MAX_CHAIN_DEPTH}`);
     }
   }
-  // §0.5 -- "≤ 3 active roots per user"; probes are exempt (minutes-long
+  // "≤ 3 active roots per user"; probes are exempt (minutes-long
   // by construction) and a comparison group counts once, not once per
   // member. On a single-tenant instance every run carries user_id NULL,
   // which is one bucket -- the same accounting, one implicit user.
@@ -180,7 +180,7 @@ export const triggerTestHandler = async (request: FastifyRequest<{ Body: Trigger
   const runId = uuid();
   const run: Test = {
     id: runId,
-    // §0.5 -- denormalized at creation; points at the run itself for
+    // Denormalized at creation; points at the run itself for
     // standalone runs.
     root_run_id: rootRunId ?? runId,
     kind: kind as TestKind | null,
@@ -200,7 +200,7 @@ export const triggerTestHandler = async (request: FastifyRequest<{ Body: Trigger
       chainDepth: !batchRoot && rootRunId ? chainDepth : undefined,
     }),
     // Flipped to 'running' by queueRepo.claimNextJob once the worker
-    // actually claims the benchmark job (MULTIUSER_PLAN.md §1.13) --
+    // actually claims the benchmark job --
     // never here, regardless of whether the worker is currently idle or
     // busy with something else. The worker_jobs queue is what serializes
     // execution now; there's no more "queue in the DB if busy" branch.

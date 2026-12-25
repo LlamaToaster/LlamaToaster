@@ -78,7 +78,7 @@ export function SweepFields({
           presets={[128, 256]}
           {...field(sweep, setSweep, "n_gen")}
         />
-        {/* BENCHMARKING_PLAN_V8.md §0.2 -- the depth axis. -d prefills the
+        {/* The depth axis. -d prefills the
             KV cache before each test, so TG measures a context already
             populated to this depth. llama-bench ONLY: llama-server has no
             KV-prefill flag, so the trigger rejects a non-zero depth on any

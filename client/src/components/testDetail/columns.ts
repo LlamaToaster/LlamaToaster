@@ -23,7 +23,7 @@ interface ColDef {
 }
 
 // One merged table, visible in full as soon as a run is triggered (items are
-// pre-created 'queued' for the whole sweep -- see server/src/routes/runs.ts's
+// pre-created 'queued' for the whole sweep -- see server/src/routes/tests/trigger.ts's
 // trigger handler), instead of a separate live "Tests" table and a final
 // "Results" table that only grew rows as tests completed. `sortKey` is
 // omitted for columns that aren't meaningfully sortable ("live t/s" is a

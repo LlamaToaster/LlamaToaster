@@ -1,7 +1,7 @@
-// BENCHMARKING_PLAN_V8.md N7 -- reproducible exchange. Results travel without
+// Reproducible exchange. Results travel without
 // losing their meaning: every shared number carries its own methods section,
-// every row carries a hash recomputed at export time from its canonical form
-// (§0.4), and an import validates per row so tampering one field breaks
+// every row carries a hash recomputed at export time from its canonical form,
+// and an import validates per row so tampering one field breaks
 // exactly that row.
 
 import { configHash, type ConfigHashInput } from "./configHash.js";
@@ -113,7 +113,7 @@ export interface Bundle {
   hardware_class: HardwareClass;
   rows: BundleRow[];
   quality_rows: BundleQualityRow[];
-  /** Every method_version present, so §0.1's display rules can be honored on the far side. */
+  /** Every method_version present, so the display rules can be honored on the far side. */
   method_versions: (number | null)[];
   /** A rendered summary of the pipeline, keyed to method_version. */
   methods: MethodsSection[];
@@ -287,7 +287,7 @@ export function methodsFor(methodVersion: number): MethodsSection {
   };
 }
 
-// The canonical form a bundle row's hash is computed from -- §0.4's axes, and
+// The canonical form a bundle row's hash is computed from -- the axes, and
 // nothing else. Recomputed at EXPORT time rather than read back from
 // results.config_hash, which exists only where the twin join wrote it.
 export function canonicalFormOf(row: Omit<BundleRow, "config_hash">): ConfigHashInput {
@@ -326,7 +326,7 @@ export interface ImportValidation {
   rows: ImportRowVerdict[];
   acceptedRows: BundleRow[];
   methodVersions: (number | null)[];
-  /** True when the bundle mixes vintages -- §0.1 says surface them, never average them. */
+  /** True when the bundle mixes vintages -- surface them, never average them. */
   mixedVintages: boolean;
 }
 

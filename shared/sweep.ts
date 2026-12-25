@@ -34,7 +34,7 @@ export interface SweepItem {
   // and worker/src/serverBench.ts's buildArgs, which push this on either
   // path regardless of MTP). 0 omits the flag entirely -- today's behavior.
   // An always-available manual knob: llama.cpp silently ignores it on a
-  // dense model, so the NewRun.tsx control is enabled for every model (there
+  // dense model, so the CustomTest.tsx control is enabled for every model (there
   // is no per-model MoE detection anymore).
   n_cpu_moe: number;
 }
@@ -186,7 +186,7 @@ export function countSweepItems(sweep: Omit<SweepConfig, "model_id">): number {
   );
 }
 
-// §0.2's depth rule: -d prefills KV before each test and is llama-bench-only
+// The depth rule: -d prefills KV before each test and is llama-bench-only
 // (llama-server has no KV-prefill flag). A server row always carries
 // n_depth = 0; its effective context is n_prompt. Returns the rejection copy
 // naming the fix when violated.

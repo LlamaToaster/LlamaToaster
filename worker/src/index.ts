@@ -37,7 +37,7 @@ import { getRocmSupport } from "./vps-client.js";
 const __dirname = dirname(fileURLToPath(import.meta.url));
 // resolve(), not join(): join() concatenates segments literally, so an
 // ABSOLUTE WORKER_CONFIG value (e.g. a device-flow-enrolled config living
-// outside this repo checkout entirely, MULTIUSER_PLAN.md §6.0) got silently
+// outside this repo checkout entirely) got silently
 // nested under process.cwd() instead of used as-is -- resolve() treats a
 // later absolute argument as an override, same as every shell's own path
 // semantics, while still resolving a relative value against cwd() exactly
@@ -50,7 +50,7 @@ const { config, persistConfig } = openConfig(configPath);
 
 const buildsDir = resolve(config.llama_cpp_builds_dir ?? join(__dirname, "..", "llama-builds"));
 
-// docs/plans/HEADER_FIT_PLAN.md: header placeholders for sizing a model that is
+// Header placeholders for sizing a model that is
 // not on this machine (worker/src/headerFit.ts). In the OS temp folder, never
 // inside model_dir, so no scan or download ever takes one for a model; emptied
 // at startup in case a crash left one behind, and after every use. Named per

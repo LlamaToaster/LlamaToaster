@@ -98,7 +98,7 @@ export interface ResultExportRow {
   // differs from suspect_samples (a flagged-only subset). Same JSON-text
   // storage as suspect_samples (SQLite has no array column type).
   repeat_samples: string | null;
-  // RESULT_PROVENANCE_PLAN.md Phase 3 -- 0/1 as stored, NULL on older rows.
+  // 0/1 as stored, NULL on older rows.
   repeats_requested: number | null;
   repeats_complete: number | null;
   stats_mismatch: number | null;
@@ -110,7 +110,7 @@ export interface ResultExportRow {
   spec_accepted: number | null;
   // Physical column, always present -- just never previously declared here
   // since nothing in this file itself read it (routes/ai.ts's
-  // buildContextSnapshot, §2.7, is the first caller that needs it, to sort
+  // buildContextSnapshot is the first caller that needs it, to sort
   // "most recent" results for the AI's context).
   created_at: number;
 }
@@ -182,11 +182,11 @@ function fmtSampleList(json: string | null): string {
   }
 }
 
-// Exported for routes/ai.ts's server-side context builder (§2.7) -- lets it
+// Exported for routes/ai.ts's server-side context builder -- lets it
 // reuse the exact same query rather than re-implementing it, so the two can
 // never drift apart.
 //
-// Multi-user Stage 4 (MULTIUSER_PLAN.md §4.3): userId undefined means
+// Multi-user Stage 4: userId undefined means
 // single-tenant mode (AUTH_ENABLED off) -- every row, unscoped, same as
 // before this parameter existed. A real userId scopes to r.user_id, enforced
 // in SQL alongside (not instead of) the runIds filter -- requesting a
@@ -224,7 +224,7 @@ export function loadExportRows(userId: string | undefined, runIds?: string[]): R
   return rows as ResultExportRow[];
 }
 
-// Multi-user Stage 5 (MULTIUSER_PLAN.md §5.1): shared with routes/admin.ts's
+// Multi-user Stage 5: shared with routes/admin.ts's
 // GET /api/admin/results/export, which needs the exact same CSV/MD/JSON
 // shapes but an unscoped (cross-tenant) row set -- extracted so the two
 // routes can never drift apart on format, only on which rows they pass in.
@@ -337,7 +337,7 @@ export async function resultsRoutes(app: FastifyInstance): Promise<void> {
       const runIds = request.query.tests
         ? request.query.tests.split(",").map((s) => s.trim()).filter(Boolean)
         : undefined;
-      // Multi-user Stage 4 (MULTIUSER_PLAN.md §4.3): scoped to the caller's
+      // Multi-user Stage 4: scoped to the caller's
       // own results once authenticated; resolveAuthUser returns null (no
       // scoping) with AUTH_ENABLED off, same single-tenant behavior as before
       // this existed.

@@ -1,4 +1,4 @@
-// BENCHMARKING_PLAN_V8.md M3 -- scored cards, ranked on stated intent and
+// Scored cards, ranked on stated intent and
 // honest about which of them ranks on an ESTIMATE.
 //
 // Three rules this component exists to keep visible:
@@ -124,7 +124,7 @@ export function ProfileCards({ testId, refreshKey, modelId, workerId }: ProfileC
   }
 
   // N2 -- estimate → VERIFY. The probe rides the ordinary trigger route, so
-  // every §0.5 guard applies unchanged; the engine is pinned to llama-server
+  // every guard applies unchanged; the engine is pinned to llama-server
   // server-side. It verifies context at this card's own layer count, so it runs
   // as fixed_offload: layers pinned, both answers searched over context.
   async function verifyWithProbe(config: ScoredConfig): Promise<void> {
@@ -195,7 +195,7 @@ export function ProfileCards({ testId, refreshKey, modelId, workerId }: ProfileC
   // against the bundled default corpus (every worker provisions it at
   // startup, see worker/src/qualityCorpus.ts) so this never needs a manually
   // placed dataset. Rides the ordinary trigger route, same as N2's probe --
-  // every §0.5 guard applies unchanged, and the result is a labeled
+  // every guard applies unchanged, and the result is a labeled
   // synthetic proxy that never enters ranking (see QUALITY_NOT_MEASURED_
   // DISCLAIMER above).
   async function measureQuality(config: ScoredConfig): Promise<void> {

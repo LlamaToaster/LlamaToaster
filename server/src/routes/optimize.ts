@@ -1,4 +1,4 @@
-// Optimization flow routes (docs/plans/OPTIMIZATION_FLOW_REDESIGN.md):
+// Optimization flow routes:
 //   worker -> server  POST /api/tests/:id/fit-points   fit map answers, streamed
 //                     POST /api/tests/:id/kv-support   KV support detection rows
 //   browser          GET  /api/tests/:id/fit-points    the map + KV rows of a fit run
@@ -235,7 +235,7 @@ export async function optimizeRoutes(app: FastifyInstance): Promise<void> {
   app.get("/api/tests/:id/fit-points", getFitPointsHandler(sessionScope));
   app.get("/api/flows/:flowId", getFlowHandler(sessionScope));
 
-  // docs/plans/HEADER_FIT_PLAN.md -- the model list's verdicts from
+  // The model list's verdicts from
   // llama-fit-params itself. Asks the machine to size the given models at one
   // context (from the header alone for a model it does not hold); answers
   // already on file for the same build, context and margin -- sized against
@@ -322,7 +322,7 @@ export async function optimizeRoutes(app: FastifyInstance): Promise<void> {
     return reply.send({ ok: true, stored: fitRepo.upsertFitChecks(worker.id, results) });
   });
 
-  // docs/plans/MODEL_FIT_CHECK_PLAN.md -- "Will it fit?" on the Models page.
+  // "Will it fit?" on the Models page.
   // What the dialog shows before anything starts: which build would answer,
   // installed or to be downloaded. A plain read: nothing is queued here.
   app.get<{ Params: { id: string } }>("/api/workers/:id/model-fit/plan", async (request, reply) => {

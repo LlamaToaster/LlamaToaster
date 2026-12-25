@@ -1,4 +1,4 @@
-// BENCHMARKING_PLAN_V8.md N7 -- export a run (or a whole chain root) as a
+// Export a run (or a whole chain root) as a
 // self-describing bundle, and import one back with per-row validation.
 
 import type { FastifyInstance, FastifyRequest, FastifyReply } from "fastify";
@@ -197,7 +197,7 @@ export async function exchangeRoutes(app: FastifyInstance): Promise<void> {
         run_id: imported.runId,
         imported_rows: validation.acceptedRows.length,
         rejected_rows: validation.rows.filter((r) => !r.ok),
-        // §0.1's display rule: surfaced together, never averaged together.
+        // The display rule: surfaced together, never averaged together.
         method_versions: validation.methodVersions,
         mixed_vintages: validation.mixedVintages,
         opted_into_scoring: optIn,

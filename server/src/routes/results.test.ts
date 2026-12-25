@@ -4,7 +4,7 @@ import { tmpdir } from "node:os";
 import { join } from "node:path";
 import Fastify, { type FastifyInstance } from "fastify";
 
-// Multi-user Stage 4 (MULTIUSER_PLAN.md §4.3): GET /api/results/export
+// Multi-user Stage 4: GET /api/results/export
 // scoping. Also exercises the real recordTestItemTerminal path (not a raw
 // SQL insert) so this test would have caught the actual bug found while
 // writing it: results.user_id was never populated at insert time, silently

@@ -1,4 +1,4 @@
-// BENCHMARKING_PLAN_V8.md N7 -- the import half of reproducible exchange.
+// The import half of reproducible exchange.
 //
 // Validation is PER ROW: tampering one field rejects exactly that row and the
 // rest of the bundle still imports. Imported rows are badged and never merge

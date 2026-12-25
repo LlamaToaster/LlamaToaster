@@ -1,5 +1,4 @@
 // The protocol between the Serve page, the server and the worker's model daemon.
-// See docs/plans/MODEL_DAEMON_PLAN.md.
 
 import type { GatewaySettings, SamplingSettings, SettingValues } from "./daemonSettings.js";
 import type { DaemonUsageRow } from "./daemonUsage.js";

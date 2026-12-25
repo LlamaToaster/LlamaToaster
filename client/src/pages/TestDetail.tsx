@@ -54,10 +54,10 @@ export function TestDetail() {
   // config.mtp_model_id (an id, not a filename) for the subheader's "draft
   // model: X" bit. The full registry is more than this needs, but there's no
   // get-one-model-by-id endpoint and this list is already fetched the same
-  // way by Models.tsx/NewRun.tsx.
+  // way by Models.tsx/CustomTest.tsx.
   const [models, setModels] = useState<Model[]>([]);
   // N2 batching -- every run sharing this probe's root (itself included).
-  // A group of one for a standalone run/other kinds, same as Runs.tsx's own
+  // A group of one for a standalone run/other kinds, same as Tests.tsx's own
   // grouping -- see the fetch effect below for why this is scoped to probes.
   const [batchMembers, setBatchMembers] = useState<Test[]>([]);
   // Bumped every poll cycle while the run is running/scheduled -- unlike
@@ -104,7 +104,7 @@ export function TestDetail() {
       setPollTick((t) => t + 1);
       // Keep polling while scheduled too -- a scheduled run flips to
       // running on its own once whatever's ahead of it on that worker
-      // finishes (see server/src/routes/runs.ts's dispatchScheduledRun),
+      // finishes,
       // with no other signal telling this page to refresh.
       if (data.run.status === "running" || data.run.status === "scheduled") {
         timerRef.current = window.setTimeout(poll, 2000);
@@ -421,7 +421,7 @@ export function TestDetail() {
         </section>
       )}
 
-      {/* A probe's own run_item is vestigial (see Runs.tsx's formatProbeParams
+      {/* A probe's own run_item is vestigial (see Tests.tsx's formatProbeParams
           comment): it exists only to satisfy the trigger route and carries
           no ResultRow at all, so every sweep-shaped column below (n_prompt,
           pp/tg tok/s, ttft, batch/ctk/fa, ...) would render blank. The

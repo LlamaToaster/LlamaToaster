@@ -17,7 +17,7 @@ export interface FitMapJobPayload {
   ram_budget_mib?: number | null;
 }
 
-// docs/plans/HEADER_FIT_PLAN.md: one llama-fit-params call per model at one
+// One llama-fit-params call per model at one
 // context, for the model list's verdicts. A model not on the machine is sized
 // from its GGUF header (worker/src/headerFit.ts).
 export interface FitCheckJobPayload {
@@ -29,7 +29,7 @@ export interface FitCheckJobPayload {
   /** System RAM the host side may use, MiB. */
   ram_budget_mib?: number | null;
   models: Model[];
-  /** "Will it fit?" (docs/plans/MODEL_FIT_CHECK_PLAN.md): each model's key,
+  /** "Will it fit?": each model's key,
    * index for index. Present = answers go to /api/worker/model-fit with the
    * machine's memory attached. */
   target_keys?: string[];

@@ -4,7 +4,7 @@
 #
 # Connects over the VPS's Tailscale address by default (password auth --
 # ssh/scp will prompt interactively, since no -i identity file is
-# configured). Once the app is public (MULTIUSER_PLAN.md §6.1), the VPS is
+# configured). Once the app is public, the VPS is
 # still reachable over the tailnet for operator access, so that stays the
 # default -- but pass -PublicHost to deploy over the public hostname instead
 # (e.g. if you're somewhere without a working Tailscale connection).

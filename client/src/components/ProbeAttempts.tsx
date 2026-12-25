@@ -1,4 +1,4 @@
-// BENCHMARKING_PLAN_V8.md N2 -- the ladder behind a verified ceiling.
+// The ladder behind a verified ceiling.
 //
 // model_machine_limits stores the single context later runs consume; this
 // panel shows what was actually loaded to get there. Every figure in the

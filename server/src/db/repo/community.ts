@@ -6,8 +6,8 @@ import type { CommunityAggregateFilters, CommunityAggregateRow, CommunityFacets 
 // The k-anonymity floor communityRepo's aggregates are subject to: the
 // minimum number of DISTINCT opted-in contributors a group must combine
 // before it is returned at all. See communityRepo's own comment for why the
-// default is 1 (no floor beyond consent) rather than BENCHMARKING_PLAN_V8.md
-// §0.9's original 5. Read per call rather than at module load so a test (or
+// default is 1 (no floor beyond consent) rather than
+// the original 5. Read per call rather than at module load so a test (or
 // an operator restarting with a different value) gets the current setting;
 // the result is validated to a positive integer here because it is
 // interpolated into SQL rather than bound as a parameter -- a HAVING
@@ -49,13 +49,13 @@ function labelledFacets(rows: { value: string; contributor_count: number }[]): {
   });
 }
 
-// Multi-user Stage 5 (MULTIUSER_PLAN.md §5.4) -- the AI assistant's one
-// cross-tenant read (§5.3). Consent is still enforced HERE, in SQL
+// Multi-user Stage 5 -- the AI assistant's one
+// cross-tenant read. Consent is still enforced HERE, in SQL
 // (u.share_benchmarks = 1 / the consentWhere clause below) -- only opted-in
 // users' rows are ever included, and the caller's own contribution is
 // always excluded from their own results.
 //
-// BENCHMARKING_PLAN_V8.md §0.9 specified a hard k-anonymity floor of five
+// The original design had a hard k-anonymity floor of five
 // distinct contributors per aggregate. That floor is now operator-tunable
 // (COMMUNITY_MIN_CONTRIBUTORS, see communityMinContributors above) and
 // defaults to 1 -- an aggregate may describe a single opted-in machine.
@@ -72,14 +72,13 @@ function labelledFacets(rows: { value: string; contributor_count: number }[]): {
 // the group key. Every row also carries contributor_count, so a consumer
 // can say "one machine reported this" instead of implying a consensus.
 //
-// Set COMMUNITY_MIN_CONTRIBUTORS=5 to restore §0.9's original floor.
+// Set COMMUNITY_MIN_CONTRIBUTORS=5 to restore the original floor.
 export const communityRepo = {
-  // Matches the plan's own §5.4 SQL with one addition: ri.test_type is
-  // added to the SELECT/GROUP BY on top of the plan's literal query. pp and
+  // ri.test_type is part of the SELECT/GROUP BY because pp and
   // tg throughput are different units entirely (prompt processing vs.
-  // generation) -- averaging them together, as the plan's SQL does, would
+  // generation) -- averaging them together would
   // produce an avg_tps with no meaning. `build` stays OUT of the group key
-  // exactly as the plan specifies (§5.4 point 4): it's high-cardinality and
+  // deliberately: it's high-cardinality and
   // near-unique per user at any given moment, which would re-identify
   // through the k-threshold same as a narrow filter would.
   listAggregates(callerId: string, filters: CommunityAggregateFilters = {}): CommunityAggregateRow[] {

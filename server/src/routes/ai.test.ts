@@ -4,7 +4,7 @@ import { tmpdir } from "node:os";
 import { join } from "node:path";
 import Fastify, { type FastifyInstance } from "fastify";
 
-// Focused on §2.6's budget enforcement specifically -- the pre-existing
+// Focused on budget enforcement specifically -- the pre-existing
 // streaming/tool-call/fallback machinery in ai.ts is unchanged by this work
 // and out of scope here.
 const tmpDir = mkdtempSync(join(tmpdir(), "llamatoaster-ai-route-test-"));
@@ -267,7 +267,7 @@ describe("POST /api/ai/chat -- usage is only recorded for real calls, not reject
   });
 });
 
-// Multi-user Stage 5 (MULTIUSER_PLAN.md §5.4) -- the community tools' own
+// Multi-user Stage 5 -- the community tools' own
 // auth/operator-flag gates and wiring into repo.communityRepo. The grouping
 // math itself (consent, caller-exclusion, build dropped from the key) is
 // exhaustively covered at the DB layer in db/community-aggregates.test.ts;

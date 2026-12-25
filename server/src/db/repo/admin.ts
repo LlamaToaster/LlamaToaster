@@ -51,7 +51,7 @@ function toAdminTestSummary(row: AdminTestSummaryRow): AdminTestSummary {
   };
 }
 
-// --- Multi-user Stage 5: admin surface (MULTIUSER_PLAN.md §5.1) ---
+// --- Multi-user Stage 5: admin surface ---
 // Every function here is deliberately unscoped -- cross-tenant read is the
 // whole point, gated at the ROUTE layer (routes/admin.ts's hostname +
 // isSuperadmin hook), not here. Read-only in v1: no promote/demote/ban/edit.
@@ -136,7 +136,7 @@ export const adminRepo = {
     return { users, machines, modelsTested, quants: quants.size, tests, runs };
   },
 
-  // Filterable global runs table (§5.1's own "the filterable global runs
+  // Filterable global runs table ("the filterable global runs
   // table" spec) -- User/Machine/Backend/Status filters, each optional.
   // Capped at 500 rows: this is an operator glancing at recent activity,
   // not a full-history export (that's GET /api/admin/results/export,

@@ -1,4 +1,4 @@
-// Step 4 of the optimization flow (docs/plans/OPTIMIZATION_FLOW_REDESIGN.md):
+// Step 4 of the optimization flow:
 // which K/V cache type pairs this build + backend + model actually run on
 // the GPU. One llama-fit-params call per pair and FA mode at -c 4096 -ngl 99
 // (no search, no weights, ~0.5 s each); the scheduler's split count against

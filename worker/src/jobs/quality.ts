@@ -11,7 +11,7 @@ import { log, setRunLogFile } from "../log.js";
 import { postQualityResult } from "../vps-client.js";
 import type { WorkerServices } from "./services.js";
 
-// BENCHMARKING_PLAN_V8.md N4 -- quality as a LABELED SYNTHETIC PROXY, never a
+// Quality as a LABELED SYNTHETIC PROXY, never a
 // score and never inside a ranking argmax. A perplexity number without its
 // corpus hash is meaningless, so the hash rides the payload and the row.
 export async function executeMeasureQualityJob(worker: WorkerServices, job: JobControl, payload: MeasureQualityJobPayload): Promise<void> {
@@ -46,7 +46,7 @@ export async function executeMeasureQualityJob(worker: WorkerServices, job: JobC
       payload.kvPair[1],
     ];
     if (payload.main_gpu != null) args.push("-sm", "none", "-mg", String(payload.main_gpu));
-    // Same §0.7 probe pattern as the bench/server paths -- reads the model into
+    // Same probe pattern as the bench/server paths -- reads the model into
     // RAM and keeps it locked for the run's duration instead of left swappable.
     args.push(...(await modelLoadArgs(perplexityPath)));
     log.info(`${label}: llama-perplexity ${args.join(" ")}`);

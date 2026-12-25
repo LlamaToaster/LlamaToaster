@@ -6,9 +6,9 @@ import type { Worker } from "../types";
 // (full cards) so both read the same machine list the same way. One
 // GET /api/workers read carries everything -- hardware, installed builds,
 // derived status, and (while a job is active) its run id / live progress --
-// no more separate per-worker fetch (MULTIUSER_PLAN.md §1.16).
+// no more separate per-worker fetch.
 //
-// Polls on a self-rescheduling timer (same shape as Runs.tsx/RunDetail.tsx)
+// Polls on a self-rescheduling timer (same shape as Tests.tsx/TestDetail.tsx)
 // rather than fetching once on mount -- a worker's install/activate actions
 // (WorkerCard.tsx) just enqueue a job and return immediately, so the one
 // refetch that used to follow a POST fired while the job was still

@@ -25,7 +25,7 @@ export function useSweepPrice(modelId: string, workerId: string, sweep: Sweep) {
     }
   }, [sweep]);
 
-  // §0.6 -- the ETA prices from a {server, spec:"off"} rate first, then a
+  // The ETA prices from a {server, spec:"off"} rate first, then a
   // labeled llama-bench rate, then not at all. No number renders without its
   // source, so the label travels with the rate.
   const [rates, setRates] = useState<ModelRatesResponse | null>(null);

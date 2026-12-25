@@ -27,7 +27,7 @@ export default defineConfig({
     proxy: {
       "/api": apiProxyTarget,
       "/health": apiProxyTarget,
-      // The admin origin's own OAuth round trip (MULTIUSER_PLAN.md §5.1) --
+      // The admin origin's own OAuth round trip --
       // same reasoning as client/vite.config.ts's own /auth proxy entry.
       "/auth": apiProxyTarget,
     },

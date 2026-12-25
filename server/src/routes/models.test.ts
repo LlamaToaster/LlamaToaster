@@ -4,7 +4,7 @@ import { tmpdir } from "node:os";
 import { join } from "node:path";
 import Fastify, { type FastifyInstance } from "fastify";
 
-// Multi-user Stage 4 (MULTIUSER_PLAN.md §4.4): models catalog ownership --
+// Multi-user Stage 4: models catalog ownership --
 // created_by set on first insert, only the creator may overwrite identity
 // fields on conflict, DELETE requires ownership, and the old fan-out-to-
 // every-worker file deletion is gone. resolveAuthUser reads the Authorization
@@ -236,7 +236,7 @@ describe("DELETE /api/models/:id ownership", () => {
     expect(res.status).toBe(200);
     const body = (await res.json()) as Record<string, unknown>;
     // No more file_deletion_queued_on -- deleting the catalog row no longer
-    // fans out to every worker (§4.4).
+    // fans out to every worker.
     expect(body).toEqual({ ok: true });
     expect(repo.getModel("m-del-owned")).toBeUndefined();
   });
@@ -293,7 +293,7 @@ describe("DELETE /api/models/:id ownership", () => {
   });
 });
 
-// Multi-user Stage 4 (MULTIUSER_PLAN.md §4.5): both routes below read a
+// Multi-user Stage 4: both routes below read a
 // worker's cached model_files_json -- must only ever see the CALLER's own
 // machines, never another user's, even though the model catalog itself is
 // global.

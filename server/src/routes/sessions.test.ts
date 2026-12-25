@@ -197,7 +197,7 @@ describe("GET /api/auth/identities", () => {
   });
 });
 
-// Multi-user Stage 5 (MULTIUSER_PLAN.md §5.4) -- Settings' own consent toggle.
+// Multi-user Stage 5 -- Settings' own consent toggle.
 describe("POST /api/auth/share-benchmarks", () => {
   it("requires authentication", async () => {
     const res = await fetch(`${baseUrl}/api/auth/share-benchmarks`, {

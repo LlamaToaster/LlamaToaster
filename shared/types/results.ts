@@ -32,14 +32,14 @@ export interface ResultRow {
   n_prompt: number;
   n_gen: number;
   // KV-prefill depth (llama-bench -d) -- always 0 on server-engine rows
-  // (§0.2's depth rule). NULL on rows predating the column; reads as 0.
+  // (the depth rule). NULL on rows predating the column; reads as 0.
   n_depth?: number | null;
   n_threads: number;
-  // §0.1 -- stamped by the worker on every ingested row. NULL = pre-v8-core
+  // Stamped by the worker on every ingested row. NULL = pre-v8-core
   // methodology. Rows of different vintages are never averaged together in
   // scoring or curves.
   method_version?: number | null;
-  // §0.8 -- the canonical configuration hash (§0.4), which excludes spec
+  // The canonical configuration hash, which excludes spec
   // fields; the exclusion is what makes twin joins work. Written by the
   // server wherever the twin join needs it (speculative + baseline pairs).
   config_hash?: string | null;
@@ -256,7 +256,7 @@ export interface ResultRow {
   // flagged-implausible ones specifically); this array has no such flag per
   // element, just the raw per-repeat values in the order they were measured.
   repeat_samples?: number[];
-  // RESULT_PROVENANCE_PLAN.md Phase 3 -- see shared/rowStats.ts. The clean
+  // See shared/rowStats.ts. The clean
   // readings avg_tps/stddev_tps are computed from (the server recomputes
   // them at ingest); repeats_requested is how many repeats the item asked
   // for; repeats_complete is false when some repeats produced no reading at
@@ -380,7 +380,7 @@ export interface IngestResultInput {
   suspect_count?: number;
   suspect_samples?: number[];
   repeat_samples?: number[];
-  // RESULT_PROVENANCE_PLAN.md Phase 3 (shared/rowStats.ts): the readings
+  // Result provenance (shared/rowStats.ts): the readings
   // avg_tps/stddev_tps were computed from, suspect ones excluded, and how
   // many repeats the item asked for. Optional -- an older worker sends
   // neither and its row is stored as before.
@@ -388,20 +388,20 @@ export interface IngestResultInput {
   repeats_requested?: number;
   spec_drafted?: number;
   spec_accepted?: number;
-  // §0.1 -- worker-stamped methodology version. Absent on an older worker;
+  // worker-stamped methodology version. Absent on an older worker;
   // the server stores NULL then (pre-v8-core methodology).
   method_version?: number;
-  // §0.8 -- pinned prompt-content offset each server row records (the
+  // Pinned prompt-content offset each server row records (the
   // working offset from serverBench's retry ladder). Both sides of a twin
   // join must match on it.
   prompt_offset?: number | null;
-  // §0.8 -- speculative configuration actually in force for this row.
+  // Speculative configuration actually in force for this row.
   spec_type?: string | null;
   spec_n_max?: number | null;
   spec_n_min?: number | null;
   // Set by the llama-server path when a tg reading was recovered through
   // the wall-clock fallback rather than the server's own timers -- any
-  // wall-clock-fallback side makes its speedup `unverified` (§0.8).
+  // wall-clock-fallback side makes its speedup `unverified`.
   wall_clock_fallback?: boolean;
   // M6 -- worker-derived at item end from its own sample buffer; the server
   // stores these verbatim and never re-derives them (one writer per column).

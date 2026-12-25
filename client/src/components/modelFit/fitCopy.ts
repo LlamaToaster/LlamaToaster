@@ -1,4 +1,4 @@
-// The words of "Will it fit?" (docs/plans/MODEL_FIT_CHECK_PLAN.md), apart from
+// The words of "Will it fit?", apart from
 // the components so they can be tested and read in one place.
 
 import { FIT_MARKS } from "../../../../shared/fitLevel.js";

@@ -5,8 +5,8 @@ import { join } from "node:path";
 import type { repo as RepoType } from "./db/repo.js";
 import type { getDb as GetDbType } from "./db/migrate.js";
 
-// §1.7's own maintenance-sweep spec named three sweeps beyond the original
-// Stage 1 job-lease reaper (already covered in routes/runs.test.ts):
+// The maintenance sweep covers three sweeps beyond the original
+// Stage 1 job-lease reaper (already covered in routes/tests.test.ts):
 // expired-session pruning, terminal-job pruning, and expired-enrolment
 // pruning. None of the three existed at all until this file's own subject
 // (reaper.ts's runMaintenanceSweep) was added -- sessions/worker_jobs/

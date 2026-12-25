@@ -2,7 +2,7 @@
 
 import { getDb } from "../migrate.js";
 
-// --- Multi-user Stage 2: /api/ai/chat budget (MULTIUSER_PLAN.md §2.6) ---
+// --- Multi-user Stage 2: /api/ai/chat budget ---
 export const aiUsageRepo = {
   // Upsert-and-increment the (user, day, hour) bucket -- called once per
   // request that actually reaches the provider (routes/ai.ts checks the

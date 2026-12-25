@@ -8,9 +8,9 @@ import type { Test } from "../../types";
 export function useMeasureMissingPoints(run: Test | null) {
   const [measureMsg, setMeasureMsg] = useState("");
 
-  // N1's trigger story: uncovered ladder cells are priced under §0.6, then
+  // N1's trigger story: uncovered ladder cells are priced, then
   // enqueued as ONE runtime-kind run through the normal trigger route, so
-  // every §0.5 guard applies unchanged -- a run per context would 409 against
+  // every guard applies unchanged -- a run per context would 409 against
   // itself past the first via the duplicate-trigger guard. Nothing auto-runs.
   async function measureMissingPoints(contexts: number[]): Promise<void> {
     if (!run?.worker_id) {
