@@ -15,9 +15,8 @@ network can't be recovered.
 
 **Ethereum and compatible (EVM) networks**
 
-One address for all of these: Ethereum, Base, Arbitrum, Optimism, Polygon,
-BNB Chain, Avalanche C-Chain. ETH, the network's own coin, USDC and USDT are all
-fine. Not sure which to pick? Base and Arbitrum usually have low fees.
+One address for all of these: Ethereum, Base, Arbitrum, Optimism, Polygon
+and BNB Chain. ETH, the network's own coin, USDC and USDT are all fine. Not sure which to pick? Base and Arbitrum usually have low fees.
 
 ```
 0x8f9678b760838adE828637FBc7F8aE37B44f49e3
