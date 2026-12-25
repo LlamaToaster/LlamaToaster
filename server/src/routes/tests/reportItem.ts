@@ -30,9 +30,9 @@ import { capItemText, validateRunItemUpdate } from "./itemPayload.js";
 // actually checked here too.
 // Same rationale as GET /api/tests/:id (readTests.ts) -- the worker ticks this
 // every couple seconds for progress. logLevel: "silent" only suppresses
-// Fastify's automatic per-request pair; the two explicit log calls
-// below (validation rejection, terminal outcome) still print since they
-// go through the top-level logger, not this route's silenced child one.
+// Fastify's automatic per-request pair; the explicit log calls below
+// (validation rejection, terminal outcome, comparison drift) must go through
+// `log`, the top-level logger: this route's own request.log prints nothing.
 export const createPostTestItemHandler =
   (log: FastifyBaseLogger) =>
   async (
@@ -107,7 +107,7 @@ export const createPostTestItemHandler =
           // actually run. recheckComparisonMember logs comparison_member_failed
           // itself on any violation.
           if (updatedRun.comparison_id) {
-            recheckComparisonMember(updatedRun.comparison_id, updatedRun, request.log);
+            recheckComparisonMember(updatedRun.comparison_id, updatedRun, log);
           }
         }
         // No dispatchScheduledRun anymore -- there's no "next queued run" to
