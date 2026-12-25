@@ -69,8 +69,7 @@ areas most likely to silently break.
   where it's not obvious (`git log` has plenty of examples).
 - If your change affects deployment, env vars, or the worker protocol,
   update the relevant section of `README.md` / `docs/ARCHITECTURE.md` in
-  the same PR. The specs under `docs/plans/` are historical — don't edit
-  them to describe new behavior.
+  the same PR.
 
 ## Reporting bugs / requesting features
 

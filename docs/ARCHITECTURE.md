@@ -244,10 +244,9 @@ groups combining fewer than *n* distinct contributors are dropped in the
 `HAVING` clause, so they never reach the caller. It defaults to `1` — a
 single opted-in machine may be summarised, carrying `contributorCount: 1` so
 the assistant reports it as one machine rather than a consensus.
-`BENCHMARKING_PLAN_V8.md` §0.9 originally mandated 5; that floor suppressed
+The original design mandated 5; that floor suppressed
 essentially every group until the database is very large, which defeated the
 purpose of having a shared base at all. Set the variable to `5` to restore it.
-(`BENCHMARKING_PLAN_V8.md` is a local design document, not part of the repo.)
 
 ## Retention
 
@@ -256,20 +255,10 @@ The reaper also runs a maintenance sweep: terminal jobs are dropped after
 `GPU_CLOCK_SAMPLE_RETENTION_DAYS`, and expired sessions and stale enrolments
 are collected rather than accumulating forever.
 
-## Design documents
+## Labels in the source
 
-The source cites two specs by section number (`§2.3`, `§0.9`, …). They are the
-historical design documents this implementation was built against. They are
-kept **locally only** and are not part of this repository:
-
-- `plans/MULTIUSER_PLAN.md` — auth, sessions, the pull-queue protocol, device
-  enrolment, multi-tenancy, the admin surface, deployment, and the security
-  checklist.
-- `plans/BENCHMARKING_PLAN_V8.md` — the measurement layer: normative
-  definitions (§0), goal-parameterized scoring, thermal telemetry, context
-  curves, the verify-by-probe advisor, model-vs-model comparison, quality
-  measurement, and reproducible export/import.
-
-They are **plans, not current documentation**. Where they disagree with the
-code, the code wins — most visibly, the `Run` entity was later renamed to
-`Test` across the API and UI while the `runs` table kept its name.
+Some comments carry labels such as `Multi-user Stage 4`, `N1` or `M3`. They are
+milestones of the original design and only say when a piece was added. Where a
+comment disagrees with the code, the code wins — most visibly, the `Run` entity
+was later renamed to `Test` across the API and UI while the `runs` table kept
+its name.
