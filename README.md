@@ -114,7 +114,8 @@ generation and prefill for your workload.
 
 The main value is the network effect. Every test you run is uploaded to a shared
 database, so the next person can get an answer faster, without repeating the work.
-Today, other people reach that data as anonymous aggregates through the AI assistant.
+Today, other people reach that data through the AI assistant, as averages that never
+carry your name, account or hostname. An average may come from a single machine.
 Over time it should answer directly for hardware it has already seen.
 
 A million tests across different hardware, software and models is a million more
@@ -286,7 +287,7 @@ email/verification step. To enable it:
 
 Each account sees only its own machines, runs, and models it registered —
 enforced in SQL, not just hidden in the UI. The one exception is the AI
-assistant, which can also show **anonymised, aggregated** benchmark numbers
+assistant, which can also show **aggregated** benchmark numbers
 contributed by other users (once the operator enables community sharing in the
 admin console) — never a username, account id or hostname, never
 the caller's own rows, and always with the number of contributors the aggregate
@@ -529,10 +530,10 @@ on the VPS itself, is covered in [`docs/DEPLOYMENT.md`](docs/DEPLOYMENT.md)
     default). Chats with whatever OpenAI-compatible provider you configure via
     `AI_API_KEY`/`AI_BASE_URL`/`AI_MODEL`, with your hardware, registered
     models, and recent benchmark results automatically included as context, plus
-    live Hugging Face lookups and (when signed in) anonymised community
-    benchmark aggregates. Rate-limited per signed-in user (30/hour, 150/day)
-    and by a global daily cap across everyone, to protect the configured
-    provider's budget.
+    live Hugging Face lookups and (when signed in) averages of other
+    users' benchmark results, without names. Rate-limited per signed-in user
+    (30/hour, 150/day) and by a global daily cap across everyone, to protect the
+    configured provider's budget.
 
 ### Sweep config
 
