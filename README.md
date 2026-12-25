@@ -620,3 +620,8 @@ in [`docs/DEPLOYMENT.md`](docs/DEPLOYMENT.md).
 - Only GitHub is supported as a sign-in provider today; the auth layer is
   written to make adding a second provider (e.g. Google) a config-map change,
   not a rewrite, but none is wired up yet.
+
+## Support the project
+
+LlamaToaster is free. If it helped you, you can
+[chip in by card, PayPal or crypto](DONATE.md).

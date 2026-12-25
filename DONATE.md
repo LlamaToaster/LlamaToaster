@@ -1,0 +1,59 @@
+# Supporting LlamaToaster
+
+LlamaToaster is free and open source, and one person builds it. If it saved you
+a pointless download or an evening of guessing at settings, you can chip in.
+Nothing is locked behind a donation.
+
+## Card or PayPal
+
+[ko-fi.com/llamatoaster](https://ko-fi.com/llamatoaster)
+
+## Crypto
+
+Send only on the network named next to the address. A transfer on the wrong
+network can't be recovered.
+
+**EVM networks** (Ethereum, Base, Arbitrum, Optimism, Polygon, BNB Chain)
+
+```
+0x8f9678b760838adE828637FBc7F8aE37B44f49e3
+```
+
+**Bitcoin**
+
+```
+bc1q5xfpp65avek3mx5flwpd8nyplj56de2u63tnq6
+```
+
+**Bitcoin Lightning** (Lightning address)
+
+```
+upbeatwalnut90@walletofsatoshi.com
+```
+
+**Tron**
+
+```
+TDLuSurkPm75jHYg2HVfRCA1XmpHrwqd3s
+```
+
+**TON**
+
+```
+UQC6PG2XkyqIAsajXQcAp2B2HEt_YPp0Omafn0OBwwb5Im_f
+```
+
+**NEAR**
+
+```
+llamatoaster.near
+```
+
+These addresses are published only in this file. If you see different ones
+elsewhere, don't trust them.
+
+## Other ways to help
+
+Run a test on your machine: every result makes the estimates better for people
+with similar hardware. Bug reports and pull requests help too, see
+[CONTRIBUTING.md](CONTRIBUTING.md).
