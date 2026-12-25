@@ -43,7 +43,7 @@ export function RepeatsField({
       {sweep.repeats < 3 && (
         <p className="mt-2 text-[11px] leading-relaxed text-warning" role="alert">
           Fewer than 3 reports a standard deviation of exactly 0 — the stability gate would pass on a number
-          that was never measured. §0.3 requires n ≥ 3 for a config to score at all; below that, every
+          that was never measured. A config needs at least 3 repeats to be scored at all; below that, every
           placement here will land in the "stability" rejection tally instead of a profile card.
         </p>
       )}
