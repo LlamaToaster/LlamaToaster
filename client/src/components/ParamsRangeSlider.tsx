@@ -17,10 +17,14 @@ export function paramsRangeValues(loIndex: number, hiIndex: number): [number, nu
 // Whole-range selection (index 0..last) means "no filter" -- matches the old
 // dropdown's "All" option, including models with an unknown paramsB. Any
 // narrower selection excludes unknown-paramsB models, since there's nothing
-// to compare against a chosen range.
+// to compare against a chosen range. With both handles on an end stop there is
+// no second value to range over: that is everything beyond the stop next to it,
+// as its label says ("<1B", ">32B").
 export function paramsInRange(paramsB: number | null, loIndex: number, hiIndex: number): boolean {
   if (loIndex === 0 && hiIndex === PARAMS_STOPS.length - 1) return true;
   if (paramsB === null) return false;
+  if (hiIndex === 0) return paramsB < PARAMS_STOPS[1];
+  if (loIndex === PARAMS_STOPS.length - 1) return paramsB > PARAMS_STOPS[loIndex - 1];
   const [lo, hi] = paramsRangeValues(loIndex, hiIndex);
   return paramsB >= lo && paramsB <= hi;
 }
@@ -54,7 +58,18 @@ export function ParamsRangeSlider({
           className="absolute top-1/2 h-1 -translate-y-1/2 rounded-full bg-accent"
           style={{ left: `${loPct}%`, right: `${100 - hiPct}%` }}
         />
-        <input type="range" min={0} max={max} step={1} value={loIndex} onChange={handleLo} aria-label="Minimum parameters" />
+        <input
+          type="range"
+          min={0}
+          max={max}
+          step={1}
+          value={loIndex}
+          onChange={handleLo}
+          aria-label="Minimum parameters"
+          // Where both handles meet, the maximum's lies on top. At the right end
+          // that one has nowhere to go, so the minimum's must be the one to grab.
+          style={loIndex === max ? { zIndex: 1 } : undefined}
+        />
         <input type="range" min={0} max={max} step={1} value={hiIndex} onChange={handleHi} aria-label="Maximum parameters" />
       </div>
       <div className="mt-1 flex justify-between text-[10px] text-muted">
