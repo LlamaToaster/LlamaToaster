@@ -1,11 +1,11 @@
 # Supporting LlamaToaster
 
-LlamaToaster is free and open source, and one person builds it. If it saved you
-a pointless download or an evening of guessing at settings, you can chip in.
-Nothing is locked behind a donation.
+LlamaToaster is free, open source and independent. One person builds it and
+pays for the server and test hardware. If it saved you a pointless download or
+an evening of guessing at settings, you can chip in.
 
 Donations go toward the server behind llamatoaster.com and toward buying or
-renting hardware to test on.
+renting hardware to test on. Nothing is locked behind a donation.
 
 ## Card or PayPal
 
