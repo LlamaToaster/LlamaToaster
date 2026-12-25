@@ -388,7 +388,7 @@ if ($Reconnect) {
     if ($Backend) { $config.backend = $Backend }
     $json = $config | ConvertTo-Json
     # Set-Content -Encoding utf8 writes a BOM on Windows PowerShell 5.1, which
-    # Node's JSON.parse (used by loadConfig in worker/src/index.ts) chokes on --
+    # Node's JSON.parse (used by loadConfig in worker/src/process/config.ts) chokes on --
     # write plain UTF-8 without one instead.
     [System.IO.File]::WriteAllText($ConfigPath, $json, (New-Object System.Text.UTF8Encoding($false)))
     Write-Host "Wrote $ConfigPath"

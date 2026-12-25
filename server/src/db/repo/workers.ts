@@ -192,8 +192,8 @@ function hardwareLooksTheSame(
 
 // Unlike the single active_job_id FK on `workers` (JOINed in via
 // WORKER_SELECT_SQL above), several download_model jobs can be genuinely
-// 'claimed' for the same worker at once (worker/src/index.ts's
-// downloadJobPool), so this is a second, one-to-many query rather than
+// 'claimed' for the same worker at once (worker/src/process/downloads.ts's
+// download pool), so this is a second, one-to-many query rather than
 // another JOIN column. Small worker/job counts in practice make the N+1
 // query pattern (once per mapWorker call) a non-issue here.
 function getActiveDownloadReports(workerId: string): ActiveJobReport[] {
@@ -274,7 +274,7 @@ export const workerRepo = {
     return row ? mapWorker(row) : undefined;
   },
 
-  // A worker's own persisted config.json (worker/src/index.ts) -- not
+  // A worker's own persisted config.json (worker/src/process/config.ts) -- not
   // anything Tailscale/network-derived, unlike the old config.ts. Used by
   // routes/queue.ts to resolve a re-enrolling or re-connecting worker's
   // existing row without creating a duplicate.
@@ -586,7 +586,7 @@ export const workerRepo = {
     return this.getEnrolmentById(workerId)!;
   },
 
-  // Bug fix: worker/config.json's machine_id (worker/src/index.ts) is
+  // Bug fix: worker/config.json's machine_id (worker/src/process/config.ts) is
   // generated once with randomUUID() and lives ONLY in that file -- there's
   // no other on-disk or OS-level trace of it. So a user who deletes a
   // worker's install folder and re-runs setup gets a fresh machine_id;

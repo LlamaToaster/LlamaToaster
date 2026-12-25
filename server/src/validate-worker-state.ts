@@ -573,8 +573,8 @@ export function parseActiveJobReport(body: unknown): ActiveJobReport | undefined
   return parseActiveJobReportShape(raw, "active_job");
 }
 
-// Concurrently-running download_model jobs (worker/src/index.ts's
-// downloadJobPool) -- reported alongside active_job on every heartbeat, not
+// Concurrently-running download_model jobs (worker/src/process/downloads.ts's
+// download pool) -- reported alongside active_job on every heartbeat, not
 // exclusive with it: a worker can be "idle" (no serial job) while several of
 // these are in flight, since only the serial job slot drives
 // WorkerStatePush.status. Absent/empty means no downloads active, same

@@ -94,7 +94,9 @@ The pure logic lives in `shared/fitParams.ts`, `kvSupport.ts`, `moePlacement.ts`
 
 ## Inside the worker
 
-`worker/src/index.ts` is the process: config, sign-in, heartbeat and the job loop.
+`worker/src/index.ts` starts the process, step by step; its parts (config, sign-in,
+heartbeat, reports, downloads and the job loop) are in `worker/src/process/`. Each part
+is made by a function that takes what it needs, so importing one starts nothing.
 What a job does lives in `worker/src/jobs/`, one module per kind of job. A job gets
 two things: `WorkerServices` (`jobs/services.ts`), all it may use of the process, and
 its own `JobControl` (`jobControl.ts`), which carries stop and pause and ends with the
@@ -128,7 +130,7 @@ inference path, so this keeps the pull-only rule and prompts never reach it:
   given by URL: llama-server fetches those itself, even with `--offline`, which would let
   any request make the machine call its own network.
 - **Tests win.** A benchmark beside a loaded model would be silently wrong, so
-  `JOB_NEEDS_GPU_TO_ITSELF` in `worker/src/index.ts`, an exhaustive `Record` over job
+  `JOB_NEEDS_GPU_TO_ITSELF` in `worker/src/process/executeJob.ts`, an exhaustive `Record` over job
   types, unloads the model before those jobs. It returns when the long poll finds the
   queue empty, so a batch does not reload between tests, or when the server cannot be
   reached, since agents then depend on this machine alone. A reload never holds up the

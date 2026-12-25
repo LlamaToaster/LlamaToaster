@@ -262,7 +262,7 @@ export async function postModelDownloadResult(
 // enrolled worker) or the legacy shared secret (config.worker_shared_token,
 // still supported for an already-deployed Stage 1 worker -- see
 // server/src/worker-auth.ts's dual-mode authenticateWorker). The wire shape
-// is identical either way; only which token worker/src/index.ts passes in
+// is identical either way; only which token worker/src/process/auth.ts passes in
 // changes. ---
 
 function authHeader(token: string): Record<string, string> {
@@ -272,7 +272,7 @@ function authHeader(token: string): Record<string, string> {
 // Carries the HTTP status alongside the message so a caller can distinguish
 // "credential rejected, worth trying to refresh" (401) from any other
 // failure (network error, 5xx, malformed request) without parsing the
-// message string -- see worker/src/index.ts's withAuth, which retries once
+// message string -- see worker/src/process/auth.ts's withAuth, which retries once
 // after a refresh on exactly this error/status combination.
 export class HttpError extends Error {
   constructor(
@@ -289,7 +289,7 @@ export async function postHeartbeat(
   token: string,
   state: WorkerStatePush,
   activeJob: ActiveJobReport | null,
-  // Concurrently-running download_model jobs (index.ts's downloadJobPool) --
+  // Concurrently-running download_model jobs (process/downloads.ts's pool) --
   // reported alongside activeJob, not exclusive with it. See
   // server/src/validate-worker-state.ts's parseActiveDownloads.
   activeDownloads: ActiveJobReport[],
@@ -484,7 +484,7 @@ export async function pollDeviceToken(url: string, deviceCode: string, timeoutMs
 }
 
 // Rotates a worker session (MULTIUSER_PLAN.md §2.5/§3.5) -- called reactively
-// by worker/src/index.ts when a session-authenticated call comes back 401,
+// by worker/src/process/auth.ts when a session-authenticated call comes back 401,
 // not on a timer: the session's own sliding expiry (server/src/db/repo.ts's
 // sessionRepo.touch, refreshed on every authenticated call up to once/hour)
 // means an actively-heartbeating worker's session effectively never expires

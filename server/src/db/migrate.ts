@@ -305,7 +305,7 @@ const COLUMN_MIGRATIONS: ColumnSpec[] = [
   // Cancel Download (distinct from Pause) -- set alongside cancel_requested
   // when the user wants a download's partial .part file deleted, not kept
   // for resume (server/src/routes/workers.ts's cancel route,
-  // worker/src/index.ts's discard handling). Meaningless for any other job
+  // worker/src/process/downloads.ts's discard handling). Meaningless for any other job
   // type; only ever read/set for 'download_model' rows.
   { table: "worker_jobs", column: "discard_requested", ddlType: "INTEGER DEFAULT 0" },
   // Soft-delete marker for the HF gguf index -- see server/src/hf-index.ts's
@@ -559,7 +559,7 @@ function backfillResultIdx(database: Database.Database): void {
 }
 
 // Multi-user Stage 1 (MULTIUSER_PLAN.md §1.2): guards against a retried
-// terminal item report (safeItemTerminal, worker/src/index.ts) inserting a
+// terminal item report (safeItemTerminal, worker/src/process/serverReports.ts) inserting a
 // SECOND set of results rows for the same (run_id, idx, test_type) -- which
 // stops being theoretical once a worker talks to the server over the public
 // internet instead of a trusted tailnet.

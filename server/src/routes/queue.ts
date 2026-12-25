@@ -13,7 +13,7 @@ import { isMtpDraftModel } from "../../../shared/types.js";
 import { ggufMetadataPatch, withHeaderFields } from "../model-header.js";
 
 // 25s keeps the hanging long-poll comfortably under Caddy's/any intermediary's
-// 30s idle default. 10s heartbeat (worker/src/index.ts) gives cancel/pause a
+// 30s idle default. 10s heartbeat (worker/src/process/heartbeat.ts) gives cancel/pause a
 // worst-case ~10s latency -- fine for a Stop button on a multi-hour job.
 // See MULTIUSER_PLAN.md §1.3.
 const LONG_POLL_MS = 25_000;
@@ -292,8 +292,8 @@ export async function queueRoutes(app: FastifyInstance): Promise<void> {
         pause: repo.workerRepo.getPauseRequested(worker.id),
       };
       // Same lease-extend-and-check-cancel dance for both the one serial job
-      // and every concurrently-active download (worker/src/index.ts's
-      // downloadJobPool) -- extendLeaseAndGetFlags is generic per job id, not
+      // and every concurrently-active download (worker/src/process/downloads.ts's
+      // download pool) -- extendLeaseAndGetFlags is generic per job id, not
       // tied to job type, so a download's Pause/Cancel buttons
       // (routes/workers.ts) reach the worker through this exact same
       // cancel_job_ids channel; discard_job_ids additionally tells it to

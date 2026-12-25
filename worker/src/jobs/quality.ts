@@ -76,7 +76,7 @@ export async function executeMeasureQualityJob(worker: WorkerServices, job: JobC
 }
 
 // llama-perplexity lives beside llama-bench in every release layout, same
-// derivation as index.ts's deriveServerPath.
+// derivation as process/activeBuild.ts's deriveServerPath.
 function derivePerplexityPath(benchPath: string): string | null {
   const name = benchPath.endsWith(".exe") ? "llama-perplexity.exe" : "llama-perplexity";
   const dir = dirname(benchPath);
