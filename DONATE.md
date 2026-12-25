@@ -4,6 +4,9 @@ LlamaToaster is free and open source, and one person builds it. If it saved you
 a pointless download or an evening of guessing at settings, you can chip in.
 Nothing is locked behind a donation.
 
+Donations go toward the server behind llamatoaster.com and toward buying or
+renting hardware to test on.
+
 ## Card or PayPal
 
 [ko-fi.com/llamatoaster](https://ko-fi.com/llamatoaster)
@@ -16,7 +19,8 @@ network can't be recovered.
 **Ethereum and compatible (EVM) networks**
 
 One address for all of these: Ethereum, Base, Arbitrum, Optimism, Polygon
-and BNB Chain. ETH, the network's own coin, USDC and USDT are all fine. Not sure which to pick? Base and Arbitrum usually have low fees.
+and BNB Chain. ETH, the network's own coin, USDC and USDT are all fine. Not sure
+which to pick? Base and Arbitrum usually have low fees.
 
 ```
 0x8f9678b760838adE828637FBc7F8aE37B44f49e3
