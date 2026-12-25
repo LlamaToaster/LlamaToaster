@@ -103,7 +103,7 @@ interface ResultRowRaw {
   worker_stddev_tps: number | null;
   spec_drafted: number | null;
   spec_accepted: number | null;
-  // BENCHMARKING_PLAN_V8.md §0 columns -- NULL on every row predating them.
+  // Benchmarking methodology columns -- NULL on every row predating them.
   method_version: number | null;
   n_depth: number | null;
   config_hash: string | null;
@@ -264,7 +264,7 @@ export function buildResultRow(
   idx: number,
   r: IngestResultInput
 ): Omit<ResultRow, "backend_type" | "backend_device_name"> {
-  // RESULT_PROVENANCE_PLAN.md Phase 3 -- one formula for every stored row's
+  // One formula for every stored row's
   // statistics, whichever worker version computed them.
   const stats = reconcileRowStats(r);
   if (stats.stats_mismatch === 1) {
@@ -429,7 +429,7 @@ interface TwinCandidateRow {
   mtp: string;
 }
 
-// §0.8 twin join -- a speculative {server, spec} row pairs with its
+// Twin join -- a speculative {server, spec} row pairs with its
 // {server, off} baseline on (root_run_id, config_hash, test_type, n_depth),
 // where config_hash excludes the spec fields. Both sides must also match on
 // prompt_offset and method_version; any mismatch or unverifiable input makes

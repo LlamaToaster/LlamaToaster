@@ -3,11 +3,11 @@ import { mkdtempSync, existsSync, rmSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 
-// Multi-user Stage 4 (MULTIUSER_PLAN.md §4.6): buildContextSnapshot's own
+// Multi-user Stage 4: buildContextSnapshot's own
 // isolation coverage, exercised directly (no HTTP/SSE mocking needed --
 // ai.test.ts already covers the streaming/budget machinery, which is
 // unrelated to this). "The boundary is enforced by SQL, not by instruction"
-// is the whole point of §4.6 -- this is what actually proves it: a
+// is the whole point -- this is what actually proves it: a
 // fabricated/ignored system prompt can't leak another user's hardware or
 // results if the DATA itself was never fetched for them in the first place.
 const tmpDir = mkdtempSync(join(tmpdir(), "llamatoaster-ai-context-isolation-test-"));

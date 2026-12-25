@@ -15,7 +15,7 @@ export function findWorkerSession(token: string): (SessionRecord & { workerId: s
   return { ...session, workerId: session.workerId };
 }
 
-// Stage 3 (MULTIUSER_PLAN.md §3.4/§1.15): dual-mode, so already-deployed
+// Stage 3: dual-mode, so already-deployed
 // Stage 1 workers (WORKER_SHARED_TOKEN + self-announced machine_id) keep
 // working unchanged during the transition, while newly-enrolled workers
 // (routes/device.ts) authenticate with their own per-worker session token

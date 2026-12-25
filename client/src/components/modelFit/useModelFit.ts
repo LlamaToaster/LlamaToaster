@@ -2,7 +2,7 @@ import { useCallback, useEffect, useRef, useState } from "react";
 import { api } from "../../api/client";
 import type { ModelFitResult, ModelFitTarget } from "../../types";
 
-// "Will it fit?" answers per machine (docs/plans/MODEL_FIT_CHECK_PLAN.md): read
+// "Will it fit?" answers per machine: read
 // once when a machine appears, polled only while something is being checked.
 // Answers arrive one by one, so a whole group fills in as it goes.
 

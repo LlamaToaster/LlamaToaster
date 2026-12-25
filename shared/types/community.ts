@@ -1,7 +1,7 @@
 // Community aggregates across users.
 
-// Multi-user Stage 5 (MULTIUSER_PLAN.md §5.4) -- the AI assistant's one
-// cross-tenant read (§5.3). No minimum contributor count is enforced (the
+// Multi-user Stage 5 -- the AI assistant's one
+// cross-tenant read. No minimum contributor count is enforced (the
 // original k>=5 anonymity floor was deliberately dropped -- collecting five
 // identical hardware/model/backend combos was unrealistic in practice), so a
 // row may describe as few as a single opted-in contributor. There is no

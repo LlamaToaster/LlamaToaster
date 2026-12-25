@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# Pre-migration safety check for the Multi-User Transformation Plan (§0.6).
+# Pre-migration safety check for the Multi-User Transformation Plan.
 #
 # Run this against the REAL VPS DB, by hand, before deploying any build that
 # contains Stage 1+ schema changes (new workers/worker_jobs tables, the

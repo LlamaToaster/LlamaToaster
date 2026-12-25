@@ -41,7 +41,7 @@ function isSuspectCell(v: CellValue | undefined): boolean {
   return !!v?.suspect_count || v?.repeats_complete === false;
 }
 
-// Mirrors RunDetail.tsx's resultSuspectTitle wording so the same measurement
+// Mirrors resultCells.tsx's resultSuspectTitle wording so the same measurement
 // reads identically wherever it's shown.
 function cellSuspectTitle(v: CellValue): string | undefined {
   const incomplete = incompleteRepeatsNote(v);
@@ -54,7 +54,7 @@ function suspectOnlyTitle(v: CellValue): string | undefined {
   if (!v.suspect_count) return undefined;
   const raw = v.suspect_samples?.map((n) => n.toFixed(1)).join(", ") ?? "unknown";
   const total = v.sample_count ?? v.suspect_count;
-  // See RunDetail.tsx's resultSuspectTitle -- an all-suspect result has no
+  // See resultCells.tsx's resultSuspectTitle -- an all-suspect result has no
   // clean reading to fall back on, so the shown average is actually derived
   // from these flagged values, not excluding them. Kept in sync with that
   // function's wording rather than the old single unconditional phrasing.

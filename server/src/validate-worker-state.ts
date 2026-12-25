@@ -20,8 +20,8 @@ import {
 } from "../../shared/types.js";
 import type { SensorMeasurementSource } from "../../shared/types.js";
 
-// A worker is a semi-trusted client, not part of the server -- MULTIUSER_PLAN.md
-// §1.8. Everything here is validated and capped before it's ever persisted or
+// A worker is a semi-trusted client, not part of the server.
+// Everything here is validated and capped before it's ever persisted or
 // (Stage 5) fed into an LLM context: reject malformed input outright, never
 // silently coerce it, and cap every array/string so one misbehaving or
 // oversized worker (a huge model_dir, a hand-edited config) can't wedge
@@ -564,8 +564,8 @@ function parseActiveJobReportShape(raw: unknown, field: string): ActiveJobReport
 }
 
 // Present only on the heartbeat route, and only while a job is running --
-// req.body there is a WorkerStatePush with this one extra field alongside it
-// (MULTIUSER_PLAN.md §1.5). Absent/null means idle, not a validation error.
+// req.body there is a WorkerStatePush with this one extra field alongside it.
+// Absent/null means idle, not a validation error.
 export function parseActiveJobReport(body: unknown): ActiveJobReport | undefined {
   if (typeof body !== "object" || body === null) return undefined;
   const raw = (body as Record<string, unknown>).active_job;
@@ -591,7 +591,7 @@ export function parseActiveDownloads(body: unknown): ActiveJobReport[] {
     .map((r, i) => parseActiveJobReportShape(r, `active_downloads[${i}]`));
 }
 
-// Multi-user Stage 3 (MULTIUSER_PLAN.md §3.4): POST /api/device/start's own
+// Multi-user Stage 3: POST /api/device/start's own
 // body -- a worker identifying itself before any session exists, same
 // "semi-trusted client" posture as parseWorkerState above.
 export interface DeviceStartInput {

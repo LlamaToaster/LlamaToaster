@@ -39,7 +39,7 @@ export function createWorkerAuth({
   // misconfiguration (wrong/rotated WORKER_SHARED_TOKEN), nothing to retry.
   let sessionAuth = false;
 
-  // Device-code enrolment (MULTIUSER_PLAN.md §3.1 step 2-3, §3.5) -- called
+  // Device-code enrolment -- called
   // only when this worker holds neither a session nor the legacy shared
   // secret, i.e. a genuinely fresh install. Blocks until a human approves the
   // printed code (or it expires), since there is nothing useful this worker

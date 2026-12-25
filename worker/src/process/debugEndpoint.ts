@@ -1,5 +1,5 @@
 // Optional, off by default (config.debug_port unset) -- a purely local
-// diagnostic endpoint, never used for dispatch (MULTIUSER_PLAN.md §1.11).
+// diagnostic endpoint, never used for dispatch.
 
 import { createServer } from "node:http";
 import { log } from "../log.js";

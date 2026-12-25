@@ -1,4 +1,4 @@
-// BENCHMARKING_PLAN_V8.md N1 (context curves), N2 (usable-config probe) and
+// Context curves (N1), the usable-config probe (N2) and
 // N5 (concurrency knee): the {engine:"server", spec:"off"} execution paths.
 //
 // Deliberately separate from serverBench.ts, which drives MTP speculative
@@ -153,13 +153,13 @@ export async function spawnRuntimeServer(input: SpawnRuntimeServerInput): Promis
 }
 
 async function spawnRuntimeServerOnce(input: SpawnRuntimeServerInput, extraArgs: string[] | undefined): Promise<RuntimeServerHandle> {
-  // §0.7 -- probed once per binary identity. An unsupported flag disables its
+  // Probed once per binary identity. An unsupported flag disables its
   // behavior rather than failing the item.
   const supportsNoContextShift = await supportsFlag(input.llamaServerPath, "--no-context-shift").catch(() => false);
-  // Same §0.7 probe pattern for --fit -- see buildServerArgs's own comment
+  // Same probe pattern for --fit -- see buildServerArgs's own comment
   // for why this is forced off rather than left at llama-server's default.
   const supportsFit = await supportsFlag(input.llamaServerPath, "--fit").catch(() => false);
-  // Same §0.7 probe pattern for the model-loading flags -- reads the model into
+  // Same probe pattern for the model-loading flags -- reads the model into
   // RAM and keeps it locked for the run's duration instead of left swappable.
   const modelLoad = await modelLoadArgs(input.llamaServerPath);
   const args = buildServerArgs({
@@ -389,8 +389,8 @@ export async function completeWithRetries(input: ResilientCompletionInput): Prom
 }
 
 // TTFT is the arrival of the FIRST streamed chunk, measured here rather than
-// derived from n_prompt/pp -- which is precisely the semantics change §0.1
-// says increments METHOD_VERSION.
+// derived from n_prompt/pp -- which is precisely the semantics change that
+// increments METHOD_VERSION.
 export async function streamedCompletion(input: StreamedRequestInput): Promise<StreamSample> {
   const startedAt = Date.now();
   let ttftMs: number | null = null;
@@ -576,7 +576,7 @@ export async function executeCurvePoint(input: CurvePointExecutionInput): Promis
   const shared = {
     n_depth: 0,
     ...configOfItem(input.item),
-    // Choreographed points stamp their own vintage -- §0.1. Bumped to 7 when
+    // Choreographed points stamp their own vintage. Bumped to 7 when
     // every repeat became cache-free and tg moved to the server's own decode
     // timer; v5's tg readings were measured over a window that held no
     // generation whenever the prefix cache did not hold, so the two vintages
@@ -1281,7 +1281,7 @@ export function toBenchResult(input: {
     results: input.results,
     warning: input.warning,
     // No MTP draft on this path at all: speculation is a different engine
-    // pair (§0.2), so there is never a second model's offload line to
+    // pair, so there is never a second model's offload line to
     // disambiguate.
     offload: parseOffloadLayers(input.stderr, false),
     modelBufferSizes: parseModelBufferSizes(input.stderr) ?? undefined,

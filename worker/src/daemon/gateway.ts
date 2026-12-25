@@ -2,7 +2,7 @@
 // on a private port behind this, because exposing it directly would mean no
 // per-request timings (they exist only in the response), no strict model names
 // (it answers `gpt-4o` with whatever is loaded), CORS * by default, and /slots,
-// /props and /lora-adapters on the public port. See docs/plans/MODEL_DAEMON_PLAN.md.
+// /props and /lora-adapters on the public port.
 //
 // node:http only: a worker install has no web framework and should not gain one.
 

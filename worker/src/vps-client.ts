@@ -54,7 +54,7 @@ export function writeRawJson(runDir: string, name: string, data: unknown): strin
 // failures: worker/src/index.ts awaits-and-swallows for ticks, and wraps
 // this in its own retry-with-backoff for terminal outcomes.
 //
-// Multi-user Stage 4 (MULTIUSER_PLAN.md §4.3): now Bearer-authenticated like
+// Multi-user Stage 4: now Bearer-authenticated like
 // every other pull-queue call below -- this route used to accept an
 // unauthenticated POST at all (a real gap the server-side fix closes; see
 // server/src/routes/tests/reportItem.ts's own comment on it), so worker/src/index.ts's
@@ -80,7 +80,7 @@ export async function postTestItemUpdate(
   }
 }
 
-// BENCHMARKING_PLAN_V8.md N2/N4 result ingestion. Both routes require an
+// Probe and quality result ingestion. Both routes require an
 // ENROLLED WORKER SESSION server-side and refuse the shared deployment
 // secret, so the token passed here must be the per-worker credential -- the
 // same one every other authenticated call already uses.
@@ -166,7 +166,7 @@ export async function postFitPoints(
   if (!res.ok) throw new HttpError(res.status, `fit points failed (${res.status}): ${await res.text()}`);
 }
 
-// docs/plans/HEADER_FIT_PLAN.md: a fit_check job's answers, posted per model.
+// A fit_check job's answers, posted per model.
 export async function postFitChecks(
   url: string,
   token: string,
@@ -182,7 +182,7 @@ export async function postFitChecks(
   if (!res.ok) throw new HttpError(res.status, `fit checks failed (${res.status}): ${await res.text()}`);
 }
 
-// docs/plans/MODEL_FIT_CHECK_PLAN.md: a "Will it fit?" answer, one per target.
+// A "Will it fit?" answer, one per target.
 export async function postModelFit(
   url: string,
   token: string,
@@ -257,7 +257,7 @@ export async function postModelDownloadResult(
   }
 }
 
-// --- Pull queue (MULTIUSER_PLAN.md Stage 1) -- all Bearer-authenticated,
+// --- Pull queue -- all Bearer-authenticated,
 // either with a per-worker session token (Stage 3, the default for a newly
 // enrolled worker) or the legacy shared secret (config.worker_shared_token,
 // still supported for an already-deployed Stage 1 worker -- see
@@ -392,7 +392,7 @@ export async function pushTestLog(
   if (!res.ok) throw new HttpError(res.status, `run log push failed (${res.status}): ${await res.text()}`);
 }
 
-// --- Device enrolment (MULTIUSER_PLAN.md §3.1/§3.5) -- unauthenticated,
+// --- Device enrolment -- unauthenticated,
 // called before this worker holds any credential at all. ---
 
 // A one-time nonce to sign with this machine's key (worker/src/machine-key.ts)
@@ -459,7 +459,7 @@ export type DeviceTokenPoll =
   | { state: "pending" }
   | { state: "expired" };
 
-// One poll of the device flow (§3.1 step 3) -- the caller loops this on its
+// One poll of the device flow -- the caller loops this on its
 // own `interval` cadence (from DeviceStartResponse) until "approved" or
 // "expired". A 400 with a recognized `error` body is a normal, expected
 // outcome here (not thrown as an error) since "still waiting on a human" is
@@ -483,7 +483,7 @@ export async function pollDeviceToken(url: string, deviceCode: string, timeoutMs
   throw new Error(`device token poll failed (${res.status}): ${await res.text()}`);
 }
 
-// Rotates a worker session (MULTIUSER_PLAN.md §2.5/§3.5) -- called reactively
+// Rotates a worker session -- called reactively
 // by worker/src/process/auth.ts when a session-authenticated call comes back 401,
 // not on a timer: the session's own sliding expiry (server/src/db/repo.ts's
 // sessionRepo.touch, refreshed on every authenticated call up to once/hour)

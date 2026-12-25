@@ -56,7 +56,7 @@ function resultSuspectTitle(r: ResultRow): string | undefined {
         `(raw flagged values: ${raw} tok/s) -- likely the known llama-server MTP timing bug`;
 }
 
-// RESULT_PROVENANCE_PLAN.md Phase 3: the suspect wording above, plus a line
+// The suspect wording above, plus a line
 // when some requested repeats produced no reading at all -- an average over
 // the survivors otherwise looks exactly like a complete measurement.
 export function resultFlagTitle(r: ResultRow): string | undefined {

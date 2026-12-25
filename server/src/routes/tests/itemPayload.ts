@@ -217,7 +217,7 @@ function validateIngestResult(value: unknown): string | null {
       return `${field} must be one of ${GPU_MEMORY_MEASUREMENT_SOURCES.join("/")}, null, or absent`;
     }
   }
-  // --- BENCHMARKING_PLAN_V8.md §0 additions (all optional -- version-skew
+  // --- Benchmarking methodology additions (all optional -- version-skew
   // tolerant, an older worker simply doesn't send them) ---
   if (
     row.n_depth !== undefined &&

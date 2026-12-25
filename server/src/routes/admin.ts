@@ -19,14 +19,14 @@ import {
   type AppSettings,
 } from "../../../shared/types.js";
 
-// Multi-user Stage 5 (MULTIUSER_PLAN.md §5.1): the ONLY cross-tenant read
+// Multi-user Stage 5: the ONLY cross-tenant read
 // surface in this app, reachable exclusively from its own origin --
 // ADMIN_PUBLIC_URL, e.g. "https://supervise.llamatoaster.com" -- never as a
 // route inside the main SPA. Unset (the common case for a single-tenant or
 // not-yet-admin-configured deployment) means this whole plugin 404s
 // unconditionally; there is no way to reach it without deliberately
 // configuring a second hostname. Exported for routes/auth.ts's OAuth
-// callback, which branches on the same hostname (§5.1's own split).
+// callback, which branches on the same hostname.
 export const ADMIN_HOSTNAME = process.env.ADMIN_PUBLIC_URL ? new URL(process.env.ADMIN_PUBLIC_URL).hostname : undefined;
 
 // Whether a request came in on the admin origin. Reads the raw Host header
@@ -54,7 +54,7 @@ export async function adminRoutes(app: FastifyInstance): Promise<void> {
   // ordering, a request to /api/admin/* on the MAIN hostname with no session
   // would hit authMiddleware first and 401 -- confirming an auth-gated
   // surface exists at this path before the hostname check ever ran, exactly
-  // the probe this plugin exists to prevent (§5.1: "never confirm an admin
+  // the probe this plugin exists to prevent ("never confirm an admin
   // surface exists to probe further").
   //
   // Self-contained (resolveAuthUser directly, not a cast assuming

@@ -15,10 +15,9 @@ import { ggufMetadataPatch, withHeaderFields } from "../model-header.js";
 // 25s keeps the hanging long-poll comfortably under Caddy's/any intermediary's
 // 30s idle default. 10s heartbeat (worker/src/process/heartbeat.ts) gives cancel/pause a
 // worst-case ~10s latency -- fine for a Stop button on a multi-hour job.
-// See MULTIUSER_PLAN.md §1.3.
 const LONG_POLL_MS = 25_000;
 const BACKSTOP_MS = 5_000; // safety net only; the queueEvents emit is the primary wake-up
-const WORKER_BODY_LIMIT = 1_000_000; // 1 MB -- see MULTIUSER_PLAN.md §1.8
+const WORKER_BODY_LIMIT = 1_000_000; // 1 MB
 const HF_META_TIMEOUT_MS = 15_000;
 
 // A model dropped into a worker's model_dir by hand (hash-matched via the
@@ -177,7 +176,7 @@ function registerHashVerifiedModelFiles(workerId: string, files: WorkerStatePush
 // Resolves `null` (never claims) if the client disconnects first -- claiming
 // a job onto a socket that's already gone would strand it "claimed" with
 // nobody to execute it until the lease reaper requeues it, burning one of its
-// attempts (MULTIUSER_PLAN.md §1.4).
+// attempts.
 //
 // Watches the response (reply.raw), not the request: on Node 22 the
 // request's 'close' fires as soon as Fastify has read the body -- before this
@@ -255,7 +254,7 @@ export async function queueRoutes(app: FastifyInstance): Promise<void> {
   });
 
   // Only called while the worker is idle; hangs up to LONG_POLL_MS waiting
-  // for work. See MULTIUSER_PLAN.md §1.3/§1.4.
+  // for work.
   app.post("/api/worker/queue", { bodyLimit: WORKER_BODY_LIMIT }, async (req, reply) => {
     const worker = await authenticateWorker(req);
     const state = parseWorkerState(req.body);
@@ -272,7 +271,7 @@ export async function queueRoutes(app: FastifyInstance): Promise<void> {
 
   // Called every 10s, ALWAYS (idle and busy) -- returns fast. Carries
   // control directives (cancel/pause) and, while a job is active, its live
-  // progress. See MULTIUSER_PLAN.md §1.5. logLevel silent: same treatment as
+  // progress; logLevel silent: same treatment as
   // the existing high-frequency polling routes in index.ts.
   app.post(
     "/api/worker/heartbeat",
@@ -354,12 +353,12 @@ export async function queueRoutes(app: FastifyInstance): Promise<void> {
         if (job.runId) {
           // undefined userId -- this is the worker's own job-completion
           // report, not a browser request; see repo.ts's reportJobFailure
-          // doc comment (MULTIUSER_PLAN.md §4.3). reportJobFailure, not
+          // doc comment. reportJobFailure, not
           // reconcileStaleTest -- the worker just told us exactly why this
           // job didn't finish, which is the opposite of "lost track of it,"
           // so the run should read "failed"/"partial" with that real reason,
           // never "cancelled" (a label this app reserves for a genuine user
-          // stop or an unconfirmed/lost run elsewhere -- see Runs.tsx's own
+          // stop or an unconfirmed/lost run elsewhere -- see Tests.tsx's own
           // column description).
           repo.reportJobFailure(undefined, job.runId, error);
           // See the matching comment in index.ts's reapExpiredLeases -- an

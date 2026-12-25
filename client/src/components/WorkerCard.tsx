@@ -98,7 +98,7 @@ const RAW_BOOTSTRAP = "https://github.com/LlamaToaster/LlamaToaster/blob/main/wo
 // name to remember.
 //
 // Exported for client/src/components/AddMachinePanel.tsx's own
-// install-command display (MULTIUSER_PLAN.md §3.1) -- single source of truth
+// install-command display -- single source of truth
 // so an existing worker's restart/reinstall reference panel and the "Add
 // machine" onboarding screen never drift apart. Kept in sync with
 // worker/bootstrap.ps1, worker/bootstrap.sh, worker/setup-worker.ps1,
@@ -316,7 +316,7 @@ export function WorkerCard({ worker, onRefresh }: { worker: Worker; onRefresh: (
     };
   }, [worker.id, installedSignature, buildsNonce]);
 
-  // Worker.activeTestId only names the run (MULTIUSER_PLAN.md §1.16's "no
+  // Worker.activeTestId only names the run (the "no
   // outbound HTTP" also means no inline model_filename/started_at without
   // this second small fetch) -- resolved separately so the running-banner
   // below can show what the old worker-pushed WorkerCurrentRun did.
@@ -536,7 +536,7 @@ export function WorkerCard({ worker, onRefresh }: { worker: Worker; onRefresh: (
         )}
         <div className="flex items-center gap-2">
           {worker.backend && <StatusPill label={worker.backend} tone="muted" />}
-          {/* BENCHMARKING_PLAN_V8.md M6 -- sensor availability declared UP
+          {/* Sensor availability declared UP
               FRONT, so its absence on a sensorless box is stated rather than
               mysterious. */}
           {worker.sensors ? (

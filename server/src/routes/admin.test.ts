@@ -12,7 +12,7 @@ import { hostFetch } from "../test-host-fetch.js";
 // can't send.
 const fetch = hostFetch;
 
-// Multi-user Stage 5 (MULTIUSER_PLAN.md §5.1): the admin surface's own two
+// Multi-user Stage 5: the admin surface's own two
 // gates -- hostname (404 on mismatch, checked first) and isSuperadmin (403).
 // SUPERADMIN_IDENTITIES must be set BEFORE superadmin.ts is ever imported --
 // it's read into a module-level Set at import time, not per-request (see

@@ -46,7 +46,7 @@ interface WorkerRow {
   // active job is a type with no run_id (install_build/download_model/delete_*).
   active_job_run_id?: string | null;
   active_job_progress_json?: string | null;
-  // Multi-user Stage 3 (MULTIUSER_PLAN.md §3.3) -- device-flow enrolment.
+  // Multi-user Stage 3 -- device-flow enrolment.
   // Present on every row (SELECT workers.* below) but deliberately NEVER
   // copied into the public Worker shape by mapWorker: enrolment_code_hash is
   // a lookup secret like a session token hash, and user_code/expiry/approval
@@ -72,7 +72,7 @@ export interface WorkerEnrolment {
   hostname: string | null;
   platform: string | null;
   arch: string | null;
-  gpuModel: string | null; // first reported GPU, for the §3.1 confirm card
+  gpuModel: string | null; // first reported GPU, for the confirm card
   enrolmentExpiresAt: number | null;
   approvedAt: number | null;
   machineId: string;
@@ -257,7 +257,7 @@ function mapWorkerEnrolment(row: WorkerRow): WorkerEnrolment {
 
 // LEFT JOIN so a worker with no active job (the common case) still returns
 // its row -- active_job_run_id/active_job_progress_json are simply null
-// then. Only a 'benchmark' job carries a run_id (MULTIUSER_PLAN.md §1.12's
+// then. Only a 'benchmark' job carries a run_id (set by its
 // enqueueJob call), so install_build/download_model/etc leave
 // active_job_run_id null even while genuinely active -- the client shows
 // activeJobProgress's phase/bytes for those instead of a run link.
@@ -267,7 +267,7 @@ const WORKER_SELECT_SQL = `
   LEFT JOIN worker_jobs wj ON wj.id = workers.active_job_id
 `;
 
-// --- Multi-user Stage 1: workers (MULTIUSER_PLAN.md §1.2/§1.5/§1.6) ---
+// --- Multi-user Stage 1: workers ---
 export const workerRepo = {
   getWorker(id: string): Worker | undefined {
     const row = getDb().prepare(`${WORKER_SELECT_SQL} WHERE workers.id = ?`).get(id) as WorkerRow | undefined;
@@ -317,7 +317,7 @@ export const workerRepo = {
     return this.getWorker(id);
   },
 
-  // Multi-user Stage 4 (MULTIUSER_PLAN.md §4.6) -- the caller's own
+  // Multi-user Stage 4 -- the caller's own
   // machines only, for the AI context snapshot (routes/ai.ts's
   // hardwareSummary). A separate function rather than listWorkers(userId?)
   // so the common global-listing call site (the Workers page's own
@@ -341,7 +341,7 @@ export const workerRepo = {
   // Worker.modelFiles type only promises plain ModelDirFile -- this is the
   // one place that reads the extra fields back out, so the cast stays
   // contained here rather than leaking into route code.
-  // Multi-user Stage 4 (MULTIUSER_PLAN.md §4.5): scoped to the caller's own
+  // Multi-user Stage 4: scoped to the caller's own
   // machines once authenticated -- every machine in single-tenant mode
   // (userId undefined), unchanged from before this scoping existed.
   findModelFileMeta(
@@ -376,11 +376,11 @@ export const workerRepo = {
 
   // Self-announce: a worker identifies itself purely by the machine_id it
   // persists locally -- the FIRST heartbeat/queue-poll from a machine_id
-  // the server has never seen creates its `workers` row (MULTIUSER_PLAN.md
-  // §1.2). Stage 3 replaces this shared-secret-plus-self-announce identity
+  // the server has never seen creates its `workers` row.
+  // Stage 3 replaces this shared-secret-plus-self-announce identity
   // with real enrolment; this function's `getByMachineId` reuse is exactly
   // what lets that later transition happen with no migration of existing
-  // rows (§3.4).
+  // rows.
   getOrCreateByMachineId(machineId: string, hostname: string): Worker {
     const existing = this.getByMachineId(machineId);
     if (existing) return existing;
@@ -395,7 +395,7 @@ export const workerRepo = {
     return this.getWorker(id)!;
   },
 
-  // Called on every heartbeat/queue poll (MULTIUSER_PLAN.md §1.5).
+  // Called on every heartbeat/queue poll.
   // activeJobId is null while idle -- the caller (routes/queue.ts) derives
   // it from the ActiveJobReport it received, if any, not from anything
   // stored here previously.
@@ -429,7 +429,7 @@ export const workerRepo = {
       );
   },
 
-  // MULTIUSER_PLAN.md §1.14: POST /api/runs/:id/pause|resume flips this
+  // POST /api/runs/:id/pause|resume flips this
   // per-WORKER (not per-job) flag; the heartbeat handler reads it on every
   // poll to build HeartbeatResponse.control.pause. Persists until an
   // explicit resume -- unlike a job's one-shot cancel_requested, pause is
@@ -466,7 +466,7 @@ export const workerRepo = {
     return row?.pause_requested === 1;
   },
 
-  // --- Multi-user Stage 3: device-flow enrolment (MULTIUSER_PLAN.md §3.3/§3.4) ---
+  // --- Multi-user Stage 3: device-flow enrolment ---
 
   getEnrolmentById(id: string): WorkerEnrolment | undefined {
     const row = getDb().prepare(`SELECT * FROM workers WHERE id = ?`).get(id) as WorkerRow | undefined;
@@ -490,10 +490,10 @@ export const workerRepo = {
     return row ? mapWorkerEnrolment(row) : undefined;
   },
 
-  // First enrolment of a brand-new machine (§3.1 step 2) -- display_name
-  // defaults to the reported hostname (§3.3's own naming rule: no
+  // First enrolment of a brand-new machine -- display_name
+  // defaults to the reported hostname (the naming rule: no
   // generated names, no identity-derived names). user_id/approved_at stay
-  // NULL until a human approves it (§3.4).
+  // NULL until a human approves it.
   createPending(opts: {
     machineId: string;
     hostname: string;
@@ -710,9 +710,9 @@ export const workerRepo = {
     return this.getWorker(targetWorkerId)!;
   },
 
-  // The ONLY place workers.user_id is ever set (§3.1 step 5) -- the
+  // The ONLY place workers.user_id is ever set -- the
   // approval click IS the identity binding, not a rubber stamp on a
-  // decision made earlier (§3.1's own point). Deliberately leaves
+  // decision made earlier. Deliberately leaves
   // enrolment_code_hash/user_code in place -- the worker's own
   // /api/device/token poll still needs to find this row by hash to redeem
   // its session; clearEnrolmentCode below is the actual one-shot
@@ -742,7 +742,7 @@ export const workerRepo = {
       .run(Date.now(), workerId);
   },
 
-  // §1.7's own maintenance-sweep spec: "expired-enrolment pruning".
+  // Maintenance sweep: expired-enrolment pruning.
   //
   // A row that only ever came from POST /api/device/start (it has a hostname
   // from that body, but nobody approved it and it never sent a heartbeat) has

@@ -5,9 +5,9 @@ import { join } from "node:path";
 import Fastify, { type FastifyInstance } from "fastify";
 import fastifyRateLimit from "@fastify/rate-limit";
 
-// Regression coverage for the §2.6 wiring itself (a route declaring
+// Regression coverage for the wiring itself (a route declaring
 // `config: { rateLimit: {...} }` with @fastify/rate-limit registered
-// `{ global: false }`, MULTIUSER_PLAN.md §2.6) -- a throwaway app with a low
+// `{ global: false }`) -- a throwaway app with a low
 // max so the test doesn't need to fire 30+ requests, and a keyGenerator that
 // mirrors userOrIpKeyGenerator's shape (id-or-ip) without needing a real
 // session/DB round trip for this narrow check.

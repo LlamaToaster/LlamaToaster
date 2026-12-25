@@ -1,4 +1,4 @@
-// BENCHMARKING_PLAN_V8.md N1 + N5 read paths. Both compute on read over
+// Context-curve and concurrency-knee read paths. Both compute on read over
 // ordinary `results` rows; neither materializes anything. The curve endpoint
 // serves the caller's OWN rows -- other tenants' contributions surface only
 // through the consent-gated, identity-free community-aggregate path (see
@@ -64,7 +64,7 @@ export const getCurveHandler =
       }
       methodVersion = parsed;
     } else if (engine === "server") {
-      // Choreographed server-path points stamp METHOD_VERSION 2 (§0.1's
+      // Choreographed server-path points stamp METHOD_VERSION 2 (the
       // never-average rule then segregates them by construction), which is
       // what keeps ordinary runtime rows' warm-biased TTFT out of curves.
       methodVersion = CURVE_METHOD_VERSION;
@@ -156,7 +156,7 @@ export const getKneeHandler =
 export async function curveRoutes(app: FastifyInstance): Promise<void> {
   app.get("/api/models/:id/curve", getCurveHandler(sessionScope));
 
-  // §0.6 -- the rate table every ETA prices from. The ORDER is the rule:
+  // The rate table every ETA prices from. The ORDER is the rule:
   // a {server, spec:"off"} rate first, then a llama-bench rate carrying the
   // mandatory "derived from llama-bench" label, then nothing at all. No cell
   // renders a number without naming its source, so the provenance travels
@@ -178,7 +178,7 @@ export async function curveRoutes(app: FastifyInstance): Promise<void> {
         .map((r) => ({
           tps: r.avg_tps,
           engine: r.engine ?? (r.mtp === "on" ? "server" : "bench"),
-          // A speculative row is not a {server, off} baseline (§0.2's legal
+          // A speculative row is not a {server, off} baseline (the legal
           // pairs), so it can never price an ordinary cell.
           spec: r.mtp === "on" ? "mtp" : "off",
           test_type: r.test_type as "pp" | "tg",

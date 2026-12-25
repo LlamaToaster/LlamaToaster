@@ -78,7 +78,7 @@ async function heartbeat(
   });
 }
 
-// BENCHMARKING_PLAN_V8.md §0.5 caps a user at three active roots. These
+// The trigger route caps a user at three active roots. These
 // tests each create their own run and never finish it, so without a drain
 // the fourth test in the file would start hitting that quota instead of
 // exercising the route it is actually about.
@@ -314,7 +314,7 @@ describe("run stop/pause/resume", () => {
 
   it("a cancelled job whose lease then expires finalizes instead of getting stuck pending forever", async () => {
     // Regression test: found via live end-to-end testing of the rewritten
-    // worker (MULTIUSER_PLAN.md §1.9/§1.17) -- a worker that goes silent
+    // worker -- a worker that goes silent
     // (crashes, network drops) right after a Stop was requested leaves its
     // job 'claimed' with cancel_requested=1. Before this fix, the reaper's
     // returnToPending() put it back to 'pending' without clearing
@@ -363,8 +363,8 @@ describe("run stop/pause/resume", () => {
 
   it("kill -9 mid-run: a job stuck pending after one lease expiry finalizes even though nothing ever reclaims it", async () => {
     // Regression test, same live-testing session as the one above
-    // (MULTIUSER_PLAN.md §1.17's "kill -9 the worker mid-run" exit
-    // criterion): a job's FIRST lease expiry always just requeues it
+    // ("kill -9 the worker mid-run"):
+    // a job's FIRST lease expiry always just requeues it
     // (returnToPending) hoping the same worker reconnects (a pm2/systemd
     // auto-restart blip) -- but jobs are worker_id-scoped, only that same
     // worker can ever reclaim it. If it's truly gone for good, the job would
@@ -435,7 +435,7 @@ describe("run stop/pause/resume", () => {
   });
 });
 
-// Multi-user Stage 4 isolation (MULTIUSER_PLAN.md §4.3's own exit criterion:
+// Multi-user Stage 4 isolation (the exit criterion:
 // "for each [route], assert that user B receives 403/404 for a resource
 // owned by user A"). GET/list is covered above (userId threading); these
 // cover the mutating trio specifically, since a wrong scoping there would
@@ -559,7 +559,7 @@ describe("run log push/pull (§1.10)", () => {
     expect(pullRes.headers.get("content-encoding")).toBe("gzip");
     // fetch() (undici) transparently decompresses a Content-Encoding: gzip
     // response body, exactly like a browser would -- that's the whole point
-    // of serving it this way (§1.10). What the CALLER sees is already plain
+    // of serving it this way. What the CALLER sees is already plain
     // text; the gzip bytes only ever exist on the wire and on disk.
     const text = await pullRes.text();
     expect(text).toBe(original);
@@ -599,7 +599,7 @@ describe("run log push/pull (§1.10)", () => {
   });
 });
 
-// Multi-user Stage 4 fix (MULTIUSER_PLAN.md §4.3): POST /api/runs/:id/items/:idx
+// Multi-user Stage 4 fix: POST /api/runs/:id/items/:idx
 // had NO worker authentication at all before this -- any caller could report
 // fabricated results against any run. These tests cover the dual-mode check
 // that closes that gap: a Stage 3 worker session (resolves a specific

@@ -13,7 +13,7 @@ import { type WorkerServices, sleep, type PreparedModel } from "./services.js";
 
 const DAEMON_FIT_REFUSAL = "A model is loaded on this machine, so free memory would read low. Unload it on the Serve page, then check again.";
 
-// docs/plans/HEADER_FIT_PLAN.md -- one llama-fit-params call per model at one
+// One llama-fit-params call per model at one
 // context (FA on, f16 KV), for the model list's verdicts. Each answer is
 // posted as it comes; one model failing never stops the rest.
 export async function executeFitCheckJob(worker: WorkerServices, job: JobControl, payload: FitCheckJobPayload): Promise<void> {
@@ -145,7 +145,7 @@ async function sizeTrainedContext(
   };
 }
 
-// docs/plans/MODEL_FIT_CHECK_PLAN.md -- "Will it fit?" on the Models page: one
+// "Will it fit?" on the Models page: one
 // llama-fit-params call per target at the asked context, or the model's own
 // maximum context when that is smaller, with what the machine has available.
 // llama.cpp's --list-devices has no row for the CPU, so RAM is the OS's reading.

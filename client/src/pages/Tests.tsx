@@ -177,7 +177,7 @@ export function Tests() {
   const workerOptions = useMemo(() => Array.from(new Set(runs.map((r) => r.worker_name))).sort(), [runs]);
   const backendOptions = useMemo(() => Array.from(new Set(runs.map((r) => r.llama_cpp_backend))).sort(), [runs]);
 
-  // §0.5's chain: every test sharing a root_run_id (Test A's own id, per
+  // The chain: every test sharing a root_run_id (Test A's own id, per
   // repo.ts's chain insert) collapses to one row. A standalone test (no
   // parent, no children -- most runtime/comparison rows) is a group of one
   // and renders exactly as before this grouping existed.
@@ -247,8 +247,8 @@ export function Tests() {
 
       // Keep polling while anything is running *or* scheduled -- a
       // scheduled test flips to running on its own (server-side, once the
-      // test ahead of it on that worker finishes, see routes/tests.ts's
-      // dispatchScheduledRun) with nothing else prompting a refresh, so this
+      // test ahead of it on that worker finishes)
+      // with nothing else prompting a refresh, so this
       // page needs to keep checking even when nothing it can currently see
       // is "running" yet.
       if (list.some((r) => r.status === "running" || r.status === "scheduled")) {

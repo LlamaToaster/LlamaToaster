@@ -39,7 +39,7 @@ export interface BenchmarkJob {
   run_id: string;
   model: Model;
   mtp_model?: Model;
-  // The WHOLE sweep -- the worker loops it (one job per run, MULTIUSER_PLAN.md §1.1).
+  // The WHOLE sweep -- the worker loops it (one job per run).
   sweep: Omit<SweepConfig, "model_id">;
   main_gpu?: number;
   llama_cpp_build: string; // tag; resolved to a path from installed_builds

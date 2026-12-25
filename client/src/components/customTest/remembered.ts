@@ -3,7 +3,7 @@
 import { type GoalsConfig, normalizeGoals } from "../../goals";
 import { sanitizeSweep, type Sweep } from "./sweepForm";
 
-// Keyed by workerId (a server-assigned UUID) since MULTIUSER_PLAN.md's pull
+// Keyed by workerId (a server-assigned UUID) since the pull
 // queue -- old entries keyed by the previous Tailscale-derived worker name
 // simply go unused and expire naturally; not worth an explicit migration for
 // a device-local convenience cache.

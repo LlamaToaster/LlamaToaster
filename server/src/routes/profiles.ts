@@ -1,4 +1,4 @@
-// BENCHMARKING_PLAN_V8.md M3 -- goal-parameterized profile cards served over
+// goal-parameterized profile cards served over
 // stored results. Re-scoring is pure post-processing: this route never
 // enqueues anything and never re-measures. Changing the goal is a different
 // query string over the same rows.
@@ -20,7 +20,7 @@ export interface ProfilesResponse {
   run_id: string;
   root_run_id: string;
   scoring: ScoringResult;
-  /** Every method_version present in the chain -- surfaced, never averaged (§0.1). */
+  /** Every method_version present in the chain -- surfaced, never averaged. */
   method_versions_present: (number | null)[];
   /** N2 -- verified ceilings for this model+machine, keyed by the KV pair they were probed at. */
   verified_limits: VerifiedLimit[];
@@ -245,8 +245,7 @@ export const getProfilesHandler =
       // that say why, never a silent 404.
       // The model as the run's own machine read its file: the max-context
       // estimates below are sized from these layer/KV facts, and the shared
-      // catalog row can carry another tenant's reading (audit 2026-10-18 A6,
-      // docs/PLAN_MODEL_METADATA_TRUST.md).
+      // catalog row can carry another tenant's reading (audit 2026-10-18 A6).
       const model = repo.getModelForWorker(run.model_id, run.worker_id);
 
       const rows: ScoringRow[] = [];
@@ -289,7 +288,7 @@ export const getProfilesHandler =
       const fromQuery = goalsFromQuery(storedGoals, request.query);
       const clamped = clampTarget(fromQuery.goals, model);
 
-      // §0.3's "TG reference depth": a pinned depth, default 50 % of the
+      // The "TG reference depth": a pinned depth, default 50 % of the
       // stated target (else 50 % of maximum context); the nearest measured
       // depth is what actually gets compared.
       const anchor = clamped.goals.target_ctx ?? model?.metadata.trained_ctx ?? null;

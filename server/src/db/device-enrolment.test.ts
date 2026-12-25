@@ -169,7 +169,7 @@ describe("workerRepo.reissueEnrolment", () => {
   it("does not clobber a user-renamed display_name", async () => {
     const w = repo.workerRepo.createPending(pendingOpts({ machineId: "m-reissue-name", userCode: "RIN1-CODE" }));
     // No rename API exists yet (display_name's own "user-editable inline"
-    // story per §3.3 is a client feature outside Stage 3's actual code) --
+    // story is a client feature outside Stage 3's actual code) --
     // simulate a prior rename directly to test reissueEnrolment's own
     // contract: it must never touch display_name, regardless of how it got
     // its current value.

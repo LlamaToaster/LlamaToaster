@@ -126,7 +126,7 @@ export const modelRepo = {
   // heartbeat's model_files_json entry for this hash) on top. Anything the
   // server decides for a job on that machine -- MTP capability, context
   // ceilings, the payload the worker receives -- goes through this, so no
-  // other tenant's report can steer it (docs/PLAN_MODEL_METADATA_TRUST.md).
+  // other tenant's report can steer it.
   // Falls back to the plain catalog row when the machine has no reading.
   getModelForWorker(id: string, workerId: string | null | undefined): Model | undefined {
     const model = this.getModel(id);
@@ -147,7 +147,7 @@ export const modelRepo = {
     return row ? mapModel(row) : undefined;
   },
 
-  // Multi-user Stage 4 (MULTIUSER_PLAN.md §4.4): created_by is set on the
+  // Multi-user Stage 4: created_by is set on the
   // first insert. The conflict WHERE clause is the ownership enforcement: an
   // unclaimed model (created_by NULL -- single-tenant mode, or a shared
   // content-addressed row) stays updatable; once a model has a creator, only
@@ -303,7 +303,7 @@ export const modelRepo = {
     return this.getModel(id);
   },
 
-  // Multi-user Stage 4 (MULTIUSER_PLAN.md §4.4): internal-only read of a
+  // Multi-user Stage 4: internal-only read of a
   // model's creator, for DELETE /api/models/:id's ownership check --
   // deliberately not part of the public Model type (nothing in the UI needs
   // it yet). undefined means the model doesn't exist at all, distinct from
@@ -328,7 +328,7 @@ export const modelRepo = {
 
   // A model deleted while a run against it is still in flight would let the
   // worker's eventual per-item terminal report (POST /api/runs/:id/items/:idx,
-  // see routes/runs.ts) hit the same FK constraint above once it tries to
+  // see routes/tests/reportItem.ts) hit the same FK constraint above once it tries to
   // insert a `results` row for a model that's already gone -- that insert
   // would fail, the worker's safeItemTerminal would retry and give up, and
   // that item (and potentially the whole run) would be stuck "running"

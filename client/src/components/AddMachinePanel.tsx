@@ -11,7 +11,7 @@ import {
 import { IconServer, IconInfo, IconCheck } from "./icons";
 import { formatRelativeTime } from "../utils";
 
-// MULTIUSER_PLAN.md §3.1's "Add machine" screen, extracted from pages/
+// The "Add machine" screen, extracted from pages/
 // Device.tsx so it can be embedded directly on the Workers page (top of the
 // page) AND still rendered by the bookmarkable /device route -- it's the
 // SAME component either way, not two separate screens. Assumes a logged-in
@@ -27,8 +27,8 @@ export function AddMachinePanel({
 }: {
   enrolment?: ReturnType<typeof useDeviceEnrolment>;
 }) {
-  // Pre-selected from the browser's own OS (§1 of the Settings/Device
-  // rework) so the right setup command is already showing on first paint --
+  // Pre-selected from the browser's own OS
+  // so the right setup command is already showing on first paint --
   // still just the tab's initial value, so a click on WIN / LINUX / MACOS above
   // freely overrides it same as before.
   const [os, setOs] = useState<SetupOS>(() => detectOS());

@@ -14,7 +14,7 @@ import { runSweepItem, runSweepItemViaServer } from "./sweepItem.js";
 import { executeThreadSweepJob } from "./threadSweep.js";
 
 // Executes a claimed 'benchmark' job -- one job per run, looping every sweep
-// combination in-process exactly as before (MULTIUSER_PLAN.md §1.1). Always
+// combination in-process exactly as before. Always
 // resolves once the whole sweep (or a user stop) has been worked through;
 // individual item failures are reported per-item via safeItemTerminal and
 // never abort the loop. Throws only for a genuine "can't even start"
@@ -52,7 +52,7 @@ export async function executeBenchmarkJob(worker: WorkerServices, job: JobContro
   }
 
   // The server always resolves the exact tag this run should execute
-  // against (see server/src/routes/runs.ts's resolveBuildForRun) -- look it
+  // against (see server/src/routes/tests/resolveBuild.ts's resolveBuildForRun) -- look it
   // up directly in this worker's own registry rather than assuming it
   // matches activeBuild, which may be a different installed tag for the
   // same backend.

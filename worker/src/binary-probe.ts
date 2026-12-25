@@ -1,4 +1,4 @@
-// BENCHMARKING_PLAN_V8.md §0.7 (flag-probe machinery) and N6's ISA
+// Flag-probe machinery and ISA
 // provenance. Both memoize on binary *identity* -- (path, mtimeMs, size) --
 // so an in-place llama.cpp update re-probes instead of serving a stale
 // answer about a different binary that happens to live at the same path.
@@ -76,8 +76,7 @@ export function helpHasFlag(text: string, flag: string): boolean {
 // Every run holds the model's weights the same way: read into an owned buffer
 // and locked in RAM, so nothing pages out mid-test. Not mmap+mlock, which pins the
 // whole file and so keeps the weights already on the GPU in RAM a second time:
-// measured 4.2-5.1 GB over llama.cpp's own total on gemma-4-12b
-// (docs/FIT_COMPARISON_GEMMA12B_2026-10-29.md).
+// measured 4.2-5.1 GB over llama.cpp's own total on gemma-4-12b.
 //
 // llama.cpp replaced --mlock / --mmap 0 / --no-mmap with a single
 // `-lm, --load-mode <auto|none|mmap|mlock|mmap+mlock|dio>` (present in b11529,
@@ -85,7 +84,7 @@ export function helpHasFlag(text: string, flag: string): boolean {
 // llama-model-loader.cpp sets use_mmap only for MMAP / MMAP_MLOCK / AUTO, and
 // llama-model.cpp sets use_mlock for MLOCK / MMAP_MLOCK -- so "mlock" is
 // exactly the old --mlock + no-mmap pairing.
-// Older builds get the legacy flags, each probed (§0.7): llama-bench spells
+// Older builds get the legacy flags, each probed: llama-bench spells
 // no-mmap `--mmap 0`, llama-server/llama-perplexity `--no-mmap`.
 export function modelLoadArgsFromHelp(help: string): string[] {
   if (helpHasFlag(help, "--load-mode")) {
@@ -143,7 +142,7 @@ export function parseCpuIsaBanner(output: string): string | null {
 
 const isaCache = new Map<string, Promise<string | null>>();
 
-// Parsed once per binary identity (§0.7's memo pattern). llama-bench prints
+// Parsed once per binary identity (the memo pattern). llama-bench prints
 // the banner on a trivial invocation; anything unparseable yields null rather
 // than a fabricated ISA string.
 export async function readCpuIsa(path: string): Promise<string | null> {

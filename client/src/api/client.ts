@@ -154,7 +154,7 @@ function putJson(body: unknown): RequestInit {
 export const api = {
   listModels: (): Promise<Model[]> => request<{ models: Model[] }>("/api/models").then((d) => d.models),
 
-  // --- Serve page (docs/plans/MODEL_DAEMON_PLAN.md) ---
+  // --- Serve page ---
   getDaemon: (workerId: string): Promise<DaemonView> => request(`/api/workers/${encodeURIComponent(workerId)}/daemon`),
   loadDaemonModel: (workerId: string, body: DaemonLoadRequest): Promise<{ ok: true; job_id: string }> =>
     request(`/api/workers/${encodeURIComponent(workerId)}/daemon/load`, postJson(body)),
@@ -182,7 +182,7 @@ export const api = {
   registerModel: (body: RegisterModelInput): Promise<Model> =>
     request<{ model: Model }>("/api/models", postJson(body)).then((d) => d.model),
 
-  // Multi-user Stage 4 (MULTIUSER_PLAN.md §4.4): no more file_deletion_queued_on
+  // Multi-user Stage 4: no more file_deletion_queued_on
   // -- deleting the catalog row no longer fans out to every worker's
   // model_dir (most workers aren't even the caller's to touch, once
   // ownership exists). Freeing a file on a specific machine is
@@ -222,7 +222,7 @@ export const api = {
   // One read of every machine's last-reported state -- hardware, installed
   // builds, model files, derived status, and (while a job is active) its
   // run id / live progress are all already inline on each Worker. No more
-  // separate per-worker fetch (MULTIUSER_PLAN.md §1.16).
+  // separate per-worker fetch.
   listWorkers: (): Promise<Worker[]> => request<{ workers: Worker[] }>("/api/workers").then((d) => d.workers),
 
   // Permanently removes a machine from the Workers page -- distinct from
@@ -251,7 +251,7 @@ export const api = {
 
   // Fire-and-forget: queues the install/activate/delete on the machine,
   // resolves once queued, not once the machine actually does it (no more
-  // outbound HTTP to workers -- MULTIUSER_PLAN.md §1.11).
+  // outbound HTTP to workers).
   installBuild: (workerId: string, tag: string, assetName: string): Promise<{ ok: true; queued: true }> =>
     request(
       `/api/workers/${encodeURIComponent(workerId)}/llama-cpp/install`,
@@ -259,7 +259,7 @@ export const api = {
     ),
 
   // Cached free-VRAM reading (last heartbeat, not a live proxy call -- see
-  // shared/types.ts's WorkerVramInfo doc comment), for NewRun.tsx's
+  // shared/types.ts's WorkerVramInfo doc comment), for CustomTest.tsx's
   // pre-flight VRAM-fit banner (see shared/vramEstimate.ts).
   getWorkerVram: (workerId: string): Promise<WorkerVramInfo> =>
     request<WorkerVramInfo>(`/api/workers/${encodeURIComponent(workerId)}/vram`),
@@ -277,7 +277,7 @@ export const api = {
   shutdownWorker: (workerId: string): Promise<{ ok: true; queued: true }> =>
     request(`/api/workers/${encodeURIComponent(workerId)}/shutdown`, postJson({})),
 
-  // docs/plans/HEADER_FIT_PLAN.md: asks the machine to size these models with
+  // Asks the machine to size these models with
   // llama-fit-params at one context; answers already on file are not asked
   // again. Results arrive through fitChecks below.
   requestFitChecks: (workerId: string, body: { model_ids: string[]; ctx: number }): Promise<{ ok: true; queued: number; pending?: boolean }> =>
@@ -286,7 +286,7 @@ export const api = {
   fitChecks: (workerId: string, ctx: number): Promise<{ results: FitCheckResult[]; pending: boolean }> =>
     request(`/api/workers/${encodeURIComponent(workerId)}/fit-checks?ctx=${ctx}`),
 
-  // docs/plans/MODEL_FIT_CHECK_PLAN.md: "Will it fit?" on the Models page.
+  // "Will it fit?" on the Models page.
   getModelFitPlan: (workerId: string): Promise<ModelFitPlan> => request(`/api/workers/${encodeURIComponent(workerId)}/model-fit/plan`),
 
   requestModelFit: (
@@ -367,8 +367,8 @@ export const api = {
     request<{ run: Test }>("/api/tests/trigger", postJson(payload)).then((d) => d.run),
 
   // Pause/resume/stop target the TEST now, not a worker-scoped endpoint --
-  // the right shape once one account can own several machines
-  // (MULTIUSER_PLAN.md §1.14). Delivered to the worker on its next
+  // the right shape once one account can own several machines.
+  // Delivered to the worker on its next
   // heartbeat (≤10s), not synchronously.
   pauseTest: (testId: string): Promise<{ ok: true }> => request(`/api/tests/${encodeURIComponent(testId)}/pause`, postJson({})),
 
@@ -377,14 +377,14 @@ export const api = {
 
   stopTest: (testId: string): Promise<{ run: Test }> => request(`/api/tests/${encodeURIComponent(testId)}/stop`, postJson({})),
 
-  // --- BENCHMARKING_PLAN_V8.md read paths ---------------------------------
+  // --- Context-curve, comparison and profile read paths ---------------------------------
 
   // M3 -- scored profile cards. Changing the goal is a query string over the
   // SAME stored rows; nothing is re-measured.
   getProfiles: (testId: string, goals?: ProfilesGoals): Promise<ProfilesResponse> =>
     request(`/api/tests/${encodeURIComponent(testId)}/profiles${profilesQuery(goals)}`),
 
-  // §0.6 -- the rate table an ETA prices from, with the provenance label that
+  // The rate table an ETA prices from, with the provenance label that
   // must be shown beside any number derived from it.
   getModelRates: (modelId: string, workerId?: string, build?: string): Promise<ModelRatesResponse> => {
     const params = new URLSearchParams();
@@ -406,7 +406,7 @@ export const api = {
   },
 
   // N2 -- every rung of a probe's ladder, not just the ceiling it verified.
-  // Optimization flow (docs/plans/OPTIMIZATION_FLOW_REDESIGN.md).
+  // Optimization flow.
   getFitPoints: (testId: string): Promise<{ points: FitPoint[]; kv: KvSupportRow[]; spec: FitMapSpec | null }> =>
     request(`/api/tests/${encodeURIComponent(testId)}/fit-points`),
   getFlow: (flowId: string): Promise<{ tests: Test[] }> => request(`/api/flows/${encodeURIComponent(flowId)}`),
@@ -455,7 +455,7 @@ export const api = {
   getAiStatus: (): Promise<{ configured: boolean; model?: string; quota?: { remainingHour: number; remainingDay: number } }> =>
     request("/api/ai/status"),
 
-  // Multi-user Stage 2 (MULTIUSER_PLAN.md §2) -- always reachable regardless
+  // Multi-user Stage 2 -- always reachable regardless
   // of AUTH_ENABLED (see routes/auth.ts's own doc comment); `authEnabled`
   // lets the SPA decide whether to gate on `user` at all.
   getAuthStatus: (): Promise<AuthStatus> => request(AUTH_STATUS_PATH),
@@ -473,7 +473,7 @@ export const api = {
   listIdentities: (): Promise<IdentityInfo[]> =>
     request<{ identities: IdentityInfo[] }>("/api/auth/identities").then((d) => d.identities),
 
-  // Multi-user Stage 5 (MULTIUSER_PLAN.md §5.4) -- Settings' own toggle for
+  // Multi-user Stage 5 -- Settings' own toggle for
   // the community-aggregates consent flag.
   setShareBenchmarks: (enabled: boolean): Promise<{ shareBenchmarks: boolean }> =>
     request("/api/auth/share-benchmarks", postJson({ enabled })),
@@ -484,7 +484,7 @@ export const api = {
   // method must come AFTER postJson's own (which is "POST") to actually win.
   deleteAccount: (): Promise<{ ok: true }> => request("/api/auth/account", { ...postJson({ confirm: true }), method: "DELETE" }),
 
-  // Multi-user Stage 3 (MULTIUSER_PLAN.md §3.1) -- the "Add machine"/"/device"
+  // Multi-user Stage 3 -- the "Add machine"/"/device"
   // screen's own poll and approve action. Never 404s/errors for an
   // unknown/expired code (see server/src/routes/device.ts) -- it resolves to
   // {state: "not_found"}, so this always succeeds; only approveDevice can

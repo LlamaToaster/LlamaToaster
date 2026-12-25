@@ -1,6 +1,6 @@
 // What the admin site shows.
 
-// Multi-user Stage 5 (MULTIUSER_PLAN.md §5.1) -- the admin surface's own
+// Multi-user Stage 5 -- the admin surface's own
 // wire shapes, reachable only from the admin origin (supervise.*) by a
 // superadmin-listed identity. Deliberately separate from the main app's
 // Test/Worker types rather than reusing them with optional fields bolted on:

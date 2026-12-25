@@ -87,7 +87,7 @@ describe("queueRepo.claimNextJob", () => {
     // same request -- Date.now() can return the same value for both. Without
     // a tie-breaker, SQLite's ORDER BY created_at ASC alone doesn't guarantee
     // which comes out first, and install_build MUST be claimed before
-    // benchmark (MULTIUSER_PLAN.md §1.12).
+    // benchmark.
     const workerId = makeWorker("machine-fifo-tie");
     const originalNow = Date.now;
     Date.now = () => 1_700_000_000_000; // freeze time for both inserts
@@ -113,7 +113,7 @@ describe("lease expiry", () => {
     expect(claimed?.job_id).toBe(jobId);
 
     // listExpiredLeases scans across every worker (it's a global reaper
-    // scan, MULTIUSER_PLAN.md §1.7), so other tests in this file may have
+    // scan), so other tests in this file may have
     // left their own expired-looking claims behind -- find this job
     // specifically rather than assuming it's the only row.
     const expiredBeforeReturn = repo.queueRepo

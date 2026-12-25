@@ -1,4 +1,4 @@
-// Steps 0 and 6 of the optimization flow (docs/plans/OPTIMIZATION_FLOW_REDESIGN.md):
+// Steps 0 and 6 of the optimization flow:
 // the baseline and the confirm runs share one harness -- llama-server started
 // at the user's target context, one cache-free request per repeat with a
 // 4096-token prompt followed by 512 generated tokens -- so every candidate is

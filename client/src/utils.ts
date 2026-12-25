@@ -163,7 +163,7 @@ export async function copyToClipboard(text: string): Promise<boolean> {
 }
 
 // flash_attn has been stored as "on"/"off" (the toggle's real options),
-// "true" (a past seeding bug -- see NewRun.tsx's sanitizeSweep), and
+// "true" (a past seeding bug -- see sweepForm.ts's sanitizeSweep), and
 // possibly a bare boolean echoed back by llama-bench's own JSON output --
 // normalize whatever a given item/result happens to hold so every display
 // (and Compare's cross-run combo matching) treats them as the same value.

@@ -1,4 +1,4 @@
-// BENCHMARKING_PLAN_V8.md §0.3 (scoring primitives) + M3 (goal-parameterized
+// Scoring primitives + M3 (goal-parameterized
 // profile scoring). Pure functions over stored rows: changing goals re-runs
 // this, never re-measurement.
 //
@@ -53,9 +53,9 @@ export type RejectionGate = "stability" | "suspect_samples" | "missing_pp_or_tg"
 export type ProfileId = "max_speed" | "balanced" | "max_context" | "low_memory";
 
 export interface ScoredConfig {
-  /** §0.4 hash with n_depth pinned to 0 -- the tuple's depth-blind identity. */
+  /** Config hash with n_depth pinned to 0 -- the tuple's depth-blind identity. */
   key: string;
-  /** Every §0.4 axis except n_depth, which selects rows rather than identifying them. */
+  /** Every axis except n_depth, which selects rows rather than identifying them. */
   axes: ConfigHashInput;
   /** The run-item indices that produced this tuple's rows. */
   itemIndices: number[];
@@ -64,7 +64,7 @@ export interface ScoredConfig {
   tg: number;
   /** Depth the tg (and pp, where available) reading was taken at. */
   referenceDepth: number;
-  /** Normalized (§0.3): X / P90(per-config medians of X). */
+  /** Normalized: X / P90(per-config medians of X). */
   ppHat: number;
   tgHat: number;
   /** max(VRAM_peak/VRAM_total, RAM_peak/RAM_total) over non-null inputs; null when neither exists. */
@@ -81,7 +81,7 @@ export interface ProfileCard {
   id: ProfileId;
   title: string;
   config: ScoredConfig;
-  /** True when the stability gate was waived to produce this card (§0.3's last paragraph). */
+  /** True when the stability gate was waived to produce this card. */
   unverified: boolean;
   /** Why this card ranks the way it does -- rendered verbatim next to the card. */
   basis: string;
@@ -104,9 +104,9 @@ export interface ScoringResult {
   /** Tuples seen before gating. */
   candidateCount: number;
   referenceDepth: number | null;
-  /** The single method_version this scoring pass covers (§0.1). */
+  /** The single method_version this scoring pass covers. */
   methodVersion: number | null;
-  /** True when no memory totals existed anywhere, so PRESSURE is undefined (§0.3 degradation). */
+  /** True when no memory totals existed anywhere, so PRESSURE is undefined (degraded scoring). */
   pressureUnavailable: boolean;
   weights: { wPP: number; wTG: number };
   goals: GoalsConfig;
@@ -165,7 +165,7 @@ export function tupleAxes(row: ScoringRow): ConfigHashInput {
     n_prompt: row.n_prompt,
     n_gen: row.n_gen,
     // Depth is deliberately pinned to 0 in the tuple's identity: depth
-    // selects WHICH tg row feeds the comparison (§0.3), it does not make two
+    // selects WHICH tg row feeds the comparison, it does not make two
     // otherwise-identical configurations different configurations.
     n_depth: 0,
     threads: row.n_threads,
@@ -215,7 +215,7 @@ function statsFor(row: ScoringRow, repeats: number | undefined, discardFirst: nu
   };
 }
 
-// §0.3's P90 denominator is explicitly "per-config medians", not the mean
+// The P90 denominator is explicitly "per-config medians", not the mean
 // used elsewhere for the card's displayed rate -- a single outlier repeat
 // (e.g. a timer-bug ~1e6 tok/s reading that still passed the suspect filter)
 // pulls a mean further than a median, and the denominator is exactly where
@@ -280,7 +280,7 @@ export function scoreProfiles(input: ScoringInput): ScoringResult {
     incomplete_repeats: 0,
   };
 
-  // §0.1 -- rows of different method_version are never averaged together.
+  // Rows of different method_version are never averaged together.
   // The pass covers the most recent vintage present; older rows are reported
   // through the caller's own "mixed vintages" surface, not silently mixed in.
   const versions = new Set(input.rows.map((r) => r.method_version ?? null));
@@ -320,7 +320,7 @@ export function scoreProfiles(input: ScoringInput): ScoringResult {
   const candidateCount = buckets.size;
   const eligible: ScoredConfig[] = [];
   const stabilityOnlyFailures: ScoredConfig[] = [];
-  // §0.3 P90 denominator input, keyed by tuple: per-config MEDIANS, kept
+  // P90 denominator input, keyed by tuple: per-config MEDIANS, kept
   // separate from ScoredConfig.pp/tg (which stay the mean -- "raw measured
   // rate" -- for display) so normalization and display never silently share
   // one statistic that was only validated for one of the two uses.
@@ -382,7 +382,7 @@ export function scoreProfiles(input: ScoringInput): ScoringResult {
       tallies.suspect_samples++;
       continue;
     }
-    // RESULT_PROVENANCE_PLAN.md Phase 3: a mean over the repeats that happened
+    // A mean over the repeats that happened
     // to produce a reading is not the measurement the sweep asked for. Only
     // an explicit false disqualifies -- rows predating the field stay eligible.
     if (ppRow.repeats_complete === false || tgRow.repeats_complete === false) {
@@ -424,7 +424,7 @@ export function scoreProfiles(input: ScoringInput): ScoringResult {
   };
 
   if (eligible.length === 0) {
-    // §0.3 -- if every tuple failed only stability, an additional
+    // If every tuple failed only stability, an additional
     // `unverified` Max Speed card may be emitted with that gate waived,
     // visibly distinct and excluded from downstream defaults.
     const onlyStability =
@@ -567,7 +567,7 @@ function emitCards(
   }
 
   // Low Memory: shown whenever PRESSURE is computable for >= 1 config. On
-  // machines reporting no memory totals the §0.3 degradation applies -- a
+  // machines reporting no memory totals the degraded scoring applies -- a
   // speed card and a stated reason, never a silent collapse.
   const withPressure = eligible.filter((c) => c.pressure != null);
   if (withPressure.length > 0) {

@@ -46,7 +46,7 @@ export function envIntOrDefault(raw: string | undefined, fallback: number): numb
   return Number(raw);
 }
 
-// §2.6: an unmetered proxy to a paid LLM, with a client-controlled message
+// An unmetered proxy to a paid LLM, with a client-controlled message
 // array and up to MAX_TOOL_ROUNDS tool rounds per request, is the
 // highest-probability launch-day incident this app has -- one signed-up user
 // could drain the operator's provider budget in an afternoon with nothing
@@ -109,7 +109,7 @@ const TOOLS = [
       },
     },
   },
-  // Multi-user Stage 5 (MULTIUSER_PLAN.md §5.4): the assistant's only window
+  // Multi-user Stage 5: the assistant's only window
   // into other users' data, and it can only ever see aggregates -- every row
   // repo.communityRepo returns is restricted to users who opted in, excludes
   // the caller's own contribution, and carries no username, account id or
@@ -156,9 +156,9 @@ const TOOLS = [
 ];
 
 // callerId: the authenticated caller's user id, or undefined with
-// AUTH_ENABLED off / no session (§4.6's same convention throughout this
-// file). The two community tools (§5.4) need it both to exclude the
-// caller's own runs from an aggregate (point 3 of §5.4) and because there is
+// AUTH_ENABLED off / no session (the same convention throughout this
+// file). The two community tools need it both to exclude the
+// caller's own runs from an aggregate and because there is
 // no "other users" concept to query at all without a real caller identity.
 async function runTool(name: string, rawArguments: string, callerId: string | undefined): Promise<unknown> {
   let args: Record<string, unknown>;
@@ -427,7 +427,7 @@ async function* iterSseEvents(body: ReadableStream<Uint8Array>): AsyncGenerator<
   }
 }
 
-// Moved server-side from client/src/components/ChatPanel.tsx (§2.7) -- the
+// Moved server-side from client/src/components/ChatPanel.tsx -- the
 // text itself is unchanged, only where it lives. The server is now the only
 // thing that can ever set the system message; a client-supplied one is
 // discarded outright (see the request handler below), which is what makes
@@ -476,7 +476,7 @@ function formatFlashAttn(value: string): string {
   return value;
 }
 
-// Multi-user Stage 4 (MULTIUSER_PLAN.md §4.6): the caller's own machines
+// Multi-user Stage 4: the caller's own machines
 // once authenticated; every machine in single-tenant mode (userId undefined
 // -- AUTH_ENABLED off), unchanged from before this scoping existed.
 function hardwareSummary(userId: string | undefined): string {
@@ -521,7 +521,7 @@ function modelsSummary(userId: string | undefined): { text: string; count: numbe
   return { text, count: models.length };
 }
 
-// Multi-user Stage 4 (MULTIUSER_PLAN.md §4.6): the caller's own results once
+// Multi-user Stage 4: the caller's own results once
 // authenticated; every result in single-tenant mode, same as hardwareSummary
 // above.
 function resultsSummary(userId: string | undefined): string {
@@ -541,10 +541,10 @@ function resultsSummary(userId: string | undefined): string {
   return `(${scope})\n${header}\n${lines.join("\n")}`;
 }
 
-// Server-side port of client/src/api/aiContext.ts's buildContextSnapshot
-// (§2.7) -- same output shape, but reads the DB directly instead of an HTTP
+// Server-side port of the client's former buildContextSnapshot
+// -- same output shape, but reads the DB directly instead of an HTTP
 // round-trip to this server's own API. userId now genuinely scopes hardware/
-// results to the caller (§4.6), and modelsSummary to the models the caller
+// results to the caller, and modelsSummary to the models the caller
 // can see (repo.listModelsVisibleTo) -- the catalog is global internally but
 // never shows one tenant another's models. Exported for ai.test.ts's own isolation
 // coverage -- otherwise unused outside this module.
@@ -565,7 +565,7 @@ export function buildContextSnapshot(userId: string | undefined): string {
 export async function aiRoutes(app: FastifyInstance): Promise<void> {
   // Lets the client show "set up the assistant" vs. the chat UI, and which
   // model is active, without ever exposing the key itself. Also surfaces the
-  // caller's own remaining §2.6 quota (when authenticated) so the limit is
+  // caller's own remaining quota (when authenticated) so the limit is
   // visible in the chat panel before it bites, per the plan's own
   // requirement -- omitted entirely with AUTH_ENABLED off/unauthenticated,
   // since there's no per-user budget to report in that mode.
@@ -604,7 +604,7 @@ export async function aiRoutes(app: FastifyInstance): Promise<void> {
       return reply.code(400).send({ error: "messages must be a non-empty array of {role, content}" });
     }
 
-    // §2.7: the server owns the system prompt -- ANY client-supplied system
+    // The server owns the system prompt -- ANY client-supplied system
     // message is discarded outright, never merged with or allowed to
     // override SERVER_SYSTEM_PROMPT below. This is what actually makes that
     // instruction enforceable (previously the browser built the whole
@@ -628,7 +628,7 @@ export async function aiRoutes(app: FastifyInstance): Promise<void> {
       return reply.code(400).send({ error: `conversation too long (max ${AI_LIMITS.maxTotalChars} characters total)` });
     }
 
-    // §2.6 budget: only enforced against a REAL user (ai_usage.user_id has a
+    // Budget: only enforced against a REAL user (ai_usage.user_id has a
     // real FK to users(id) -- there's nothing to attribute usage to with
     // AUTH_ENABLED off, so Stage 1's original unmetered behavior applies
     // unchanged in that mode). The global circuit breaker, by contrast,
@@ -677,7 +677,7 @@ export async function aiRoutes(app: FastifyInstance): Promise<void> {
 
     request.log.info({ messageCount: userMessages.length, authed: authed !== null }, "ai chat: request started");
 
-    // Server-built system message, prepended unconditionally -- see §2.7's
+    // Server-built system message, prepended unconditionally -- see the
     // header comment above. buildContextSnapshot is synchronous (direct DB
     // reads, no network round-trip), unlike the client-side version it
     // replaces.

@@ -59,7 +59,7 @@ const clientDist = join(__dirname, "..", "..", "client", "dist");
 const adminDist = join(__dirname, "..", "..", "admin", "dist");
 const landingDir = process.env.LANDING_DIR ? process.env.LANDING_DIR : undefined;
 
-// Multi-user Stage 5 (MULTIUSER_PLAN.md §5.1) -- same derivation as
+// Multi-user Stage 5 -- same derivation as
 // routes/admin.ts's own ADMIN_HOSTNAME (re-declared here rather than
 // imported: this is purely about which STATIC ROOT to serve, an unrelated
 // concern from that file's auth/hostname gating, and importing across just
@@ -78,9 +78,9 @@ const app = Fastify({
     level: process.env.LOG_LEVEL ?? "info",
     timestamp: () => `,"time":"${new Date().toISOString()}"`,
   },
-  // MULTIUSER_PLAN.md §6.1: once nginx sits in front of this process, req.ip
+  // Once nginx sits in front of this process, req.ip
   // would otherwise be nginx's own loopback address for every request,
-  // silently collapsing §2.6's per-IP rate limits (auth, device-flow) into
+  // silently collapsing the per-IP rate limits (auth, device-flow) into
   // one shared global limit. Scoped to loopback specifically -- not a blanket
   // `true` -- so a direct connection from anywhere else (e.g. another
   // tailnet peer, in the still-supported Tailscale-only deployment mode)
@@ -112,7 +112,7 @@ if (landingDir && existsSync(landingDir)) {
   });
 }
 
-// Multi-user Stage 5 (MULTIUSER_PLAN.md §5.1): a SECOND static root, active
+// Multi-user Stage 5: a SECOND static root, active
 // only for requests whose Host matches the admin hostname -- Fastify (via
 // find-my-way's built-in host-constraint strategy) tries constrained routes
 // before the unconstrained one above, so admin. gets admin/dist and every
@@ -145,13 +145,13 @@ if (ADMIN_HOSTNAME) {
 app.register(fastifyCookie);
 
 // global:false -- opt in per route via `config: { rateLimit: {...} }`
-// (MULTIUSER_PLAN.md §2.6) rather than a blanket limit on every route,
+// rather than a blanket limit on every route,
 // most of which (polled GETs, worker heartbeats) see far higher legitimate
 // traffic than any of the specifically-budgeted routes below.
 app.register(fastifyRateLimit, { global: false });
 
 app.register(testsRoutes);
-// BENCHMARKING_PLAN_V8.md M3 -- scored profile cards, pure post-processing
+// Scored profile cards, pure post-processing
 // over stored results (changing goals never re-measures).
 app.register(profilesRoutes);
 // N2/N4 -- worker-authed, idempotent probe and quality ingestion.
@@ -181,7 +181,7 @@ app.register(installRoutes);
 app.register(subscribeRoutes);
 // Registered unconditionally (not gated on AUTH_ENABLED) -- GET
 // /api/auth/status is the SPA's own boot check and needs to answer even when
-// auth is off (MULTIUSER_PLAN.md §2.3's independent-deploy split), and the
+// auth is off (the two deploy independently), and the
 // /auth/:provider* routes are harmless without it (nothing requires being
 // logged in yet, so completing a login just creates an unused session).
 app.register(authRoutes);
@@ -190,7 +190,7 @@ app.register(authRoutes);
 // deployment's workers never call these at all, they use the old
 // WORKER_SHARED_TOKEN path instead; see routes/device.ts's own header comment).
 app.register(deviceRoutes);
-// Multi-user Stage 5 (MULTIUSER_PLAN.md §5.1): also registered
+// Multi-user Stage 5: also registered
 // unconditionally -- adminRoutes is entirely self-gated (its own onRequest
 // hook checks ADMIN_HOSTNAME + isSuperadmin via resolveAuthUser directly,
 // never assuming the AUTH_ENABLED-gated authMiddleware below has run) and
@@ -198,7 +198,7 @@ app.register(deviceRoutes);
 // without AUTH_ENABLED" posture as authRoutes/deviceRoutes above.
 app.register(adminRoutes);
 
-// Multi-user Stage 2 (MULTIUSER_PLAN.md §2.3): registered only when
+// Multi-user Stage 2: registered only when
 // AUTH_ENABLED=true, so Stage 1 (still shared-secret worker auth, no user
 // auth at all) and Stage 2 can be deployed independently -- flipping this on
 // without a configured OAuth provider/PUBLIC_URL would lock every route
@@ -310,7 +310,7 @@ app.addHook("onClose", async () => {
   stopRocmSupportService();
 });
 
-// Public (MULTIUSER_PLAN.md §6.2): a bare {ok, db} only -- this used to also
+// Public: a bare {ok, db} only -- this used to also
 // echo err.message straight into the response, which is a real information
 // leak once the app is Internet-facing (raw DB error text, e.g. a file path,
 // visible to anyone). The detail still needs to reach someone -- it's logged
@@ -338,7 +338,7 @@ app.get("/health", async (_req, reply) => {
 // breaks every path except "/" (served fresh by fastifyStatic) -- the app
 // would 200-and-serve-HTML for the missing JS/CSS instead of loading them.
 const indexHtmlPath = join(clientDist, "index.html");
-// Multi-user Stage 5 (MULTIUSER_PLAN.md §5.1): the admin SPA's own
+// Multi-user Stage 5: the admin SPA's own
 // client-side routes (a stats page, the runs table, ...) need the exact same
 // index.html fallback treatment, just from admin/dist instead.
 const adminIndexHtmlPath = join(adminDist, "index.html");

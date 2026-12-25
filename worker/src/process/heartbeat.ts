@@ -59,7 +59,7 @@ export function createHeartbeat({
 
   let heartbeatTimer: ReturnType<typeof setTimeout> | undefined;
 
-  // Runs forever, independent of job execution (MULTIUSER_PLAN.md §1.9) --
+  // Runs forever, independent of job execution --
   // this is what lets the server see this worker as "busy" with live progress
   // for the whole duration of a job, and what delivers cancel/pause control
   // directives with a worst-case ~10s latency (or ~2s while a download is

@@ -5,7 +5,7 @@ import { log } from "./log.js";
 // The header fields a job's decisions depend on (ngl ceiling, VRAM fit,
 // context ceiling, KV sizing). A job arrives with the server's copy of
 // these in model.metadata -- a shared record other tenants' workers feed
-// (docs/PLAN_MODEL_METADATA_TRUST.md) -- but this machine has the actual file,
+// -- but this machine has the actual file,
 // so its own read of that file's header is the only thing a benchmark here
 // should trust.
 const HEADER_FIELDS = [

@@ -1,4 +1,4 @@
-// The optimization flow's view logic (docs/plans/OPTIMIZATION_FLOW_REDESIGN.md),
+// The optimization flow's view logic,
 // kept out of React so it can be tested: what kind of machine this is, the
 // fit-map job spec, turning stored fit points into the "Fit paths" chart's
 // series, the default selection, the one-line insight under the chart, and

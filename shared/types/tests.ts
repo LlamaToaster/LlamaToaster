@@ -14,7 +14,7 @@ import type { IngestResultInput } from "./results.js";
 export const TEST_KINDS = ["tuning", "refine", "sweep", "runtime", "probe", "quality", "fit"] as const;
 export type TestKind = (typeof TEST_KINDS)[number];
 
-// §0.5 budgets.
+// Budgets.
 export const MAX_SWEEP_ITEMS = 20_000;
 export const WARN_SWEEP_ITEMS = 4_096;
 export const MAX_AXIS_VALUES = 64;
@@ -56,7 +56,7 @@ export interface SweepConfig {
   // llama.cpp's --n-cpu-moe N -- see shared/sweep.ts's SweepItem.n_cpu_moe.
   n_cpu_moe: number[];
   // KV-prefill depth (llama-bench's -d) -- llama-bench only; sweep validation
-  // rejects n_depth > 0 for any server-engine pair (§0.2's depth rule).
+  // rejects n_depth > 0 for any server-engine pair (the depth rule).
   // Optional so legacy payloads keep validating; expandSweep defaults [0].
   n_depth?: number[];
   // N5 -- concurrent streaming slots (server engine only; llama-bench has no
@@ -87,7 +87,7 @@ export interface TestConfig {
   // Set only when main_gpu names a GPU the worker's own default backend
   // can't see at all (e.g. an Intel iGPU on a worker whose default backend
   // is cuda) and the user confirmed switching for this run -- see
-  // client/src/pages/NewRun.tsx's GPU picker and server/src/routes/runs.ts's
+  // client/src/components/customTest/GpuPicker.tsx and server/src/routes/tests/resolveBuild.ts's
   // ensureBuildForBackend. Tells the worker to run this sweep against a
   // *different* installed build than whatever's currently its persisted
   // "active" one, without changing that persisted default -- see worker/
@@ -116,14 +116,14 @@ export interface TestConfig {
   // N1 -- the context-curve point(s) this runtime run measures. One run
   // measures every uncovered ladder cell the "Measure missing points"
   // trigger priced together, so a click never fans out into N separate
-  // runs that would collide with the §0.5 duplicate-trigger guard after
+  // runs that would collide with the duplicate-trigger guard after
   // the first.
   curve_point?: CurvePointSpec;
   // N5 -- the concurrency ladder this runtime run walks.
   knee?: KneeSpec;
   // The context whose fill this sweep-stage run measures prefill along.
   fill_curve?: FillCurveSpec;
-  // §0.5 -- chain depth of this run under its root (roots are depth 1).
+  // Chain depth of this run under its root (roots are depth 1).
   chain_depth?: number;
   // Optimization flow -- see TriggerPayload.
   fit_map?: import("../optimizeFlow.js").FitMapSpec;
@@ -139,23 +139,22 @@ export interface TestConfig {
 // distinct from "failed" (which means something actually went wrong).
 // "scheduled" -- triggered while its worker already had another run
 // running (or queued) against it; sits in that worker's FIFO queue and
-// flips to "running" on its own once the run ahead of it finalizes (see
-// server/src/routes/runs.ts's dispatchScheduledRun).
+// flips to "running" on its own once the run ahead of it finalizes.
 export type TestStatus = "running" | "scheduled" | "done" | "partial" | "failed" | "cancelled";
 
 export interface Test {
   id: string;
-  // §0.5 -- denormalized at creation, immutable. Points at the run itself
+  // Denormalized at creation, immutable. Points at the run itself
   // for standalone runs; chain children point at their root. Chain-scoped
   // reads are indexed equality predicates (idx_runs_root).
   root_run_id?: string | null;
-  // §0.5 -- 'tuning' | 'refine' | 'sweep' | 'runtime', NULL = standalone.
+  // 'tuning' | 'refine' | 'sweep' | 'runtime', NULL = standalone.
   // N2 adds 'probe'. Undefined on runs predating the column.
   kind?: TestKind | null;
   // N3 -- groups model-vs-model comparison members; null otherwise.
   comparison_id?: string | null;
   worker_name: string;
-  // Which `workers` row dispatched this run -- see MULTIUSER_PLAN.md §1.2.
+  // Which `workers` row dispatched this run.
   // Undefined for runs predating the workers table, or whose worker was
   // later deleted (ON DELETE SET NULL). worker_name above stays the
   // point-in-time snapshot the export reads directly, independent of this.
@@ -216,7 +215,7 @@ export type TestItemStatus =
   // may well have been about to finish) rather than as an error.
   | "failed_timeout"
   | "cancelled"
-  // §0.7 -- an unsupported flag disables its axis (items become skipped with
+  // An unsupported flag disables its axis (items become skipped with
   // a reason) rather than failing every item. Never measured; scoring's
   // eligibility gates treat skipped items as non-disqualifying.
   | "skipped";
@@ -295,7 +294,7 @@ export interface TestItemTickInput {
 // what permanently records history: a "done" result becomes a `results` row,
 // a failure closes out that item with no result.
 export interface TestItemTerminalInput {
-  // "skipped" (§0.7): an unsupported flag disables its axis rather than
+  // "skipped": an unsupported flag disables its axis rather than
   // failing every item -- never measured, so scoring's eligibility gates
   // treat it as non-disqualifying.
   status: TerminalTestItemStatus;
@@ -328,7 +327,7 @@ export function isTerminalTestItemInput(input: TestItemUpdateInput): input is Te
 export interface TriggerPayload {
   model_id: string;
   // The `workers.id` (UUID) to run against -- machines are identified by id,
-  // not name, from Stage 1 onward (MULTIUSER_PLAN.md §1.16). A machine's
+  // not name, from Stage 1 onward. A machine's
   // display name can be renamed without breaking anything that referenced it.
   worker_id: string;
   // See TestConfig.mtp_model_id -- same field, forwarded through the trigger
@@ -344,7 +343,7 @@ export interface TriggerPayload {
   goals?: import("../goals.js").GoalsConfig;
   // N6 -- steady-state discard, recorded in the stored configuration.
   discard_first_repeats?: number;
-  // §0.5 -- run kind. Absent = standalone (NULL), byte-identical to legacy
+  // Run kind. Absent = standalone (NULL), byte-identical to legacy
   // payloads. 'probe' rides the `probe` block below; 'runtime' rides
   // `runtime_spec`.
   kind?: TestKind;
@@ -367,7 +366,7 @@ export interface TriggerPayload {
   // N3 -- groups comparison members created through this same route; the
   // caller supplies a stable id shared by every member.
   comparison_id?: string;
-  // §0.5 chains -- links this run into an existing root's chain (tune→refine
+  // Chains -- links this run into an existing root's chain (tune→refine
   // →sweep); the server resolves the parent's root and enforces depth ≤ 3.
   parent_run_id?: string;
   // N2 batching -- attaches this probe run as a sibling under an existing
@@ -379,7 +378,7 @@ export interface TriggerPayload {
   // path's chain_depth bookkeeping or its MAX_CHAIN_DEPTH limit -- a 5-mode
   // batch would otherwise hit that cap on its 4th member.
   probe_batch_root_id?: string;
-  // Optimization flow (docs/plans/OPTIMIZATION_FLOW_REDESIGN.md). fit_map
+  // Optimization flow. fit_map
   // rides kind "fit"; speed_run (steps 0/6) and thread_sweep (step T) ride
   // kind "runtime". flow_id ties the runs of one optimization session
   // together so the page can restore it from any device.
@@ -390,7 +389,7 @@ export interface TriggerPayload {
   flow_step?: FlowStep;
 }
 
-// Which step of the optimization flow a run is (docs/plans/OPTIMIZATION_FLOW_REDESIGN.md).
+// Which step of the optimization flow a run is.
 // kv_fit / kv_confirm / batch are the 7-step flow's KV and batch-size stages:
 // the KV map rides kind "fit", the other two are speed runs.
 export const FLOW_STEPS = ["baseline", "fit", "real_load", "threads", "confirm", "kv_fit", "kv_confirm", "batch"] as const;
@@ -421,7 +420,7 @@ export interface ProbeTriggerSpec {
 // own config the same way probe/curve_point/knee are (a record of intent for
 // the UI/logs). The ingestion route (POST .../quality-result) still validates
 // the worker's own reported ctx/kv/dataset independently -- see its own doc
-// comment for why that's the §0.12-observable boundary, not this spec.
+// comment for why that's the observable boundary, not this spec.
 export interface QualityTriggerSpec {
   ctx_tokens: number;
   kv_pair: [string, string];

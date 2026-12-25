@@ -152,7 +152,7 @@ export interface RegisterModelInput {
   hf_repo?: string;
   hf_file?: string;
   metadata?: ModelMetadata;
-  // Multi-user Stage 4 (MULTIUSER_PLAN.md §4.4) -- set by the server from
+  // Multi-user Stage 4 -- set by the server from
   // req.user.id, never taken from a request body (undefined in single-tenant
   // mode, matching every other userId in this app). The identity lock is not
   // here at all: it is repo.registerModel's opts.verifiedBy, which no route

@@ -4,7 +4,7 @@ import { tmpdir } from "node:os";
 import { join } from "node:path";
 import Fastify, { type FastifyInstance } from "fastify";
 
-// Multi-user Stage 4 (MULTIUSER_PLAN.md §4.4): workers.ts ownership --
+// Multi-user Stage 4: workers.ts ownership --
 // GET /api/workers scoped to the caller's own machines, and every per-worker
 // action route (install/activate/delete build, download/delete a model file,
 // available-builds) gated by assertOwnsWorker via requireOnlineWorker.

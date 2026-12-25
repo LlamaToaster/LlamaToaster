@@ -17,7 +17,7 @@ export const REFRESH_GRACE_MS = 60_000;
 
 // Dedicated Authorization-header read, deliberately NOT auth-middleware's
 // extractToken -- a refresh token is never sent as the lt_session cookie
-// (browser sessions don't use refresh tokens at all, §2.5), so falling back
+// (browser sessions don't use refresh tokens at all), so falling back
 // to a cookie here would silently accept the wrong token kind.
 function bearerToken(req: FastifyRequest): string | undefined {
   const auth = req.headers.authorization;
@@ -27,12 +27,12 @@ function bearerToken(req: FastifyRequest): string | undefined {
 // Only registered when AUTH_ENABLED (server/src/index.ts, same gate as the
 // auth middleware itself) -- every route here reads req.user/req.session,
 // which only the middleware ever populates; registering these with the
-// middleware off would crash on the first request. §2.5 wire responses use
+// middleware off would crash on the first request. Wire responses use
 // the plan's own snake_case (session_token/refresh_token/expires_at) since
 // this is a worker-facing endpoint mirroring the existing worker wire
 // convention (e.g. HeartbeatResponse), not a browser/client.ts-facing one.
 export async function sessionRoutes(app: FastifyInstance): Promise<void> {
-  // Worker refresh-token rotation (§2.5). Not gated by the generic auth
+  // Worker refresh-token rotation. Not gated by the generic auth
   // middleware in the normal sense -- it verifies its own presented bearer
   // token directly (a REFRESH token, a different token space than a normal
   // session's access token) via /api/auth/refresh's own PUBLIC_PATHS entry,
@@ -120,7 +120,7 @@ export async function sessionRoutes(app: FastifyInstance): Promise<void> {
     return { ok: true };
   });
 
-  // Settings -> "Connected accounts" (§2.4/§2.8) -- every provider identity
+  // Settings -> "Connected accounts" -- every provider identity
   // linked to the caller's own account.
   app.get("/api/auth/identities", async (req): Promise<{ identities: IdentityInfo[] }> => {
     const { user } = req as AuthenticatedRequest;
@@ -130,7 +130,7 @@ export async function sessionRoutes(app: FastifyInstance): Promise<void> {
     };
   });
 
-  // Settings' own toggle (§5.4) -- the consent flag community aggregates
+  // Settings' own toggle -- the consent flag community aggregates
   // (routes/ai.ts's community tools) are gated on. Returns the updated
   // AuthUser shape so the client can update its local state from the
   // response rather than re-fetching /api/auth/status. Turning it ON also

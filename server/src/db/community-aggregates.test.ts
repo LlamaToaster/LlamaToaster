@@ -5,7 +5,7 @@ import { join } from "node:path";
 import type { repo as RepoType } from "./repo.js";
 import type { getDb as GetDbType } from "./migrate.js";
 
-// Multi-user Stage 5 (MULTIUSER_PLAN.md §5.4) -- repo.communityRepo's own
+// Multi-user Stage 5 -- repo.communityRepo's own
 // isolated test file. getDb() is a module-level singleton keyed on
 // process.env.DB_PATH at first call, so this needs its own throwaway DB, set
 // before repo.js is ever imported.

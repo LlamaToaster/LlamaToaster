@@ -1,4 +1,4 @@
-// Audit 2026-11-01 (docs/AUDIT_REPORT_SERVE_2026-11-01.md): real renders of the page
+// Audit 2026-11-01: real renders of the page
 // and its panels. Each of these failed against the code before the audit's fixes.
 import { useState } from "react";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";

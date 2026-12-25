@@ -1,8 +1,8 @@
-// BENCHMARKING_PLAN_V8.md N3 -- the comparison TRIGGER: 2-5 models already
+// The comparison TRIGGER: 2-5 models already
 // registered on the target worker (file present in its local cache, not
 // merely bookmarked), one frozen grid, priced as one total before submit.
 // Members ride the ordinary trigger route with a shared comparison_id, so
-// every §0.5 guard and the blocking fairness check apply unchanged.
+// every guard and the blocking fairness check apply unchanged.
 
 import { useEffect, useMemo, useState } from "react";
 import { api } from "../api/client";
@@ -65,7 +65,7 @@ export function NewComparison({ onCreated }: { onCreated: (comparisonId: string)
     });
   }
 
-  // §0.6 generalized to N models -- comparisons are the most expensive
+  // ETA pricing generalized to N models -- comparisons are the most expensive
   // object in the product, so the confirm screen shows TOTAL hours, never
   // per-model hours.
   async function priceTotal(): Promise<void> {

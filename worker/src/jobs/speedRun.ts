@@ -12,7 +12,7 @@ import { MemorySampler, captureFreeMemoryBaseline } from "../sampler.js";
 import { TICK_INTERVAL_MS, type WorkerServices } from "./services.js";
 import { finalizeSweepItemResult } from "./sweepItem.js";
 
-// --- Optimization flow (docs/plans/OPTIMIZATION_FLOW_REDESIGN.md) ------------
+// --- Optimization flow ------------
 
 // Steps 0 and 6: one llama-server per candidate, started at the user's target
 // context, then `repeats` cache-free requests of prompt_tokens + n_gen. Every

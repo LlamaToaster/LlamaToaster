@@ -10,8 +10,7 @@ import type { AppSettings } from "./settings.js";
 // Sentinel error message the server uses whenever it can't reach a worker at
 // all (connection refused, DNS failure, timeout, ...) -- shared so the
 // client can recognize it and render a clean "Inaccessible" state instead of
-// displaying it as a generic error string. See server/src/worker-errors.ts
-// for where this gets produced.
+// displaying it as a generic error string.
 export const WORKER_INACCESSIBLE_MESSAGE = "worker is inaccessible";
 
 // "curve-v1" is the throughput-vs-context/concurrency measurement (curve_point
@@ -22,8 +21,8 @@ export const WORKER_INACCESSIBLE_MESSAGE = "worker is inaccessible";
 // run that stage's sweep as ordinary llama-bench items instead.
 // "fit-map-v1" is the optimization flow's llama-fit-params job (fit map + KV
 // support detection), "speed-run-v1" its baseline/confirm llama-server runs
-// at the user's context, and "thread-sweep-v1" its -t/-tb sweep -- see
-// docs/plans/OPTIMIZATION_FLOW_REDESIGN.md. Whether the active BUILD ships
+// at the user's context, and "thread-sweep-v1" its -t/-tb sweep.
+// Whether the active BUILD ships
 // llama-fit-params is separate: InstalledBuild.fit_params_path.
 export const WORKER_CAPABILITIES = [
   "benchmark",
@@ -35,13 +34,13 @@ export const WORKER_CAPABILITIES = [
   "fit-map-v1",
   "speed-run-v1",
   "thread-sweep-v1",
-  // docs/plans/HEADER_FIT_PLAN.md: fit_check jobs, and fit maps on a model
+  // fit_check jobs, and fit maps on a model
   // that is not on the machine (sized from its header alone).
   "fit-check-v1",
-  // docs/plans/MODEL_FIT_CHECK_PLAN.md: "Will it fit?" on the Models page --
+  // "Will it fit?" on the Models page --
   // fit_check jobs with target_keys, answered through /api/worker/model-fit.
   "fit-check-v2",
-  // docs/plans/MODEL_DAEMON_PLAN.md: the Serve page -- daemon_load/daemon_unload
+  // The Serve page -- daemon_load/daemon_unload
   // jobs, the OpenAI-compatible gateway, POST /api/worker/daemon/telemetry.
   "daemon-v1",
   // Speed-run candidates may carry -b / -ub (the optimization flow's batch step).
@@ -49,7 +48,7 @@ export const WORKER_CAPABILITIES = [
 ] as const;
 export type WorkerCapability = (typeof WORKER_CAPABILITIES)[number];
 
-// --- Pull queue (MULTIUSER_PLAN.md Stage 1) ---
+// --- Pull queue ---
 //
 // The worker pulls all work over one outbound connection and pushes all
 // state back -- no server->worker HTTP. A machine is identified by a
@@ -69,7 +68,7 @@ export interface Worker {
   platform: string | null;
   arch: string | null;
   hardware: HardwareInfo | null;
-  // §0.7/N2 version-skew gate -- what this worker binary supports
+  // Version-skew gate -- what this worker binary supports
   // ("benchmark", "probe-v1", "quality-v1", "curve-v1"). Absent for workers
   // predating the column (reads as ["benchmark"] only).
   capabilities: string[];
@@ -168,7 +167,7 @@ export interface HeartbeatResponse {
   app_settings?: AppSettings;
 }
 
-// Multi-user Stage 3 (MULTIUSER_PLAN.md §3.1/§3.4/§3.5) -- RFC 8628-shaped
+// Multi-user Stage 3 -- RFC 8628-shaped
 // device flow. Shared between server/src/routes/device.ts (producer) and
 // worker/src/vps-client.ts (consumer) so both sides agree on the wire shape.
 export interface DeviceStartResponse {
@@ -227,7 +226,7 @@ export interface PossibleDuplicateWorker {
 }
 
 // GET /api/device/status?user_code=... -- the browser's own poll while the
-// "Add machine"/"/device" screen (MULTIUSER_PLAN.md §3.1 step 4) waits for a
+// "Add machine"/"/device" screen waits for a
 // human to look at and approve a code. `machine` is present only in the
 // "pending" state -- there's nothing left to show once approved, and nothing
 // resolved yet for a code that was never issued or already expired.

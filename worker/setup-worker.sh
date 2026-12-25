@@ -17,7 +17,7 @@
 #   ./worker/setup-worker.sh --url https://llamatoaster.com --dir ~/LlamaToaster
 #
 # No IP or port to configure at all -- the worker has no inbound listener
-# (it long-polls the server, MULTIUSER_PLAN.md §1). The FIRST time it runs
+# (it long-polls the server). The FIRST time it runs
 # with no session configured yet, it prints a short code and a URL
 # (https://<url>/device) to approve it from your account -- do that once,
 # in a browser, and it's connected. The saved session survives ordinary
@@ -178,7 +178,7 @@ else
     exit 1
   fi
   # This ends up in config.json and gets a real 90-day bearer token sent to
-  # it on every heartbeat/queue-poll (MULTIUSER_PLAN.md §3.5's own "the
+  # it on every heartbeat/queue-poll ("the
   # installer refuses http://") -- plaintext HTTP would put that credential
   # on the wire in the clear. localhost/127.0.0.1/::1 are exempted, same
   # convention browsers use for "secure context" -- needed for local

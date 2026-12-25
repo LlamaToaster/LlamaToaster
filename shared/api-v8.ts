@@ -1,4 +1,4 @@
-// BENCHMARKING_PLAN_V8.md -- the response shapes the v8 read paths return.
+// The response shapes the v8 read paths return.
 // Declared in shared/ (not in the route files) so client and server agree on
 // one contract instead of the client re-describing what it hopes to receive.
 
@@ -242,7 +242,7 @@ export interface ProfilesResponse {
   target_ctx_clamped: boolean;
 }
 
-// §0.6 -- GET /api/models/:id/rates
+// GET /api/models/:id/rates
 export interface ModelRatesResponse {
   model_id: string;
   pp: PricedRate;

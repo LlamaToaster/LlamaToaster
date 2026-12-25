@@ -69,7 +69,7 @@ function gpuFromHardwareJson(json: string | null): string | null {
 // deployment's workers use the old WORKER_SHARED_TOKEN path instead anyway,
 // never calling these at all.
 export async function deviceRoutes(app: FastifyInstance): Promise<void> {
-  // MULTIUSER_PLAN.md §3.4: doubles as re-enrolment. Three cases, by what
+  // Doubles as re-enrolment. Three cases, by what
   // getByMachineId finds: nothing (a brand-new machine -> a pending row), an
   // unowned row (a retried first enrolment or a Stage 1 machine -> reissue
   // on that row), or an OWNED machine (-> a separate re-enrolment attempt,
@@ -169,10 +169,8 @@ export async function deviceRoutes(app: FastifyInstance): Promise<void> {
     return { ok: false, error: "a different key is already on file for this machine" };
   });
 
-  // Not specified in the plan's own §3.4 code block (only mentioned in
-  // §3.1's prose: "Worker polls POST /api/device/token with device_code
-  // every 5s -> 400 {error: authorization_pending} until approved") --
-  // designed here to close that gap, following RFC 8628's own device-flow
+  // The worker polls POST /api/device/token with device_code every 5s and
+  // gets 400 {error: authorization_pending} until approved, following RFC 8628's own device-flow
   // semantics: pending/expired/success are the only three outcomes, and a
   // successful poll is the ONE-SHOT redemption point (see
   // clearEnrolmentCode's own doc comment in repo.ts for why that -- not

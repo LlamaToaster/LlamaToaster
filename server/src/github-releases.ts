@@ -300,7 +300,7 @@ export function filterOtherBuildsForWorker(
 
 // The single place an installable asset becomes an install_build job payload,
 // used by BOTH entry points that can queue an install (the Workers page's
-// install route and runs.ts's auto-install-at-trigger) so a CUDA build always
+// install route and the test trigger's auto-install) so a CUDA build always
 // carries its cudart pairing along -- whichever path queued it.
 export function buildInstallPayload(release: LlamaCppRelease, asset: LlamaCppAsset): InstallBuildJobPayload {
   const cudart = release.cudart_assets?.[asset.name];

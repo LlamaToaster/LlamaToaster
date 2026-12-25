@@ -106,7 +106,7 @@ describe("userRepo.upsertByIdentity", () => {
   });
 });
 
-// Multi-user Stage 5 (MULTIUSER_PLAN.md §5.4) -- Settings' own consent
+// Multi-user Stage 5 -- Settings' own consent
 // toggle, default-on (schema.sql's own DEFAULT 1).
 describe("userRepo.setShareBenchmarks", () => {
   it("defaults to true and can be flipped in either direction", () => {
@@ -265,8 +265,8 @@ describe("sessionRepo", () => {
     expect(rotated.token).not.toBe(created.token);
     expect(rotated.refresh).not.toBe(created.refresh);
 
-    // Same session row (sessions.id stable across rotation -- MULTIUSER_PLAN.md
-    // §2.5's own gotcha about not rotating the primary key).
+    // Same session row (sessions.id stable across rotation: the
+    // primary key must not be rotated).
     const afterRotate = repo.sessionRepo.getByRefreshHash(hashToken(rotated.refresh));
     expect(afterRotate?.id).toBe(before.id);
 

@@ -1,6 +1,5 @@
 // Storage for the optimization flow's fit map (fit_points) and KV-cache
-// support detection (kv_support) -- see schema.sql and
-// docs/plans/OPTIMIZATION_FLOW_REDESIGN.md steps 1, 4 and 5.
+// support detection (kv_support) -- see schema.sql.
 
 import { getDb } from "./migrate.js";
 import type { FitPoint } from "../../../shared/fitParams.js";

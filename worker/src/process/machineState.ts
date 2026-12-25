@@ -67,8 +67,8 @@ export function createMachineState({
   }
 
   // One self-reported snapshot sent on every heartbeat/queue poll -- replaces
-  // the old live GET /health + GET /llama-cpp + GET /hardware fan-out
-  // (MULTIUSER_PLAN.md §1.5). n_layer/mtp_layers are deliberately NOT read per
+  // the old live GET /health + GET /llama-cpp + GET /hardware fan-out.
+  // n_layer/mtp_layers are deliberately NOT read per
   // file here -- that would mean a GGUF header parse for potentially hundreds
   // of files on every 10s heartbeat. The common case (a model downloaded
   // through this app) already has n_layer/mtp_layers on the MODEL's own
@@ -78,8 +78,8 @@ export function createMachineState({
   // reports "unknown" rather than paying that cost on every heartbeat.
   //
   // vram is read fresh here too (see shared/types.ts's WorkerVramInfo doc
-  // comment) -- there's no more server->worker proxy to serve NewRun.tsx's
-  // pre-flight VRAM-fit banner on demand (MULTIUSER_PLAN.md §1.11), so this
+  // comment) -- there's no more server->worker proxy to serve CustomTest.tsx's
+  // pre-flight VRAM-fit banner on demand, so this
   // heartbeat is the only place that reading happens. Skipped entirely while
   // busy: not meaningful for pre-flight fit-checking against a machine that's
   // already running something, and avoids a second concurrent readGpuMemory
@@ -113,7 +113,7 @@ export function createMachineState({
     }
     return {
       machine_id: config.machine_id!,
-      // §0.7/N1/N2/N4 version-skew gates -- dispatch refuses to enqueue a job
+      // Version-skew gates -- dispatch refuses to enqueue a job
       // type this worker never heard of, so what it CAN do is said out loud
       // rather than discovered mid-fleet by a crash.
       capabilities: [...WORKER_CAPABILITIES],

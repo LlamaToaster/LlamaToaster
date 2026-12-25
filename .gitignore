@@ -42,7 +42,7 @@ worker/header-cache/
 worker/kv-rows.json
 
 # Per-run structured log files, using the default LOG_DIR (data/run-logs/
-# next to the server's cwd, see server/src/routes/runs.ts) -- runtime
+# next to the server's cwd, see server/src/run-logs.ts) -- runtime
 # output, not source. Also covers the local dev-verify.db* sidecars that
 # land alongside it (already excluded by the *.db* patterns above).
 data/

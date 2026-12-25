@@ -74,7 +74,7 @@ export interface SampleStats {
   vram_peak_source: GpuMemoryMeasurementSource | null;
   vram_avg_accuracy: GpuMemoryAccuracyLevel;
   vram_avg_source: GpuMemoryMeasurementSource | null;
-  // BENCHMARKING_PLAN_V8.md M6 -- adapter clock/temperature telemetry
+  // Adapter clock/temperature telemetry
   // piggybacked on the VRAM tick (every third 2s sampler tick, ~6s). The
   // sample SERIES is part of the spec, not a nice-to-have: aggregates alone
   // cannot see "sagged between halves". NULL on every sensorless backend.

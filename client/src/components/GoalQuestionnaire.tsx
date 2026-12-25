@@ -1,4 +1,4 @@
-// BENCHMARKING_PLAN_V8.md M2 -- "What are you optimizing for?", captured
+// "What are you optimizing for?", captured
 // BEFORE the grid is built. Three visible questions plus one collapsed
 // optional, and SKIPPABLE BY CONSTRUCTION: accepting every default produces a
 // trigger payload byte-identical to the previous behavior (the caller passes

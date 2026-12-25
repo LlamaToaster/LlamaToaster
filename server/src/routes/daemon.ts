@@ -1,4 +1,4 @@
-// The Serve page's API (docs/plans/MODEL_DAEMON_PLAN.md). The server never talks to
+// The Serve page's API. The server never talks to
 // a worker: commands are queue jobs, and state arrives on telemetry. Live state is
 // kept in memory rather than rewritten to a row every few seconds; a server restart
 // only means the page waits one telemetry tick.

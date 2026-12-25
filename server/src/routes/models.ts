@@ -18,7 +18,7 @@ import { queueEvents } from "../queue-events.js";
 
 const HF_META_TIMEOUT_MS = 15_000;
 
-// Multi-user Stage 4 (MULTIUSER_PLAN.md §4.5): GET /api/models/hf-updates
+// Multi-user Stage 4: GET /api/models/hf-updates
 // fans out to HF per distinct repo, which with a global catalog scales with
 // total users, not just this operator's own model list -- a 10-minute
 // server-side cache keyed by repo keeps repeat Custom Test page loads (by
@@ -30,8 +30,8 @@ const HF_UPDATES_CACHE_TTL_MS = 10 * 60 * 1000;
 const MAX_CLIENT_METADATA_BYTES = 64 * 1024;
 const hfUpdatesCache = new Map<string, { value: string | null; expiresAt: number }>();
 
-// §2.6: 60/hour, keyed on user (IP fallback, same reasoning as
-// runs.ts's trigger limit) -- shared across POST /api/models and both
+// 60/hour, keyed on user (IP fallback, same reasoning as
+// tests.ts's trigger limit) -- shared across POST /api/models and both
 // backfill routes below, all comparably cheap-but-not-free registry writes.
 const REGISTRY_WRITE_RATE_LIMIT = { max: 60, timeWindow: "1 hour", keyGenerator: userOrIpKeyGenerator } as const;
 const HASH_LOOKUP_RATE_LIMIT = { max: 120, timeWindow: "1 hour", keyGenerator: userOrIpKeyGenerator } as const;
@@ -150,7 +150,7 @@ export async function modelsRoutes(app: FastifyInstance): Promise<void> {
         hf_repo: hf_repo as string | undefined,
         hf_file: hf_file as string | undefined,
         metadata: sharedRow ? {} : (metadata as RegisterModelInput["metadata"]),
-        // Multi-user Stage 4 (MULTIUSER_PLAN.md §4.4) -- undefined in
+        // Multi-user Stage 4 -- undefined in
         // single-tenant mode, matching every other userId in this app.
         created_by: authed?.user.id,
       };
@@ -180,7 +180,7 @@ export async function modelsRoutes(app: FastifyInstance): Promise<void> {
     const existing = repo.getModel(request.params.id);
     if (!existing) return reply.code(404).send({ error: "model not found" });
 
-    // Multi-user Stage 4 (MULTIUSER_PLAN.md §4.4): only the creator may
+    // Multi-user Stage 4: only the creator may
     // delete. An unclaimed model (created_by NULL: worker-driven
     // registrations, imports, legacy rows) is a shared, content-addressed
     // catalog entry other tenants may depend on, so with auth on only a
@@ -228,7 +228,7 @@ export async function modelsRoutes(app: FastifyInstance): Promise<void> {
     }
 
     const model = repo.deleteModel(existing.id)!;
-    // Multi-user Stage 4 (MULTIUSER_PLAN.md §4.4): no more fan-out to every
+    // Multi-user Stage 4: no more fan-out to every
     // worker's model_dir -- with a global catalog, most workers aren't even
     // the caller's to touch. Removing the catalog ROW is a metadata-only
     // action now; freeing the actual file on a specific machine is the
@@ -349,11 +349,11 @@ export async function modelsRoutes(app: FastifyInstance): Promise<void> {
   // Which machine(s) currently have each model's file, per their last
   // heartbeat -- powers the Models page's "Local"/"Remote" split. Reads the
   // cached model_files_json rather than a live per-worker fetch (no
-  // outbound HTTP to workers anywhere, MULTIUSER_PLAN.md §1.11); a currently
+  // outbound HTTP to workers anywhere); a currently
   // offline machine's last-known file list is still shown (it just might be
   // stale), and is separately called out via `unreachable`.
   app.get("/api/models/locations", async (request) => {
-    // Multi-user Stage 4 (MULTIUSER_PLAN.md §4.5): the caller's own machines
+    // Multi-user Stage 4: the caller's own machines
     // once authenticated; every machine in single-tenant mode.
     const authed = resolveAuthUser(request);
     const workers = authed ? repo.workerRepo.listWorkersForUser(authed.user.id) : repo.workerRepo.listWorkers();
@@ -367,7 +367,7 @@ export async function modelsRoutes(app: FastifyInstance): Promise<void> {
       const shaId = /^[0-9a-f]{64}$/.test(model.id) ? model.id : null;
       if (!filename && !shaId) continue;
       // Keyed by id, not display_name -- display names are only guaranteed
-      // unique per user (MULTIUSER_PLAN.md §3.3), and the client matches
+      // unique per user, and the client matches
       // this against the worker it has selected by id, not by name.
       // state "missing" means the worker's own reconciliation confirmed the
       // file is gone from disk (its cache keeps the row for re-download

@@ -1,4 +1,4 @@
-// Liveness is DERIVED, never stored -- see MULTIUSER_PLAN.md §1.6. Storing a
+// Liveness is DERIVED, never stored. Storing a
 // `workers.status` column and only ever writing it on a poll (the old
 // Tailscale-discovery model) means a powered-off machine reads as whatever
 // it last reported forever. Deriving it fresh from last_heartbeat_at on

@@ -139,7 +139,7 @@ export function resolveModels(
   return { model, mtpModel };
 }
 
-// §0.7/N2/N4/N1 version-skew gates -- dispatch refuses to enqueue a job
+// Version-skew gates -- dispatch refuses to enqueue a job
 // type an older worker would choke on mid-fleet.
 export function assertWorkerSupports(body: TriggerPayload, worker: Worker): void {
   const capabilities = new Set(worker.capabilities ?? []);

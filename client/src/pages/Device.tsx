@@ -1,7 +1,7 @@
 import { useEffect, useState } from "react";
 import { AddMachinePanel } from "../components/AddMachinePanel";
 
-// MULTIUSER_PLAN.md §3.1's "Add machine" screen -- kept as its own
+// The "Add machine" screen -- kept as its own
 // bookmarkable /device URL for the case where enrolment starts somewhere the
 // browser wasn't already open (a headless box set up over SSH, a code
 // relayed from someone else). The actual UI lives in components/

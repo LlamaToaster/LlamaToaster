@@ -49,7 +49,7 @@ function mapSession(row: SessionRow): SessionRecord {
   };
 }
 
-// --- Multi-user Stage 2: sessions (MULTIUSER_PLAN.md §2.2/§2.5) ---
+// --- Multi-user Stage 2: sessions ---
 export const sessionRepo = {
   // Returns the token/refresh ONCE -- the only place either value ever
   // exists outside the client; only their hashes are persisted.
@@ -92,7 +92,7 @@ export const sessionRepo = {
     return row ? mapSession(row) : undefined;
   },
 
-  // Replay detection (§2.5): a presented refresh token matching a PREVIOUS
+  // Replay detection: a presented refresh token matching a PREVIOUS
   // (already-rotated-away) one means it was captured and reused.
   getByPrevRefreshHash(hash: string): SessionRecord | undefined {
     const row = getDb().prepare(`SELECT * FROM sessions WHERE prev_refresh_hash = ?`).get(hash) as
@@ -125,13 +125,13 @@ export const sessionRepo = {
     getDb().prepare(`DELETE FROM sessions WHERE id = ?`).run(id);
   },
 
-  // Settings -> "Sign out everywhere else" (§2.5) -- keeps the caller's own
+  // Settings -> "Sign out everywhere else" -- keeps the caller's own
   // current session alive.
   revokeAllExcept(userId: string, exceptSessionId: string): void {
     getDb().prepare(`DELETE FROM sessions WHERE user_id = ? AND id != ?`).run(userId, exceptSessionId);
   },
 
-  // Multi-user Stage 3 (MULTIUSER_PLAN.md §3.4): called on re-enrolment
+  // Multi-user Stage 3: called on re-enrolment
   // (POST /api/device/start against an already-known machine_id) so a
   // fresh enrolment never leaves an old worker session live alongside the
   // new one -- closes the exact hole v3.3 had (its own review finding D6).
@@ -146,7 +146,7 @@ export const sessionRepo = {
     return rows.map(mapSession);
   },
 
-  // Reusable session (§2.8): returns the most recent non-expired,
+  // Reusable session: returns the most recent non-expired,
   // non-worker session for a user if one exists, so the OAuth callback can
   // hand back the SAME cookie on every login instead of minting a new
   // session row per page refresh. Workers are excluded -- a worker session
@@ -167,7 +167,7 @@ export const sessionRepo = {
   },
 
   // Issues a fresh access token for an existing session row, keeping the
-  // same id/created_at/refresh_hash (§2.8). The raw token is only ever
+  // same id/created_at/refresh_hash. The raw token is only ever
   // returned here and at create() time -- the DB stores only its hash, so
   // this is the only way to get a usable token for a row that already
   // exists. Used by the OAuth callback to reuse a session across logins
@@ -184,7 +184,7 @@ export const sessionRepo = {
     return { token, expiresAt };
   },
 
-  // Sliding expiry (§2.5): extends expires_at to now + the session's own
+  // Sliding expiry: extends expires_at to now + the session's own
   // lifetime, throttled to at most one write per hour per session so an
   // active user's every request doesn't turn into a write.
   touch(session: SessionRecord): void {
@@ -194,7 +194,7 @@ export const sessionRepo = {
     getDb().prepare(`UPDATE sessions SET last_seen_at = ?, expires_at = ? WHERE id = ?`).run(now, expiresAt, session.id);
   },
 
-  // §1.7's own maintenance-sweep spec: "expired-session pruning -- which
+  // Maintenance sweep: "expired-session pruning -- which
   // v3.3 never had, so sessions would grow forever despite having an
   // expires_at index." Called from reaper.ts's runMaintenanceSweep, same
   // interval as the job-lease reaper. Returns the deleted count purely for

@@ -1,5 +1,5 @@
-// The optimization flow's fit-map job (docs/plans/OPTIMIZATION_FLOW_REDESIGN.md
-// steps 1 / 1' / 4 / 5): every answer comes from llama-fit-params, which
+// The optimization flow's fit-map job:
+// every answer comes from llama-fit-params, which
 // sizes a placement against meta allocations without loading weights. The
 // orchestration takes its process runner and reporter as arguments so it is
 // testable without a llama.cpp build.

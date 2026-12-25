@@ -50,7 +50,7 @@ export async function executeRuntimeBenchmarkJob(
 
   if (mode === "context_curve") {
     // N1 -- "Measure missing points" prices every uncovered ladder cell and
-    // enqueues them as ONE run (§0.5's duplicate guard would otherwise 409
+    // enqueues them as ONE run (the duplicate guard would otherwise 409
     // every context after the first), one run_item per context in the same
     // order the server created them. Each point restarts the server: -c is a
     // start-up flag sized off n_prompt, so one process cannot honestly serve

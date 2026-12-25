@@ -4,7 +4,7 @@
 // llama.cpp checks that every tensor lies inside the file but fit never reads
 // weight data (meta allocations), so its answer equals the real file's --
 // verified byte-for-byte on Qwen3.5-4B, Gemma-4 26B-A4B at 256k and a 3-shard
-// GLM-5.3-Flash (docs/plans/HEADER_FIT_PLAN.md).
+// GLM-5.3-Flash.
 //
 // The placeholder must never be taken for a model: it lives under the
 // worker's own header-cache dir, never model_dir, and is removed after use.

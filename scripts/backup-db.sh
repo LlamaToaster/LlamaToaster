@@ -1,7 +1,6 @@
 #!/usr/bin/env bash
-# Recurring daily backup for the live LlamaToaster DB (MULTIUSER_PLAN.md
-# §6.2: "the WAL-aware sqlite3 .backup daily cron ... plus the pre-migration
-# backup in §0.6"). This is the ongoing cron job; scripts/pre-multiuser-backup.sh
+# Recurring daily backup for the live LlamaToaster DB, using
+# sqlite3's WAL-aware .backup. This is the ongoing cron job; scripts/pre-multiuser-backup.sh
 # is a separate one-shot pre-migration safety gate (FK/dupe checks specific
 # to the Stage 1 schema change) -- run this one on a schedule, not that one.
 #

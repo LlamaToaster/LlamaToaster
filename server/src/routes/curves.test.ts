@@ -212,7 +212,7 @@ describe("GET /api/models/:id/rates (§0.6)", () => {
       tg: { tps: number; source: string };
     };
     // These rows carry engine "server" with mtp off -- a {server, spec:"off"}
-    // baseline, which is exactly the first tier of §0.6's order.
+    // baseline, which is exactly the first tier of the order.
     expect(body.pp.source).toBe("server_measured");
     expect(body.pp.label).toBe("measured on this machine");
     expect(body.tg.tps).toBeGreaterThan(0);

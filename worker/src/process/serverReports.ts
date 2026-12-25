@@ -144,8 +144,8 @@ export function createServerReports({
     }
   }
 
-  // Best-effort push of a completed run's log to the server (MULTIUSER_PLAN.md
-  // §1.10) -- gzipped, identified by X-Machine-Id. Called from
+  // Best-effort push of a completed run's log to the server
+  // -- gzipped, identified by X-Machine-Id. Called from
   // executeBenchmarkJob's finally block regardless of outcome (stopped/failed
   // runs still get a log). A failure here is logged but never thrown -- losing
   // the log is unfortunate, not a reason to fail the whole job when every item

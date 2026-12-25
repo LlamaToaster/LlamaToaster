@@ -35,7 +35,7 @@ export function TestStatusPill({ status }: { status: TestStatus }) {
   return <StatusPill label={status} tone={TEST_STATUS_TONE[status]} />;
 }
 
-// §0.5's chain stages, abbreviated for a compact per-row/per-section chip
+// The chain stages, abbreviated for a compact per-row/per-section chip
 // (Tests.tsx's row chip strip, TestDetail.tsx's per-batch-member header). Any
 // other kind (runtime/probe/quality/null) falls back to its own kind name
 // (or "run" for a legacy/standalone row) rather than a letter, since those
@@ -88,7 +88,7 @@ const TEST_ITEM_STATUS_TONE: Record<TestItemStatus, PillTone> = {
   // danger so it doesn't read as an error the way a real failure does.
   failed_timeout: "warning",
   cancelled: "muted",
-  // §0.7 -- never measured (an unsupported flag disabled its axis), which is
+  // Never measured (an unsupported flag disabled its axis), which is
   // a different outcome from "failed" and reads as its own muted tone.
   skipped: "muted",
 };

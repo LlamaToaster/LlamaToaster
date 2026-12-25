@@ -1,4 +1,4 @@
-// BENCHMARKING_PLAN_V8.md N2 + N4 result ingestion.
+// Probe and quality result ingestion.
 //
 // Security, stated once and enforced identically in both handlers:
 //
@@ -121,7 +121,7 @@ function optionalFiniteInt(value: unknown, field: string, min: number, max: numb
 }
 
 // Validates one ladder rung before it reaches the database. Bounds mirror
-// the trigger route's own probe-axis table (runs.ts): context within the
+// the trigger route's own probe-axis table (tests/triggerChecks.ts): context within the
 // probe range, ngl within the sweep axis' [0, 1024]. Shared by
 // validateProbeAttempts below (the whole-ladder report) and the single-rung
 // live-progress endpoint, so both accept exactly the same shape.

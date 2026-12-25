@@ -80,7 +80,7 @@ export interface InstalledBuildInfo {
   // install time, since older archives or an unexpected platform layout
   // might lack it while llama-bench itself is still perfectly usable.
   // Unavailability is surfaced at run-trigger time instead (see
-  // server/src/routes/runs.ts).
+  // server/src/routes/tests/triggerChecks.ts).
   server_path?: string;
   // llama-fit-params, when the archive ships it -- see findFitParamsBinary.
   fit_params_path?: string;

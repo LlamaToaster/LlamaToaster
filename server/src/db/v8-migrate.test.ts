@@ -1,4 +1,4 @@
-// BENCHMARKING_PLAN_V8.md §0.11 -- every ADD COLUMN lands in the ordered
+// Every ADD COLUMN lands in the ordered
 // column-migration list applied at boot; every new table and its indexes land
 // in the static DDL; and any new FK column defaults to NULL (SQLite's
 // requirement with foreign keys on).
@@ -117,7 +117,7 @@ describe("v8 schema evolution (§0.11)", () => {
     const { getDb } = await freshMigrateModule(dbPath);
     const db = getDb();
 
-    // §0.5 run identity, §0.1 methodology stamp, §0.2 depth, §0.8 twin join,
+    // Run identity, methodology stamp, depth, twin join,
     // N5 concurrency, M6 thermal, N6 ISA, N7 import.
     expect(columnsOf(db, "runs")).toEqual(expect.arrayContaining(["root_run_id", "kind", "comparison_id"]));
     expect(columnsOf(db, "results")).toEqual(

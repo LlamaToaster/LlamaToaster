@@ -1,6 +1,6 @@
 // One formula for every speed row's statistics, used by the worker when it
-// builds a row and by the server when it stores one (RESULT_PROVENANCE_PLAN.md
-// Phase 3). Before this, three worker paths each computed mean/stddev and
+// builds a row and by the server when it stores one.
+// Before this, three worker paths each computed mean/stddev and
 // sample_count their own way, and the server stored whatever arrived.
 
 /** Mean and sample (n-1) standard deviation -- llama-bench's own formula. */

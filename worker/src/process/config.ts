@@ -19,7 +19,7 @@ export interface WorkerConfig {
   url: string;
   // Stable id this worker persists locally, generated once on first boot and
   // reused across restarts -- this, not worker_name, is what identifies this
-  // machine to the server (MULTIUSER_PLAN.md §1.2). Self-announced: the
+  // machine to the server. Self-announced: the
   // first heartbeat/queue-poll carrying a machine_id the server has never
   // seen creates its `workers` row.
   machine_id?: string;
@@ -28,7 +28,7 @@ export interface WorkerConfig {
   // working unchanged for an already-deployed worker whose config.json was
   // never migrated -- only consulted when session_token below is absent (see
   // ensureAuthCredential in auth.ts and server/src/worker-auth.ts's dual-mode
-  // authenticateWorker, MULTIUSER_PLAN.md §1.15/§3.5).
+  // authenticateWorker).
   worker_shared_token?: string;
   // Stage 3: this worker's own per-worker session, normally obtained once via
   // device-code enrolment (see ensureAuthCredential) and persisted back
@@ -71,7 +71,7 @@ export interface WorkerConfig {
   raw_json_retention_days_failed?: number;
   // Optional, off by default -- a local-only diagnostic endpoint
   // (127.0.0.1-bound /health), NOT used for dispatch: the worker needs no
-  // inbound HTTP at all under the pull model (MULTIUSER_PLAN.md §1.11).
+  // inbound HTTP at all under the pull model.
   debug_port?: number;
   // How many download_model jobs this worker runs concurrently -- everything
   // else (benchmark, install_build, ...) stays strictly serial regardless of
@@ -104,7 +104,7 @@ export function openConfig(configPath: string): { config: WorkerConfig; persistC
   // platform, not checked here directly) for the POSIX mode bits used, but the
   // call itself doesn't throw for a plain 0o600, so this stays safe to call
   // unconditionally on every platform. config.json holds a 90-day bearer
-  // credential once session_token is populated (MULTIUSER_PLAN.md §3.5), same
+  // credential once session_token is populated, same
   // as the shared secret it replaces, so this runs regardless of which auth
   // mode is active.
   function secureConfigFile(): void {

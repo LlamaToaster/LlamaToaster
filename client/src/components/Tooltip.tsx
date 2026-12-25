@@ -6,7 +6,7 @@ const TOOLTIP_MAX_WIDTH = 260;
 
 // Portal-based (renders into document.body, `position: fixed`) rather than an
 // in-flow `absolute` node -- table headers live inside `overflow-x-auto`
-// wrappers (see Runs.tsx/RunDetail.tsx), and setting overflow-x alone makes
+// wrappers (see Tests.tsx/TestDetail.tsx), and setting overflow-x alone makes
 // the browser treat overflow-y as `auto` too (CSS Overflow spec: an axis left
 // `visible` while the other isn't gets promoted to `auto`), which would clip
 // or scroll-hide an in-flow tooltip that pops above/below its cell.

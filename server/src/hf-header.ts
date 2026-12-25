@@ -1,7 +1,6 @@
 // Reads GGUF headers straight from Hugging Face so the shared model catalog's
 // technical facts (layer count, per-layer bytes, KV geometry, ...) come from
-// the server itself, never from a user's worker -- step 2 of
-// docs/PLAN_MODEL_METADATA_TRUST.md.
+// the server itself, never from a user's worker.
 //
 // Per file, exactly ONE request counts against the HF budget: a GET on the
 // resolve/ URL with redirects NOT followed. That 302 already carries
