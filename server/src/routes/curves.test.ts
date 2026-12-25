@@ -205,7 +205,7 @@ describe("GET /api/models/:id/curve (N1)", () => {
   });
 });
 
-describe("GET /api/models/:id/rates (§0.6)", () => {
+describe("GET /api/models/:id/rates", () => {
   it("prices from the server rate and names its source", async () => {
     const body = (await (await fetch(`${baseUrl}/api/models/m1/rates?worker=${workerId}`)).json()) as {
       pp: { tps: number; source: string; label: string };

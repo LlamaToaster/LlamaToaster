@@ -297,7 +297,7 @@ describe("DELETE /api/models/:id ownership", () => {
 // worker's cached model_files_json -- must only ever see the CALLER's own
 // machines, never another user's, even though the model catalog itself is
 // global.
-describe("worker-derived model routes cross-user isolation (§4.5)", () => {
+describe("worker-derived model routes cross-user isolation", () => {
   async function sessionWithId(login: string) {
     const user = repo.userRepo.upsertByIdentity("github", { providerUserId: login, login, avatarUrl: null });
     const { token } = repo.sessionRepo.create(user.id, { label: login });

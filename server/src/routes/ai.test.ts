@@ -148,7 +148,7 @@ describe("POST /api/ai/chat -- message shape limits", () => {
   });
 });
 
-describe("POST /api/ai/chat -- server owns the system prompt (§2.7)", () => {
+describe("POST /api/ai/chat -- server owns the system prompt", () => {
   it("discards a client-supplied system message and replaces it with the server's own", async () => {
     const res = await chat({
       messages: [
@@ -273,7 +273,7 @@ describe("POST /api/ai/chat -- usage is only recorded for real calls, not reject
 // exhaustively covered at the DB layer in db/community-aggregates.test.ts;
 // this only proves the route actually reaches that code with the right
 // caller id and tool arguments.
-describe("POST /api/ai/chat -- community tools (§5.4)", () => {
+describe("POST /api/ai/chat -- community tools", () => {
   it("get_community_aggregates errors out (without calling the DB) when unauthenticated", async () => {
     pendingToolCall = { name: "get_community_aggregates", args: "{}" };
     const res = await chat({ messages: [{ role: "user", content: "how fast is a 4090" }] }); // no auth header

@@ -110,7 +110,7 @@ describe("caveat_flags column removal", () => {
   });
 });
 
-describe("v8 schema evolution (§0.11)", () => {
+describe("v8 schema evolution", () => {
   it("upgrades a pre-v8 database with every new column, and keeps its historical rows", async () => {
     const dbPath = makeTmpDbPath();
     seedLegacyDatabase(dbPath);

@@ -122,7 +122,7 @@ function createOwnedResult(owner: { userId: string }, runId: string): void {
   } as never);
 }
 
-describe("GET /api/results/export cross-user isolation (§4.3)", () => {
+describe("GET /api/results/export cross-user isolation", () => {
   it("results.user_id is actually populated by the real write path (regression guard)", () => {
     const owner = { userId: "regression-check-owner" };
     // upsertByIdentity needed for the FK -- createTest's user_id references users(id).

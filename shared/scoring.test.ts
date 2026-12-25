@@ -63,7 +63,7 @@ function config(opts: {
   ];
 }
 
-describe("§0.3 primitives", () => {
+describe("scoring primitives", () => {
   it("P90 of medians, not the raw max -- one timer-bug repeat must not pin the denominator", () => {
     const clean = [10, 11, 12, 13, 14, 15, 16, 17, 18, 19];
     // Nearest-rank: ceil(0.9 * 10) = 9 -> the 9th smallest.
@@ -207,7 +207,7 @@ describe("M3 profile scoring", () => {
   });
 });
 
-describe("§0.3 eligibility gates and rejection accounting", () => {
+describe("eligibility gates and rejection accounting", () => {
   it("tallies which gate removed each tuple and never renders a silent zero", () => {
     const rows = [
       // stability: stddev above max(10 % of mean, 0.5)
@@ -293,7 +293,7 @@ describe("§0.3 eligibility gates and rejection accounting", () => {
   });
 });
 
-describe("§0.3 PRESSURE degradation", () => {
+describe("PRESSURE degradation", () => {
   it("falls back to RAM-only pressure when no VRAM totals exist", () => {
     const rows = config({
       idx: 0,
@@ -320,7 +320,7 @@ describe("§0.3 PRESSURE degradation", () => {
   });
 });
 
-describe("§0.1 method-version segregation", () => {
+describe("method-version segregation", () => {
   it("never averages rows of different vintages -- the newest vintage is what gets scored", () => {
     const rows = [
       ...config({ idx: 0, pp: 100, tg: 10, extra: { method_version: 1 } }),

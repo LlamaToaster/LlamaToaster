@@ -349,7 +349,7 @@ describe("speed runs and thread sweeps", () => {
   });
 });
 
-describe("fit checks (docs/plans/HEADER_FIT_PLAN.md)", () => {
+describe("fit checks", () => {
   const CHECK_CAPS = [...ALL_CAPS, "fit-check-v1"];
   const pendingChecks = (workerId: string) =>
     getDb().prepare(`SELECT payload_json FROM worker_jobs WHERE worker_id = ? AND job_type = 'fit_check' AND status = 'pending'`).all(workerId) as {
@@ -409,7 +409,7 @@ describe("fit checks (docs/plans/HEADER_FIT_PLAN.md)", () => {
   });
 });
 
-describe("Will it fit? (docs/plans/MODEL_FIT_CHECK_PLAN.md)", () => {
+describe("Will it fit?", () => {
   const CAPS = [...ALL_CAPS, "fit-check-v2"];
   const target = (file: string) => ({ hf_repo: "unsloth/gemma-GGUF", hf_file: file, size_bytes: 1000 });
   const keyOf = (file: string) => `hf:unsloth/gemma-GGUF/${file}`;
