@@ -16,7 +16,8 @@ import type { Backend, Model } from "../../../shared/types.js";
 import { helpHasFlag } from "../binary-probe.js";
 import { DaemonGateway, type GatewayUpstream } from "./gateway.js";
 import { DaemonLog } from "./logParse.js";
-import { readDaemonMemory, type HardwareLike } from "./memory.js";
+import { spillBaselineKey } from "../../../shared/gpuSpill.js";
+import { pickGpu, readDaemonMemory, type HardwareLike, type SettledReading } from "./memory.js";
 import { DaemonStore } from "./store.js";
 
 export const LOAD_TIMEOUT_MS = 15 * 60 * 1000;
@@ -127,8 +128,8 @@ export class DaemonManager {
   private lastMemory: DaemonMemorySnapshot | null = null;
   private memoryReading: Promise<void> | null = null;
   private memoryGeneration = 0;
-  // This process's dedicated VRAM since it last settled, for the spill check.
-  private dedicatedReadings: number[] = [];
+  // This process's GPU memory since it last settled, for the spill check.
+  private settledReadings: SettledReading[] = [];
 
   constructor(private readonly host: DaemonHost, private readonly store: DaemonStore) {
     this.gateway = new DaemonGateway({
@@ -357,7 +358,7 @@ export class DaemonManager {
     // screen until the next arrives, a few seconds at most, rather than the panel
     // blanking on every change.
     this.memoryGeneration++;
-    this.dedicatedReadings = [];
+    this.settledReadings = [];
     this.host.onChange?.();
   }
 
@@ -564,14 +565,28 @@ export class DaemonManager {
   private refreshMemory(r: Running | null, report: ReturnType<DaemonLog["report"]> | null): void {
     if (this.memoryReading) return;
     const generation = this.memoryGeneration;
+    const hardware = this.host.hardware();
+    // What a probe measured for this file on this backend, GPU and build: without
+    // it a clean spill reading proves nothing (shared/gpuSpill.ts).
+    const spillBaseline = r
+      ? this.store.spillBaseline(
+          spillBaselineKey({
+            modelPath: r.files[0],
+            backend: this.host.backend,
+            gpuName: pickGpu(hardware, this.host.backend).name,
+            buildTag: r.buildTag,
+          })
+        )
+      : null;
     this.memoryReading = readDaemonMemory({
       backend: this.host.backend,
-      hardware: this.host.hardware(),
+      hardware,
       pid: r?.proc.pid ?? null,
       report,
+      spillBaseline,
       // Only a settled model: during a load or a wake its VRAM is still filling, and
       // the buffers it has reported would read as spilled.
-      dedicatedReadings: r && this.phase === "ready" ? this.dedicatedReadings : undefined,
+      settledReadings: r && this.phase === "ready" ? this.settledReadings : undefined,
     })
       .then((snapshot) => {
         if (generation === this.memoryGeneration) this.lastMemory = snapshot;

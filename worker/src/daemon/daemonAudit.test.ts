@@ -15,6 +15,7 @@ import { DaemonManager, type DaemonHost } from "./manager.js";
 import { DaemonStore } from "./store.js";
 import { DaemonLog, safeForRing } from "./logParse.js";
 import { findRemoteMedia } from "./mediaUrls.js";
+import { parseGpuBufferReport } from "../bench.js";
 import { pickGpu, spillFromReadings } from "./memory.js";
 
 const quiet = { info: () => undefined, warn: () => undefined, error: () => undefined };
@@ -388,23 +389,76 @@ describe("choosing the GPU", () => {
 
 describe("the spill check", () => {
   const buffers = { deviceMib: 1098, contextMib: 235, byDeviceMib: {}, hostPinnedMib: 0 };
+  /** Dedicated readings, each with the same shared one (none by default). */
+  const seen = (dedicated: number[], sharedMib: number | null = null) => dedicated.map((dedicatedMib) => ({ dedicatedMib, sharedMib }));
 
   it("claims nothing from a single reading", () => {
-    expect(spillFromReadings(buffers, [900]).measured).toBe(false);
+    expect(spillFromReadings(buffers, seen([900])).measured).toBe(false);
   });
 
   it("is not set off by rounding", () => {
-    expect(spillFromReadings(buffers, [1097, 1097]).spilled).toBe(false);
+    expect(spillFromReadings(buffers, seen([1097, 1097])).spilled).toBe(false);
   });
 
   it("takes its tolerance from the counter's own movement", () => {
-    expect(spillFromReadings(buffers, [1000, 1090]).spilled).toBe(false);
-    expect(spillFromReadings(buffers, [1050, 1050]).spilled).toBe(true);
-    expect(spillFromReadings(buffers, [1050, 1050]).inSystemRamMib).toBe(48);
+    expect(spillFromReadings(buffers, seen([1000, 1090])).spilled).toBe(false);
+    expect(spillFromReadings(buffers, seen([1050, 1050])).spilled).toBe(true);
+    expect(spillFromReadings(buffers, seen([1050, 1050])).inSystemRamMib).toBe(48);
   });
 
-  it("reads clean when VRAM holds more than the buffers", () => {
-    expect(spillFromReadings(buffers, [1110, 1110]).spilled).toBe(false);
+  // Without a baseline VRAM can hold memory outside the buffers that hides a spill
+  // of its own size: a clean reading says nothing, a spill reading still stands.
+  it("calls a clean reading unmeasured when no context test has measured a baseline", () => {
+    expect(spillFromReadings(buffers, seen([1110, 1110], 5))).toMatchObject({ measured: false, spilled: false });
+    expect(spillFromReadings(buffers, seen([1050, 1050], 5))).toMatchObject({ measured: true, spilled: true });
+  });
+
+  // GeForce MX150, CUDA, 7.5B gemma4 file at 40 layers: the buffers claim 1923MiB,
+  // dedicated VRAM holds 1954MiB, and 634MiB of weights sit in system RAM.
+  describe("with the baseline a context test measured", () => {
+    const baseline = { mib: 676, sharedMib: 110, toleranceMib: 3 };
+    const cuda40 = { deviceMib: 1923, contextMib: 55, byDeviceMib: {}, hostPinnedMib: 0 };
+    const cuda24 = { deviceMib: 1232, contextMib: 26, byDeviceMib: {}, hostPinnedMib: 0 };
+
+    it("finds the spill the buffers alone hide", () => {
+      expect(spillFromReadings(cuda40, seen([1954, 1954], 744)).measured).toBe(false);
+      expect(spillFromReadings(cuda40, seen([1954, 1954], 744), baseline)).toMatchObject({ measured: true, spilled: true, inSystemRamMib: 634 });
+    });
+
+    it("measures a load that did not spill as clean, not unknown", () => {
+      expect(spillFromReadings(cuda24, seen([1905, 1905], 110), baseline)).toMatchObject({ measured: true, spilled: false });
+    });
+
+    // RX 6600 XT, no layers on the GPU: 5MiB less overhead than the anchor had.
+    it("does not call a smaller overhead a spill when shared memory did not grow", () => {
+      const v = spillFromReadings({ deviceMib: 78, contextMib: 78, hostPinnedMib: 23 }, seen([80, 80], 24), { mib: 7, sharedMib: 1, toleranceMib: 0 });
+      expect(v).toMatchObject({ measured: true, spilled: false });
+    });
+
+    it("widens the tolerance by either counter's movement", () => {
+      const moving = [{ dedicatedMib: 1954, sharedMib: 744 }, { dedicatedMib: 1954, sharedMib: 1500 }];
+      expect(spillFromReadings(cuda40, moving, baseline).spilled).toBe(false);
+      expect(spillFromReadings(cuda40, seen([1200, 1954], 744), baseline).spilled).toBe(false);
+    });
+
+    it("still reports VRAM holding less than the buffers, whatever the baseline says", () => {
+      expect(spillFromReadings(buffers, seen([1050, 1050], 5), baseline)).toMatchObject({ measured: true, spilled: true, inSystemRamMib: 48 });
+    });
+
+    it("claims nothing from one reading, or with no shared memory to confirm it", () => {
+      expect(spillFromReadings(cuda40, seen([1954], 744), baseline).measured).toBe(false);
+      expect(spillFromReadings(cuda40, seen([1954, 1954]), baseline).measured).toBe(false);
+      expect(spillFromReadings(cuda40, [...seen([1954], 744), ...seen([1954])], baseline).measured).toBe(false);
+    });
+  });
+
+  it("knows about pinned memory the driver refused, which it cannot see past", () => {
+    const l = new DaemonLog();
+    l.feed("0.01.000.000 I load_tensors:      Vulkan0 model buffer size =   500.00 MiB\n");
+    l.feed("ggml_vulkan: Failed to allocate pinned memory (vk::Device::allocateMemory: ErrorOutOfDeviceMemory)\n");
+    const report = parseGpuBufferReport(l.report().bufferLines.join("\n"))!;
+    expect(report).toMatchObject({ deviceMib: 500, pinnedRefusalsUnsized: 1 });
+    expect(spillFromReadings(report, seen([600, 600], 900), { mib: 300, sharedMib: 0, toleranceMib: 0 }).measured).toBe(false);
   });
 });
 

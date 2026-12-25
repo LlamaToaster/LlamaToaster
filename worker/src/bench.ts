@@ -568,6 +568,11 @@ const GPU_BUFFER_SIZE_LINE_RE = /^.*?:\s*(\S+)\s+(model|KV|RS|compute|output)\s+
 const PINNED_REFUSAL_SIZED_RE = /failed to allocate ([\d.]+) (?:MiB|MB) of pinned memory(?:: out of memory|\s*$)/gim;
 const PINNED_REFUSAL_UNSIZED_RE = /ggml_vulkan: Failed to allocate pinned memory/g;
 
+/** A line parseGpuBufferReport counts as a refusal, for a reader that keeps only some lines. */
+export function isPinnedRefusalLine(line: string): boolean {
+  return line.search(PINNED_REFUSAL_SIZED_RE) >= 0 || line.search(PINNED_REFUSAL_UNSIZED_RE) >= 0;
+}
+
 export function parseGpuBufferReport(
   stderr: string
 ): {

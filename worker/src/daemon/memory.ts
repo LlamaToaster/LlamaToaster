@@ -16,7 +16,14 @@ import si from "systeminformation";
 import type { Backend } from "../../../shared/types.js";
 import { isSharedMemoryGpu } from "../../../shared/types.js";
 import type { DaemonMemorySnapshot } from "../../../shared/daemonTypes.js";
-import { measureGpuSpill, UNMEASURED_GPU_SPILL, type GpuSpillInput, type GpuSpillVerdict } from "../../../shared/gpuSpill.js";
+import {
+  measureGpuSpill,
+  measureSpillOverBaseline,
+  UNMEASURED_GPU_SPILL,
+  type GpuSpillInput,
+  type GpuSpillVerdict,
+  type SpillBaseline,
+} from "../../../shared/gpuSpill.js";
 import { parseGpuBufferReport } from "../bench.js";
 import { readGpuMemory } from "../vram.js";
 import { runPowerShell } from "../psSession.js";
@@ -131,18 +138,53 @@ export function pickGpu(hardware: HardwareLike, backend: Backend): { name: strin
   return { name: (discrete ?? gpus[0])?.model ?? null, count: gpus.length, unified };
 }
 
-// Readings of this process's dedicated VRAM kept for the spill check.
-const MAX_DEDICATED_READINGS = 8;
-// The counter is read in whole MiB, so it cannot tell a smaller gap from rounding.
+// Readings of this process's GPU memory kept for the spill check.
+const MAX_SETTLED_READINGS = 8;
+// The counters are read in whole MiB, so they cannot tell a smaller gap from rounding.
 const READING_RESOLUTION_MIB = 1;
 
-/** The tolerance is the counter's own movement over these readings, as in a context
+/** One look at this process's GPU memory: dedicated VRAM and, from the same sample,
+ * its shared memory (null where the platform has no such counter). */
+export interface SettledReading {
+  dedicatedMib: number;
+  sharedMib: number | null;
+}
+
+/** The tolerance is the counters' own movement over these readings, as in a context
  * test. With fewer than two there is no movement to judge by, so nothing is claimed. */
-export function spillFromReadings(buffers: GpuSpillInput["buffers"], readings: number[]): GpuSpillVerdict {
+export function spillFromReadings(
+  buffers: GpuSpillInput["buffers"],
+  readings: readonly SettledReading[],
+  baseline: SpillBaseline | null = null
+): GpuSpillVerdict {
   if (readings.length < 2) return UNMEASURED_GPU_SPILL;
-  const highest = Math.max(...readings);
-  const movement = highest - Math.min(...readings);
-  return measureGpuSpill({ buffers, dedicatedMib: highest, dedicatedJitterMib: movement + READING_RESOLUTION_MIB });
+  const range = (values: number[]) => Math.max(...values) - Math.min(...values);
+  const dedicated = readings.map((r) => r.dedicatedMib);
+  const shared = readings.map((r) => r.sharedMib).filter((v): v is number => v != null);
+  const dedicatedMib = Math.max(...dedicated);
+  const sharedKnown = shared.length === readings.length;
+  if (baseline) {
+    const over = measureSpillOverBaseline({
+      buffers,
+      dedicatedMib,
+      sharedMib: sharedKnown ? Math.min(...shared) : null,
+      jitterMib: Math.max(range(dedicated), sharedKnown ? range(shared) : 0) + READING_RESOLUTION_MIB,
+      baseline,
+    });
+    if (over.spilled) return over;
+    // Clean against the baseline is a real answer, unless VRAM holds less than the
+    // buffers themselves: that stands with or without one.
+    const bare = measureGpuSpill({ buffers, dedicatedMib, dedicatedJitterMib: range(dedicated) + READING_RESOLUTION_MIB });
+    return bare.spilled || !over.measured ? withoutBaseline(bare) : over;
+  }
+  return withoutBaseline(measureGpuSpill({ buffers, dedicatedMib, dedicatedJitterMib: range(dedicated) + READING_RESOLUTION_MIB }));
+}
+
+/** VRAM holding less than the buffers cannot be overhead, so a spill found without a
+ * baseline stands. A clean reading proves nothing: memory outside the buffers can
+ * hide a spill of its own size (shared/gpuSpill.ts), so it is left unmeasured. */
+function withoutBaseline(bare: GpuSpillVerdict): GpuSpillVerdict {
+  return bare.spilled ? bare : UNMEASURED_GPU_SPILL;
 }
 
 export async function readDaemonMemory(input: {
@@ -152,7 +194,10 @@ export async function readDaemonMemory(input: {
   report: LoadReport | null;
   /** Earlier readings of this load, which this appends to. Absent: no spill check,
    * because the model is not settled (it is loading, waking or asleep). */
-  dedicatedReadings?: number[];
+  settledReadings?: SettledReading[];
+  /** What a probe measured for this file, backend, GPU and build. Absent: a clean
+   * reading is reported as not measured. */
+  spillBaseline?: SpillBaseline | null;
 }): Promise<DaemonMemorySnapshot> {
   const { name: gpuName, count: gpuCount, unified } = pickGpu(input.hardware, input.backend);
   let ramTotalMib: number | null = null;
@@ -167,16 +212,15 @@ export async function readDaemonMemory(input: {
   const childRssMib = input.pid != null ? await readProcessRssMib(input.pid) : null;
   const reading = !unified && input.backend !== "cpu" ? await readGpuMemory(input.backend, input.pid ?? undefined) : null;
   const buffers = input.report ? parseGpuBufferReport(input.report.bufferLines.join("\n")) : null;
-  // Same rule as a context test: with mlock, CPU weights sit in pinned host
-  // buffers that WDDM counts as shared. Spill here only compares dedicated VRAM
-  // against device buffers, which do not include those.
-  const readings = input.dedicatedReadings;
+  // With mlock, CPU weights sit in pinned host buffers that WDDM counts as shared:
+  // the buffer report names them, and the spill check takes them out.
+  const readings = input.settledReadings;
   const dedicated = reading?.process?.mib;
   if (readings && dedicated != null) {
-    readings.push(dedicated);
-    if (readings.length > MAX_DEDICATED_READINGS) readings.shift();
+    readings.push({ dedicatedMib: dedicated, sharedMib: reading?.processShared?.mib ?? null });
+    if (readings.length > MAX_SETTLED_READINGS) readings.shift();
   }
-  const spill = readings ? spillFromReadings(buffers, readings) : UNMEASURED_GPU_SPILL;
+  const spill = readings ? spillFromReadings(buffers, readings, input.spillBaseline ?? null) : UNMEASURED_GPU_SPILL;
   return buildMemorySnapshot({
     at: Date.now(),
     unified,

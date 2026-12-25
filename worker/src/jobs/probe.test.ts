@@ -105,6 +105,29 @@ describe("executeRunProbeJob", () => {
     expect(pushed).toEqual(["run"]);
   });
 
+  it("keeps the anchor's overhead for the Serve page, refined by the control load", async () => {
+    const kept: unknown[] = [];
+    const w = { ...worker, keepSpillBaseline: (...args: unknown[]) => void kept.push(args) } as typeof worker;
+    const phase = { dedicatedMib: 130, sharedMib: 60, movementMib: 1, noiseMib: 0 };
+    const { load } = machine(17, (n) => {
+      if (n > 2) return undefined;
+      return { spillAnchor: { ...ANCHOR, hostPinnedMib: 20, ready: { ...phase, noiseMib: n === 2 ? 4 : 0 } } };
+    });
+    await executeRunProbeJob(w, new JobControl("j"), payload(), load);
+    const where = { modelPath: await worker.resolveModelPath(payload().model), backend: "vulkan", buildTag: "b1" };
+    expect(kept).toEqual([
+      [where, { mib: 30, sharedMib: 40, toleranceMib: 1 }],
+      [where, { mib: 30, sharedMib: 40, toleranceMib: 5 }],
+    ]);
+  });
+
+  it("keeps nothing when the anchor could not be measured", async () => {
+    const keepSpillBaseline = vi.fn();
+    const { load } = machine(17);
+    await executeRunProbeJob({ ...worker, keepSpillBaseline }, new JobControl("j"), payload(), load);
+    expect(keepSpillBaseline).not.toHaveBeenCalled();
+  });
+
   it("a stop during a load discards it and ends the search as stopped", async () => {
     const job = new JobControl("j");
     const { loads, load } = machine(17, (n) => {

@@ -1,5 +1,7 @@
+import type { SpillBaseline } from "../../../shared/gpuSpill.js";
 import type {
   ActiveJobReport,
+  Backend,
   FitCheckSource,
   HardwareInfo,
   Model,
@@ -67,6 +69,8 @@ export interface WorkerServices {
   sendProbeAttemptTick(runId: string, seq: number, attempt: ProbeAttemptReport): void;
   /** An item's final outcome, retried until it lands. */
   safeItemTerminal(runId: string, idx: number, outcome: TestItemTerminalInput): Promise<void>;
+  /** Keeps what a context test's anchor measured, for the Serve page's spill check. */
+  keepSpillBaseline(measured: { modelPath: string; backend: Backend; buildTag: string }, baseline: SpillBaseline): void;
   updateJobReport(patch: Partial<Omit<ActiveJobReport, "job_id">>): void;
   pushTestLogIfPresent(runId: string): Promise<void>;
 }

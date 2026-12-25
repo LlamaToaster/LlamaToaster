@@ -39,9 +39,14 @@
 // over an anchor" below for why zero is not a usable baseline. measureGpuSpill
 // remains only as probeSucceeded's fallback for a caller that passes no verdict.
 //
-// Not yet confirmed on Windows CUDA, where the CUDA context's own allocation
-// may land in dedicated VRAM outside llama.cpp's buffers and pull clean
-// readings further below zero -- which would hide a spill smaller than that.
+// Confirmed on Windows CUDA, and on Vulkan, where memory the process holds
+// outside llama.cpp's buffers pulls clean readings far below zero -- hiding a
+// spill smaller than that. Measured on a GeForce MX150 (2GiB, CUDA, b12040,
+// a 7.5B gemma4 file at 1 to 43 layers): clean loads read -673 to -676, and
+// 40 layers with 634MiB of weights in system RAM still read -31. The same file
+// on Vulkan reads -529 to -538; a 4.6B one reads -185 (CUDA) and -520 (Vulkan).
+// The amount is steady across layer counts for one model on one backend, so a
+// probe records it and measureSpillOverBaseline (below) takes it out.
 
 /** What llama.cpp itself reported placing on GPU devices for one load. */
 export interface GpuBufferReport {
@@ -374,4 +379,73 @@ export function measureGrowthSpill(
   if (measured.length === 0) return { ...UNMEASURED_GROWTH, readyPhase, workPhase };
   const worst = measured.reduce((x, y) => (excess(y) > excess(x) ? y : x));
   return { ...worst, readyPhase, workPhase };
+}
+
+// --- The baseline a probe leaves behind ---------------------------------------
+//
+// The anchor is a load at one layer and the smallest context, so nothing has
+// spilled in it: whatever its dedicated and shared memory hold beyond llama.cpp's
+// own report is the model's overhead on this backend, build and GPU. The probe
+// records it, so a later load that has no anchor -- the Serve page's daemon -- can
+// be judged by the same rule: a spill is what dedicated VRAM is short of AND
+// shared memory grew by.
+//
+// Shared memory is what makes the baseline safe to use. The dedicated overhead
+// alone differs a little between placements: measured on the RX 6600 XT (Vulkan,
+// b13412, Qwen2.5 1.5B), the anchor holds 7MiB beyond its claim and a load with no
+// layers on the GPU 2MiB, which would read as a 5MiB spill while shared memory had
+// not grown at all. So a baseline without a shared reading judges nothing.
+
+export interface SpillBaseline {
+  /** Dedicated VRAM beyond llama.cpp's buffers in the anchor load. */
+  mib: number;
+  /** Shared GPU memory beyond the pinned host buffers in the anchor load. */
+  sharedMib: number;
+  /** How far the anchor's readings moved, and how far its control load differed. */
+  toleranceMib: number;
+}
+
+/** The baseline from a probe's anchor, judged on the ready hold (nothing has
+ * touched the memory yet). Null when the anchor has no reading to take it from, or
+ * its shared memory is unknown. The dedicated part is never negative: an anchor
+ * that itself read below its claim must not make the later rule less sensitive. */
+export function spillBaselineFromAnchor(anchor: SpillAnchor | null): SpillBaseline | null {
+  const phase = anchor?.ready ?? anchor?.work;
+  if (anchor == null || phase == null || phase.sharedMib == null || anchor.pinnedUnknown) return null;
+  return {
+    mib: Math.max(0, phase.dedicatedMib - anchor.claimMib),
+    sharedMib: phase.sharedMib - (anchor.hostPinnedMib ?? 0),
+    toleranceMib: phase.movementMib + phase.noiseMib,
+  };
+}
+
+/** One settled load against the baseline of an earlier probe. Unmeasured when
+ * either side of the comparison is missing, never guessed from the other. */
+export function measureSpillOverBaseline(input: {
+  buffers: GpuBufferReport | null;
+  dedicatedMib: number;
+  sharedMib: number | null;
+  /** How far these readings moved between each other, and their resolution. */
+  jitterMib: number;
+  baseline: SpillBaseline;
+}): GpuSpillVerdict {
+  const { buffers, baseline, sharedMib } = input;
+  if (buffers == null || buffers.deviceMib <= 0 || sharedMib == null || (buffers.pinnedRefusalsUnsized ?? 0) > 0) return UNMEASURED_GPU_SPILL;
+  const d = buffers.deviceMib + baseline.mib - input.dedicatedMib;
+  const s = sharedMib - (buffers.hostPinnedMib ?? 0) - baseline.sharedMib;
+  const spill = Math.min(s, d);
+  const tolerance = Math.abs(s - d) + input.jitterMib + baseline.toleranceMib;
+  const excess = spill - tolerance;
+  return {
+    measured: true,
+    inSystemRamMib: spill,
+    jitterMib: tolerance,
+    spilled: excess > 0,
+    cause: excess <= 0 ? null : excess > buffers.contextMib ? "layers" : "cache",
+  };
+}
+
+/** Where a baseline is kept: it holds for one file, backend, GPU and build only. */
+export function spillBaselineKey(parts: { modelPath: string; backend: string; gpuName: string | null; buildTag: string }): string {
+  return [parts.modelPath, parts.backend, parts.gpuName ?? "", parts.buildTag].join("|");
 }
