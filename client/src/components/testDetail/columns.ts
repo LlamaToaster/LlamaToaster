@@ -109,7 +109,7 @@ export const MERGED_COLUMN_DEFS: ColDef[] = [
   {
     label: "clock min",
     description:
-      "BENCHMARKING_PLAN_V8.md M6 — the lowest GPU shader clock sampled during this item's timed work, on the same ~6 s cadence as VRAM. Blank where the platform exposes no sensor; the machine card declares that up front.",
+      "The lowest GPU shader clock sampled during this item's timed work, on the same ~6 s cadence as VRAM. Blank where the platform exposes no sensor; the machine card declares that up front.",
     sortKey: "clock_min",
   },
   {
