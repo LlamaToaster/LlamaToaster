@@ -69,8 +69,9 @@ worker/daemon-state.json*
 # sessions -- never project source.
 scripts/_*
 
-# Chrome native-messaging host files written by worker setup/update.
+# Native-messaging host files (Chrome, Firefox) written by worker setup/update.
 worker/chrome-host/com.llamatoaster.vram.json
+worker/chrome-host/com.llamatoaster.vram.firefox.json
 worker/chrome-host/vram-host.sh
 
 

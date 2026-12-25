@@ -1,11 +1,11 @@
-// LlamaToaster local VRAM helper (Chrome native messaging, Linux and macOS).
+// LlamaToaster local VRAM helper (native messaging for Chrome, Chromium, Brave, Edge and Firefox; Linux and macOS).
 // Installed standalone via helper/install.sh, or registered by the LlamaToaster worker.
 // Node built-ins only, read-only, offline (makes no network requests).
 //   Linux: AMD and Intel (amdgpu, xe, i915) via DRM sysfs, NVIDIA via nvidia-smi.
 //   macOS: unified memory via sysctl + vm_stat, GPU limit from Metal itself.
 import { execFileSync } from "node:child_process";
 import { readFileSync, readdirSync, realpathSync, writeFileSync } from "node:fs";
-import { tmpdir } from "node:os";
+import { tmpdir, totalmem } from "node:os";
 import { basename, dirname, join } from "node:path";
 import { fileURLToPath } from "node:url";
 
@@ -101,13 +101,32 @@ function metalLimitMib(key) {
   return mib;
 }
 
-function mac() {
-  const total = Number(runOnce("sysctl", ["-n", "hw.memsize"]).trim()) || 0;
+// RAM in bytes that apps could still take on a Mac: free, and what macOS gives back on demand.
+function macFree() {
   const vm = run("vm_stat", []);
   const page = Number(/page size of (\d+)/.exec(vm)?.[1] ?? 16384);
   // Doubled backslashes: in a template literal "\s" is just "s" (audit 2026-11-15 G3).
   const pages = (k) => Number(new RegExp(`${k}:\\s+(\\d+)`).exec(vm)?.[1] ?? 0);
-  const free = (pages("Pages free") + pages("Pages inactive") + pages("Pages speculative") + pages("Pages purgeable")) * page;
+  return (pages("Pages free") + pages("Pages inactive") + pages("Pages speculative") + pages("Pages purgeable")) * page;
+}
+
+// RAM total and available now, for browsers that don't tell extensions (Firefox).
+function readMemory(gpus) {
+  if (process.platform === "darwin") {
+    // mac() has just read both for the shared pool.
+    const { sharedTotalMib: totalMib, sharedUsedMib } = gpus[0];
+    return totalMib > 0 ? { totalMib, availableMib: totalMib - sharedUsedMib } : null;
+  }
+  const info = rd("/proc/meminfo") ?? "";
+  const kib = (k) => Number(new RegExp(`^${k}:\\s+(\\d+)`, "m").exec(info)?.[1] ?? NaN);
+  const total = kib("MemTotal") || totalmem() / 1024;
+  const available = kib("MemAvailable");
+  return Number.isFinite(available) ? { totalMib: Math.round(total / 1024), availableMib: Math.round(available / 1024) } : null;
+}
+
+function mac() {
+  const total = Number(runOnce("sysctl", ["-n", "hw.memsize"]).trim()) || 0;
+  const free = macFree();
   const chip = runOnce("sysctl", ["-n", "machdep.cpu.brand_string"]).trim();
   // How much of that pool the GPU may hold (Metal's working-set limit). Apple
   // publishes no formula, so ask Metal (it already reflects an iogpu.wired_limit_mb
@@ -225,7 +244,9 @@ function readKvRows() {
 }
 
 if (process.argv.includes("--print")) {
-  console.log(JSON.stringify(readGpus()[1], null, 2));
+  const gpus = readGpus()[1];
+  console.log(JSON.stringify(gpus, null, 2));
+  console.log(JSON.stringify(readMemory(gpus)));
   console.log(JSON.stringify(readRam()));
   console.log(JSON.stringify(readKvRows()));
 } else {
@@ -248,7 +269,7 @@ if (process.argv.includes("--print")) {
           // nvidia-smi names processes; AMD/Intel DRM sysfs does not.
           if (apps) g.apps = g.vendor === "NVIDIA" && gpus.filter((x) => x.vendor === "NVIDIA").length === 1 ? apps.nvidia : null;
         }
-        send({ ok: true, helper: 1, os, gpus, ram: req.ram ? readRam() : null, llamaRamMib: llama.ramMib, topRam: apps ? apps.ram : null, kvRows: readKvRows() });
+        send({ ok: true, helper: 1, os, gpus, ram: req.ram ? readRam() : null, memory: readMemory(gpus), llamaRamMib: llama.ramMib, topRam: apps ? apps.ram : null, kvRows: readKvRows() });
       } catch (e) {
         send({ ok: false, helper: 1, error: String(e?.message ?? e) });
       }

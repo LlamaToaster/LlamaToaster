@@ -1,4 +1,4 @@
-# LlamaToaster local VRAM helper (Chrome native messaging, Windows).
+# LlamaToaster local VRAM helper (native messaging for Chrome, Edge, Brave and Firefox; Windows).
 # Installed standalone via helper/install.ps1, or registered by the LlamaToaster worker.
 # Reads every GPU through DXGI (Intel, AMD, NVIDIA, any vendor) and the Windows
 # "GPU Adapter Memory" counters for live usage. Read-only, offline, no dependencies.
@@ -27,6 +27,18 @@ public static class LtDxgi {
     void EnumAdapters(); void MakeWindowAssociation(); void GetWindowAssociation(); void CreateSwapChain(); void CreateSoftwareAdapter();
     [PreserveSig] int EnumAdapters1(uint i, out IAdapter1 a);
     [PreserveSig] bool IsCurrent();
+  }
+  [StructLayout(LayoutKind.Sequential)]
+  struct MEMORYSTATUSEX {
+    public uint Length, MemoryLoad;
+    public ulong TotalPhys, AvailPhys, TotalPageFile, AvailPageFile, TotalVirtual, AvailVirtual, AvailExtendedVirtual;
+  }
+  [DllImport("kernel32.dll", SetLastError = true)] static extern bool GlobalMemoryStatusEx(ref MEMORYSTATUSEX m);
+  // Physical RAM in bytes: { total, available }.
+  public static ulong[] Ram() {
+    var m = new MEMORYSTATUSEX(); m.Length = (uint)Marshal.SizeOf(m);
+    if (!GlobalMemoryStatusEx(ref m)) throw new System.ComponentModel.Win32Exception();
+    return new ulong[] { m.TotalPhys, m.AvailPhys };
   }
   [DllImport("dxgi.dll")] static extern int CreateDXGIFactory1(ref Guid riid, [MarshalAs(UnmanagedType.Interface)] out IFactory1 f);
   public static DESC1[] Adapters() {
@@ -146,6 +158,14 @@ function Read-Gpus([bool]$wantApps = $false) {
   return $out
 }
 
+# RAM total and available now, for browsers that don't tell extensions (Firefox).
+function Read-Memory {
+  try {
+    $m = [LtDxgi]::Ram()
+    return [ordered]@{ totalMib = [math]::Round($m[0] / 1MB); availableMib = [math]::Round($m[1] / 1MB) }
+  } catch { return $null }
+}
+
 # Installed RAM from SMBIOS: type (SMBIOSMemoryType) and the speed it runs at.
 function Read-Ram {
   $types = @{ 20 = 'DDR'; 21 = 'DDR2'; 24 = 'DDR3'; 26 = 'DDR4'; 27 = 'LPDDR'; 28 = 'LPDDR2'; 29 = 'LPDDR3'; 30 = 'LPDDR4'; 34 = 'DDR5'; 35 = 'LPDDR5' }
@@ -178,7 +198,7 @@ function Send($obj) {
   $b = [Text.Encoding]::UTF8.GetBytes(($obj | ConvertTo-Json -Depth 5 -Compress))
   $stdout.Write([BitConverter]::GetBytes([int]$b.Length), 0, 4); $stdout.Write($b, 0, $b.Length); $stdout.Flush()
 }
-if ($args -contains '--print') { ConvertTo-Json -InputObject @(Read-Gpus $true) -Depth 5; "llamaRamMib=$($script:LlamaRamMib)"; ConvertTo-Json -InputObject (Read-Ram) -Compress; ConvertTo-Json -InputObject @(Read-TopRam) -Compress; ConvertTo-Json -InputObject (Read-KvRows) -Compress; exit 0 }
+if ($args -contains '--print') { ConvertTo-Json -InputObject @(Read-Gpus $true) -Depth 5; "llamaRamMib=$($script:LlamaRamMib)"; ConvertTo-Json -InputObject (Read-Memory) -Compress; ConvertTo-Json -InputObject (Read-Ram) -Compress; ConvertTo-Json -InputObject @(Read-TopRam) -Compress; ConvertTo-Json -InputObject (Read-KvRows) -Compress; exit 0 }
 $len = New-Object byte[] 4
 while ($stdin.Read($len, 0, 4) -eq 4) {
   $n = [BitConverter]::ToInt32($len, 0); $buf = New-Object byte[] $n; $got = 0
@@ -191,7 +211,7 @@ while ($stdin.Read($len, 0, 4) -eq 4) {
     if ($wantRam) { try { $ram = Read-Ram } catch {} }
     $topRam = $null
     if ($wantApps) { try { $topRam = @(Read-TopRam) } catch {} }
-    Send @{ ok = $true; helper = 1; os = 'windows'; gpus = $g; ram = $ram; llamaRamMib = $script:LlamaRamMib; topRam = $topRam; kvRows = (Read-KvRows) }
+    Send @{ ok = $true; helper = 1; os = 'windows'; gpus = $g; ram = $ram; memory = (Read-Memory); llamaRamMib = $script:LlamaRamMib; topRam = $topRam; kvRows = (Read-KvRows) }
   }
   catch { Send @{ ok = $false; helper = 1; error = $_.Exception.Message } }
 }
