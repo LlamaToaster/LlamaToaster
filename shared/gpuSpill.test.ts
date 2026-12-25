@@ -3,10 +3,14 @@ import {
   buildSpillAnchor,
   measureGpuSpill,
   measureGrowthSpill,
+  measureSpillOverBaseline,
+  spillBaselineFromAnchor,
+  spillBaselineKey,
   UNMEASURED_GPU_SPILL,
   withAnchorControl,
   type MeasuredLoad,
   type MemoryReading,
+  type SpillAnchor,
 } from "./gpuSpill.js";
 
 // Real loads, 2026-09-14: Qwen3.6-35B-A3B-UD-IQ4_NL on a Radeon RX 6600 XT
@@ -231,4 +235,146 @@ describe("measureGrowthSpill under --load-mode mlock", () => {
     expect(v.sharedGrowthMib!).toBeCloseTo(2929.5, 1);
     expect(v.spilled).toBe(true);
   });
+});
+
+const claimed = (deviceMib: number, contextMib: number, hostPinnedMib = 0) => ({ deviceMib, contextMib, hostPinnedMib });
+
+// Real loads, 2026-11-02: a 7.5B gemma4 Q2_K file (42 layers) on a GeForce MX150
+// (2GiB), CUDA, llama.cpp b12040, llama-bench with a 512-token prompt. Claim is
+// llama.cpp's buffer report (model + KV + compute), dedicated the process's WDDM
+// counter at peak. Weights past layer 24 land in system RAM while dedicated stops
+// at 1953MiB, yet buffers minus dedicated reads below zero until 43. Shared was
+// noted, not kept per row: 110MiB, growing by about one layer (41MiB) per layer
+// past 24, which is what the shared column here is built from.
+describe("a baseline outside llama.cpp's buffers: CUDA", () => {
+  const ROWS: { ngl: number; claim: number; contextMib: number; dedicated: number; spilled: boolean }[] = [
+    { ngl: 2, claim: 337, contextMib: 17, dedicated: 1013, spilled: false },
+    { ngl: 14, claim: 820, contextMib: 17, dedicated: 1495, spilled: false },
+    { ngl: 20, claim: 1066, contextMib: 20, dedicated: 1739, spilled: false },
+    { ngl: 24, claim: 1232, contextMib: 26, dedicated: 1905, spilled: false },
+    { ngl: 26, claim: 1324, contextMib: 31, dedicated: 1931, spilled: true },
+    { ngl: 32, claim: 1582, contextMib: 41, dedicated: 1953, spilled: true },
+    { ngl: 40, claim: 1923, contextMib: 55, dedicated: 1954, spilled: true },
+    { ngl: 43, claim: 2101, contextMib: 59, dedicated: 1946, spilled: true },
+  ];
+  // The anchor: 2 layers, 1013MiB dedicated against a 337MiB claim.
+  const anchor: SpillAnchor = {
+    claimMib: 337,
+    contextMib: 17,
+    ready: { dedicatedMib: 1013, sharedMib: 110, movementMib: 1, noiseMib: 2 },
+    work: null,
+  };
+
+  it("reads 40 layers with 634MiB in system RAM as clean against zero -- the blind spot", () => {
+    const row = ROWS.find((r) => r.ngl === 40)!;
+    const v = measureGpuSpill({ buffers: claimed(row.claim, row.contextMib), dedicatedMib: row.dedicated, dedicatedJitterMib: 1 });
+    expect(v).toMatchObject({ spilled: false, inSystemRamMib: -31 });
+  });
+
+  it.each(ROWS)("judges $ngl layers against the anchor's baseline", ({ ngl, claim, contextMib, dedicated, spilled }) => {
+    const v = measureSpillOverBaseline({
+      buffers: claimed(claim, contextMib),
+      dedicatedMib: dedicated,
+      sharedMib: 110 + 41 * Math.max(0, ngl - 24),
+      jitterMib: 1,
+      baseline: spillBaselineFromAnchor(anchor)!,
+    });
+    expect(v).toMatchObject({ measured: true, spilled });
+    if (ngl === 40) expect(v).toMatchObject({ inSystemRamMib: 645, cause: "layers" });
+  });
+});
+
+// Real loads, 2026-12-26: Radeon RX 6600 XT, Vulkan, b13412, one llama-server each,
+// started the way the Serve page starts it. MiB, before the first request.
+describe("a baseline outside llama.cpp's buffers: Vulkan", () => {
+  const QWEN: SpillAnchor = {
+    claimMib: 251.39,
+    contextMib: 68.81,
+    hostPinnedMib: 546.35,
+    ready: { dedicatedMib: 258.38, sharedMib: 547.38, movementMib: 0, noiseMib: 0 },
+    work: null,
+  };
+  const GEMMA: SpillAnchor = {
+    claimMib: 391.26,
+    contextMib: 76.25,
+    hostPinnedMib: 3621.39,
+    ready: { dedicatedMib: 410.95, sharedMib: 3622.44, movementMib: 0, noiseMib: 0 },
+    work: null,
+  };
+  it.each([
+    { load: "Qwen2.5 1.5B, 0 layers", anchor: QWEN, claim: 78, ctx: 78, pinned: 23, dedicated: 80, shared: 24, spilled: false },
+    { load: "Qwen2.5 1.5B, 10 layers", anchor: QWEN, claim: 480, ctx: 150, pinned: 24, dedicated: 488, shared: 24, spilled: false },
+    { load: "Qwen2.5 1.5B, all layers", anchor: QWEN, claim: 933, ctx: 294, pinned: 24, dedicated: 944, shared: 24, spilled: false },
+    { load: "Qwen2.5 1.5B, all layers, mlock", anchor: QWEN, claim: 933, ctx: 294, pinned: 97, dedicated: 944, shared: 98, spilled: false },
+    { load: "Qwen2.5 1.5B, 131k context", anchor: QWEN, claim: 4413, ctx: 3774, pinned: 144, dedicated: 4438, shared: 144, spilled: false },
+    { load: "Qwen2.5 1.5B, 200k context", anchor: QWEN, claim: 6370, ctx: 5731, pinned: 211, dedicated: 4448, shared: 2167, spilled: true },
+    { load: "Qwen2.5 1.5B, 240k context", anchor: QWEN, claim: 7501, ctx: 6862, pinned: 250, dedicated: 4725, shared: 3065, spilled: true },
+    { load: "Gemma 4 E2B, 12 layers", anchor: GEMMA, claim: 833, ctx: 92, pinned: 182, dedicated: 884, shared: 183, spilled: false },
+    { load: "Gemma 4 E2B, all layers", anchor: GEMMA, claim: 1577, ctx: 161, pinned: 43, dedicated: 1634, shared: 44, spilled: false },
+  ])("$load", ({ anchor, claim, ctx, pinned, dedicated, shared, spilled }) => {
+    const v = measureSpillOverBaseline({
+      buffers: claimed(claim, ctx, pinned),
+      dedicatedMib: dedicated,
+      sharedMib: shared,
+      jitterMib: 1,
+      baseline: spillBaselineFromAnchor(anchor)!,
+    });
+    expect(v).toMatchObject({ measured: true, spilled, cause: spilled ? "cache" : null });
+  });
+});
+
+describe("measureSpillOverBaseline", () => {
+  const baseline = { mib: 100, sharedMib: 50, toleranceMib: 2 };
+  const load = { buffers: claimed(1000, 200, 30), dedicatedMib: 700, sharedMib: 480, jitterMib: 1, baseline };
+
+  it("takes the smaller of the two accounts, and their disagreement as tolerance", () => {
+    // dedicated is 400 short, shared grew by 400
+    expect(measureSpillOverBaseline(load)).toMatchObject({ spilled: true, inSystemRamMib: 400, jitterMib: 3, cause: "layers" });
+    expect(measureSpillOverBaseline({ ...load, sharedMib: 380 })).toMatchObject({ spilled: true, inSystemRamMib: 300, jitterMib: 103, cause: "cache" });
+  });
+
+  it("is clean when only one of them moved", () => {
+    expect(measureSpillOverBaseline({ ...load, sharedMib: 80 })).toMatchObject({ measured: true, spilled: false });
+    expect(measureSpillOverBaseline({ ...load, dedicatedMib: 1100 })).toMatchObject({ measured: true, spilled: false });
+  });
+
+  it("measures nothing without shared memory, a buffer report, or the size of refused pinned memory", () => {
+    expect(measureSpillOverBaseline({ ...load, sharedMib: null }).measured).toBe(false);
+    expect(measureSpillOverBaseline({ ...load, buffers: null }).measured).toBe(false);
+    expect(measureSpillOverBaseline({ ...load, buffers: { ...load.buffers, pinnedRefusalsUnsized: 1 } }).measured).toBe(false);
+  });
+});
+
+describe("spillBaselineFromAnchor", () => {
+  const ready = { dedicatedMib: 1013, sharedMib: 140, movementMib: 1, noiseMib: 2 };
+  const anchor: SpillAnchor = { claimMib: 337, contextMib: 17, hostPinnedMib: 30, ready, work: null };
+
+  it("is what the anchor held beyond llama.cpp's report, with its movement and noise as tolerance", () => {
+    expect(spillBaselineFromAnchor(anchor)).toEqual({ mib: 676, sharedMib: 110, toleranceMib: 3 });
+  });
+
+  it("falls back to the work phase when the ready hold was not measured", () => {
+    const work = { dedicatedMib: 1020, sharedMib: 141, movementMib: 4, noiseMib: 0 };
+    expect(spillBaselineFromAnchor({ ...anchor, ready: null, work })).toEqual({ mib: 683, sharedMib: 111, toleranceMib: 4 });
+  });
+
+  it("never lowers the claim", () => {
+    expect(spillBaselineFromAnchor({ ...anchor, ready: { ...ready, dedicatedMib: 300 } })?.mib).toBe(0);
+  });
+
+  it("is null with no anchor, no reading, no shared memory, or an unknown amount of pinned memory", () => {
+    expect(spillBaselineFromAnchor(null)).toBeNull();
+    expect(spillBaselineFromAnchor({ ...anchor, ready: null })).toBeNull();
+    expect(spillBaselineFromAnchor({ ...anchor, ready: { ...ready, sharedMib: null } })).toBeNull();
+    expect(spillBaselineFromAnchor({ ...anchor, pinnedUnknown: true })).toBeNull();
+  });
+});
+
+it("keys a baseline by file, backend, GPU and build", () => {
+  const parts = { modelPath: "C:/models/a.gguf", backend: "cuda", gpuName: "GeForce MX150", buildTag: "b12040" };
+  const key = spillBaselineKey(parts);
+  expect(spillBaselineKey({ ...parts })).toBe(key);
+  for (const other of [{ modelPath: "C:/models/b.gguf" }, { backend: "vulkan" }, { gpuName: "UHD 620" }, { gpuName: null }, { buildTag: "b12038" }]) {
+    expect(spillBaselineKey({ ...parts, ...other })).not.toBe(key);
+  }
 });

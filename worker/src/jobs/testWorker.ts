@@ -34,6 +34,7 @@ export function testWorker(over: Partial<WorkerServices> = {}) {
     sendTick: () => {},
     sendProbeAttemptTick: () => {},
     safeItemTerminal: async (_run, idx, body) => void ended.push({ idx, ...body }),
+    keepSpillBaseline: () => {},
     updateJobReport: (report) => void jobReports.push(report),
     pushTestLogIfPresent: async (id) => void pushed.push(id),
     ...over,

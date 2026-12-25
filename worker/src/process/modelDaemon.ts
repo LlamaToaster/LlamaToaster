@@ -3,11 +3,14 @@
 import { existsSync } from "node:fs";
 import { hostname as osHostname } from "node:os";
 import { dirname, isAbsolute, join, relative, resolve } from "node:path";
+import { spillBaselineKey } from "../../../shared/gpuSpill.js";
 import { readHelpText } from "../binary-probe.js";
 import { DaemonManager } from "../daemon/manager.js";
+import { pickGpu } from "../daemon/memory.js";
 import { DaemonStore } from "../daemon/store.js";
 import { log } from "../log.js";
 import { HttpError, postDaemonTelemetry } from "../vps-client.js";
+import type { WorkerServices } from "../jobs/services.js";
 import type { MachineSetup } from "./activeBuild.js";
 import type { Activity } from "./activity.js";
 import type { WorkerAuth } from "./auth.js";
@@ -57,6 +60,14 @@ export function createModelDaemon({
     },
     daemonStore
   );
+
+  // The daemon has no anchor load of its own, so its spill check reads what a
+  // context test of the same file, backend, GPU and build measured.
+  const keepSpillBaseline: WorkerServices["keepSpillBaseline"] = ({ modelPath, backend, buildTag }, baseline) =>
+    daemonStore.setSpillBaseline(
+      spillBaselineKey({ modelPath, backend, gpuName: pickGpu(currentHardware(), backend).name, buildTag }),
+      baseline
+    );
 
   // The Serve page's live view and usage rows. Its own call rather than more on the
   // heartbeat, which carries the model file list and leases: speeding that up for a
@@ -109,5 +120,5 @@ export function createModelDaemon({
     }
   }
 
-  return { daemon, daemonTelemetryLoop };
+  return { daemon, daemonTelemetryLoop, keepSpillBaseline };
 }

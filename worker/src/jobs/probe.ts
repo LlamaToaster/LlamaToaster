@@ -1,6 +1,6 @@
 import { existsSync } from "node:fs";
 import type { ProbeDedupPoint } from "../../../shared/api-v8.js";
-import { buildSpillAnchor, measureGrowthSpill, withAnchorControl, type SpillAnchor } from "../../../shared/gpuSpill.js";
+import { buildSpillAnchor, measureGrowthSpill, spillBaselineFromAnchor, withAnchorControl, type SpillAnchor } from "../../../shared/gpuSpill.js";
 import { detectMoe, toArgs as toPlacementArgs } from "../../../shared/moePlacement.js";
 import {
   claimFitsFree,
@@ -230,6 +230,7 @@ export async function executeRunProbeJob(
   // Narrowed to a local const: TS doesn't carry the guard above's narrowing
   // of resolvedBuild.server_path through the loadAt closure below.
   const serverPath = resolvedBuild.server_path;
+  const buildTag = resolvedBuild.tag;
 
   // The removed modes (max_gpu, max_context, balanced) and a payload with no
   // mode at all are refused outright rather than run as something else: a
@@ -356,6 +357,12 @@ export async function executeRunProbeJob(
     });
   }
 
+  // The Serve page judges its own loads against this anchor's overhead.
+  function keepBaseline(anchor: SpillAnchor | null): void {
+    const baseline = spillBaselineFromAnchor(anchor);
+    if (baseline) worker.keepSpillBaseline({ modelPath, backend: payload.llama_cpp_backend, buildTag }, baseline);
+  }
+
   // The anchor loads again, outside the search: they answer nothing about the
   // model, so they are neither ladder history nor part of the load budget. Null
   // when they could not be measured.
@@ -374,6 +381,7 @@ export async function executeRunProbeJob(
       if (job.stopped || !attempt.ok || !attempt.spillAnchor) return null;
       fresh = attempt.spillAnchor;
       log.info(`${label}: ${describeSpillAnchor(fresh, role)}`);
+      keepBaseline(fresh);
     }
     return fresh;
   }
@@ -517,6 +525,7 @@ export async function executeRunProbeJob(
       if (anchorRole && attempt.spillAnchor !== undefined) {
         spillAnchor = attempt.spillAnchor;
         log.info(`${label}: ${describeSpillAnchor(spillAnchor, anchorRole)}`);
+        keepBaseline(spillAnchor);
       }
       attempt = describeProbeVramDiscrepancy(rung, estimate?.vramMib ?? null, attempt);
       attempts.push(attempt);

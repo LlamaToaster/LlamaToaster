@@ -161,7 +161,7 @@ const hardwareReport = createHardwareReport({
   headerCacheDir,
   kvRowsPath: join(__dirname, "..", "kv-rows.json"),
 });
-const { daemon, daemonTelemetryLoop } = createModelDaemon({
+const { daemon, daemonTelemetryLoop, keepSpillBaseline } = createModelDaemon({
   config,
   configPath,
   machine,
@@ -200,6 +200,7 @@ const services: WorkerServices = {
   modelPathOrHeader,
   runLogFilePath,
   withAuth,
+  keepSpillBaseline,
   sendTick: reports.sendTick,
   sendProbeAttemptTick: reports.sendProbeAttemptTick,
   safeItemTerminal: reports.safeItemTerminal,

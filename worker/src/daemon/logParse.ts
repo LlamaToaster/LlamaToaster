@@ -8,6 +8,8 @@
 // that passes through safeForRing, which goes to this machine's own log after a crash
 // and nowhere else.
 
+import { isPinnedRefusalLine } from "../bench.js";
+
 const BUFFER_LINE = /:\s*(\S+)\s+(model|KV|RS|compute|output)\s+buffer size\s*=\s*([\d.]+)\s*MiB/;
 const OFFLOAD_LINE = /load_tensors:\s*offloaded\s+(\d+)\/(\d+)\s+layers/;
 const SLOTS_LINE = /n_slots\s*=\s*(\d+),\s*n_ctx_slot\s*=\s*(\d+)/;
@@ -47,7 +49,7 @@ export interface LoadReport {
   totalLayers: number | null;
   nSlots: number | null;
   nCtxSlot: number | null;
-  /** Buffer lines of the current load, in the form bench.ts's parseGpuBufferReport reads. */
+  /** Buffer lines of the current load and its refused pinned memory, in the form bench.ts's parseGpuBufferReport reads. */
   bufferLines: string[];
 }
 
@@ -64,6 +66,7 @@ export class DaemonLog {
   private nSlots: number | null = null;
   private nCtxSlot: number | null = null;
   private bufferLines: string[] = [];
+  private refusalLines: string[] = [];
   private loadErrors: string[] = [];
   private loading = true;
   private bindFailure = false;
@@ -102,6 +105,7 @@ export class DaemonLog {
       if (this.bufferLines.length < 64) this.bufferLines.push(line);
       return;
     }
+    if (this.refusalLines.length < 256 && isPinnedRefusalLine(line)) this.refusalLines.push(line);
     const offload = OFFLOAD_LINE.exec(line);
     if (offload) {
       this.gpuLayers = Number(offload[1]);
@@ -131,6 +135,7 @@ export class DaemonLog {
     this.inKvRun = false;
     this.promptCacheMib = null;
     this.bufferLines = [];
+    this.refusalLines = [];
   }
 
   private buffer(device: string, kind: string, mib: number): void {
@@ -179,7 +184,7 @@ export class DaemonLog {
       totalLayers: this.totalLayers,
       nSlots: this.nSlots,
       nCtxSlot: this.nCtxSlot,
-      bufferLines: [...this.bufferLines],
+      bufferLines: [...this.bufferLines, ...this.refusalLines],
     };
   }
 
