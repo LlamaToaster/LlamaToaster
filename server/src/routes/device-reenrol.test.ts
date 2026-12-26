@@ -1,4 +1,4 @@
-// Security finding C1: re-enrolling an OWNED machine. Knowing its machine_id
+// Re-enrolling an OWNED machine. Knowing its machine_id
 // must never be enough -- the caller either proves it holds the machine's
 // Ed25519 key (a signed device challenge) or the owner approves it.
 import { afterAll, beforeAll, describe, expect, it } from "vitest";

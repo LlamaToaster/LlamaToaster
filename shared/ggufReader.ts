@@ -37,7 +37,7 @@ export const MAX_TENSOR_DIMS = 8;
 // (tensor_layer_bytes, the KV walk, the client's placement loops) allocates or
 // loops this many times, and the value comes straight from the file -- a
 // 240-byte header claiming 300M layers took the process down with an
-// uncatchable heap OOM (audit 2026-10-18 A1). Real models are in the low
+// uncatchable heap OOM. Real models are in the low
 // hundreds; 4096 matches the caps on kv_layout.kinds, probe ngl and fit
 // layers_total.
 export const MAX_GGUF_LAYERS = 4096;

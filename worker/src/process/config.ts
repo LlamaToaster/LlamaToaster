@@ -119,8 +119,8 @@ export function openConfig(configPath: string): { config: WorkerConfig; persistC
     const merged = { ...config, ...patch };
     const tmp = `${configPath}.tmp`;
     // Owner-only from the moment it exists: this holds the session and refresh
-    // tokens and the machine's private key, and a rename keeps the temp file's mode
-    // (audit 2026-09-27 L5). A leftover temp file keeps its old mode on rewrite,
+    // tokens and the machine's private key, and a rename keeps the temp file's mode.
+    // A leftover temp file keeps its old mode on rewrite,
     // hence the chmod as well. Both are no-ops for the bits used on Windows.
     writeFileSync(tmp, JSON.stringify(merged, null, 2), { encoding: "utf8", mode: 0o600 });
     chmodSync(tmp, 0o600);
@@ -135,7 +135,7 @@ export function openConfig(configPath: string): { config: WorkerConfig; persistC
     const generated = randomUUID();
     persistConfig({ machine_id: generated });
     // The id itself is not logged: worker logs get pasted into public bug
-    // reports, and machine_id is a lookup key into the server (C1).
+    // reports, and machine_id is a lookup key into the server.
     log.info("generated new machine_id");
   }
   if (!config.machine_public_key || !config.machine_private_key) {

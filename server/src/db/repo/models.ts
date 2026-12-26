@@ -89,7 +89,7 @@ export const modelRepo = {
   // The same rule as listModelsVisibleTo, for one id. Every route that takes a
   // model id from a caller checks this first and answers exactly as it would
   // for an unknown id, so a catalog row can't be used or probed by someone it
-  // doesn't belong to (audit 2026-10-18 A11).
+  // doesn't belong to.
   isModelVisibleTo(userId: string | undefined, id: string): boolean {
     if (userId === undefined) return true;
     return !!getDb()
@@ -168,7 +168,7 @@ export const modelRepo = {
   // verified write wins over ownership and hands the row back to the shared
   // catalog (created_by NULL), so a user who registered a file's hash first
   // can't keep the real download from correcting it, or later delete it out
-  // from under everyone (audit 2026-10-11 N3). The lock rule still applies.
+  // from under everyone. The lock rule still applies.
   registerModel(input: RegisterModelInput, opts: { verifiedBy?: "download" | "index" } = {}): Model {
     const id = input.id ?? deriveModelId(input);
     getDb()
@@ -335,7 +335,7 @@ export const modelRepo = {
   // forever with no result and no clear error. Block deletion up front
   // instead.
   // Scheduled counts too: its job already carries the model and will report
-  // results against it once claimed (audit 2026-10-18 A4). runs.model_id has
+  // results against it once claimed. runs.model_id has
   // no foreign key, so nothing below this check would stop the delete.
   countRunningTestsForModel(modelId: string): number {
     const row = getDb()

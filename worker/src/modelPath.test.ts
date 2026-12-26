@@ -98,7 +98,7 @@ describe("resolveInsideRoot", () => {
     expect(resolveInsideRoot(root, "..x.gguf")).toBe(join(root, "..x.gguf"));
   });
 
-  // Audit 2026-11-15 G7: "." named the directory itself.
+  // "." named the directory itself.
   it.each([".", "./", "sub/..", "../a.gguf", "sub/../../a.gguf"])("refuses %s", (rel) => {
     expect(resolveInsideRoot(root, rel)).toBeNull();
   });

@@ -1,8 +1,8 @@
-// Audit 2026-11-01: what one tenant writes must not reach, or be usable by,
-// another -- exports, community data, shared catalog rows, quotas -- and one
-// tenant can't fill the disk. Every case here but the two that pin behaviour
-// which must survive (an unknown cache type, a real community row) failed
-// against the code before the audit's fixes.
+// What one tenant writes must not reach, or be usable by, another -- exports,
+// community data, shared catalog rows, quotas -- and one tenant can't fill the
+// disk. Every case here but the two that pin behaviour which must survive (an
+// unknown cache type, a real community row) failed against the code before the
+// fixes they cover.
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
 import { existsSync, mkdirSync, mkdtempSync, utimesSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";

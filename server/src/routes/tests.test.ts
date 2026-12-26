@@ -832,7 +832,7 @@ describe("N3 comparison_member_failed fires when a member's own results reveal d
   });
 });
 
-// Audit 2026-10-11 Phase 2 -- run lifecycle.
+// Run lifecycle.
 describe("run lifecycle: repeated reports, requeues, pause, stop (audit N6/N7/N17)", () => {
   beforeEach(() => drainActiveRuns());
 
@@ -867,7 +867,7 @@ describe("run lifecycle: repeated reports, requeues, pause, stop (audit N6/N7/N1
     expect(repo.getTestItems(runId)[0].completed_at).toBe(first.completed_at);
   });
 
-  // Audit 2026-11-15 G4: the server recomputes mean and stddev from the samples,
+  // The server recomputes mean and stddev from the samples,
   // which overflowed to Infinity/NaN on huge readings.
   it.each([
     ["negative-speed", { avg_tps: -5 }],

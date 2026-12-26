@@ -169,7 +169,7 @@ describe("depth rule + budgets at trigger", () => {
     expect(res3.status).toBe(400);
   });
 
-  // N2 (audit 2026-10-11) -- the cap used to run after expandSweep had built
+  // The cap used to run after expandSweep had built
   // the whole cross-product, and six axes had no length limit.
   it("caps every axis, including the string axes, n_depth and concurrency", async () => {
     await heartbeat("v8-axis-all");

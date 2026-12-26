@@ -218,7 +218,7 @@ describe("GET /api/runs/:id/profiles (M3)", () => {
     expect(body.target_ctx_clamped).toBe(true);
   });
 
-  // Audit 2026-10-18 A6: the shared catalog row can carry another tenant's
+  // The shared catalog row can carry another tenant's
   // reading; a profile is about the run's own machine, so it uses that
   // machine's reading of its own file.
   it("sizes against the run machine's own reading of the file, not the shared catalog row", async () => {

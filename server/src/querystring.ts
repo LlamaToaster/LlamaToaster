@@ -4,7 +4,7 @@ import { parse } from "node:querystring";
 // default parser turns `?tests=a&tests=b` into an array, while every route here
 // reads its parameters as strings -- `.split` and `.toLowerCase` on one threw, and
 // an array bound to a single SQL placeholder failed, both as a 500 for what is a
-// malformed request (audit 2026-11-15 G5).
+// malformed request.
 //
 // Decodes the way the default (fast-querystring) does: "+" as a space, and a
 // malformed escape kept as written rather than turned into U+FFFD. The result

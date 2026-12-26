@@ -97,7 +97,7 @@ export async function executeBenchmarkJob(worker: WorkerServices, job: JobContro
     statusCounts[status] = (statusCounts[status] ?? 0) + 1;
   };
   // Items an earlier attempt at this job already finished (the server lists
-  // them when it hands out a requeued job -- audit 2026-10-11 N6): re-running
+  // them when it hands out a requeued job): re-running
   // them would only re-measure, and the server keeps the first results.
   const alreadyFinished = new Set(payload.completed_idx ?? []);
   if (alreadyFinished.size > 0) {

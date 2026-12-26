@@ -56,7 +56,7 @@ export interface BenchmarkJob {
   thread_sweep?: import("../speedRun.js").ThreadSweepSpec;
   // Items already terminal when this job was claimed -- set by the server at
   // claim time, so a requeued job (its worker crashed or lost the lease)
-  // resumes instead of re-measuring them (audit 2026-10-11 N6). Older
+  // resumes instead of re-measuring them. Older
   // servers never send it; older workers ignore it.
   completed_idx?: number[];
 }

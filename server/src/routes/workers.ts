@@ -20,7 +20,7 @@ import { HF_REPO_PATTERN, searchHfGgufModels, listHfGgufFiles, getHfGgufMeta, ty
 
 const WORKER_READ_TIMEOUT_MS = 5_000;
 // These spend the instance-wide Hugging Face budget (hf-rate-limit.ts), which
-// one user must not be able to exhaust for everyone (audit 2026-10-11 N12). Far
+// one user must not be able to exhaust for everyone. Far
 // above a person clicking through results: a search page is one call each.
 const HF_PROXY_RATE_LIMIT = { max: 600, timeWindow: "1 hour", keyGenerator: userOrIpKeyGenerator } as const;
 
@@ -33,7 +33,7 @@ function validateModelDownloadCallback(payload: unknown): string | null {
   if (typeof p.ok !== "boolean") return "ok must be a boolean";
   if (p.ok) {
     // It becomes the catalog row's id, so it must be the file's real digest: an
-    // upper-case one made a second row the index never matches (audit 2026-11-15 G6).
+    // upper-case one made a second row the index never matches.
     if (typeof p.sha256 !== "string" || !/^[0-9a-f]{64}$/i.test(p.sha256)) return "sha256 must be 64 hex characters when ok is true";
     if (p.size_bytes !== undefined && typeof p.size_bytes !== "number") return "size_bytes must be a number";
   } else if (p.error !== undefined && typeof p.error !== "string") {
@@ -313,7 +313,7 @@ export async function workersRoutes(app: FastifyInstance): Promise<void> {
       if (!hf_repo || !hf_file) throw new BadRequestError("hf_repo and hf_file are required");
       if (!HF_REPO_PATTERN.test(hf_repo)) throw new BadRequestError("invalid hf_repo");
       // A second click, or another tab, joins the download already under way: two
-      // jobs would share one .part file and one set-aside copy (audit 2026-11-15 F5).
+      // jobs would share one .part file and one set-aside copy.
       const already = repo.queueRepo.activeDownloadJobId(worker.id, hf_repo, hf_file);
       if (already) return reply.code(202).send({ ok: true, queued: true, job_id: already, joined: true });
       // The server, not the worker, decides which bytes this download is

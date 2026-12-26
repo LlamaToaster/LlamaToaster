@@ -4,8 +4,8 @@ import { join, resolve } from "node:path";
 // Keeps bytes that don't match a download's expected hash away from the model's
 // path. They used to be renamed into place first and checked afterwards, so a
 // corrupted file sat at the target, and every retry then saw it as "already
-// present", skipped the download and failed on the same hash forever (audit
-// 2026-10-11 N14). Separate from the job itself so it can be tested with real
+// present", skipped the download and failed on the same hash forever.
+// Separate from the job itself so it can be tested with real
 // files.
 
 export interface HashedFile {
@@ -30,8 +30,7 @@ export function setAsidePath(target: string): string {
  * different hash is moved aside for as long as the download runs, and null sends the
  * caller on to a fresh download. It goes back if the download fails
  * (restoreSetAside), and is deleted once the replacement is verified (dropSetAside),
- * so no multi-gigabyte file stays on disk that the scanners skip and nothing shows
- * (audit 2026-11-01 E8).
+ * so no multi-gigabyte file stays on disk that the scanners skip and nothing shows.
  */
 export async function keepExistingTarget(target: string, expected: string | null, hashFile: HashFile): Promise<HashedFile | null> {
   if (!existsSync(target)) return null;
@@ -64,7 +63,7 @@ export function dropSetAside(target: string): boolean {
 const SET_ASIDE_SUFFIX = ".replaced.part";
 
 /**
- * Finishes what a download that died left undone (audit 2026-11-15 F6): it only
+ * Finishes what a download that died left undone: it only
  * happened when a job for that same file ran again, and until then the file sat
  * hidden from the scanners. Run at startup, before anything downloads. A
  * set-aside file whose name is free again goes back; one whose name now holds

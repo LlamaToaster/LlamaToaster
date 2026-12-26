@@ -118,7 +118,7 @@ describe("POST /api/worker/queue", () => {
     expect(Date.now() - started).toBeLessThan(2000);
   });
 
-  // Audit 2026-11-15 G1: the claim runs from a timer and from another request's
+  // The claim runs from a timer and from another request's
   // emit, so a database error there crashed the server or failed that request.
   it("ends a waiting poll with no job when claiming throws, without throwing into the emitter", async () => {
     const worker = repo.workerRepo.getOrCreateByMachineId("q-claim-error", "q-claim-error");
@@ -140,7 +140,7 @@ describe("POST /api/worker/queue", () => {
     expect(Date.now() - started).toBeLessThan(2000);
   });
 
-  // Audit 2026-10-11 N4: the wait listened on the request's 'close', which
+  // The wait listened on the request's 'close', which
   // on Node 22 has already fired by then, so a job enqueued after the worker
   // hung up was claimed onto the dead socket.
   it("doesn't claim a job for a worker that disconnected mid-wait", async () => {
@@ -167,7 +167,7 @@ describe("POST /api/worker/queue", () => {
     expect(((await res.json()) as { job_id: string }).job_id).toBe(jobId);
   });
 
-  // Audit 2026-09-27 M7: app.close() used to wait out every idle long-poll
+  // app.close() used to wait out every idle long-poll
   // (up to 25 s), far past pm2's 1.6 s kill timeout.
   it("answers waiting long-polls with 204 as soon as the server starts closing", async () => {
     const { queueRoutes } = await import("./queue.js");

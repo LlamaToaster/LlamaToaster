@@ -41,7 +41,7 @@ afterEach(() => {
 });
 
 describe("useOptimizeFlow polling", () => {
-  // Audit 2026-11-15 G2: a focus during an in-flight load started a second loop
+  // A focus during an in-flight load started a second loop
   // next to the first, and every such focus added another.
   it("keeps one poll loop when the tab comes back during a load", async () => {
     const first = deferred<{ tests: [] }>();

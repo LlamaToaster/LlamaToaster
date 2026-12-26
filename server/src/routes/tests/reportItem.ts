@@ -83,7 +83,7 @@ export const createPostTestItemHandler =
         return reply.code(400).send({ error: validationError });
       }
       // Free text only ever shown back to the user: what a report may leave in
-      // the database is bounded here, whatever its total size (audit D1).
+      // the database is bounded here, whatever its total size.
       const body = capItemText(request.body);
       // Any valid item report is progress -- keeps the reaper's stall rule off
       // a run that's working through a long item (llama-bench ticks per repeat).

@@ -1,5 +1,5 @@
-// Audit 2026-11-01: real renders of the page
-// and its panels. Each of these failed against the code before the audit's fixes.
+// Real renders of the page and its panels. Each of these covers a bug that was
+// fixed, and failed against the code before that fix.
 import { useState } from "react";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { act, cleanup, fireEvent, render, screen, waitFor } from "@testing-library/react";
@@ -163,7 +163,7 @@ describe("a hidden tab", () => {
     await waitFor(() => expect(mocks.getDaemon).toHaveBeenCalled());
   }, 12_000);
 
-  // Audit 2026-11-15 G2: each showing during an unanswered poll started another loop.
+  // Each showing during an unanswered poll started another loop.
   it("keeps one poll loop when shown while a poll is still out", async () => {
     let answer!: (v: DaemonView) => void;
     mocks.getDaemon.mockReturnValueOnce(new Promise<DaemonView>((r) => (answer = r)));

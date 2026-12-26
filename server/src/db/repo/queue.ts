@@ -85,16 +85,16 @@ export const queueRepo = {
           .run(now, job.run_id);
         // Pause is a per-machine flag; a new run always starts unpaused, so a
         // pause left over from an earlier run can't stop this one after its
-        // first item (audit 2026-10-11 N7). A requeued job isn't a new run: a
-        // lease expiring mustn't resume a run the user paused (audit R2).
+        // first item. A requeued job isn't a new run: a
+        // lease expiring mustn't resume a run the user paused.
         if (job.attempts === 0) {
           database.prepare(`UPDATE workers SET pause_requested = 0, pause_requested_at = NULL WHERE id = ?`).run(workerId);
         }
       }
 
       const payload = JSON.parse(job.payload_json);
-      // A requeued benchmark resumes after the items it already finished
-      // (audit 2026-10-11 N6) -- see BenchmarkJob.completed_idx.
+      // A requeued benchmark resumes after the items it already finished --
+      // see BenchmarkJob.completed_idx.
       if (job.run_id && job.job_type === "benchmark") {
         payload.completed_idx = (
           database
@@ -285,7 +285,7 @@ export const queueRepo = {
 
   // A download of this very file still queued or running on this machine, and
   // not being paused or cancelled -- what a second request for it joins rather
-  // than queuing a copy that would share its .part (audit 2026-11-15 F5).
+  // than queuing a copy that would share its .part.
   activeDownloadJobId(workerId: string, hfRepo: string, hfFile: string): string | undefined {
     const row = getDb()
       .prepare(
@@ -362,7 +362,7 @@ export const queueRepo = {
   // Claimed jobs on an unpaused machine with no sign of progress since
   // `before` (see worker_jobs.progress_at). Jobs without a run count too: a
   // hung fit check or install would otherwise hold the machine's serial queue
-  // for as long as its heartbeats keep the lease alive (audit 2026-10-18 A7).
+  // for as long as its heartbeats keep the lease alive.
   listStalledJobs(before: number): { id: string; run_id: string | null; worker_id: string }[] {
     const database = getDb();
     // Jobs claimed before progress_at existed start their clock now rather

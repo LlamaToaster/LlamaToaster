@@ -135,7 +135,7 @@ describe("upsertHfGgufEntry", () => {
   });
 
   it("also clears a prior replaced_by_sha256 when the exact same content reverts back", () => {
-    // Root-cause coverage for the audit finding: deleted_at healing alone
+    // Root-cause coverage: deleted_at healing alone
     // isn't enough -- replaced_by_sha256 must heal the same way, or a
     // reverted file would keep reporting superseded:true forever.
     // Unique sha256 values -- this file shares one real (unmocked) DB across

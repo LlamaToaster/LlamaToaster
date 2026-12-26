@@ -13,7 +13,7 @@ import { scanHfRepo } from "./scanRepo.js";
 const verifyingRepos = new Set<string>();
 // Across every repo: each of these spends the instance-wide HF budget, and one
 // hash lookup can name 500 stale files. A repo skipped here is simply
-// re-checked by a later lookup (audit 2026-10-11 N12).
+// re-checked by a later lookup.
 const MAX_BACKGROUND_SCANS = 8;
 
 // Fire-and-forget verification of a single repo, triggered by

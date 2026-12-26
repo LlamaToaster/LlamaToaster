@@ -48,7 +48,7 @@ describe("keepExistingTarget", () => {
   });
 });
 
-// Audit 2026-11-01 E8: a set-aside file used to stay forever, hidden from the model
+// A set-aside file used to stay forever, hidden from the model
 // scanners by its .part name, and a failed download lost the original from view.
 describe("the set-aside file", () => {
   it("goes back when the download fails", async () => {
@@ -141,7 +141,7 @@ describe("finishPart", () => {
   });
 });
 
-// Audit 2026-11-15 F6: a set-aside file left by a crash stayed hidden until a job
+// A set-aside file left by a crash stayed hidden until a job
 // for that same file ran again.
 describe("settleSetAsides", () => {
   it("puts back a set-aside file whose name is free, deletes one whose name is taken, and skips the raw dir", () => {

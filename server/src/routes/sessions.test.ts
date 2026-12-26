@@ -72,7 +72,7 @@ describe("POST /api/auth/refresh", () => {
     const rotated = repo.sessionRepo.getByTokenHash(hashToken(body.session_token));
     expect(rotated?.isWorker).toBe(true);
     expect(rotated?.workerId).toBe("w-1");
-    // ...and, like any worker session, never a login as its owner (C1).
+    // ...and, like any worker session, never a login as its owner.
     const sessionsRes = await fetch(`${baseUrl}/api/sessions`, { headers: authed(body.session_token) });
     expect(sessionsRes.status).toBe(401);
   });

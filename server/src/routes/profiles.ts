@@ -245,7 +245,7 @@ export const getProfilesHandler =
       // that say why, never a silent 404.
       // The model as the run's own machine read its file: the max-context
       // estimates below are sized from these layer/KV facts, and the shared
-      // catalog row can carry another tenant's reading (audit 2026-10-18 A6).
+      // catalog row can carry another tenant's reading.
       const model = repo.getModelForWorker(run.model_id, run.worker_id);
 
       const rows: ScoringRow[] = [];

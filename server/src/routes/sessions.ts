@@ -10,8 +10,8 @@ import type { SessionInfo, IdentityInfo } from "../../../shared/types.js";
 // How long after a rotation the token it retired still rotates instead of
 // counting as theft. The server can rotate and then lose the response (a
 // timeout, a proxy, a restart); the worker then retries with the only token it
-// has, and revoking there forces a human to re-approve a healthy machine (audit
-// 2026-09-27 M6). Short enough that a token stolen from an old backup or log
+// has, and revoking there forces a human to re-approve a healthy machine.
+// Short enough that a token stolen from an old backup or log
 // still trips the alarm; the worker retries on its next ~10s heartbeat.
 export const REFRESH_GRACE_MS = 60_000;
 
@@ -71,7 +71,7 @@ export async function sessionRoutes(app: FastifyInstance): Promise<void> {
     // that never sleeps would expire on its own and force a re-enrolment
     // every ~3 months -- the exact UX gap this worker hit. Checked first: touch
     // writes a new expiry, so an expired token would otherwise work on its
-    // second try (audit 2026-10-11 N16).
+    // second try.
     if (session.expiresAt < Date.now()) throw new UnauthorizedError("refresh token expired");
     assertOwnerPassesAllowlist(session.userId);
     repo.sessionRepo.touch(session);
@@ -173,7 +173,7 @@ export async function sessionRoutes(app: FastifyInstance): Promise<void> {
     const runIds = repo.listTestIdsForUser(user.id);
     repo.userRepo.deleteAccount(user.id);
     // The rows are gone; their log files are the last thing the account left
-    // behind (audit 2026-09-27 M3). One that can't go now (locked on Windows)
+    // behind. One that can't go now (locked on Windows)
     // leaves with the retention sweep.
     for (const id of runIds) {
       try {

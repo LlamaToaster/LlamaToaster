@@ -124,7 +124,7 @@ export const qualityRepo = {
 
   // One tenant's rows, joined through the run that produced them. A null
   // owner (single-tenant mode, or an owner-less legacy run) sees every row,
-  // the same convention listTests uses (audit 2026-10-11 N8).
+  // the same convention listTests uses.
   listForModel(modelId: string, ownerId: string | null | undefined): QualityRow[] {
     return getDb()
       .prepare(

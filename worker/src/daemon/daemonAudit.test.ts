@@ -1,5 +1,5 @@
-// Audit 2026-11-01. Each of these failed against
-// the code before the audit's fixes.
+// Each of these covers a bug that was fixed, and failed against the code before
+// that fix.
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { createServer, type Server, type ServerResponse } from "node:http";
 import { connect } from "node:net";
@@ -47,7 +47,7 @@ describe("remote media", () => {
     ["inside a tool result", chat({ type: "tool_result", content: [{ type: "image", source: { type: "url", url: "http://10.0.0.1/x.png" } }] })],
     ["file scheme", chat({ type: "image_url", image_url: { url: "file:///etc/passwd" } })],
     ["other case", chat({ type: "image_url", image_url: { url: "HTTP://10.0.0.1/" } })],
-    // The fields llama-server itself reads for audio and video (audit 2026-11-15 F1).
+    // The fields llama-server itself reads for audio and video.
     ["input_audio data", chat({ type: "input_audio", input_audio: { data: "http://192.168.1.1/a.wav", format: "wav" } })],
     ["input_audio url", chat({ type: "input_audio", input_audio: { url: "http://192.168.1.1/a.wav" } })],
     ["input_video url", chat({ type: "input_video", input_video: { url: "http://192.168.1.1/v.mp4" } })],

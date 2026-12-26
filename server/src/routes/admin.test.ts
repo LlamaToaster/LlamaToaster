@@ -104,7 +104,7 @@ describe("admin hostname gate", () => {
     expect(res.status).toBe(404);
   });
 
-  // Audit 2026-09-27 M1: with trustProxy, req.hostname comes from
+  // With trustProxy, req.hostname comes from
   // X-Forwarded-Host, so a main-site session could name the admin host there.
   it("404s a main-host request that claims the admin host in X-Forwarded-Host", async () => {
     const token = await superadminSession();

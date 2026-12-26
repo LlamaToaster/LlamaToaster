@@ -249,7 +249,7 @@ describe("repo.communityRepo (consent + self-exclusion + the contributor floor)"
   });
 });
 
-// Audit 2026-11-01 E2. Five accounts with modified workers can all report a model
+// Five accounts with modified workers can all report a model
 // name or a GPU name of their choosing, and these rows are read by other people's
 // assistants.
 describe("repo.communityRepo only passes on what the server can vouch for", () => {
@@ -296,7 +296,7 @@ describe("repo.communityRepo only passes on what the server can vouch for", () =
     expect(seen("e2-viewer")).not.toContain(gpu);
   });
 
-  // Audit 2026-11-15 F3: only the model facet checked the index.
+  // Only the model facet checked the index.
   it("takes no backend, platform or GPU label from runs on a model the index doesn't back", () => {
     repo.registerModel({ id: "f3-local", filename: "private.gguf", size_bytes: 1, source: "local", metadata: {} });
     for (let i = 1; i <= 2; i++) {
@@ -313,7 +313,7 @@ describe("repo.communityRepo only passes on what the server can vouch for", () =
     expect(facets.gpuModels.map((f) => f.value)).not.toContain("F3 Secret GPU");
   });
 
-  // Audit 2026-11-15 F4: a row added from the Add Model form has a derived id, not
+  // A row added from the Add Model form has a derived id, not
   // the file's sha256, and its honest runs were hidden.
   it("counts a model added by repo and file once the index knows that file", async () => {
     const { deriveModelId } = await import("./repo.js");

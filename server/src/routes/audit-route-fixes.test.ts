@@ -1,4 +1,4 @@
-// Audit 2026-11-01: small route and queue defects that have no better home.
+// Small route and queue defects that have no better home.
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
 import { mkdtempSync } from "node:fs";
 import { tmpdir } from "node:os";
@@ -265,7 +265,7 @@ describe("queue lifecycle (A9, R2, R5, A7, B6, D10)", () => {
   });
 });
 
-// Audit 2026-11-01 E1: the public start route used to leave a permanent row behind
+// The public start route used to leave a permanent row behind
 // every time, so anyone could grow this table without an account.
 describe("abandoned enrolments (E1)", () => {
   const start = (machineId: string) =>

@@ -55,7 +55,7 @@ export function createDownloadPool({
   // this one only tracks "is a slot occupied."
   const activeDownloadJobs = new Map<string, Promise<void>>();
 
-  // One download per target file at a time (audit 2026-11-15 F5): a second job
+  // One download per target file at a time: a second job
   // for a file shares its .part and set-aside copy, so it waits for the first --
   // a Resume queued while the paused job is still letting go of the file, or a
   // duplicate from an older server that didn't join them. Keyed by the resolved

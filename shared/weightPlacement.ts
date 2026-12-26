@@ -136,7 +136,7 @@ export function placeWeightBytes(
   let cpuBytes = 0;
   // Blocks past the breakdown's own arrays hold nothing; never loop further,
   // whatever nLayer claims (an implausible n_layer would otherwise spin here
-  // for billions of iterations -- audit 2026-10-18 A3).
+  // for billions of iterations).
   const blocks = Math.min(nLayer, Math.max(breakdown.dense.length, breakdown.moe.length));
   for (let i = 0; i < blocks; i++) {
     const dense = breakdown.dense[i] ?? 0;

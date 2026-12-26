@@ -134,7 +134,7 @@ export const sessionRepo = {
   // Multi-user Stage 3: called on re-enrolment
   // (POST /api/device/start against an already-known machine_id) so a
   // fresh enrolment never leaves an old worker session live alongside the
-  // new one -- closes the exact hole v3.3 had (its own review finding D6).
+  // new one.
   revokeWorkerSessions(workerId: string): void {
     getDb().prepare(`DELETE FROM sessions WHERE worker_id = ? AND is_worker = 1`).run(workerId);
   },

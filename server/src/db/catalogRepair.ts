@@ -2,7 +2,7 @@ import type Database from "better-sqlite3";
 import { deriveModelId } from "./repo.js";
 import type { ModelSource } from "../../../shared/types.js";
 
-// One-off repair for audit 2026-10-11 N3: before the fix, POST /api/models
+// One-off repair for squatted catalog rows: POST /api/models once
 // upserted the request body, so any signed-in user could create a catalog row
 // under a file's sha256 (becoming its owner, which then blocked the real
 // download from correcting it) and claim the download lock on it.

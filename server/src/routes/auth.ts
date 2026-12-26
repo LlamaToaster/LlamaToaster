@@ -382,12 +382,11 @@ export async function authRoutes(app: FastifyInstance): Promise<void> {
   );
 
   // POST, so a link or image on another site can't sign anyone out: the session
-  // cookie is SameSite=Lax, sent on a cross-site GET but not on a POST (audit
-  // 2026-09-27 L8).
+  // cookie is SameSite=Lax, sent on a cross-site GET but not on a POST.
   app.post("/auth/logout", async (req, reply) => {
     const resolved = resolveAuthUser(req);
     // Only with a session. A cross-site form POST sends no cookie, but the browser
-    // would still apply a Set-Cookie clearing it from the response (audit 2026-11-01 E7).
+    // would still apply a Set-Cookie clearing it from the response.
     if (resolved) {
       repo.sessionRepo.revokeById(resolved.session.id);
       reply.clearCookie("lt_session", { path: "/" });

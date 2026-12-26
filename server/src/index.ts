@@ -423,7 +423,7 @@ async function start(): Promise<void> {
 const db = process.env.DB_PATH;
 if (db) app.log.info(`Using DB at ${db}`);
 
-// Audit 2026-09-27 M7. A stray throw or rejection anywhere would already kill
+// A stray throw or rejection anywhere would already kill
 // the process (Node's default); these make sure the reason reaches the log
 // first. pm2 (autorestart) and systemd (Restart=on-failure) then restart it.
 process.on("uncaughtException", (err) => {

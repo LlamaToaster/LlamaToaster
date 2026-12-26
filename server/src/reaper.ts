@@ -17,8 +17,7 @@ export interface ReaperLogger {
 
 // Runs one unit of background bookkeeping, logging (never throwing) on
 // failure: this runs from a bare setInterval, where a throw would crash the
-// whole server, and one bad step or job must not starve the rest (audit
-// 2026-09-27 M7).
+// whole server, and one bad step or job must not starve the rest.
 function guarded<T>(log: ReaperLogger, what: Record<string, unknown>, fn: () => T, fallback: T): T {
   try {
     return fn();
@@ -180,7 +179,7 @@ export const ORPHANED_RUN_GRACE_MS = 10 * 60 * 1000;
 
 // A run whose jobs have all ended but which never reached a final status (an
 // item's terminal report was lost) -- finalized with what it has, the
-// unreported items marked cancelled (audit 2026-10-18 A2).
+// unreported items marked cancelled.
 export function finalizeOrphanedRuns(log: ReaperLogger): void {
   for (const runId of repo.listOrphanedActiveTests(ORPHANED_RUN_GRACE_MS)) {
     guarded(

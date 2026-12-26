@@ -25,13 +25,13 @@ export function communityMinContributors(): number {
 // What another user's assistant may be told a model is called: only a row whose
 // identity the server's own Hugging Face index backs, and its file name from there.
 // Any other row's name is whatever its creator typed, and it would reach other
-// users' AI context as instructions (audit 2026-11-01 E2). This also keeps a private
+// users' AI context as instructions. This also keeps a private
 // local file's name out of community data.
 //
 // The identity is the file's own sha256 (downloads, scans), or the id the Add Model
 // form derives from that same repo and file (deriveModelId): such a row holds
 // nothing but the repo and file it is named after, so the index vouches for it
-// just as well (audit 2026-11-15 F4). lt_sha256_hex is registered in migrate.ts.
+// just as well. lt_sha256_hex is registered in migrate.ts.
 const COMMUNITY_VERIFIED_MODEL = `EXISTS (SELECT 1 FROM hf_gguf_index i
                WHERE i.repo_id = m.hf_repo AND i.filename = m.hf_file AND i.deleted_at IS NULL
                  AND (i.sha256 = m.id OR m.id = lt_sha256_hex('hf:' || m.hf_repo || '/' || m.hf_file)))`;
@@ -175,7 +175,7 @@ export const communityRepo = {
       .all(callerId) as { model_id: string; filename: string | null; contributor_count: number }[];
 
     // Every facet counts only runs on an index-backed model, as the aggregates
-    // do: a label offered as a filter must lead to rows (audit 2026-11-15 F3).
+    // do: a label offered as a filter must lead to rows.
     const backends = db
       .prepare(
         `SELECT r.llama_cpp_backend AS value, COUNT(DISTINCT r.user_id) AS contributor_count

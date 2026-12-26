@@ -202,7 +202,7 @@ describe("runMaintenanceSweep", () => {
   });
 });
 
-// Audit 2026-09-27 M7: the sweep runs from a bare setInterval, so a throw
+// The sweep runs from a bare setInterval, so a throw
 // used to crash the server (SQLITE_FULL meant a crash loop) and one failing
 // step skipped every step after it.
 describe("runMaintenanceSweep crash guard", () => {
@@ -238,7 +238,7 @@ describe("runMaintenanceSweep crash guard", () => {
   });
 });
 
-// N9 replacement (2026-10-13): no wall-clock cap on a whole run; instead a
+// No wall-clock cap on a whole run; instead a
 // run stuck with no progress for 12 h is stopped, and a pause left 7 days ends.
 describe("stall and pause timeouts", () => {
   const HOUR = 3600 * 1000;
