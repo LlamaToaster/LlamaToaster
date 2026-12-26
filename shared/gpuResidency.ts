@@ -2,6 +2,7 @@
 // measured.
 
 import { BYTES_PER_MIB } from "./kvCache.js";
+import { VRAM_ESTIMATE_FIXED_OVERHEAD_MIB } from "./vramNeed.js";
 
 // Deliberately generous: the real diagnosed case (shared/vramEstimate.ts's top comment) was off by roughly
 // 25x, so flagging anything under half the estimate still catches that
@@ -17,8 +18,14 @@ export const VRAM_DISCREPANCY_RATIO = 0.5;
 // shared/vramEstimate.ts's top comment). estimatedMib must already be a non-null estimate (callers skip
 // this check entirely when estimateVramNeededMib returned null -- nothing
 // to compare against).
+//
+// Every estimate passed here includes VRAM_ESTIMATE_FIXED_OVERHEAD_MIB: room
+// to leave free, not memory the load must take. It is taken off first, or a
+// small model fails with all its layers in place -- Qwen2.5-1.5B Q2_K with 10
+// layers offloaded (Vulkan b13412) holds 329 MiB of weights on the GPU, under
+// half of an estimate that is 163 MiB of weights and 512 MiB of room.
 export function isVramDiscrepancy(estimatedMib: number, observedPeakMib: number): boolean {
-  return observedPeakMib < estimatedMib * VRAM_DISCREPANCY_RATIO;
+  return observedPeakMib < (estimatedMib - VRAM_ESTIMATE_FIXED_OVERHEAD_MIB) * VRAM_DISCREPANCY_RATIO;
 }
 
 /**
