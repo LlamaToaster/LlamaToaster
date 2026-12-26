@@ -75,7 +75,7 @@ describe("POST /api/device/start", () => {
     expect(body.expires_in).toBe(900);
   });
 
-  it("re-calling with the SAME machine_id of an OWNED machine needs approval again and leaves the machine alone (security finding C1)", async () => {
+  it("re-calling with the SAME machine_id of an OWNED machine needs approval again and leaves the machine alone", async () => {
     const first = await startDevice("start-machine-reenroll");
     // Simulate the machine having completed enrolment once already.
     const worker = repo.workerRepo.getByEnrolmentCodeHash(hashToken(first.device_code))!;

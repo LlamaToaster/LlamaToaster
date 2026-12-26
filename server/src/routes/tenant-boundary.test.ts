@@ -228,7 +228,7 @@ afterAll(async () => {
   closeDb();
 });
 
-describe("exports don't carry another tenant's formulas (B3)", () => {
+describe("exports don't carry another tenant's formulas", () => {
   it("refuses formula-shaped result labels at ingestion", async () => {
     const t = tenant("csv-ingest");
     const run = (await trigger(t, modelFor(t, "a"))).json().run;
@@ -301,7 +301,7 @@ describe("exports don't carry another tenant's formulas (B3)", () => {
   });
 });
 
-describe("imports stay the importer's own (D3, D8, A11)", () => {
+describe("imports stay the importer's own", () => {
   it("never reach another user's community data", async () => {
     const mallory = tenant("import-mallory");
     const alice = tenant("import-alice");
@@ -377,7 +377,7 @@ describe("imports stay the importer's own (D3, D8, A11)", () => {
   });
 });
 
-describe("quality rows and comparisons don't cross tenants (N8, A5, N15)", () => {
+describe("quality rows and comparisons don't cross tenants", () => {
   const dataset = `sha256:${"0".repeat(64)}`;
   const quality = { ctx_tokens: 2048, kv_pair: ["f16", "f16"], dataset_hash: dataset };
   const report = { ppl: 6.1, dataset_hash: dataset, ctx_tokens: 2048, cache_type_k: "f16", cache_type_v: "f16", method_version: 1 };
@@ -422,7 +422,7 @@ describe("quality rows and comparisons don't cross tenants (N8, A5, N15)", () =>
   });
 });
 
-describe("a shared catalog row carries no adder's claims (D4)", () => {
+describe("a shared catalog row carries no adder's claims", () => {
   const body = { source: "huggingface", hf_repo: "bartowski/Popular-GGUF", hf_file: "Popular-Q4.gguf" };
 
   it("what the first adder typed isn't what the second is served", async () => {
@@ -460,7 +460,7 @@ describe("a shared catalog row carries no adder's claims (D4)", () => {
   });
 });
 
-describe("a model id only works for someone who can see it (A11)", () => {
+describe("a model id only works for someone who can see it", () => {
   it("answers exactly like an unknown id on every route that takes one", async () => {
     const alice = tenant("vis-alice");
     const mallory = tenant("vis-mallory");
@@ -512,7 +512,7 @@ describe("a model id only works for someone who can see it (A11)", () => {
   });
 });
 
-describe("one account can't fill the disk (D1)", () => {
+describe("one account can't fill the disk", () => {
   it("charges reports against an hourly budget and refuses past it", async () => {
     const t = tenant("budget");
     const run = (await trigger(t, modelFor(t, "b"))).json().run;
@@ -577,7 +577,7 @@ describe("one account can't fill the disk (D1)", () => {
   });
 });
 
-describe("run logs leave with their account (M3)", () => {
+describe("run logs leave with their account", () => {
   it("deleting an account removes its run logs", async () => {
     const t = tenant("logs");
     const run = (await trigger(t, modelFor(t, "l"))).json().run;
@@ -620,7 +620,7 @@ describe("run logs leave with their account (M3)", () => {
   });
 });
 
-describe("the trigger route (L6, L7, D9)", () => {
+describe("the trigger route", () => {
   it("answers a malformed probe or quality block with a 400", async () => {
     const t = tenant("trigger-shape");
     const modelId = modelFor(t, "s");
