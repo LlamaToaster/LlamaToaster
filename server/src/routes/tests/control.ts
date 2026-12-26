@@ -11,7 +11,7 @@ import type { Test } from "../../../../shared/types.js";
 // stop handler below for both the targeted run and, for a probe batch,
 // every sibling still in flight underneath it.
 function stopOneRun(authedUserId: string | undefined, run: Test): Test {
-  // Stopping a finished run changes nothing (audit 2026-10-11 N17).
+  // Stopping a finished run changes nothing.
   if (run.status !== "running" && run.status !== "scheduled") return run;
   const jobs = repo.queueRepo.getNonTerminalJobsForTest(run.id);
   repo.queueRepo.cancelPendingJobsForTest(run.id); // never-claimed jobs -- nothing to signal, cancel outright

@@ -69,7 +69,7 @@ export function createServerReports({
   // Reports a finished job's outcome, retrying on its own -- separately from
   // executing the job, so a network blip while reporting success can never be
   // turned into an ok:false that fails a job (and for install_build, its whole
-  // run) that actually worked (audit 2026-10-11 N5). The job stays this
+  // run) that actually worked. The job stays this
   // worker's active one meanwhile, so heartbeats keep its lease alive. If
   // every attempt fails, the server requeues the job once the lease runs out;
   // the re-run skips finished items (BenchmarkJob.completed_idx) and repeated

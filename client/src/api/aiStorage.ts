@@ -63,8 +63,8 @@ export function deriveTitle(messages: DisplayMessage[]): string {
 }
 
 // Reading localStorage can throw too, where a browser blocks site data. The chat
-// panel sits in the app shell, so that would take the whole app down with it
-// (audit 2026-10-11 N21): this reads as "nothing stored" instead.
+// panel sits in the app shell, so that would take the whole app down with it:
+// this reads as "nothing stored" instead.
 export function readStored(key: string): string | null {
   try {
     return localStorage.getItem(key);

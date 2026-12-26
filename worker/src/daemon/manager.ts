@@ -319,7 +319,7 @@ export class DaemonManager {
 
   /** Called when the queue has run dry, without waiting: a load can take minutes, and
    * the worker has to go on claiming jobs meanwhile. The next load, unload or test
-   * cancels this reload rather than waiting for it (audit 2026-11-01 E3). */
+   * cancels this reload rather than waiting for it. */
   restoreIfPending(): Promise<void> {
     if (!this.pendingRestore) return Promise.resolve();
     const token = this.interrupts;

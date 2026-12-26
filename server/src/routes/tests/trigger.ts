@@ -109,7 +109,7 @@ export const triggerTestHandler = async (request: FastifyRequest<{ Body: Trigger
   // round trip. The only wait in this handler, so
   // it comes before the duplicate and quota checks: from here to the
   // inserts below nothing yields, so two simultaneous triggers can't both
-  // pass them (audit 2026-09-27 L7).
+  // pass them.
   const resolved = await resolveBuildForRun(worker, targetBackend, body.main_gpu);
   if ("error" in resolved) {
     request.log.warn(

@@ -42,7 +42,7 @@ describe("firstValueQuerystring", () => {
   });
 });
 
-// Audit 2026-11-15 G5: a repeated parameter reached `.split` as an array.
+// A repeated parameter reached `.split` as an array.
 describe("a route reading a repeated parameter", () => {
   async function exportWith(options: FastifyServerOptions) {
     const { resultsRoutes } = await import("./routes/results.js");

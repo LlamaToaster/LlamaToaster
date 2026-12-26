@@ -180,8 +180,8 @@ function registerHashVerifiedModelFiles(workerId: string, files: WorkerStatePush
 //
 // Watches the response (reply.raw), not the request: on Node 22 the
 // request's 'close' fires as soon as Fastify has read the body -- before this
-// is even called -- so a listener on it never fires (audit 2026-10-11 N4;
-// routes/ai.ts has the same note). `destroyed` covers a disconnect during
+// is even called -- so a listener on it never fires (routes/ai.ts has
+// the same note). `destroyed` covers a disconnect during
 // the handler's own work before the listener was attached.
 // Every long-poll still waiting, so shutdown can answer them all with 204 at
 // once instead of app.close() waiting up to LONG_POLL_MS for each (pm2 kills
@@ -209,8 +209,7 @@ function waitForJob(workerId: string, res: ServerResponse): Promise<QueueJob | n
       } catch (err) {
         // Runs from the backstop timer and from whichever request emitted the
         // event: a throw would be an uncaught exception (the process exits) or
-        // that other request's 500. The worker simply polls again (audit
-        // 2026-11-15 G1).
+        // that other request's 500. The worker simply polls again.
         log.error(`[queue] claiming a job for worker ${workerId} failed: ${err instanceof Error ? err.message : String(err)}`);
         return finish(null);
       }

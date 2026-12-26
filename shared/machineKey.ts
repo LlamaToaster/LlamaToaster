@@ -1,4 +1,4 @@
-// Ed25519 proof of possession for worker re-enrolment (security finding C1).
+// Ed25519 proof of possession for worker re-enrolment.
 // Each worker generates a keypair once and keeps the private half in its
 // config.json; the server stores the public half on the worker row when the
 // machine is approved. A re-enrolment is then approved automatically only if

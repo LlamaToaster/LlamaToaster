@@ -245,8 +245,8 @@ pruneRawJson(config);
 setInterval(() => pruneRawJson(config), RAW_JSON_PRUNE_INTERVAL_MS).unref();
 
 // A download that died with a different file set aside (downloadVerify.ts) left
-// it hidden from the scanners; settled before the scan below sees the folder
-// (audit 2026-11-15 F6). Nothing is downloading yet at this point.
+// it hidden from the scanners; settled before the scan below sees the folder.
+// Nothing is downloading yet at this point.
 {
   const settled = settleSetAsides(config.model_dir, resolve(config.raw_json_dir ?? join(config.model_dir, "raw")));
   for (const path of settled.restored) log.warn(`put back ${path}, set aside by a download that never finished`);
@@ -299,7 +299,7 @@ void runQueueLoop({
 });
 
 // Ctrl+C / SIGTERM: take the llama.cpp children down too rather than leaving
-// them holding VRAM (audit 2026-10-11 N10). Bounded, so a stuck process
+// them holding VRAM. Bounded, so a stuck process
 // listing can't keep the worker from exiting.
 let shuttingDown = false;
 async function shutdown(signal: string, exitCode = 0): Promise<void> {
@@ -314,7 +314,7 @@ async function shutdown(signal: string, exitCode = 0): Promise<void> {
 
 // A stray throw or rejection would already end the process (Node's default).
 // These make sure the reason reaches the log first, and that llama.cpp children
-// don't outlive it holding VRAM (audit 2026-10-25 B5). The supervisor restarts it.
+// don't outlive it holding VRAM. The supervisor restarts it.
 function crash(what: string, err: unknown): void {
   log.error(`${what} -- exiting: ${err instanceof Error ? (err.stack ?? err.message) : String(err)}`);
   void shutdown(what, 1).catch(() => process.exit(1));

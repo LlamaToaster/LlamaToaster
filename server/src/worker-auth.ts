@@ -82,7 +82,7 @@ export async function authenticateWorker(req: FastifyRequest): Promise<Worker> {
 // The shared deployment secret only ever speaks for machines nobody owns
 // (Stage 1 self-announced rows). Anyone holding it could otherwise claim an
 // enrolled machine just by naming its machine_id or a run it executed --
-// the same impersonation C1 was about, minus the user session.
+// the same impersonation the signed re-enrolment prevents.
 export function assertSharedTokenMayActAs(workerId: string): void {
   const enrolment = repo.workerRepo.getEnrolmentById(workerId);
   if (enrolment?.userId) {

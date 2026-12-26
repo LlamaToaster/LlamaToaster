@@ -3,8 +3,7 @@ import { join } from "node:path";
 
 // Where worker-pushed run logs live and how long they
 // stay. Every run owner's disk use goes through these files, and they outlive
-// the database rows they belong to unless something removes them (audit
-// 2026-09-27 M3).
+// the database rows they belong to unless something removes them.
 
 const DEFAULT_RETENTION_DAYS = 90;
 

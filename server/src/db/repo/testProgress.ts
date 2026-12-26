@@ -71,7 +71,7 @@ export const testProgressRepo = {
          WHERE run_id = ? AND idx = ?
            -- A tick is fire-and-forget beside the item's terminal report and
            -- can arrive after it; a finished item must stay finished, or its
-           -- run never finalizes (audit 2026-10-18 A2).
+           -- run never finalizes.
            AND status NOT IN ('done','failed','failed_oom','failed_unsupported','failed_timeout','cancelled','skipped')`
       )
       .run(
@@ -112,7 +112,7 @@ export const testProgressRepo = {
 
     const tx = database.transaction(() => {
       const now = Date.now();
-      // Audit 2026-10-11 N6: the same terminal report can arrive twice -- a
+      // The same terminal report can arrive twice -- a
       // retry after a lost response, or a requeued job re-running an item.
       // A repeat must be a no-op, not a UNIQUE-constraint 500 the worker then
       // retries for a minute. A 'done' item stays done: its results are real,
@@ -303,8 +303,7 @@ export const testProgressRepo = {
 
       // A run that already finished (stopped, reconciled) keeps its outcome:
       // this late report still records the item and its results above, but
-      // re-finalizing would rewrite completed_at and relabel the stop
-      // (audit 2026-10-18 A2, the rest of N17).
+      // re-finalizing would rewrite completed_at and relabel the stop.
       const runStatus = (database.prepare(`SELECT status FROM runs WHERE id = ?`).get(runId) as { status: string }).status;
       if (runStatus !== "running" && runStatus !== "scheduled") return;
       if (this.countUnfinishedItems(runId) === 0) {
@@ -320,8 +319,8 @@ export const testProgressRepo = {
   // theirs reached a terminal state (or was pruned) more than `graceMs` ago, yet an item never
   // got its terminal report (lost after the worker's retries, or -- before the
   // tick guard -- reverted by a late tick). Without this they show "running"
-  // forever and hold one of the owner's active-run slots (audit 2026-10-18
-  // A2). The grace covers the gap between an install_build finishing and its
+  // forever and hold one of the owner's active-run slots.
+  // The grace covers the gap between an install_build finishing and its
   // benchmark job being claimed (that job is pending, so the run is skipped
   // anyway) and a worker whose last item reports were still retrying.
   listOrphanedActiveTests(graceMs: number, now = Date.now()): string[] {
@@ -467,7 +466,7 @@ export const testProgressRepo = {
     const existing = testRepo.getTest(userId, runId);
     if (!existing) return undefined;
     // Already finished: nothing is unfinished to cancel, and re-finalizing
-    // would rewrite completed_at and relabel a real stop (audit N17).
+    // would rewrite completed_at and relabel a real stop.
     if (isFinishedTest(existing)) return existing;
     const database = getDb();
     const now = Date.now();
@@ -502,7 +501,7 @@ export const testProgressRepo = {
     if (!existing) return undefined;
     // A job that fails after its run already finished (e.g. every item
     // reported, then something after that broke) must not overwrite the
-    // finished run's outcome (audit N17/N5).
+    // finished run's outcome.
     if (isFinishedTest(existing)) return existing;
     const database = getDb();
     const now = Date.now();

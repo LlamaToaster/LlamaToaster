@@ -81,7 +81,7 @@ export function createJobExecutor({
 
   // Only asks: the queue loop exits once this job's outcome has been reported. A fixed
   // delay here could beat a slow report, and the job would then be handed out
-  // again and stop the worker's next run as well (audit 2026-10-18 A10).
+  // again and stop the worker's next run as well.
   let exitAfterJob = false;
   async function executeShutdownWorkerJob(): Promise<void> {
     log.info("shutdown requested from server -- exiting once that's reported");

@@ -60,7 +60,7 @@ export interface Worker {
   id: string;
   // No machineId here on purpose: it is the lookup key a worker enrols
   // with, and every API response carrying it (GET /api/workers, the admin
-  // listing) helped leak it (security finding C1). Server code that needs
+  // listing) helped leak it. Server code that needs
   // it reads WorkerEnrolment.machineId instead.
   displayName: string;
   hostname: string | null;

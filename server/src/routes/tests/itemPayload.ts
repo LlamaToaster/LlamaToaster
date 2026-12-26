@@ -28,8 +28,7 @@ const NUMERIC_RESULT_FIELDS = [
 ] as const;
 const STRING_RESULT_FIELDS = ["cache_type_k", "cache_type_v", "flash_attn", "mtp"] as const;
 // Orders of magnitude above any machine, and low enough that the server's own
-// mean and stddev over the samples can't overflow to Infinity or NaN (audit
-// 2026-11-15 G4).
+// mean and stddev over the samples can't overflow to Infinity or NaN.
 const MAX_TOKENS_PER_SECOND = 1e9;
 const MAX_SAMPLES_PER_ROW = 1000;
 
@@ -58,8 +57,7 @@ function validateIngestResult(value: unknown): string | null {
   }
   // Bounded to a short label's shape rather than a closed list, so a worker on
   // a newer llama.cpp reporting a cache type this server doesn't know yet
-  // doesn't lose the item's results. Rules out formulas and free text (audit
-  // 2026-10-25 B3).
+  // doesn't lose the item's results. Rules out formulas and free text.
   for (const field of STRING_RESULT_FIELDS) {
     if (typeof row[field] !== "string" || !isResultLabel(row[field] as string)) {
       return `${field} must be a short label`;

@@ -9,7 +9,7 @@
 // fetches a value starting with "http", reads a "file://" path when a media path is
 // set, and decodes "data:" URLs and raw base64. server-chat.cpp turns a Responses
 // API function_call_output whose output is an array into a tool message that keeps
-// its input_image parts as image_url ones (audit 2026-11-15 F1).
+// its input_image parts as image_url ones.
 //
 // This walks only where media can be, not every key named "url": a tool call's
 // arguments are full of those (a web_fetch tool's `input.url`), and refusing them

@@ -16,7 +16,7 @@ export function startDebugEndpoint(config: WorkerConfig, activity: Activity, mac
         JSON.stringify({
           ok: true,
           // No machine_id: it is the key a machine enrols with, and anything
-          // that can reach this port could read it (security finding C1).
+          // that can reach this port could read it.
           busy: activity.busy,
           backend: machine.backend,
           active_build: machine.activeBuild?.tag ?? null,

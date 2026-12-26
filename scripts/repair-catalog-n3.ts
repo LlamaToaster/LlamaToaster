@@ -1,6 +1,6 @@
 // One-off repair for catalog rows squatted through POST /api/models before
-// the audit 2026-10-11 N3 fix -- see server/src/db/catalogRepair.ts for what
-// counts as a squat and what the repair changes.
+// that route stopped trusting the request body -- see
+// server/src/db/catalogRepair.ts for what counts as a squat and what the repair changes.
 //
 // Dry run by default: prints what it would change and exits. Back the DB up
 // first (scripts/backup-db.sh), then re-run with --apply.

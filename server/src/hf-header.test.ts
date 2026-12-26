@@ -50,7 +50,7 @@ function buildGguf(nLayer: number): Buffer {
 
 const SHA = "ab".repeat(32);
 const file = buildGguf(16);
-// Audit 2026-10-18 A1: a few hundred bytes claiming 300M layers (with one
+// A few hundred bytes claiming 300M layers (with one
 // tensor and KV geometry, so every per-layer path is reached) used to kill
 // the process with an uncatchable heap OOM.
 const BOMB_SHA = "b0".repeat(32);

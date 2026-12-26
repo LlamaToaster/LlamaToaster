@@ -81,7 +81,7 @@ export const importRepo = {
     // up for them (repo.listModelsVisibleTo).
     const claimed = input.run.model_sha256 ?? null;
     // Only a row the importer can already see: linking to any other would put
-    // it on their list, just for naming its hash in a file (audit A11).
+    // it on their list, just for naming its hash in a file.
     const modelId = this.importLinksToCatalogRow(userId, claimed) ? claimed! : `imported:${input.bundleId}`;
     if (!modelRepo.getModel(modelId)) {
       modelRepo.registerModel({

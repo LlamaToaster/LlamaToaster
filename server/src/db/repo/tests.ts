@@ -342,8 +342,7 @@ export const testRepo = {
   },
 
   // Scoped to one owner: comparison ids are client-chosen, so without this
-  // another tenant's id would lift the caller's active-run limit (audit
-  // 2026-10-11 N15).
+  // another tenant's id would lift the caller's active-run limit.
   hasActiveComparisonMember(comparisonId: string, userId: string | undefined): boolean {
     const row = getDb()
       .prepare(

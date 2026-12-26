@@ -333,7 +333,7 @@ describe("parseDeviceStart", () => {
   });
 });
 
-// Audit 2026-10-18 A1/A3: header numbers size loops and allocations
+// Header numbers size loops and allocations
 // downstream, so an implausible or malformed reading must be dropped -- but
 // only for that one file: rejecting the whole state push would take the
 // machine offline (heartbeat and queue poll both).

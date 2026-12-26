@@ -73,7 +73,7 @@ export async function deviceRoutes(app: FastifyInstance): Promise<void> {
   // getByMachineId finds: nothing (a brand-new machine -> a pending row), an
   // unowned row (a retried first enrolment or a Stage 1 machine -> reissue
   // on that row), or an OWNED machine (-> a separate re-enrolment attempt,
-  // see the security finding C1 comment below).
+  // see the comment on that branch below).
   app.post(
     "/api/device/start",
     // Carries a HardwareInfo blob (cpu flags, gpu list, per-core topology), same
@@ -92,7 +92,7 @@ export async function deviceRoutes(app: FastifyInstance): Promise<void> {
       const enrolment = existing ? repo.workerRepo.getEnrolmentById(existing.id) : undefined;
       if (!enrolment) {
         // A bound on what this public route can hold at once, whatever the
-        // per-IP limit lets through across many addresses (audit 2026-11-01 E1).
+        // per-IP limit lets through across many addresses.
         if (repo.workerRepo.countPendingEnrolments() >= MAX_PENDING_ENROLMENTS) {
           throw new HttpError("too many machines are waiting for approval -- try again in a few minutes", 429);
         }
@@ -102,7 +102,7 @@ export async function deviceRoutes(app: FastifyInstance): Promise<void> {
         // machine moving over) -- still needs a human's approval.
         repo.workerRepo.reissueEnrolment(enrolment.id, { hostname, platform, arch, deviceCode, userCode, expiresAt, hardware, publicKey });
       } else {
-        // An OWNED machine reconnecting. Security finding C1: this used to
+        // An OWNED machine reconnecting. This used to
         // reuse the approved row, so knowing a machine_id was enough to mint
         // a session for its owner. Now the attempt goes into its own row and
         // the live machine is untouched -- its sessions keep working until
@@ -135,7 +135,7 @@ export async function deviceRoutes(app: FastifyInstance): Promise<void> {
     }
   );
 
-  // Security finding C1 -- a one-time nonce for the worker to sign with its
+  // A one-time nonce for the worker to sign with its
   // machine key before POST /api/device/start. Answers the same for a
   // machine_id the server has never seen, so it can't be used to probe
   // which machines exist. Several nonces can be live per machine, so one
@@ -299,7 +299,7 @@ export async function deviceApprovalRoutes(app: FastifyInstance): Promise<void> 
         const target = attempt ? repo.workerRepo.getEnrolmentById(attempt.workerId) : undefined;
         if (!attempt || !target) throw new NotFoundError("invalid or expired code");
         // Enforced here, not left to the UI: a reconnect can only ever be
-        // approved by the machine's existing owner (security finding C1).
+        // approved by the machine's existing owner.
         if (target.userId !== (req as AuthenticatedRequest).user.id) {
           throw new ForbiddenError("only this machine's owner can approve reconnecting it");
         }

@@ -434,7 +434,7 @@ describe("download expected_sha256 (server-resolved, callback-enforced)", () => 
     expect(JSON.parse(row.payload_json).expected_sha256).toBe("8".repeat(64));
   });
 
-  // Audit 2026-11-15 F5: two jobs for one file shared its .part on the worker.
+  // Two jobs for one file shared its .part on the worker.
   it("joins a download of the same file already queued, and queues a new one once it is paused", async () => {
     const id = await heartbeatWorker("dl-join");
     const { upsertHfGgufEntry } = await import("../hf-index.js");
@@ -486,7 +486,7 @@ describe("download expected_sha256 (server-resolved, callback-enforced)", () => 
     expect(repo.getModel(victim)?.hf_repo).toBe("good/v");
     expect(repo.getModel(victim)?.hf_identity_locked).toBe(false);
 
-    // Not a digest at all (audit 2026-11-15 G6).
+    // Not a digest at all.
     expect((await post("not-a-hash")).status).toBe(400);
 
     // The genuine file registers normally, under the lower-case digest the index

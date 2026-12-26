@@ -157,11 +157,11 @@ export const catalogRepo = {
       .all(HF_HEADER_MAX_ATTEMPTS, now, HF_HEADER_MAX_ATTEMPTS, HF_HEADER_MAX_ATTEMPTS, HF_HEADER_MAX_ATTEMPTS, HF_HEADER_READER, limit) as { id: string; hf_repo: string; hf_file: string; revision: string | null }[];
   },
 
-  // Counts an HF header read as attempted BEFORE it runs, so a read that
-  // takes the process down with it (audit 2026-10-18 A1) has still spent an
-  // attempt, and backed off, by the time the server is back -- instead of the
-  // same file being picked again on the first tick after every restart. A row
-  // already read ok keeps its header; only its re-read budget is spent.
+  // Counts an HF header read as attempted BEFORE it runs, so a read that takes
+  // the process down with it has still spent an attempt, and backed off, by the
+  // time the server is back -- instead of the same file being picked again on
+  // the first tick after every restart. A row already read ok keeps its header;
+  // only its re-read budget is spent.
   markHfHeaderAttempt(sha256: string): void {
     const now = Date.now();
     const database = getDb();

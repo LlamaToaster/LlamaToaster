@@ -45,8 +45,8 @@ export function createWorkerAuth({
   // printed code (or it expires), since there is nothing useful this worker
   // can do before it has a credential.
   // Starts a device enrolment, signing a fresh server challenge with this
-  // machine's key so an owned machine is approved without a human (security
-  // finding C1). A machine the server doesn't know yet, or whose key the owner
+  // machine's key so an owned machine is approved without a human.
+  // A machine the server doesn't know yet, or whose key the owner
   // revoked, simply gets a normal code to approve. A challenge failure (e.g. an
   // older server without the route) falls back to an unsigned start.
   async function startSignedEnrolment() {

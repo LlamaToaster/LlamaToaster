@@ -472,7 +472,6 @@ describe("gateway", () => {
   });
 });
 
-// Audit 2026-11-01 E5, E9.
 describe("gateway under hostile clients", () => {
   // Sends part of a body, then leaves the upload open.
   function startUpload(h: Harness, declared: number, sent: number) {
@@ -707,7 +706,7 @@ function managerHarness(opts: { failStart?: boolean; help?: string } = {}) {
   return { manager, store, procs, spawns, control };
 }
 
-// Audit 2026-11-01 E3: restoring a model used to block the worker's whole job loop
+// Restoring a model used to block the worker's whole job loop
 // for as long as the load took, up to the load timeout.
 describe("manager: a reload nobody asked to wait for", () => {
   async function untilSpawned(spawns: unknown[], n: number) {
@@ -815,7 +814,7 @@ describe("manager: a reload nobody asked to wait for", () => {
   });
 });
 
-// Audit 2026-11-01 E4: a queued load job carries the config from when it was queued.
+// A queued load job carries the config from when it was queued.
 describe("manager: config from a queued job", () => {
   const config = (version: number) =>
     ({ version, gateway: { host: "127.0.0.1", port: 48123, cors_origins: [], autostart: false }, api_keys: [], sampling: null, sampling_model_id: null }) as unknown as Parameters<DaemonManager["applyConfig"]>[0];

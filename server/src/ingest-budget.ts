@@ -5,7 +5,7 @@ import { log } from "./log.js";
 // How many bytes one owner may add to this server's disk per hour, across
 // result reports, run logs, fit answers, imports and new run rows. Registration
 // is open, so without a total one account could fill the disk and take every
-// tenant down, even though each single request is bounded (audit 2026-11-01 D1).
+// tenant down, even though each single request is bounded.
 // A 20,000-item sweep writes about 40 MB of results; this is far above real use.
 export const DEFAULT_INGEST_BYTES_PER_HOUR = 200 * 1024 * 1024;
 

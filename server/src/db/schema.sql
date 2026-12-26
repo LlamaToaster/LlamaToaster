@@ -237,7 +237,7 @@ CREATE TABLE IF NOT EXISTS workers (
   updated_at INTEGER NOT NULL
 );
 
--- Re-enrolment attempts for an already-OWNED machine (security finding C1).
+-- Re-enrolment attempts for an already-OWNED machine.
 -- Kept apart from the workers row on purpose: an attempt nobody has approved
 -- must not be able to change anything about the live machine (its approval,
 -- its codes, its sessions). Several can be pending at once; a signed attempt

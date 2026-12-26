@@ -342,7 +342,7 @@ describe("usage", () => {
   });
 });
 
-// Audit 2026-11-01 E6: the load hash comes from the worker, and each new one used to
+// The load hash comes from the worker, and each new one used to
 // add a row that nothing charged, capped or pruned.
 describe("load history stays bounded", () => {
   const loadRows = (workerId: string) => getDb().prepare(`SELECT load_hash FROM daemon_loads WHERE worker_id = ?`).all(workerId) as { load_hash: string }[];

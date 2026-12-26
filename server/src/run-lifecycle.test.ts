@@ -6,7 +6,7 @@ import type { repo as RepoType } from "./db/repo.js";
 import type { getDb as GetDbType } from "./db/migrate.js";
 import type { TestItemTerminalInput, TestItemTickInput } from "../../shared/types.js";
 
-// Audit 2026-10-18 A2: an item tick is fire-and-forget beside the item's
+// An item tick is fire-and-forget beside the item's
 // terminal report, so it can arrive after it. A finished item has to stay
 // finished, a finished run has to keep its outcome, and a run whose jobs have
 // all ended without every item reporting must still be finalized.

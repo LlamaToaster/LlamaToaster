@@ -82,8 +82,8 @@ export async function modelsRoutes(app: FastifyInstance): Promise<void> {
   );
 
   // The Models page's "Add a model manually" form. Create-only: an existing
-  // row -- shared catalog or someone else's -- is never changed from here
-  // (audit 2026-10-11 N3). Only the fields below are read from the body, so a
+  // row -- shared catalog or someone else's -- is never changed from here.
+  // Only the fields below are read from the body, so a
   // client can't assert the download lock or an owner.
   app.post<{ Body: RegisterModelInput }>(
     "/api/models",
@@ -136,8 +136,8 @@ export async function modelsRoutes(app: FastifyInstance): Promise<void> {
       }
       const authed = resolveAuthUser(request);
       // With accounts, a derived id is one row shared by everyone who adds this
-      // file, so what the first of them typed can't be what the rest are served
-      // (audit 2026-11-01 D4). The row keeps only what the id is derived from,
+      // file, so what the first of them typed can't be what the rest are served.
+      // The row keeps only what the id is derived from,
       // and each adder's own metadata becomes their own reading of it, on top
       // of the shared row for them alone (repo.listModelsVisibleTo).
       const sharedRow = !!authed && !id;
@@ -186,7 +186,7 @@ export async function modelsRoutes(app: FastifyInstance): Promise<void> {
     // catalog entry other tenants may depend on, so with auth on only a
     // superadmin may delete it. Single-tenant mode (no session) is unchanged.
     const authed = resolveAuthUser(request);
-    // Someone else's row answers as if it weren't there (audit A11). A
+    // Someone else's row answers as if it weren't there. A
     // superadmin keeps access, for the shared-catalog deletes below.
     if (authed && !authed.user.isSuperadmin && !repo.isModelVisibleTo(authed.user.id, existing.id)) {
       return reply.code(404).send({ error: "model not found" });
@@ -284,7 +284,7 @@ export async function modelsRoutes(app: FastifyInstance): Promise<void> {
       }
       // With accounts, the catalog row is shared: one user's machine reading
       // a file that merely has the same NAME must not rewrite what everyone
-      // else sees (audit 2026-10-18 A3). The caller gets the value; their own
+      // else sees. The caller gets the value; their own
       // machine's reading of the file itself already reaches their pages and
       // jobs through the heartbeat (listModelsVisibleTo / getModelForWorker).
       if (authed) {

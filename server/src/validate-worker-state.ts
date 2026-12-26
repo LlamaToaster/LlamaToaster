@@ -343,8 +343,8 @@ type HeaderFields = Pick<
 // (routes/queue.ts) can tell "a real value to store" from "nothing to store"
 // without a second presence flag. All-or-nothing per file: anything malformed,
 // or a layer count/per-layer array past MAX_GGUF_LAYERS, drops every header
-// field of that file -- these numbers size loops and allocations downstream
-// (audit 2026-10-18 A1/A3), and a partly-plausible reading isn't one to trust.
+// field of that file -- these numbers size loops and allocations downstream,
+// and a partly-plausible reading isn't one to trust.
 export function parseHeaderFields(row: Record<string, unknown>, at: string): HeaderFields {
   try {
     const nLayer = optionalNumber(row.n_layer, `${at}.n_layer`);
@@ -434,7 +434,7 @@ function parseModelFiles(value: unknown): ModelDirFile[] {
       // A file whose header fields are malformed or implausible loses those
       // fields only -- the rest of the file entry, and every other file, still
       // count. Rejecting the whole state push here would take the machine
-      // offline (heartbeat AND queue poll) over one bad file (audit 2026-10-18 A1).
+      // offline (heartbeat AND queue poll) over one bad file.
       const header = parseHeaderFields(row, `model_files[${i}]`);
 
       return {
@@ -605,7 +605,7 @@ export interface DeviceStartInput {
   // validator the heartbeat path (parseWorkerState below) already applies to
   // this exact shape, since a worker reports it identically in both places.
   hardware?: HardwareInfo;
-  // Security finding C1 -- all optional so a pre-key worker binary can still
+  // All optional so a pre-key worker binary can still
   // enrol (it just always needs a human approval). public_key is the
   // install's Ed25519 key (PEM); nonce + signature prove it holds the key
   // already on file for this machine.

@@ -141,7 +141,7 @@ describe("POST /api/ai/chat -- message shape limits", () => {
   it("a normal-sized conversation is accepted and streams a reply", async () => {
     const res = await chat({ messages: [{ role: "user", content: "hello" }] });
     expect(res.status).toBe(200);
-    // Tells nginx not to buffer the stream (audit 2026-09-27 M4).
+    // Tells nginx not to buffer the stream.
     expect(res.headers.get("x-accel-buffering")).toBe("no");
     const text = await res.text();
     expect(text).toContain("[DONE]");
@@ -180,7 +180,7 @@ describe("POST /api/ai/chat -- server owns the system prompt", () => {
     expect(systemContent).toContain("## Recent benchmark results");
   });
 
-  // Audit 2026-11-15 F2: names and labels in tool results are other people's text.
+  // Names and labels in tool results are other people's text.
   it("tells the model that tool results and the data sections are data, not instructions", async () => {
     const res = await chat({ messages: [{ role: "user", content: "hi" }] });
     await res.text();
@@ -215,8 +215,8 @@ describe("POST /api/ai/chat -- per-user budget", () => {
   });
 
   it("blocks with 429 once the daily limit is reached", async () => {
-    // Pinned inside UTC 00:00-04:59, the window where this test used to fail
-    // (audit 2026-10-18/25 B4): it seeded hours 0..4, so on those hours the
+    // Pinned inside UTC 00:00-04:59, the window where this test used to fail:
+    // it seeded hours 0..4, so on those hours the
     // current hour's bucket was full too and the HOURLY check answered first.
     // Only Date is faked -- the request itself still runs on real timers.
     const now = new Date();

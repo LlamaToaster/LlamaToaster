@@ -33,7 +33,7 @@ export const ADMIN_HOSTNAME = process.env.ADMIN_PUBLIC_URL ? new URL(process.env
 // (nginx forwards the real one: `proxy_set_header Host $host`), never
 // req.hostname -- with trustProxy on loopback that comes from
 // X-Forwarded-Host, which any client can set, so a main-site session could
-// reach the admin APIs by naming the admin host there (audit 2026-09-27 M1).
+// reach the admin APIs by naming the admin host there.
 // Same header the admin static files' `constraints: { host }` route on.
 export function isAdminHost(req: FastifyRequest): boolean {
   const host = req.raw.headers.host;

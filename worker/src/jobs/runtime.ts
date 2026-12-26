@@ -73,7 +73,7 @@ export async function executeRuntimeBenchmarkJob(
     }
 
     // A requeued job resumes after what it already finished, in every executor
-    // with more than one item (audit 2026-10-11 N6 / 2026-10-25 R6).
+    // with more than one item.
     const alreadyFinished = new Set(payload.completed_idx ?? []);
     for (let i = 0; i < contexts.length; i++) {
       if (alreadyFinished.has(i)) continue;

@@ -71,8 +71,7 @@ export function Serve() {
     let timer: number | undefined;
     const tick = async () => {
       // A tab shown again while a poll is still out leaves it to that poll: a second
-      // loop would poll, and keep the machine's GPU reads going, twice as often
-      // (audit 2026-11-15 G2).
+      // loop would poll, and keep the machine's GPU reads going, twice as often.
       if (running || cancelled) return;
       running = true;
       window.clearTimeout(timer);

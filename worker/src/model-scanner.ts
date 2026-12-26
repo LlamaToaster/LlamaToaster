@@ -9,8 +9,8 @@ import type { ModelDirFile } from "../../shared/types.js";
 
 // A reconciliation can hash a large model_dir for many minutes, during which
 // the worker may rotate its token -- pass a getter so each request uses the
-// current one rather than the value captured at the start (audit 2026-10-11
-// N18). A plain string still works for one-off callers and tests.
+// current one rather than the value captured at the start.
+// A plain string still works for one-off callers and tests.
 export type TokenSource = string | (() => string);
 const tokenOf = (source: TokenSource): string => (typeof source === "function" ? source() : source);
 

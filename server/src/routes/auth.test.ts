@@ -478,7 +478,7 @@ describe("POST /auth/logout", () => {
     const res = await fetch(`${baseUrl}/auth/logout`, { method: "POST" });
     expect(res.status).toBe(200);
     // What a cross-site form gets: no cookie sent, so nothing to clear. A Set-Cookie
-    // here would log the victim out anyway (audit 2026-11-01 E7).
+    // here would log the victim out anyway.
     expect(res.headers.get("set-cookie")).toBeNull();
   });
 });

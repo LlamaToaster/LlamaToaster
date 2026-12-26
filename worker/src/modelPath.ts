@@ -5,8 +5,7 @@ import { isAbsolute, relative, resolve, sep } from "node:path";
 //
 // Identity outranks location. A file that merely sits at the model's name may be
 // a different file (another repo's same-named quant, or one replaced in place),
-// and results run against it would be filed under this model's hash (audit
-// 2026-10-11 N11).
+// and results run against it would be filed under this model's hash.
 
 export interface ModelPathModel {
   id: string;
@@ -38,7 +37,7 @@ function baseName(path: string): string {
 /**
  * `rel` resolved under `root`, or null when it lands outside it -- or on `root`
  * itself: "." named the model directory, and a download's ".part" then went next
- * to it, outside (audit 2026-11-15 G7).
+ * to it, outside.
  */
 export function resolveInsideRoot(root: string, rel: string): string | null {
   const base = resolve(root);

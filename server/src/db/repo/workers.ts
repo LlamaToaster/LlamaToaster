@@ -543,7 +543,7 @@ export const workerRepo = {
   // first enrolment retrying after an abandoned attempt, or a Stage 1
   // shared-token machine moving to device enrolment. It still needs a
   // human's approval afterwards. An OWNED machine never comes through
-  // here: before security finding C1, reusing its row kept approved_at and
+  // here: reusing its row once kept approved_at and
   // let anyone who knew the machine_id mint a session for the owner.
   // Owned machines go through createReenrolment below instead, which
   // leaves the live row alone; the WHERE clause enforces that even if a
@@ -747,7 +747,7 @@ export const workerRepo = {
   // A row that only ever came from POST /api/device/start (it has a hostname
   // from that body, but nobody approved it and it never sent a heartbeat) has
   // nothing to lose, and is deleted. That route is public, so keeping these
-  // let anyone with no account grow this table forever (audit 2026-11-01 E1).
+  // let anyone with no account grow this table forever.
   //
   // Any other expired enrolment only has its code fields cleared. A Stage 1
   // legacy machine upgrading to device-flow enrolment reuses its existing
@@ -786,7 +786,7 @@ export const workerRepo = {
     ).n;
   },
 
-  // --- Security finding C1: machine keys, re-enrolment, revocation ---
+  // --- Machine keys, re-enrolment, revocation ---
 
   // A user_code must be unique across first enrolments AND re-enrolments,
   // since GET /api/device/status and POST /api/device/approve look it up

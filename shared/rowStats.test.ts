@@ -82,7 +82,7 @@ describe("reconcileRowStats", () => {
     expect(r.sample_count).toBe(3);
   });
 
-  // Audit 2026-11-15 G4: the sums overflow near the float range.
+  // The sums overflow near the float range.
   it.each([
     ["the spread", [0, 1e200]],
     ["the mean", [1e308, 1e308]],

@@ -47,7 +47,7 @@ export const MAX_PROBE_NGL = 4096;
 // misbehaving worker can't report more loads than that live setting allows.
 export const MAX_PROBE_ATTEMPTS = 40;
 export const DATASET_HASH_RE = /^sha256:[0-9a-f]{64}$/;
-// What a rung's or a probe's error text may store (audit 2026-11-01 D1).
+// What a rung's or a probe's error text may store.
 const MAX_REPORT_ERROR_CHARS = 8_000;
 
 function optionalMethodVersion(value: unknown): number | undefined {
@@ -507,7 +507,7 @@ export async function measurementRoutes(app: FastifyInstance): Promise<void> {
       }
       const ctxTokens = requireFiniteInt(body.ctx_tokens, "ctx_tokens", MIN_PROBE_CTX, MAX_PROBE_CTX);
       // What this row says it measured comes from the run's stored spec -- a
-      // worker reports the reading, not its labels (audit 2026-10-18 A5). Same
+      // worker reports the reading, not its labels. Same
       // rule as the probe route's KV pair above. A run with no stored spec
       // (none created today) keeps the payload's.
       const spec = (run.config as TestConfig).quality;

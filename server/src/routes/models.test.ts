@@ -92,7 +92,7 @@ describe("POST /api/models ownership", () => {
   });
 });
 
-// Audit 2026-10-11 N3: the route used to spread the body into the catalog
+// The route used to spread the body into the catalog
 // upsert, so a client could assert the download lock and rewrite or squat
 // shared rows.
 describe("POST /api/models cannot write shared catalog rows (N3)", () => {
@@ -250,7 +250,7 @@ describe("DELETE /api/models/:id ownership", () => {
       method: "DELETE",
       headers: authed(intruderToken),
     });
-    // Answers like an unknown id: they can't see it (audit A11).
+    // Answers like an unknown id: they can't see it.
     expect(res.status).toBe(404);
     expect(repo.getModel("m-del-protected")).toBeDefined();
   });
@@ -270,7 +270,7 @@ describe("DELETE /api/models/:id ownership", () => {
     expect(res.status).toBe(200);
   });
 
-  // Audit 2026-10-18 A4: only 'running' used to block the delete. A scheduled
+  // Only 'running' used to block the delete. A scheduled
   // run's job already carries the model; once claimed, its result insert hit
   // the results.model_id foreign key and the run never finished.
   it("refuses while a run against the model is scheduled or running", async () => {
@@ -426,7 +426,7 @@ describe("worker-derived model routes cross-user isolation", () => {
     expect(bodyB.n_layer).toBeNull();
   });
 
-  // Audit 2026-10-18 A3: this route used to copy the caller's machine's
+  // This route used to copy the caller's machine's
   // reading of ANY same-named file into ANY catalog row -- one user rewrote a
   // shared row's n_layer 32 -> 999 for everyone.
   it("backfill-layer-count never rewrites a shared row, and 404s for a model the caller can't see", async () => {
@@ -494,7 +494,7 @@ describe("worker-derived model routes cross-user isolation", () => {
   });
 });
 
-// Re-audit 2026-10-13 R1: the form sends no id, so the id comes from the
+// The form sends no id, so the id comes from the
 // repo/file and is the same for everyone. A second user adding the same file
 // used to get a 409 and still couldn't see the model.
 describe("POST /api/models without an id joins an existing row", () => {

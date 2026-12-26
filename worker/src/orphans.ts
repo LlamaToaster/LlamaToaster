@@ -10,8 +10,8 @@ const execFileAsync = promisify(execFile);
 // llama-fit-params, ...) runs from a build under its own buildsDir. A worker
 // that is killed outright -- taskkill /F or a closed console window, which on
 // Windows never deliver a signal -- leaves them running, holding VRAM and the
-// MTP server port, and the next run then measures next to a phantom process
-// (audit 2026-10-11 N10). These find and end such processes. They match on
+// MTP server port, and the next run then measures next to a phantom process.
+// These find and end such processes. They match on
 // where the executable lives, never on its name, so a llama.cpp the user runs
 // from anywhere else is left alone.
 

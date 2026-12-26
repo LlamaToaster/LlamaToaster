@@ -35,7 +35,7 @@ export const PUBLIC_PATHS = new Set([
   // deviceApprovalRoutes).
   "/api/device/start",
   "/api/device/token",
-  // Security finding C1: the nonce a reconnecting worker signs with its key.
+  // The nonce a reconnecting worker signs with its key.
   "/api/device/challenge",
   // Public double opt-in release-updates / beta waitlist form on the landing page.
   "/api/subscribe",
@@ -81,7 +81,7 @@ const WORKER_AUTHENTICATED_ROUTES = new Set([
   // Live probe progress + batch dedup (routes/measurements.ts) -- both
   // handlers call requireEnrolledWorkerSession themselves. They used to pass
   // this middleware only because a worker session also counted as a user
-  // session (C1); once that stopped, they have to be listed here.
+  // session; once that stopped, they have to be listed here.
   "POST /api/tests/:id/probe-attempt",
   "POST /api/runs/:id/probe-attempt",
   // Optimization flow fit map (routes/optimize.ts) -- dual-mode worker auth
@@ -152,7 +152,7 @@ export function resolveAuthUser(req: FastifyRequest): { user: AuthUser; session:
   // A worker session speaks the worker protocol only (worker-auth.ts and the
   // WORKER_AUTHENTICATED_ROUTES handlers) -- never a login as its owner.
   // Accepting it here let anyone holding a machine's token manage the
-  // owner's account, sessions and admin console (security finding C1).
+  // owner's account, sessions and admin console.
   if (session.isWorker) return null;
 
   const userRecord = repo.userRepo.getUser(session.userId);
