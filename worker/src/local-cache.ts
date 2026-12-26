@@ -279,7 +279,7 @@ export class LocalModelCache {
     }
 
     // tensor_layer_bytes' expert bucket now also matches the fused
-    // ffn_gate_up_exps / _chexps names (shared/gguf.ts's MOE_EXPERT_TENSOR):
+    // ffn_gate_up_exps / _chexps names (shared/ggufTensors.ts's MOE_EXPERT_TENSOR):
     // rows read before that counted those experts as dense weights.
     if (cacheSchemaVersion < 3) {
       this.db.exec(`UPDATE local_model_cache SET gguf_checked_at = NULL`);

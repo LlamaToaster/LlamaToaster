@@ -24,14 +24,14 @@ export interface SweepItem {
   // GPU layers offloaded for the MTP/draft companion model (llama-server's
   // -ngld/--n-gpu-layers-draft) -- only meaningful for an item whose mtp is
   // "on" *and* whose base model needs a separate --model-draft file (see
-  // worker/src/serverBench.ts's buildArgs, which only ever pushes -ngld
+  // worker/src/serverBench/args.ts's buildArgs, which only ever pushes -ngld
   // alongside an actual --model-draft). Ignored (but still present, since
   // every SweepItem is a full cross-product) on every other item.
   n_gpu_layers_draft: number;
   // llama.cpp's --n-cpu-moe N -- keeps the MoE (Mixture-of-Experts) weights
   // of the first N layers on CPU RAM instead of GPU VRAM, independent of
   // both mtp above and the base model's own -ngl (see worker/src/bench.ts
-  // and worker/src/serverBench.ts's buildArgs, which push this on either
+  // and worker/src/serverBench/args.ts's buildArgs, which push this on either
   // path regardless of MTP). 0 omits the flag entirely -- today's behavior.
   // An always-available manual knob: llama.cpp silently ignores it on a
   // dense model, so the CustomTest.tsx control is enabled for every model (there

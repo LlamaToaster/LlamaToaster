@@ -243,7 +243,7 @@ describe("readGgufInfo", () => {
   // stayed flat around 7.5-7.7 GiB. The array's LAST element is read as the
   // representative value -- llama.cpp's own hybrid-attention layouts always
   // anchor the global/full-attention layer at the model's last transformer
-  // block (see shared/vramEstimate.ts's swaGlobalLayersInSuffix), so index
+  // block (see shared/kvCache.ts's swaGlobalLayersInSuffix), so index
   // [len-1] is that layer's real value, consistent with key_length/
   // value_length (512 here) already resolving to that same global layer's
   // dims when those keys stay scalar-only, as they do on the real file.

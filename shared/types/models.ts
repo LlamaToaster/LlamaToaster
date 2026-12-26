@@ -27,7 +27,7 @@ export interface ModelMetadata {
   sliding_window?: number;
   // SWA geometry beyond the plain window size -- see worker/src/gguf.ts's
   // GgufInfo.sliding_window_pattern/shared_kv_layers for what each means and
-  // shared/vramEstimate.ts's swaGlobalLayersInSuffix/sharedKvLayers handling
+  // shared/kvCache.ts's swaGlobalLayersInSuffix/sharedKvLayers handling
   // for how they refine the SWA VRAM estimate beyond its Gemma-3-style
   // hardcoded fallback. Undefined for models registered before these
   // existed, or read from a header that writes sliding_window_pattern as a

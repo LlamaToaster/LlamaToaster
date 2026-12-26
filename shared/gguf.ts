@@ -126,7 +126,7 @@ export interface GgufInfo {
   // system with ONE scalar per field, so an ARRAY-typed key here resolves to
   // that array's LAST element -- llama.cpp's own hybrid-attention layouts
   // always anchor the global/full-attention layer at the model's LAST
-  // transformer block (see shared/vramEstimate.ts's swaGlobalLayersInSuffix
+  // transformer block (see shared/kvCache.ts's swaGlobalLayersInSuffix
   // doc comment), so index [len-1] is that layer's real value, the same one
   // key_length/value_length already resolve to when THOSE happen to stay
   // scalar-only (as on the real Gemma-4 file this was confirmed against) --

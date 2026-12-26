@@ -80,10 +80,10 @@ export function computeResidentLayers(
 // debug level (see LOG_LEVEL) so it's there on demand for troubleshooting
 // without being what a normal `pm2 logs`/daily-log read has to scroll past.
 // Filtered defensively regardless of level: both llama-server paths (the MTP
-// path in serverBench.ts's buildArgs, and the {engine:"server"} path in
+// path in serverBench/args.ts's buildArgs, and the {engine:"server"} path in
 // loadDriver.ts's buildServerArgs) now run at the max level 5 ("debug")
 // rather than 4 ("trace"), specifically to also get the per-layer "assigned
-// to device" lines bench.ts's LAYER_DEVICE_LINE_RE reads for an exact
+// to device" lines bench/loadReport.ts's LAYER_DEVICE_LINE_RE reads for an exact
 // resident-GPU-layer count -- a byte-ratio guess at level 4. The tradeoff
 // is level 5's own per-token/per-draft-candidate trace, which bench.ts's
 // appendBoundedOutput now caps at the live-capture stage so it can't grow
@@ -265,7 +265,7 @@ export interface OffloadDiscrepancy {
   observedMib: number;
   residentEst: number | null;
   // True when residentEst came from llama.cpp's own per-layer "assigned to
-  // device" lines (bench.ts's LAYER_DEVICE_LINE_RE) -- an EXACT count, not a
+  // device" lines (bench/loadReport.ts's LAYER_DEVICE_LINE_RE) -- an EXACT count, not a
   // byte-ratio approximation, so log lines can drop their "~" prefix.
   residentExact: boolean;
   // Which telemetry this was judged against -- llama_cpp_buffer means
@@ -366,7 +366,7 @@ export function formatMemoryLines(stats: SampleStats, baseline: FreeMemoryBaseli
 // pp/tg avg+stddev, same numbers TestDetail.tsx's "PP tok/s"/"TG tok/s"
 // columns show once a test finishes (hover-for-stddev there, always-shown
 // here). sample_count/suspect_count are only ever set by the llama-server/
-// MTP path (see serverBench.ts's buildPhaseSummary) -- undefined on the
+// MTP path (see serverBench/summary.ts's buildPhaseSummary) -- undefined on the
 // llama-bench path, so the "(n=...)" suffix is naturally omitted there.
 export function formatResultsLine(results: IngestResultInput[]): string {
   return results

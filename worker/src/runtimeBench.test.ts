@@ -546,7 +546,7 @@ describe("failedForHostBackedLayers", () => {
   });
 });
 
-// spawnRuntimeServer's readiness-failure path (the bug worker/src/jobs/probe.ts's
+// spawnRuntimeServer's readiness-failure path (the bug worker/src/jobs/probe/load.ts's
 // runOneProbeLoad used to hit): the child dies before its health port ever
 // answers, so the ONLY way its diagnostic output can reach the caller is if
 // the thrown error itself carries it -- `server` never gets assigned in that

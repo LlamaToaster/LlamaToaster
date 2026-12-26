@@ -149,7 +149,7 @@ export async function executeCurvePoint(input: CurvePointExecutionInput): Promis
       );
     }
     // An all-suspect row still reports a number rather than a silent gap, and
-    // says so through suspect_count -- see serverBench.ts's buildPhaseSummary
+    // says so through suspect_count -- see serverBench/summary.ts's buildPhaseSummary
     // for the same decision and the incident that drove it.
     const basis = clean.length > 0 ? clean : suspect;
     const { mean, stddev } = meanAndSampleStddev(basis);

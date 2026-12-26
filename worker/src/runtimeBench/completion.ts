@@ -79,7 +79,7 @@ function describeLlamaServerError(rawMessage: string): string {
 // identically -- confirmed live on the MTP path, 3 attempts out of 3.
 const MAX_COMPLETION_ATTEMPTS = 3;
 // Rotates the filler on each retry. Same constant, and the same reasoning, as
-// serverBench.ts's RETRY_PROMPT_SHIFT.
+// serverBench/offsets.ts's RETRY_PROMPT_SHIFT.
 const RETRY_PROMPT_SHIFT = 137;
 
 // The last resort. Confirmed live against b10793: the exact request that fails

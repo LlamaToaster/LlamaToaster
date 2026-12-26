@@ -95,7 +95,7 @@ export async function buildArgs(input: ServerBenchRunInput): Promise<string[]> {
     // (confirmed live against b10405 that it surfaces the offload line plus
     // every other diagnostic worth keeping while skipping level 5's
     // per-token/per-draft-candidate trace) but that same trace is the ONLY
-    // level that also prints bench.ts's LAYER_DEVICE_LINE_RE lines ("layer N
+    // level that also prints bench/loadReport.ts's LAYER_DEVICE_LINE_RE lines ("layer N
     // assigned to device ..."), llama.cpp's own ground truth for how many
     // layers actually landed on the GPU -- at level 4 that number was always
     // a byte-ratio guess. 5 trades a bounded amount of extra per-token noise

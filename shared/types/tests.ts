@@ -79,7 +79,7 @@ export interface TestConfig {
   // main_gpu_backend below when set, otherwise the worker's own default
   // backend. Restricts this run to that one GPU on a multi-GPU worker,
   // forwarded to llama-bench/llama-server as `-sm none -mg <index>` (see
-  // worker/src/bench.ts and worker/src/serverBench.ts's buildArgs).
+  // worker/src/bench.ts and worker/src/serverBench/args.ts's buildArgs).
   // Undefined means "let llama.cpp use its own default" (split across every
   // visible GPU) -- same as before this field existed. Meaningless (ignored)
   // on a single-GPU or cpu-only worker.

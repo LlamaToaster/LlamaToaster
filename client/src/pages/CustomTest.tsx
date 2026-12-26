@@ -93,7 +93,7 @@ export function CustomTest() {
   // The draft/MTP model's own layers ride alongside -ngl but are offloaded
   // independently of it, via llama-server's own -ngld/--n-gpu-layers-draft
   // (confirmed live against the installed build's --help -- see
-  // worker/src/serverBench.ts's buildArgs) -- hence its own slider below
+  // worker/src/serverBench/args.ts's buildArgs) -- hence its own slider below
   // rather than folding it into the base model's -ngl range. Qwen-style
   // self-sufficient models (modelMtpCapable) fold their MTP head into the
   // same file's own n_layer already, so there's no separate draft model or
