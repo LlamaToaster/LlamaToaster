@@ -95,7 +95,7 @@ describe("POST /api/models ownership", () => {
 // The route used to spread the body into the catalog
 // upsert, so a client could assert the download lock and rewrite or squat
 // shared rows.
-describe("POST /api/models cannot write shared catalog rows (N3)", () => {
+describe("POST /api/models cannot write shared catalog rows", () => {
   const downloaded = (sha: string) =>
     repo.registerModel(
       { id: sha, filename: "real.gguf", size_bytes: 1000, source: "huggingface", hf_repo: "good/repo", hf_file: "real.gguf", metadata: { n_layer: 40 } },

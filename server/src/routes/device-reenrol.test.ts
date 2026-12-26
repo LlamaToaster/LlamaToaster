@@ -121,7 +121,7 @@ function sessionAlive(token: string): boolean {
   return repo.sessionRepo.getByTokenHash(hashToken(token)) !== undefined;
 }
 
-describe("C1 regression: machine_id alone gets nothing", () => {
+describe("machine_id alone gets nothing", () => {
   it("an attacker who only knows machine_id never gets a session, and the live machine is untouched", async () => {
     const owner = newUser();
     const { workerId, workerToken } = await enrolWithKey("c1-victim", owner, generateMachineKey());
@@ -328,7 +328,7 @@ describe("revocation needs the owner again", () => {
     expect((await signedStart("revoke-replay", key)).approved).toBeUndefined();
   });
 
-  it("a worker token can't sign its owner out everywhere (C1 impact)", async () => {
+  it("a worker token can't sign its owner out everywhere", async () => {
     const owner = newUser();
     const { workerToken } = await enrolWithKey("revoke-by-worker", owner, generateMachineKey());
     expect((await postJson("/api/sessions/revoke-all", {}, authed(workerToken))).status).toBe(401);

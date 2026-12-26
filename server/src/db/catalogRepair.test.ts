@@ -60,7 +60,7 @@ function index(sha: string, repoId: string, filename: string) {
     .run(sha, repoId, filename);
 }
 
-describe("N3 catalog repair", () => {
+describe("catalog repair", () => {
   it("releases squats, keeps legitimate owned rows, and lists unverifiable locks", () => {
     const user = repo.userRepo.upsertByIdentity("github", { providerUserId: "squatter", login: "squatter", avatarUrl: null });
 

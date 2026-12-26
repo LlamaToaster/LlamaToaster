@@ -233,7 +233,7 @@ describe("load and unload", () => {
   });
 });
 
-describe("audit 2026-11-01", () => {
+describe("storing telemetry", () => {
   it("accepts the stopping phase and the fields a reload compares", async () => {
     await telemetry({ status: status({ phase: "stopping", mmproj_filename: "p.gguf", draft_model_id: "d", memory: { at: 1, ram: { total: 1, app: 1, other: 0, free: 0 }, gpu_count: 2, breakdown: {}, spill: {} } }) });
     const view = (await (await send("GET", `/api/workers/${workerId}/daemon`)).json()) as { status: { phase: string; mmproj_filename: string; draft_model_id: string; memory: { gpu_count: number } } };

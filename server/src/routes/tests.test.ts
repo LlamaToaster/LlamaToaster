@@ -833,7 +833,7 @@ describe("N3 comparison_member_failed fires when a member's own results reveal d
 });
 
 // Run lifecycle.
-describe("run lifecycle: repeated reports, requeues, pause, stop (audit N6/N7/N17)", () => {
+describe("run lifecycle: repeated reports, requeues, pause, stop", () => {
   beforeEach(() => drainActiveRuns());
 
   async function startRun(machineId: string, sweep: Record<string, unknown> = baseSweep) {
@@ -854,7 +854,7 @@ describe("run lifecycle: repeated reports, requeues, pause, stop (audit N6/N7/N1
     return (getDb().prepare(`SELECT COUNT(*) AS n FROM results WHERE run_id = ?`).get(runId) as { n: number }).n;
   };
 
-  it("N6: a repeated terminal report is a no-op, not a 500", async () => {
+  it("a repeated terminal report is a no-op, not a 500", async () => {
     const { worker, runId } = await startRun("life-repeat");
     repo.queueRepo.claimNextJob(worker.id);
     const done = { status: "done", results: [minimalResult()] };
@@ -875,7 +875,7 @@ describe("run lifecycle: repeated reports, requeues, pause, stop (audit N6/N7/N1
     ["overflowing-samples", { clean_samples: [0, 1e200] }],
     ["negative-sample", { suspect_samples: [-1] }],
     ["too-many-samples", { repeat_samples: Array.from({ length: 1001 }, () => 10) }],
-  ])("G4: refuses %s and stores nothing", async (name, overrides) => {
+  ])("refuses %s and stores nothing", async (name, overrides) => {
     const { worker, runId } = await startRun(`life-bounds-${name}`);
     repo.queueRepo.claimNextJob(worker.id);
     const res = await report(runId, 0, { status: "done", results: [minimalResult(overrides)] });
@@ -883,7 +883,7 @@ describe("run lifecycle: repeated reports, requeues, pause, stop (audit N6/N7/N1
     expect(await resultCount(runId)).toBe(0);
   });
 
-  it("G4: keeps an ordinary row with samples, recomputed", async () => {
+  it("keeps an ordinary row with samples, recomputed", async () => {
     const { worker, runId } = await startRun("life-bounds-ok");
     repo.queueRepo.claimNextJob(worker.id);
     const res = await report(runId, 0, {
@@ -896,7 +896,7 @@ describe("run lifecycle: repeated reports, requeues, pause, stop (audit N6/N7/N1
     expect(stored.stats_mismatch).toBe(true);
   });
 
-  it("N6: a done item stays done when a re-run of it later fails", async () => {
+  it("a done item stays done when a re-run of it later fails", async () => {
     const { worker, runId } = await startRun("life-done-stays");
     repo.queueRepo.claimNextJob(worker.id);
     await report(runId, 0, { status: "done", results: [minimalResult()] });
@@ -905,7 +905,7 @@ describe("run lifecycle: repeated reports, requeues, pause, stop (audit N6/N7/N1
     expect(await resultCount(runId)).toBe(1);
   });
 
-  it("N6: a stopped item the worker had in fact finished is still upgraded to done", async () => {
+  it("a stopped item the worker had in fact finished is still upgraded to done", async () => {
     const { worker, runId } = await startRun("life-cancel-upgrade");
     repo.queueRepo.claimNextJob(worker.id);
     await report(runId, 0, { status: "cancelled", error: "cancelled by user" });
@@ -914,7 +914,7 @@ describe("run lifecycle: repeated reports, requeues, pause, stop (audit N6/N7/N1
     expect(await resultCount(runId)).toBe(1);
   });
 
-  it("N6: an idx the run doesn't have is a 404 and stores nothing", async () => {
+  it("an idx the run doesn't have is a 404 and stores nothing", async () => {
     const { worker, runId } = await startRun("life-unknown-idx");
     repo.queueRepo.claimNextJob(worker.id);
     const res = await report(runId, 7, { status: "done", results: [minimalResult()] });
@@ -922,7 +922,7 @@ describe("run lifecycle: repeated reports, requeues, pause, stop (audit N6/N7/N1
     expect(await resultCount(runId)).toBe(0);
   });
 
-  it("N6: a requeued benchmark job lists the items it already finished", async () => {
+  it("a requeued benchmark job lists the items it already finished", async () => {
     const { worker, runId } = await startRun("life-resume", { ...baseSweep, n_gpu_layers: [0, 99, 999] });
     const first = repo.queueRepo.claimNextJob(worker.id)!;
     expect((first.payload as { completed_idx?: number[] }).completed_idx).toEqual([]);
@@ -935,20 +935,20 @@ describe("run lifecycle: repeated reports, requeues, pause, stop (audit N6/N7/N1
     expect((second.payload as { completed_idx?: number[] }).completed_idx).toEqual([0, 1]);
   });
 
-  it("N7: claiming a run's job clears a pause left over from an earlier run", async () => {
+  it("claiming a run's job clears a pause left over from an earlier run", async () => {
     const { worker } = await startRun("life-pause-reset");
     repo.workerRepo.setPauseRequested(worker.id, true);
     repo.queueRepo.claimNextJob(worker.id);
     expect(repo.workerRepo.getPauseRequested(worker.id)).toBe(false);
   });
 
-  it("N7: only a running test can be paused", async () => {
+  it("only a running test can be paused", async () => {
     const { worker, runId } = await startRun("life-pause-scheduled");
     expect((await postJson(`/api/runs/${runId}/pause`, {})).status).toBe(409);
     expect(repo.workerRepo.getPauseRequested(worker.id)).toBe(false);
   });
 
-  it("N17: stopping a finished run changes nothing", async () => {
+  it("stopping a finished run changes nothing", async () => {
     const { worker, runId } = await startRun("life-stop-finished");
     const job = repo.queueRepo.claimNextJob(worker.id)!;
     await report(runId, 0, { status: "done", results: [minimalResult()] });
@@ -963,7 +963,7 @@ describe("run lifecycle: repeated reports, requeues, pause, stop (audit N6/N7/N1
     expect(after.completed_at).toBe(before.completed_at);
   });
 
-  it("N17: a job failure reported after the run finished doesn't overwrite it", async () => {
+  it("a job failure reported after the run finished doesn't overwrite it", async () => {
     const { worker, runId } = await startRun("life-late-failure");
     repo.queueRepo.claimNextJob(worker.id);
     await report(runId, 0, { status: "done", results: [minimalResult()] });
@@ -977,7 +977,7 @@ describe("run lifecycle: repeated reports, requeues, pause, stop (audit N6/N7/N1
     expect(run.completed_at).toBe(before.completed_at);
   });
 
-  it("N17: a run the user really stopped stays cancelled, not relabelled partial", async () => {
+  it("a run the user really stopped stays cancelled, not relabelled partial", async () => {
     const { worker, runId } = await startRun("life-real-cancel", { ...baseSweep, n_gpu_layers: [0, 99] });
     repo.queueRepo.claimNextJob(worker.id);
     await report(runId, 0, { status: "done", results: [minimalResult()] });

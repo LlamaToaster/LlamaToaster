@@ -162,7 +162,7 @@ describe("authMiddleware", () => {
   });
 });
 
-describe("worker sessions are not user sessions (security finding C1)", () => {
+describe("worker sessions are not user sessions", () => {
   it("a worker session token gets 401 on a user route and a null resolveAuthUser", async () => {
     const user = repo.userRepo.upsertByIdentity("github", { providerUserId: "mw-c1", login: "mw-c1", avatarUrl: null });
     const worker = repo.workerRepo.getOrCreateByMachineId("mw-c1-machine", "mw-c1-box");

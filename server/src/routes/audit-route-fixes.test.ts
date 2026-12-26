@@ -68,7 +68,7 @@ afterAll(async () => {
   closeDb();
 });
 
-describe("refresh tokens (M6, N16)", () => {
+describe("refresh tokens", () => {
   it("a retry right after a lost response rotates again, leaving the machine trusted", async () => {
     const u = user("grace");
     const workerId = ownedWorker(u.id);
@@ -114,7 +114,7 @@ describe("refresh tokens (M6, N16)", () => {
   });
 });
 
-describe("public routes (D6, D7, L6, L8)", () => {
+describe("public routes", () => {
   it("device routes enforce their own body limits", async () => {
     const big = JSON.stringify({ machine_id: "m", pad: "x".repeat(200_000) });
     const headers = { "content-type": "application/json" };
@@ -161,7 +161,7 @@ describe("public routes (D6, D7, L6, L8)", () => {
   });
 });
 
-describe("Hugging Face proxy limits (N12)", () => {
+describe("Hugging Face proxy limits", () => {
   it("one user's burst stops at the limit, and another user is unaffected", async () => {
     const realFetch = globalThis.fetch;
     globalThis.fetch = (async () => new Response("[]", { status: 200 })) as typeof fetch;
@@ -185,7 +185,7 @@ describe("Hugging Face proxy limits (N12)", () => {
   }, 60_000);
 });
 
-describe("queue lifecycle (A9, R2, R5, A7, B6, D10)", () => {
+describe("queue lifecycle", () => {
   function runningJob(workerId: string) {
     const runId = `run-${++seq}`;
     getDb()
@@ -267,7 +267,7 @@ describe("queue lifecycle (A9, R2, R5, A7, B6, D10)", () => {
 
 // The public start route used to leave a permanent row behind
 // every time, so anyone could grow this table without an account.
-describe("abandoned enrolments (E1)", () => {
+describe("abandoned enrolments", () => {
   const start = (machineId: string) =>
     app.inject({
       method: "POST",
