@@ -1,32 +1,3 @@
-import { spawn, type ChildProcess } from "node:child_process";
-import { readFileSync, writeFileSync, renameSync, mkdirSync } from "node:fs";
-import { dirname, join } from "node:path";
-import { fileURLToPath } from "node:url";
-import type { IngestResultInput } from "../../shared/types.js";
-import type { SweepItem } from "../../shared/sweep.js";
-import {
-  appendBoundedOutput,
-  collapseTensorLoadSpam,
-  MAX_CAPTURED_PROCESS_OUTPUT_CHARS,
-  parseModelBufferSizes,
-  parseOffloadLayers,
-  type BenchLogger,
-  type BenchResult,
-  type ModelBufferSizes,
-  type ModelBufferSizesByModel,
-  type OffloadInfo,
-  type OffloadResult,
-} from "./bench.js";
-import { estimateResidentGpuLayersFromBufferSizes } from "../../shared/vramEstimate.js";
-import { buildPromptTokens, fetchFillerBlocks, type FillerBlocks } from "./fillerPrompt.js";
-import { modelLoadArgs, supportsFlag } from "./binary-probe.js";
-import { MTP_METHOD_VERSION } from "../../shared/types.js";
-import { meanAndSampleStddev } from "../../shared/rowStats.js";
-import {
-  MAX_PLAUSIBLE_PP_TOKENS_PER_SECOND,
-  MAX_PLAUSIBLE_TG_TOKENS_PER_SECOND,
-} from "./loadDriver.js";
-
 // Drives llama-server over HTTP to benchmark MTP (multi-token-prediction)
 // speculative decoding -- llama-bench itself has no --spec-type/--model-draft
 // support at all (confirmed against its actual upstream source), so an
@@ -34,48 +5,44 @@ import {
 // Returns the same BenchResult shape runBench does so the caller
 // (worker/src/jobs/sweepItem.ts) can reuse its existing OOM classification and
 // results-reporting logic unchanged regardless of which path ran.
+//
+// This file runs the test; its parts live in ./serverBench/.
 
-export interface ServerBenchRunInput {
-  // Timed work is over and the process is still up: the caller's last chance to
-  // read its memory.
-  beforeStop?: () => Promise<void>;
-  modelPath: string;
-  // --model-draft target, only for a Gemma-4-style base model whose MTP head
-  // ships as a separate companion file -- omitted for Qwen-style models
-  // where the head is already baked into modelPath itself.
-  mtpModelPath?: string;
-  item: SweepItem;
-  repeats: number;
-  llamaServerPath: string;
-  port: number;
-  // See bench.ts's BenchRunInput.mainGpu -- same meaning, same
-  // `-sm none -mg <index>` flags, applied in buildArgs below.
-  mainGpu?: number;
-  timeoutMs?: number;
-  onSpawn?: (proc: ChildProcess) => void;
-  // Called twice per repeat (once right before its /completion request goes
-  // out, once right after its result is known) -- this module drives its own
-  // repeat loop directly, so (unlike bench.ts's llama-bench path) there's no
-  // subprocess stderr to regex-scrape for progress markers. liveTps is the
-  // most recently measured reading for whichever phase is being reported,
-  // carried forward from the prior repeat when this repeat hasn't produced
-  // a fresh one yet (see runServerBench's lastPpLive/lastTgLive).
-  onProgress?: (phase: "loading" | "processing" | "generating", detail: string, liveTps?: number) => void;
-  log?: BenchLogger;
-  // Overrides where the per-model "working" prompt offset (see
-  // loadOffsetStore below) is persisted -- only ever set by tests; real
-  // callers rely on the default (a file next to this worker's install).
-  offsetStorePath?: string;
-}
+import { type ChildProcess, spawn } from "node:child_process";
+import { dirname, join } from "node:path";
+import { fileURLToPath } from "node:url";
+import { type IngestResultInput, MTP_METHOD_VERSION } from "../../shared/types.js";
+import {
+  appendBoundedOutput,
+  type BenchResult,
+  collapseTensorLoadSpam,
+  MAX_CAPTURED_PROCESS_OUTPUT_CHARS,
+  type ModelBufferSizes,
+  type ModelBufferSizesByModel,
+  type OffloadInfo,
+  type OffloadResult,
+  parseModelBufferSizes,
+  parseOffloadLayers,
+} from "./bench.js";
+import { estimateResidentGpuLayersFromBufferSizes } from "../../shared/vramEstimate.js";
+import { fetchFillerBlocks } from "./fillerPrompt.js";
+import { MAX_PLAUSIBLE_PP_TOKENS_PER_SECOND, MAX_PLAUSIBLE_TG_TOKENS_PER_SECOND } from "./loadDriver.js";
+import { buildArgs, type ServerBenchRunInput } from "./serverBench/args.js";
+import { buildOffsetCandidates, getWorkingOffset, offsetStoreKey, saveWorkingOffset } from "./serverBench/offsets.js";
+import { READY_TIMEOUT_MS, STOP_GRACE_MS, stopServer, waitForReady } from "./serverBench/process.js";
+import {
+  type CompletionOutcome,
+  computeWallClockTgFallback,
+  evaluateRate,
+  runCompletion,
+} from "./serverBench/request.js";
+import { checkSpecDecodeMetrics } from "./serverBench/specDecode.js";
+import { buildPhaseSummary } from "./serverBench/summary.js";
+
+export type { ServerBenchRunInput } from "./serverBench/args.js";
 
 const DEFAULT_TIMEOUT_MS = 30 * 60 * 1000;
-const READY_POLL_INTERVAL_MS = 500;
-const READY_TIMEOUT_MS = 120_000;
-const STOP_GRACE_MS = 5000;
-// Padding above n_prompt+n_gen so llama-server's own context accounting
-// (special tokens, its internal bookkeeping) never rejects a request that's
-// exactly at the context-size edge.
-const CONTEXT_MARGIN = 256;
+
 // The synthetic filler prompt itself lives in fillerPrompt.ts -- including
 // the long-form explanation of the invalid-UTF-8 parser failure below, and
 // why the prompt is built from server-tokenized real text rather than a raw
@@ -112,10 +79,6 @@ const MAX_COMPLETION_ATTEMPTS = 3;
 // pipeline is random). Deliberately narrow (matches this exact message
 // shape) so a genuinely different server error still fails fast.
 const RETRYABLE_SERVER_PARSE_FAILURE = /does not match the expected .*format/i;
-// Rotates the filler prompt on each retry attempt (see runCompletion below)
-// so a retry sends a genuinely different token sequence rather than replaying
-// the exact request that just failed -- see the comment above.
-const RETRY_PROMPT_SHIFT = 137;
 
 function isRetryableServerParseFailure(err: unknown): boolean {
   return err instanceof Error && RETRYABLE_SERVER_PARSE_FAILURE.test(err.message);
@@ -152,527 +115,11 @@ function formatOffloadForLog(
 // every repeat/item/run was re-paying the full retry ladder from scratch
 // even though the *same* later offset (e.g. 274) had already been proven to
 // work moments earlier. Once any offset succeeds for a given model, it's
-// tried first from then on; the 0/137/274/... ladder above is only used as a
+// tried first from then on; the 0/137/274/... ladder is only used as a
 // fallback if that remembered offset itself stops working (e.g. a different
-// prompt length or a different model reusing this worker).
+// prompt length or a different model reusing this worker). The path is worked
+// out here, not in ./serverBench/offsets.ts: it is relative to this file.
 const DEFAULT_OFFSET_STORE_PATH = join(dirname(fileURLToPath(import.meta.url)), "..", "mtp-offsets.json");
-
-let offsetStoreCache: Record<string, number> | null = null;
-let offsetStoreCachePath: string | null = null;
-
-function loadOffsetStore(path: string): Record<string, number> {
-  if (offsetStoreCache && offsetStoreCachePath === path) return offsetStoreCache;
-  try {
-    offsetStoreCache = JSON.parse(readFileSync(path, "utf8")) as Record<string, number>;
-  } catch {
-    offsetStoreCache = {};
-  }
-  offsetStoreCachePath = path;
-  return offsetStoreCache;
-}
-
-function offsetStoreKey(modelPath: string, mtpModelPath?: string): string {
-  return mtpModelPath ? `${modelPath}::${mtpModelPath}` : modelPath;
-}
-
-function getWorkingOffset(path: string, key: string): number {
-  return loadOffsetStore(path)[key] ?? 0;
-}
-
-function saveWorkingOffset(path: string, key: string, offset: number, log?: BenchLogger): void {
-  const store = loadOffsetStore(path);
-  if (store[key] === offset) return;
-  store[key] = offset;
-  try {
-    mkdirSync(dirname(path), { recursive: true });
-    const tmp = `${path}.tmp`;
-    writeFileSync(tmp, JSON.stringify(store, null, 2), "utf8");
-    renameSync(tmp, path);
-  } catch (err) {
-    log?.warn(
-      `failed to persist working MTP prompt offset for ${key}: ${err instanceof Error ? err.message : String(err)}`
-    );
-  }
-}
-
-// Preferred first (the last offset known to work for this model, or 0 if
-// none is known yet -- reproducing this file's original always-start-at-0
-// behavior exactly when nothing has been learned), then the standard
-// RETRY_PROMPT_SHIFT ladder as a fallback, skipping any value already listed,
-// capped at maxAttempts total.
-function buildOffsetCandidates(preferred: number, maxAttempts: number): number[] {
-  const candidates = [preferred];
-  for (let i = 0; candidates.length < maxAttempts; i++) {
-    const next = i * RETRY_PROMPT_SHIFT;
-    if (!candidates.includes(next)) candidates.push(next);
-  }
-  return candidates;
-}
-
-async function buildArgs(input: ServerBenchRunInput): Promise<string[]> {
-  const item = input.item;
-  const args = [
-    "-m",
-    input.modelPath,
-    "-t",
-    String(item.threads),
-    "-ngl",
-    String(item.n_gpu_layers),
-    "-b",
-    String(item.batch_size),
-    "-ub",
-    String(item.ubatch_size),
-    "-ctk",
-    item.cache_type_k,
-    "-ctv",
-    item.cache_type_v,
-    "-fa",
-    item.flash_attn,
-    "-c",
-    String(item.n_prompt + item.n_gen + CONTEXT_MARGIN),
-    "--port",
-    String(input.port),
-    "--host",
-    "127.0.0.1",
-    "--spec-type",
-    "draft-mtp",
-    // Only ever one /completion request in flight at a time (the repeat loop
-    // below is strictly sequential), but llama-server's own default spins up
-    // multiple slots (observed live: n_slots=4) and sizes its unified KV
-    // cache for all of them combined even though 3 sit idle the entire run.
-    // Pinning to 1 slot removes that unused allocation/bookkeeping from the
-    // pp comparison against llama-bench (which has no slot concept at all)
-    // -- confirmed via real b10516 stderr logs that pp under MTP measured
-    // ~285-300 tok/s against llama-bench's ~1500-1700 tok/s for the same
-    // model/layers/batch on the same run, well before this flag existed.
-    "--parallel",
-    "1",
-    // Exposes /metrics, the only way to confirm the draft model is actually
-    // contributing accepted tokens rather than --spec-type draft-mtp above
-    // silently no-opping (bad/incompatible --model-draft file, draft model
-    // failing to load while the base model still starts fine, etc) -- see
-    // fetchSpecDecodeMetrics below.
-    "--metrics",
-    // Unconditional, not probed like bench.ts's supportsVerboseFlag: default
-    // verbosity (3, "info") prints none of the "load_tensors: offloaded
-    // X/Y layers to GPU" detail worker/src/bench.ts's parseOffloadLayers
-    // needs. --help documents the scale as 0=generic, 1=error, 2=warning,
-    // 3=info (default), 4=trace, 5=debug. Level 4 was used for a while
-    // (confirmed live against b10405 that it surfaces the offload line plus
-    // every other diagnostic worth keeping while skipping level 5's
-    // per-token/per-draft-candidate trace) but that same trace is the ONLY
-    // level that also prints bench.ts's LAYER_DEVICE_LINE_RE lines ("layer N
-    // assigned to device ..."), llama.cpp's own ground truth for how many
-    // layers actually landed on the GPU -- at level 4 that number was always
-    // a byte-ratio guess. 5 trades a bounded amount of extra per-token noise
-    // (see bench.ts's appendBoundedOutput, which now caps the live capture
-    // regardless of level) for an exact count instead of an estimate. See
-    // logDiagnosticOutput in worker/src/benchOutput.ts for how the mirrored worker
-    // log stays uncluttered either way.
-    "--verbosity",
-    "5",
-  ];
-  if (input.mainGpu != null) {
-    args.push("-sm", "none", "-mg", String(input.mainGpu));
-  }
-  // See bench.ts's identical block -- applies regardless of MTP (unlike
-  // -ngld just below, which only makes sense alongside an actual
-  // --model-draft), so this is its own condition, not nested inside the
-  // mtpModelPath branch.
-  if (item.n_cpu_moe > 0) {
-    args.push("--n-cpu-moe", String(item.n_cpu_moe));
-  }
-  // Probe, same pattern as loadDriver.ts's buildServerArgs (see its own
-  // comment for the full rationale): --fit (default "on" on builds that have
-  // it) auto-adjusts whichever of -ngl/-c/-ts/-ot were left unset to fit free
-  // device memory. -ngl and -c are always explicit above, but -ot (what
-  // --n-cpu-moe just above is a friendlier alias for) is only ever set when
-  // n_cpu_moe>0 -- at 0, an MTP item's MoE placement is genuinely unset, so
-  // --fit could silently push experts to CPU on a model that doesn't fully
-  // fit at the requested -ngl. Forcing it off closes that gap unconditionally
-  // rather than depending on whether --n-cpu-moe would otherwise have
-  // shielded -ot from the fitter on its own.
-  if (await supportsFlag(input.llamaServerPath, "--fit").catch(() => false)) {
-    args.push("--fit", "off");
-  }
-  // Same probe pattern and rationale as bench.ts: keeps the model (and
-  // draft model, if any) locked in RAM, and -- this being a speed benchmark
-  // (MTP tok/s) -- forces mmap off so a run's timing doesn't depend on the OS
-  // page cache an earlier load left behind. `--load-mode mlock` on current
-  // builds, --mlock / --no-mmap on older ones.
-  args.push(...(await modelLoadArgs(input.llamaServerPath)));
-  if (input.mtpModelPath) {
-    args.push("--model-draft", input.mtpModelPath);
-    // Confirmed live against the installed build's own --help: llama-server
-    // exposes -ngld/--n-gpu-layers-draft as an independent offload count for
-    // the draft model (default "auto" when omitted, which is what every run
-    // before this field existed effectively got). Only meaningful alongside
-    // an actual --model-draft -- pushing it with no draft model loaded has
-    // nothing to apply to.
-    args.push("-ngld", String(item.n_gpu_layers_draft));
-  }
-  return args;
-}
-
-// `exited` is the same `closed` promise runServerBench already builds from
-// proc's own "close" event -- raced against each poll wait so a server that
-// dies almost immediately (e.g. a context-creation error at startup) is
-// reported within a poll interval instead of only after the full
-// READY_TIMEOUT_MS. Previously this looped on a plain timer with no way to
-// notice the process was already gone, so a near-instant crash still burned
-// the whole 120s before failing with a misleading "did not become ready"
-// message -- confirmed live: a quantized-V-cache-without-flash-attn context
-// error killed llama-server in ~3s, but the item still took 2 minutes to
-// report failure.
-async function waitForReady(
-  port: number,
-  deadlineAt: number,
-  exited: Promise<{ code: number | null; signal: NodeJS.Signals | null }>
-): Promise<void> {
-  const STILL_WAITING = Symbol("still-waiting");
-  while (Date.now() < deadlineAt) {
-    try {
-      const res = await fetch(`http://127.0.0.1:${port}/health`, { signal: AbortSignal.timeout(2000) });
-      if (res.ok) return;
-    } catch {
-      /* not up yet -- keep polling, unless the process itself already died */
-    }
-    const raced = await Promise.race([
-      exited,
-      new Promise<typeof STILL_WAITING>((r) => setTimeout(() => r(STILL_WAITING), READY_POLL_INTERVAL_MS)),
-    ]);
-    if (raced !== STILL_WAITING) {
-      throw new Error(
-        `llama-server exited before becoming ready (code ${raced.code}, signal ${raced.signal ?? "none"})`
-      );
-    }
-  }
-  throw new Error(`llama-server did not become ready on port ${port} within ${READY_TIMEOUT_MS}ms`);
-}
-
-interface CompletionTimings {
-  prompt_n?: number;
-  prompt_ms?: number;
-  prompt_per_second?: number;
-  predicted_n?: number;
-  predicted_ms?: number;
-  predicted_per_second?: number;
-}
-
-// One /completion call's full outcome -- timings plus the two independent
-// cross-checks used by computeWallClockTgFallback below when timings itself
-// is caught by the MTP timer bug (see MAX_PLAUSIBLE_TG_TOKENS_PER_SECOND).
-interface CompletionOutcome {
-  timings: CompletionTimings;
-  // llama-server's top-level response field (sibling of `timings`, NOT
-  // `timings.predicted_n`) -- populated from the completion loop's own
-  // n_decoded counter, a different code path than the corrupted
-  // timings.predicted_n/predicted_ms pair. Observed live alongside a
-  // predicted_n:1 / predicted_ms:0.001 garbage reading for an actual
-  // 128-token generation, so it is NOT assumed trustworthy by construction --
-  // callers still sanity-check it (see computeWallClockTgFallback) -- but
-  // it's a genuinely separate measurement, not just a rename of the same
-  // broken field.
-  tokensPredicted?: number;
-  // Wall-clock ms for the whole HTTP round trip (performance.now() spanning
-  // the fetch call through the response body being parsed), measured on
-  // this side of the connection -- entirely independent of any timer inside
-  // llama-server itself, so it can't be corrupted by the same bug. Covers
-  // the *whole* request (prompt processing + generation combined, since a
-  // single /completion call does both); computeWallClockTgFallback isolates
-  // the generation-only portion by subtracting the (separately trusted)
-  // prompt_ms back out.
-  wallClockMs: number;
-}
-
-// llama-server's own pre-divided *_per_second timings have been observed
-// live to report wildly implausible values under MTP speculative decoding
-// -- e.g. predicted_per_second: 1000000.00 for a 128-token generation on
-// hardware that otherwise measures ~14 tok/s without MTP -- consistent with
-// an upstream timer bug where the elapsed-ms side of the division collapses
-// to a near-zero value for some repeats. Recomputing from the raw
-// token-count/elapsed-ms pair (also present in the same timings object) is
-// strictly no less reliable than trusting the server's own division, and an
-// absolute ceiling -- generous enough that no real single-request
-// prefill/decode on the hardware this tool targets could plausibly hit it,
-// yet nowhere near the ~1e6 garbage value seen live -- catches whatever's
-// left uncaught by that (e.g. a corrupted *_ms field itself) instead of
-// silently averaging garbage into the reported result.
-// The two ceilings live in loadDriver.ts (imported above): the curve path
-// applies the same numbers, and two copies of a constant like this drift the
-// moment one of them is tuned.
-
-interface RateReading {
-  value: number;
-  // True when the computed value is outside plausible bounds (<=0 or over
-  // the ceiling) -- kept and reported rather than discarded, see the two
-  // call sites below and buildPhaseSummary.
-  suspect: boolean;
-}
-
-// Previously named sanitizeRate and returned undefined for an implausible
-// value, silently discarding it -- a repeat whose *only* readings were all
-// implausible (observed live: every tg repeat hitting the timer bug
-// described above) then produced literally zero data for that test_type,
-// with the item still reporting "done" (see finalizeSweepItemResult in
-// worker/src/jobs/sweepItem.ts, which only checks results.length > 0). Now always
-// returns the computed value when one exists at all, flagged suspect
-// instead of erased, so the caller can still show a real number -- labeled
-// as questionable -- instead of a silent gap. Returns undefined only when
-// no value is computable at all (missing/non-finite fields).
-function evaluateRate(
-  n: number | undefined,
-  ms: number | undefined,
-  perSecondFallback: number | undefined,
-  ceiling: number
-): RateReading | undefined {
-  const value = typeof n === "number" && typeof ms === "number" && ms > 0 ? (n / ms) * 1000 : perSecondFallback;
-  if (typeof value !== "number" || !Number.isFinite(value)) return undefined;
-  return { value, suspect: value <= 0 || value > ceiling };
-}
-
-async function runCompletion(
-  port: number,
-  nPrompt: number,
-  nGen: number,
-  timeoutMs: number,
-  promptOffset = 0,
-  fillerBlocks: FillerBlocks = []
-): Promise<CompletionOutcome> {
-  const startedAt = performance.now();
-  const res = await fetch(`http://127.0.0.1:${port}/completion`, {
-    method: "POST",
-    headers: { "content-type": "application/json" },
-    body: JSON.stringify({
-      prompt: buildPromptTokens(nPrompt, promptOffset, 0, fillerBlocks),
-      n_predict: nGen,
-      // Without this, llama-server stops as soon as it samples an EOS/stop
-      // token instead of decoding all nGen tokens -- confirmed live on an
-      // MTP run where every repeat returned tokens_predicted=1 (the
-      // instruct-tuned model treating the out-of-distribution filler prompt
-      // as already "finished"), which starved the draft model of anything
-      // to speculate on (0 tokens drafted every time) and fed the wall-clock
-      // tg fallback below a near-meaningless 1-token/lots-of-jitter ratio.
-      // llama-bench's own tg loop (used for the non-MTP tests) never checks
-      // for EOS either, so this keeps the two engines comparing like for like.
-      ignore_eos: true,
-      // Otherwise a cache hit on a repeated identical synthetic prompt would
-      // skew pp timings toward zero on every repeat after the first.
-      cache_prompt: false,
-      stream: false,
-      // Greedy decoding (llama-server treats temp<=0 as "ignore top_k/top_p,
-      // always take the argmax token"), not left at the server's stochastic
-      // defaults (temp 0.8 / top_p 0.95) -- makes a benchmark repeat
-      // reproducible instead of sampling a different token path every time.
-      // NOT confirmed to reduce the invalid-UTF-8-byte 500 described by
-      // RETRYABLE_SERVER_PARSE_FAILURE above -- live evidence points the
-      // other way (the exact same failure reproduced 3/3 times once
-      // sampling was made deterministic), so retries compensate by varying
-      // the prompt instead of relying on this. Trade-off worth knowing:
-      // greedy can degenerate into repeating one token on our already-out-
-      // of-distribution filler prompt, which could measure MTP's draft-
-      // acceptance rate as higher than it'd be on realistic text -- an
-      // extension of the same "content is irrelevant, only token count
-      // matters" approximation this whole synthetic-prompt design already
-      // makes, not a new one.
-      temperature: 0,
-    }),
-    signal: AbortSignal.timeout(timeoutMs),
-  });
-  if (!res.ok) {
-    const text = await res.text().catch(() => "");
-    throw new Error(`llama-server /completion failed: ${res.status} ${text.slice(0, 500)}`);
-  }
-  const data = (await res.json()) as { timings?: CompletionTimings; tokens_predicted?: number };
-  // Measured after the body is fully parsed, not right after fetch() resolves
-  // (which only means headers arrived) -- stream:false above means the whole
-  // response is one JSON blob, so this is genuinely "request fully done."
-  const wallClockMs = performance.now() - startedAt;
-  if (!data.timings) throw new Error("llama-server /completion response had no timings");
-  return { timings: data.timings, tokensPredicted: data.tokens_predicted, wallClockMs };
-}
-
-// Fallback tg measurement used only when llama-server's own predicted_n/
-// predicted_ms pair is flagged suspect (see MAX_PLAUSIBLE_TG_TOKENS_PER_SECOND
-// and evaluateRate) -- independent of that internal timer entirely, built
-// from this module's own wall-clock measurement of the /completion request
-// (CompletionOutcome.wallClockMs) plus the top-level tokens_predicted count.
-// "Ignoring prompt processing": a single /completion call measures pp+tg
-// together, so the raw wall-clock span alone would conflate a slow/fast
-// prompt phase into the reported tg rate -- this subtracts the *trusted*
-// prompt_ms (pp has not been observed live to hit the same timer bug) back
-// out first, isolating a generation-only duration, before dividing by the
-// token count. Deliberately conservative: returns undefined (caller keeps
-// reporting the original suspect reading) unless every input needed is
-// actually usable -- a real token count, a positive isolated duration, and
-// (via the ceiling check below) a result that itself looks plausible. This
-// is a prototype cross-check, not a guarantee: tokensPredicted comes from a
-// different llama-server code path than the broken timings.predicted_n, but
-// hasn't been proven immune to the same bug class, hence the ceiling check.
-function computeWallClockTgFallback(
-  timings: CompletionTimings,
-  tokensPredicted: number | undefined,
-  wallClockMs: number,
-  ppSuspect: boolean
-): RateReading | undefined {
-  if (typeof tokensPredicted !== "number" || !Number.isFinite(tokensPredicted) || tokensPredicted <= 0) {
-    return undefined;
-  }
-  const trustedPromptMs = !ppSuspect && typeof timings.prompt_ms === "number" ? timings.prompt_ms : 0;
-  const genOnlyMs = wallClockMs - trustedPromptMs;
-  if (!Number.isFinite(genOnlyMs) || genOnlyMs <= 0) return undefined;
-  const value = (tokensPredicted / genOnlyMs) * 1000;
-  if (!Number.isFinite(value)) return undefined;
-  return { value, suspect: value <= 0 || value > MAX_PLAUSIBLE_TG_TOKENS_PER_SECOND };
-}
-
-interface SpecDecodeMetrics {
-  drafted: number;
-  accepted: number;
-}
-
-// Prometheus counters from llama-server's /metrics (see --metrics in
-// buildArgs). Per llama-server's own doc comment these are absent entirely
-// (not zeroed) until the first *completed* speculative request, so a missing
-// match is a distinct, reportable condition from a present-but-zero one.
-const SPEC_DRAFTED_METRIC = /^llamacpp:spec_decode_num_draft_tokens_total\s+(\S+)/m;
-const SPEC_ACCEPTED_METRIC = /^llamacpp:spec_decode_num_accepted_tokens_total\s+(\S+)/m;
-
-async function fetchSpecDecodeMetrics(port: number): Promise<SpecDecodeMetrics | undefined> {
-  try {
-    const res = await fetch(`http://127.0.0.1:${port}/metrics`, { signal: AbortSignal.timeout(5000) });
-    if (!res.ok) return undefined;
-    const text = await res.text();
-    const drafted = Number(SPEC_DRAFTED_METRIC.exec(text)?.[1]);
-    const accepted = Number(SPEC_ACCEPTED_METRIC.exec(text)?.[1]);
-    if (!Number.isFinite(drafted) || !Number.isFinite(accepted)) return undefined;
-    return { drafted, accepted };
-  } catch {
-    // /metrics is diagnostic only -- never let it fail an otherwise-good run.
-    return undefined;
-  }
-}
-
-interface SpecDecodeCheck {
-  // Absent when /metrics itself was unreachable or reported no counters at
-  // all -- distinct from a present metrics object with drafted: 0.
-  metrics?: SpecDecodeMetrics;
-  // Set for every non-confirmed outcome (missing counters, 0 drafted, 0
-  // accepted) so the caller can fold it into the item's stored warning --
-  // the same field TestDetail.tsx already renders in red for a "done" item
-  // that still has something worth flagging (see the ppSummary/tgSummary
-  // .warning pattern below). Left undefined only when accepted > 0.
-  warning?: string;
-}
-
-// Checks whether the draft model actually contributed accepted tokens this
-// item, distinct from the pp/tg numbers above which stay plausible-looking
-// even if speculative decoding silently never engaged (e.g. a --model-draft
-// file llama-server accepted at startup but rejected/ignored per-request).
-// Still logs unconditionally (not just the bad cases) so the worker's own
-// log has a permanent record, but the *return value* is what actually
-// reaches the stored run item / CSV export -- see runServerBench below.
-async function checkSpecDecodeMetrics(port: number, label: string, repeats: number, log?: BenchLogger): Promise<SpecDecodeCheck> {
-  const metrics = await fetchSpecDecodeMetrics(port);
-  if (!metrics) {
-    const warning =
-      `MTP: /metrics reported no speculative-decoding counters -- cannot confirm the draft model actually ran ` +
-      `(spec decode may never have engaged despite --spec-type draft-mtp)`;
-    log?.warn(`${label}: ${warning}`);
-    return { warning };
-  }
-  if (metrics.drafted === 0) {
-    const warning = `MTP: draft model drafted 0 tokens across ${repeats} repeat(s) -- speculative decoding did not run`;
-    log?.warn(`${label}: ${warning}`);
-    return { metrics, warning };
-  }
-  const rate = (metrics.accepted / metrics.drafted) * 100;
-  if (metrics.accepted === 0) {
-    const warning =
-      `MTP: draft model drafted ${metrics.drafted} tokens but 0 were accepted -- draft model is not contributing ` +
-      `(likely a base/draft model mismatch)`;
-    log?.warn(`${label}: ${warning}`);
-    return { metrics, warning };
-  }
-  log?.info(`${label}: MTP draft model confirmed working -- ${metrics.accepted}/${metrics.drafted} drafted tokens accepted (${rate.toFixed(1)}%)`);
-  return { metrics };
-}
-
-// Sample standard deviation (n-1 denominator, Bessel's correction) --
-// deliberately matches llama-bench's own stdev() (confirmed against its
-// actual upstream source, tools/llama-bench/llama-bench.cpp: `sq_sum /
-// (n - 1) - mean*mean*n/(n - 1)`), not population variance (n denominator).
-// This function's result is the ONLY stddev source for the llama-server/MTP
-// path -- the llama-bench-CLI path (bench.ts) instead trusts llama-bench's
-// own reported stddev_ts verbatim -- so the two paths must use the identical
-// formula or "stddev" would silently mean two different things depending on
-// which engine produced a given row, even though both feed the same
-// TestDetail/Compare.tsx columns side by side. n<2 has no well-defined sample
-// variance (0/0) -- returns 0 rather than NaN/Infinity, since "not enough
-// data to measure spread" is a more honest zero-cost default than surfacing
-// not-a-number to the UI.
-function average(values: number[]): { avg: number; stddev: number } {
-  const { mean, stddev } = meanAndSampleStddev(values);
-  return { avg: mean, stddev };
-}
-
-interface PhaseSummary {
-  avg: number;
-  stddev: number;
-  sampleCount: number;
-  suspectCount: number;
-  suspectValues: number[];
-  warning?: string;
-}
-
-// Prefers averaging only the clean (non-suspect) readings, same protective
-// behavior the old sanitizeRate-based filtering had -- a single garbage
-// reading (e.g. the observed 1,000,000 tok/s MTP timer glitch) can't skew
-// the reported avg_tps. But unlike the old behavior, this never just
-// vanishes a test_type: if every reading this item got was suspect, it
-// falls back to averaging those anyway so a real (if flagged) number is
-// still reported instead of the row being silently omitted. Returns
-// undefined only when there is truly nothing at all to average.
-function buildPhaseSummary(phase: "pp" | "tg", clean: number[], suspect: number[], ceiling: number): PhaseSummary | undefined {
-  const usable = clean.length > 0 ? clean : suspect;
-  if (usable.length === 0) return undefined;
-  const { avg, stddev } = average(usable);
-  const sampleCount = clean.length + suspect.length;
-  let warning: string | undefined;
-  if (suspect.length > 0) {
-    const rawValues = suspect.map((v) => v.toFixed(1)).join(", ");
-    warning =
-      clean.length > 0
-        ? `${phase}: ${suspect.length} of ${sampleCount} repeat(s) reported an implausible speed (raw: ${rawValues} tok/s, ` +
-          `ceiling ${ceiling}) -- excluded from the ${avg.toFixed(2)} tok/s average above, likely the known ` +
-          `llama-server MTP timing bug (ggml-org/llama.cpp#25072)`
-        : `${phase}: all ${sampleCount} repeat(s) reported an implausible speed (raw: ${rawValues} tok/s, ceiling ${ceiling}) ` +
-          `-- no clean reading was available, so the ${avg.toFixed(2)} tok/s average above is derived from these flagged ` +
-          `values and should not be trusted; likely the known llama-server MTP timing bug (ggml-org/llama.cpp#25072)`;
-  }
-  return { avg, stddev, sampleCount, suspectCount: suspect.length, suspectValues: suspect, warning };
-}
-
-// Sends SIGTERM and gives llama-server a grace period to shut down cleanly
-// before escalating to SIGKILL -- unlike llama-bench (which just runs to
-// completion and exits on its own), llama-server is a persistent process
-// this module has to explicitly stop once it has what it needs.
-async function stopServer(
-  proc: ChildProcess,
-  closed: Promise<{ code: number | null; signal: NodeJS.Signals | null }>
-): Promise<{ code: number | null; signal: NodeJS.Signals | null }> {
-  if (proc.exitCode !== null || proc.signalCode !== null) {
-    return { code: proc.exitCode, signal: proc.signalCode };
-  }
-  proc.kill("SIGTERM");
-  const timedOut = Symbol("stop-timeout");
-  const result = await Promise.race([closed, new Promise<typeof timedOut>((r) => setTimeout(() => r(timedOut), STOP_GRACE_MS))]);
-  if (result === timedOut) {
-    proc.kill("SIGKILL");
-    return closed;
-  }
-  return result;
-}
 
 export async function runServerBench(input: ServerBenchRunInput): Promise<BenchResult> {
   const item = input.item;
