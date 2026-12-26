@@ -84,6 +84,7 @@ function optionalTensorLayerBreakdown(value: unknown, field: string): TensorLaye
     const m = optionalNumber(v[k], `${field}.${k}`);
     if (m !== undefined) maxima[k] = m;
   }
+  if (v.own_head === true) maxima.own_head = true;
   if (v.row_tables_lazy === true) maxima.row_tables_lazy = true;
   for (const k of ["large_tensors", "ternary_tensors"] as const) {
     const list = v[k];
@@ -131,6 +132,8 @@ function optionalKvLayout(value: unknown, field: string): KvLayout | undefined {
     ...(value.indexer_bpp !== undefined ? { indexer_bpp: value.indexer_bpp } : {}),
     ...(value.indexer_base !== undefined ? { indexer_base: value.indexer_base } : {}),
     ...(value.no_cache !== undefined ? { no_cache: value.no_cache } : {}),
+    ...(value.no_cache_logits !== undefined ? { no_cache_logits: value.no_cache_logits } : {}),
+    ...(value.no_cache_head !== undefined ? { no_cache_head: value.no_cache_head } : {}),
   };
 }
 

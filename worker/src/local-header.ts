@@ -1,3 +1,4 @@
+import { isDeepStrictEqual } from "node:util";
 import type { Model, ModelMetadata } from "../../shared/types.js";
 import { readGgufInfo, type GgufInfo } from "./gguf.js";
 import { log } from "./log.js";
@@ -38,6 +39,12 @@ const DECISION_FIELDS: readonly (typeof HEADER_FIELDS)[number][] = [
   "kv_layout",
 ];
 
+// The server's copy went through JSON and its own validation, so its keys come in
+// another order: compared by value, never as text.
+function sameValue(server: unknown, local: unknown): boolean {
+  return isDeepStrictEqual(server, JSON.parse(JSON.stringify(local)));
+}
+
 export type HeaderReader = (path: string) => Promise<GgufInfo>;
 
 // Returns a copy of `model` whose header fields come from the file at
@@ -69,7 +76,7 @@ export async function applyLocalHeader(
       DECISION_FIELDS.includes(key) &&
       server !== undefined &&
       server !== null &&
-      JSON.stringify(server) !== JSON.stringify(local)
+      !sameValue(server, local)
     ) {
       differs.push((key === "tensor_layer_bytes" || key === "kv_layout") ? key : `${key} ${JSON.stringify(server)}→${JSON.stringify(local)}`);
     }

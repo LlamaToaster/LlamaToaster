@@ -416,7 +416,10 @@ export async function executeRunProbeJob(
     if (outcome.nothingFitsFrom != null) {
       log.info(`${label}: nothing fits free VRAM from ${outcome.nothingFitsFrom} tokens up -- stopped there`);
     }
-    if (outcome.next != null) {
+    // A search ended by a stop or by a failure no placement can fix also has loads
+    // left to make, but not because the budget ran out.
+    const budgetRanOut = outcome.next != null && !stoppedMidLadder && fatalError == null;
+    if (budgetRanOut) {
       log.warn(`${label}: the load budget (${worker.probeMaxLoads()}) ran out before the search finished -- unfinished answers are reported as not measured`);
     }
     // Labelled, not silently promoted: a verdict whose placement was never
@@ -440,7 +443,7 @@ export async function executeRunProbeJob(
     // requested at, and a ceiling filed under the requested placement is a
     // ceiling attributed to a placement that was never verified.
     const bestAttempt = best ? attempts.find((a) => a.candidateCtx === best.ctx && a.ngl === best.ngl) : undefined;
-    const budgetNote = outcome.next != null ? ` -- the ${worker.probeMaxLoads()}-load budget ran out before the search finished` : "";
+    const budgetNote = budgetRanOut ? ` -- the ${worker.probeMaxLoads()}-load budget ran out before the search finished` : "";
     const report: ProbeResultInput = best != null
       ? {
           status: "verified",

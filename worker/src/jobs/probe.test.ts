@@ -11,6 +11,7 @@ import { testWorker } from "./testWorker.js";
 // The search loop with no GPU and no server: everything it measures with is
 // replaced, so what is left is which loads it asks for and what it reports.
 const reports: ProbeResultInput[] = [];
+const warnings: string[] = [];
 let dedup: ProbeDedupPoint[] = [];
 vi.mock("../vps-client.js", () => ({
   getProbeDedup: async () => dedup,
@@ -27,7 +28,7 @@ vi.mock("../llama-builds.js", () => ({
   getInstalledBuild: (_dir: string, tag: string) => ({ tag, server_path: "llama-server", bench_path: "llama-bench" }),
 }));
 vi.mock("../local-header.js", () => ({ applyLocalHeader: async (model: unknown) => model }));
-vi.mock("../log.js", () => ({ log: { info() {}, warn() {}, error() {}, debug() {} }, setRunLogFile() {} }));
+vi.mock("../log.js", () => ({ log: { info() {}, warn: (text: string) => void warnings.push(text), error() {}, debug() {} }, setRunLogFile() {} }));
 
 let maxLoads = 40;
 const ticks: number[] = [];
@@ -39,6 +40,7 @@ afterAll(remove);
 
 beforeEach(() => {
   reports.length = 0;
+  warnings.length = 0;
   ticks.length = 0;
   pushed.length = 0;
   dedup = [];
@@ -139,6 +141,7 @@ describe("executeRunProbeJob", () => {
     expect(reports[0].attempts).toHaveLength(1);
     expect(reports[0].status).toBe("stopped");
     expect(reports[0].attempts!.some((a) => a.oom)).toBe(false);
+    expect(warnings).toEqual([]);
   });
 
   it("a job stopped before its first load loads nothing", async () => {
@@ -242,6 +245,7 @@ describe("executeRunProbeJob", () => {
     await executeRunProbeJob(worker, new JobControl("j"), payload(), load);
     expect(loads).toHaveLength(1);
     expect(reports[0]).toMatchObject({ status: "failed_unsupported", error: "bad output" });
+    expect(warnings).toEqual([]);
   });
 
   it("says out of memory when that is why nothing loaded", async () => {
@@ -257,6 +261,7 @@ describe("executeRunProbeJob", () => {
     });
     await executeRunProbeJob(worker, new JobControl("j"), payload(), load);
     expect(loads).toHaveLength(3);
+    expect(warnings).toEqual([expect.stringMatching(/the load budget \(3\) ran out/)]);
   });
 
   it("reuses a point a batch sibling measured instead of loading it again", async () => {

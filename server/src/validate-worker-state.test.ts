@@ -1,5 +1,7 @@
 import { describe, expect, it } from "vitest";
-import { parseWorkerState, parseActiveJobReport, parseDeviceStart } from "./validate-worker-state.js";
+import type { KvLayout } from "../../shared/kvCache.js";
+import type { TensorLayerBreakdown } from "../../shared/weightPlacement.js";
+import { parseWorkerState, parseActiveJobReport, parseDeviceStart, parseHeaderFields } from "./validate-worker-state.js";
 import { BadRequestError } from "./errors.js";
 
 function validBody(overrides: Record<string, unknown> = {}) {
@@ -349,6 +351,55 @@ describe("parseWorkerState model_files header fields", () => {
   it("keeps a plausible reading as reported", () => {
     const state = parseWorkerState(validBody({ model_files: [good] }));
     expect(state.model_files[0]).toMatchObject({ n_layer: 2, quant: "Q4_K_M", tensor_layer_bytes: { dense: [10, 10] } });
+  });
+
+  // Required<>: a field added to either type fails the typecheck here until it is
+  // listed, and the test until the validator lets it through.
+  it("passes every field of the weight breakdown and the cache layout through", () => {
+    const tensor_layer_bytes: Required<TensorLayerBreakdown> = {
+      own_head: true,
+      dense: [10, 11],
+      moe: [1, 2],
+      embed: 3,
+      output: 4,
+      other: 5,
+      max_dense: 6,
+      max_moe: 7,
+      max_embed: 8,
+      max_output: 9,
+      ffn_pair_max: 10,
+      ffn_rows: 11,
+      ffn_gate: [12, 13],
+      ffn_up: [14, 15],
+      ffn_down: [16, 17],
+      mtp: 18,
+      row_tables: 19,
+      large_tensors: [[-1, 20, 0]],
+      ternary_tensors: [[0, 21, 1]],
+      row_tables_lazy: true,
+      row_tables_kind: "engram",
+      scaled_dense: [22, 23],
+      scaled_moe: [24, 25],
+      scaled_output: 26,
+    };
+    const kv_layout: Required<KvLayout> = {
+      full_k: 1,
+      full_v: 2,
+      swa_k: 3,
+      swa_v: 4,
+      window: 5,
+      state_bytes: 6,
+      vocab: 7,
+      kinds: "fs",
+      full_max: 8,
+      indexer_pool: 9,
+      indexer_bpp: 10,
+      indexer_base: 11,
+      no_cache: true,
+      no_cache_logits: true,
+      no_cache_head: true,
+    };
+    expect(parseHeaderFields({ n_layer: 2, tensor_layer_bytes, kv_layout }, "body")).toEqual({ n_layer: 2, tensor_layer_bytes, kv_layout });
   });
 
   it("drops every header field of a file with an implausible layer count, and keeps the other files", () => {
