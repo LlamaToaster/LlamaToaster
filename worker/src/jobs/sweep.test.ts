@@ -95,6 +95,19 @@ describe("an offload that never reached the GPU", () => {
     expect(t.ended[0].results![0]).toMatchObject({ gpu_layers_loaded: 29, gpu_layers_resident_est: 0 });
   });
 
+  // Qwen2.5-1.5B Q2_K, -ngl 10, Vulkan b13412: ten layers asked for, ten on the GPU.
+  it("is not suspected of a small model whose layers all landed", async () => {
+    bench = () => ({
+      offload: { main: { gpu_layers_loaded: 10, total_model_layers: 29 }, draft: null },
+      modelBufferSizes: { main: { gpuMib: 329.38, cpuMib: 382.95, gpu_layers_exact: 10 }, draft: null },
+    });
+    const small = benchmarkJob({}, { n_gpu_layers: [10] });
+    await executeBenchmarkJob(t.worker, job, { ...small, model: { ...small.model, size_bytes: 752880160 } });
+    expect(t.statuses()).toEqual(["0:done"]);
+    expect(t.ended[0].error).toBeUndefined();
+    expect(t.ended[0].results![0]).toMatchObject({ gpu_layers_loaded: 10, gpu_layers_resident_est: 10 });
+  });
+
   it("is retried once, and a clean retry is all the server hears about", async () => {
     t.worker.vramDiscrepancyPolicy = () => "retry_once_then_fail";
     bench = (_input, call) => (call === 1 ? NEVER_LANDED : undefined);

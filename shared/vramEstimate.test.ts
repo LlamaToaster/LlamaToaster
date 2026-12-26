@@ -281,6 +281,26 @@ describe("placeWeightBytes -- real tensor ownership, not a flat per-layer averag
   });
 });
 
+describe("isVramDiscrepancy on a small model", () => {
+  // Qwen2.5-1.5B Q2_K, -ngl 10 of 29: 28 equal blocks, Vulkan b13412.
+  const estimatedMib = estimateVramNeededMib({
+    modelSizeBytes: 752880160,
+    totalModelLayers: 29,
+    requestedNgl: 10,
+    tensorBreakdown: { dense: new Array(28).fill(17103872), moe: new Array(28).fill(0), embed: 0, output: 0, other: 0 },
+  })!;
+
+  it("does not take the room left free for memory the model should hold", () => {
+    expect(estimatedMib).toBe(675);
+    expect(isVramDiscrepancy(estimatedMib, 329)).toBe(false);
+  });
+
+  it("still reports weights that never reached the GPU", () => {
+    expect(isVramDiscrepancy(estimatedMib, 0)).toBe(true);
+    expect(isVramDiscrepancy(estimatedMib, 60)).toBe(true);
+  });
+});
+
 describe("estimateVramNeededMib with a real tensorBreakdown", () => {
   // Same shape as the placeWeightBytes suite above: a large embedding that a
   // flat average would wrongly spread across every requested layer.
