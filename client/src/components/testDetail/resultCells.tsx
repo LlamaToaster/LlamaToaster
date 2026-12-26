@@ -41,7 +41,7 @@ function resultSuspectTitle(r: ResultRow): string | undefined {
   if (!r.suspect_count) return undefined;
   const raw = r.suspect_samples?.map((v) => v.toFixed(1)).join(", ") ?? "unknown";
   const total = r.sample_count ?? r.suspect_count;
-  // Mirrors worker/src/serverBench.ts's buildPhaseSummary, which only
+  // Mirrors worker/src/serverBench/summary.ts's buildPhaseSummary, which only
   // excludes suspect readings from the average when at least one clean one
   // exists -- if every repeat came back suspect, there's nothing clean left
   // to average, so it falls back to averaging the flagged values anyway

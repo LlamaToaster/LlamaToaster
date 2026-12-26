@@ -203,7 +203,7 @@ export class GgufReader {
   // shared/vramEstimate.ts's single-scalar-per-model KV formula needs one
   // honest representative of. The array's last element is exactly that
   // representative: llama.cpp's own hybrid-attention layouts (see
-  // shared/vramEstimate.ts's swaGlobalLayersInSuffix doc comment) always
+  // shared/kvCache.ts's swaGlobalLayersInSuffix doc comment) always
   // anchor the global/full-attention layer at the model's LAST transformer
   // block, so index [len-1] is that layer's real, undiscarded value -- not a
   // guess. For a homogeneous (non-SWA) array every element is identical

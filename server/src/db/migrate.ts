@@ -231,7 +231,7 @@ const COLUMN_MIGRATIONS: ColumnSpec[] = [
   // SweepItem.n_gpu_layers_draft. DEFAULT 0 (not NULL) so a row/item
   // predating this column reads the same as "not applicable", matching
   // every other value on that row -- there's no way to recover what would
-  // have been requested, and 0 is what worker/src/serverBench.ts's buildArgs
+  // have been requested, and 0 is what worker/src/serverBench/args.ts's buildArgs
   // already treats as "don't offload the draft model".
   { table: "run_items", column: "n_gpu_layers_draft", ddlType: "INTEGER DEFAULT 0" },
   { table: "results", column: "n_gpu_layers_draft", ddlType: "INTEGER DEFAULT 0" },

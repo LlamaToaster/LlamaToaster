@@ -55,7 +55,7 @@ export function extractCudaDiagnosticLines(stderr: string): string[] {
 }
 
 // llama-bench's -v/--verbose (see ../bench.ts's supportsVerboseFlag) and
-// llama-server's --verbosity 5 (see worker/src/serverBench.ts's buildArgs and
+// llama-server's --verbosity 5 (see worker/src/serverBench/args.ts's buildArgs and
 // worker/src/loadDriver.ts's buildServerArgs) both print one line per tensor
 // while a model loads, and (for a
 // CPU_REPACK-eligible quant) a second one per tensor while it repacks --
@@ -114,7 +114,7 @@ export function collapseTensorLoadSpam(text: string): string {
 }
 
 // llama-server's --verbosity 5 ("debug", needed for LAYER_DEVICE_LINE_RE's
-// exact per-layer residency -- see loadDriver.ts/serverBench.ts's buildArgs)
+// exact per-layer residency -- see loadDriver.ts/serverBench/args.ts's buildArgs)
 // prints a per-token/per-draft-candidate trace for the whole life of the
 // process, not just during load -- unlike the tensor-load spam
 // collapseTensorLoadSpam handles above, this arrives interleaved with

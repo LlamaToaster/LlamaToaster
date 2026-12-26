@@ -23,7 +23,7 @@ export const HEADER_FIRST_READ_BYTES = 4 * 1024 * 1024;
 // Shards after the first carry no tokenizer, only their own tensor list: 20
 // shards must not cost 80 MB.
 export const LATER_SHARD_FIRST_READ_BYTES = 1024 * 1024;
-// Same ceiling as shared/gguf.ts's MAX_READ_BYTES: a header past this is not
+// Same ceiling as shared/ggufReader.ts's MAX_READ_BYTES: a header past this is not
 // one we can size.
 export const HEADER_MAX_BYTES = 64 * 1024 * 1024;
 // Slack for filesystem metadata when judging whether the extend allocated.

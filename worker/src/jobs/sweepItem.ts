@@ -752,7 +752,7 @@ interface TestSweepItemViaServerInput {
   llamaServerPath: string;
   port: number;
   backend: Backend;
-  // See shared/types.ts's TestConfig.main_gpu -- forwarded to serverBench.ts's
+  // See shared/types.ts's TestConfig.main_gpu -- forwarded to serverBench/args.ts's
   // buildArgs unchanged.
   mainGpu?: number;
   timeoutMs: number | undefined;

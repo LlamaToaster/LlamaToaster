@@ -103,9 +103,9 @@ export function buildServerArgs(input: ServerArgsInput): string[] {
     "--parallel",
     String(Math.max(1, input.slots)),
     "--metrics",
-    // 5 ("debug"), not 4 ("trace") -- see serverBench.ts's buildArgs for why:
+    // 5 ("debug"), not 4 ("trace") -- see serverBench/args.ts's buildArgs for why:
     // only level 5 also prints llama.cpp's own per-layer "assigned to device"
-    // ground truth (bench.ts's LAYER_DEVICE_LINE_RE), which is what lets
+    // ground truth (bench/loadReport.ts's LAYER_DEVICE_LINE_RE), which is what lets
     // worker/src/jobs/probe.ts report an exact resident-layer count
     // instead of a byte-ratio estimate. bench.ts's appendBoundedOutput caps
     // the live capture so level 5's extra per-token trace can't grow it
@@ -137,7 +137,7 @@ export function buildServerArgs(input: ServerArgsInput): string[] {
   // rather than failing the item.
   if (input.supportsNoContextShift) args.push("--no-context-shift");
   // mmap stays ON by default, unlike the speed-benchmark paths (bench.ts's
-  // buildArgs, serverBench.ts's buildArgs): context tests measure spill/growth
+  // buildArgs, serverBench/args.ts's buildArgs): context tests measure spill/growth
   // behavior a real deployment would see, and a real deployment runs with mmap
   // at its default ON. The fill curve IS a speed run, so it opts out -- see
   // spawnRuntimeServer, which picks the policy and probes the flags.
