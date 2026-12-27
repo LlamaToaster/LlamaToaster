@@ -5,23 +5,92 @@
 # looks, from the outside, like an update that did nothing.
 #
 # Handles three shapes of install:
-#   - a git checkout (the normal case): fetch + reset --hard to latest $Branch
+#   - a git checkout (the normal case): fetch + reset --hard to the latest
+#     worker-v* release tag (or to -Tag / -Branch when given)
 #   - a folder with no .git (installed from the zip fallback on a machine
 #     that had no git at the time): turned into a checkout in place, same
 #     sparse worker/+shared/ layout bootstrap.ps1 uses. Untracked files --
 #     worker\config.json, llama\, models\ -- are never touched by git here.
 #   - no git on this machine at all: stops and says how to get it.
 #
-# Usage: .\worker\update-worker.ps1 [-Branch main]
+# Usage: .\worker\update-worker.ps1 [-Tag worker-vYYYY.MM.DD | -Branch main]
+#
+# With neither it takes the newest worker-v* tag on GitHub, and the tip of
+# main only while no such tag exists yet. -Branch is for development.
+#
+# The code may live in worker\ (today) or app\worker\ (after the repository
+# takes in the browser extension). Whichever the fetched code has is used,
+# and on the switch the files git doesn't track -- config.json,
+# llama-builds\, logs\ and the rest -- move across with it
+# (Move-WorkerState). Same rules as update-worker.sh.
 
 param(
-    [string]$Branch = "main"
+    [string]$Branch = "",
+    [string]$Tag = ""
 )
 
 $ErrorActionPreference = "Stop"
 
+# The checkout's root. This script sits in worker\ or app\worker\ -- two
+# levels up only when that is really the new layout (root package.json
+# beside app\), so an old install in a folder named "app" stays one up.
 $RepoRoot = Split-Path -Parent $PSScriptRoot
+if ((Split-Path -Leaf $PSScriptRoot) -eq 'worker' -and (Split-Path -Leaf $RepoRoot) -eq 'app') {
+    $up = Split-Path -Parent $RepoRoot
+    if (Test-Path (Join-Path $up "package.json")) { $RepoRoot = $up }
+}
 $RepoUrl = "https://github.com/LlamaToaster/LlamaToaster.git"
+
+# app\worker once the repository moved the worker there, worker\ before.
+function Get-WorkerDir {
+    $new = Join-Path $RepoRoot "app\worker"
+    if (Test-Path (Join-Path $new "package.json")) { return $new }
+    return (Join-Path $RepoRoot "worker")
+}
+
+# Newest worker-v* tag on the remote (worker-vYYYY.MM.DD, optional .N), or
+# $null. Sorted as numbers field by field, so .10 comes after .9.
+function Get-LatestWorkerTag {
+    $r = Invoke-Git @('ls-remote', '--tags', '--refs', 'origin', 'worker-v*')
+    if ($r.Exit -ne 0) { return $null }
+    $tags = @($r.Output -split "`n" | ForEach-Object {
+        if ($_ -match 'refs/tags/(worker-v[0-9][0-9.]*)\s*$') { $Matches[1] }
+    })
+    if ($tags.Count -eq 0) { return $null }
+    return ($tags | Sort-Object -Property @{ Expression = {
+        (($_ -replace '^worker-v', '') -split '\.' | ForEach-Object { '{0:D8}' -f [int]$_ }) -join '.'
+    } } | Select-Object -Last 1)
+}
+
+# After the code moved from $Old to $New, carries over what git left behind
+# in $Old (it only removes tracked files). An entry already in $New is kept
+# (for a folder, its missing children move in); node_modules is dropped, the
+# install below makes a fresh one. What could not move is named, not deleted.
+function Move-WorkerState {
+    param([string]$Old, [string]$New)
+    if (-not (Test-Path $Old) -or $Old -eq $New) { return }
+    Write-Host "The worker's code moved to $New -- moving its local files across..."
+    Remove-Item -Recurse -Force (Join-Path $Old "node_modules") -ErrorAction SilentlyContinue
+    foreach ($entry in @(Get-ChildItem -Force -LiteralPath $Old)) {
+        $target = Join-Path $New $entry.Name
+        if (-not (Test-Path -LiteralPath $target)) {
+            Move-Item -LiteralPath $entry.FullName -Destination $target
+        } elseif ($entry.PSIsContainer -and (Test-Path -LiteralPath $target -PathType Container)) {
+            foreach ($child in @(Get-ChildItem -Force -LiteralPath $entry.FullName)) {
+                $childTarget = Join-Path $target $child.Name
+                if (-not (Test-Path -LiteralPath $childTarget)) { Move-Item -LiteralPath $child.FullName -Destination $childTarget }
+            }
+            if (@(Get-ChildItem -Force -LiteralPath $entry.FullName).Count -eq 0) { Remove-Item -LiteralPath $entry.FullName }
+        }
+    }
+    $left = @(Get-ChildItem -Force -LiteralPath $Old)
+    if ($left.Count -eq 0) {
+        Remove-Item -LiteralPath $Old
+        Write-Host "Moved. $Old is gone."
+    } else {
+        Write-Host "Moved what could be moved. Left in $Old (already present in $New): $(($left.Name) -join ', ')" -ForegroundColor Yellow
+    }
+}
 
 function Fail {
     param([string]$Message)
@@ -75,6 +144,7 @@ function Assert-Git {
 # worker still on the pre-worker\package.json code runs it from.
 $tsxMarkers = @(
     (Join-Path $RepoRoot "worker\node_modules\tsx").ToLower(),
+    (Join-Path $RepoRoot "app\worker\node_modules\tsx").ToLower(),
     (Join-Path $RepoRoot "node_modules\tsx").ToLower()
 )
 $running = @(Get-CimInstance Win32_Process -Filter "Name='node.exe'" -ErrorAction SilentlyContinue |
@@ -97,14 +167,33 @@ if (Test-Path (Join-Path $RepoRoot ".git")) {
     # Set-SparseCheckout). Best-effort, like there: an old git without cone
     # mode just gets the full tree.
     if ((Invoke-Git @('sparse-checkout', 'init', '--cone')).Exit -eq 0) {
-        Invoke-Git @('sparse-checkout', 'set', 'worker', 'shared') | Out-Null
+        Invoke-Git @('sparse-checkout', 'set', 'worker', 'app/worker', 'shared') | Out-Null
     }
     $before = $null
 }
+# An install made before app\worker existed has worker + shared in its sparse
+# set; add app/worker so the code is checked out wherever it lives. Only
+# touches checkouts that are already sparse.
+if ((Invoke-Git @('config', '--get', 'core.sparseCheckout')).Output -eq 'true') {
+    Invoke-Git @('sparse-checkout', 'set', 'worker', 'app/worker', 'shared') | Out-Null
+}
 
-Write-Host "Fetching latest $Branch..."
-Assert-Git @('fetch', 'origin', $Branch) "download the latest code" | Out-Null
-Assert-Git @('reset', '--hard', 'FETCH_HEAD') "switch this install to the latest code" | Out-Null
+$oldWorkerDir = Get-WorkerDir
+
+if ($Branch -and $Tag) { Fail "Give -Tag or -Branch, not both." }
+if (-not $Branch -and -not $Tag) {
+    $Tag = Get-LatestWorkerTag
+    if (-not $Tag) { $Branch = "main" }
+}
+if ($Tag) {
+    Write-Host "Fetching release $Tag..."
+    # Into a local tag as well, so the worker can report it (codeVersion.ts).
+    Assert-Git @('fetch', '--force', 'origin', "refs/tags/${Tag}:refs/tags/${Tag}") "download release $Tag" | Out-Null
+} else {
+    Write-Host "Fetching latest $Branch..."
+    Assert-Git @('fetch', 'origin', $Branch) "download the latest code" | Out-Null
+}
+Assert-Git @('reset', '--hard', 'FETCH_HEAD') "switch this install to the new code" | Out-Null
 $after = (Invoke-Git @('rev-parse', '--short', 'HEAD')).Output
 
 if (-not $before) {
@@ -116,11 +205,15 @@ if (-not $before) {
     Write-Host (Invoke-Git @('log', '--oneline', '--no-decorate', "$before..$after")).Output
 }
 
+$workerDir = Get-WorkerDir
+Move-WorkerState -Old $oldWorkerDir -New $workerDir
+$workerRel = $workerDir.Substring($RepoRoot.Length).TrimStart('\', '/')
+
 Write-Host ""
-Write-Host "Installing worker dependencies (npm install --prefix worker)..."
+Write-Host "Installing worker dependencies (npm install --prefix $workerRel)..."
 Push-Location $RepoRoot
-# Only worker\package.json's runtime deps -- see setup-worker.ps1.
-npm install --prefix worker --omit=dev --ignore-scripts
+# Only the worker's own package.json runtime deps -- see setup-worker.ps1.
+npm install --prefix $workerRel --omit=dev --ignore-scripts
 $npmExit = $LASTEXITCODE
 Pop-Location
 # Installs from before worker\package.json existed have the whole repo's
@@ -128,7 +221,7 @@ Pop-Location
 # nothing on a worker uses any more. Only removed on a worker-only checkout
 # (no server\ folder) -- a dev checkout needs it -- and only after the
 # running-worker check above passed. Best-effort: leftovers are just disk.
-if ($npmExit -eq 0 -and -not (Test-Path (Join-Path $RepoRoot "server")) -and (Test-Path (Join-Path $RepoRoot "node_modules"))) {
+if ($npmExit -eq 0 -and -not (Test-Path (Join-Path $RepoRoot "server")) -and -not (Test-Path (Join-Path $RepoRoot "app\server")) -and (Test-Path (Join-Path $RepoRoot "node_modules"))) {
     Write-Host "Removing the old full-repo node_modules (no longer used by the worker)..."
     Remove-Item -Recurse -Force (Join-Path $RepoRoot "node_modules") -ErrorAction SilentlyContinue
 }
@@ -136,6 +229,7 @@ if ($npmExit -ne 0) {
     Fail "npm install failed (exit $npmExit). The code is updated but its dependencies may not be. If the error mentions EBUSY/EPERM, close every worker window and any editor open in $RepoRoot, then retry."
 }
 # Registers (or re-points) the Chrome extension's VRAM host -- how a worker
-# installed before the host existed picks it up. Never fatal.
-try { & (Join-Path $RepoRoot "worker\chrome-host\register.ps1") } catch { Write-Warning "Chrome VRAM host not registered: $_" }
+# installed before the host existed, or whose code just moved, picks it up.
+# Never fatal.
+try { & (Join-Path $workerDir "chrome-host\register.ps1") } catch { Write-Warning "Chrome VRAM host not registered: $_" }
 exit 0

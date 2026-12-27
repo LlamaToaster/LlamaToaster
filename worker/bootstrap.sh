@@ -44,14 +44,16 @@
 # All setup-worker.sh overrides are forwarded -- see that script's own
 # header for what each one does: --worker-name --backend --url
 # --reconnect --force --allow-insecure-url. Plus one bootstrap-only option:
-#   --branch <name>   git branch/ref to fetch, default "main"
+#   --tag <name>      worker-v* release to install, default the newest one
+#   --branch <name>   install a branch's tip instead of a release (development)
 
 set -euo pipefail
 
 REPO_URL="https://github.com/LlamaToaster/LlamaToaster.git"
 REPO_OWNER_SLASH="LlamaToaster/LlamaToaster"
 DIR=""
-BRANCH="main"
+BRANCH=""
+TAG=""
 WORKER_NAME="Local"
 BACKEND=""
 # Defaults to the public instance so `curl ... | bash` -- which passes no
@@ -65,6 +67,7 @@ while [ $# -gt 0 ]; do
   case "$1" in
     --dir) DIR="$2"; shift 2 ;;
     --branch) BRANCH="$2"; shift 2 ;;
+    --tag) TAG="$2"; shift 2 ;;
     --worker-name) WORKER_NAME="$2"; shift 2 ;;
     --backend) BACKEND="$2"; shift 2 ;;
     --url) URL="$2"; shift 2 ;;
@@ -233,6 +236,75 @@ ensure_node() {
 
 ensure_node "$DIR"
 
+if [ -n "$BRANCH" ] && [ -n "$TAG" ]; then
+  echo "Give --tag or --branch, not both." >&2
+  exit 1
+fi
+
+# Newest worker-v* tag (worker-vYYYY.MM.DD, optional .N), or nothing. Asks
+# git when there is one, else GitHub's API -- the tarball path has no git.
+latest_worker_tag() {
+  local names
+  if command -v git >/dev/null 2>&1; then
+    names="$(git ls-remote --tags --refs "$REPO_URL" 'worker-v*' 2>/dev/null)" || names=""
+  else
+    names="$(curl -fsSL "https://api.github.com/repos/$REPO_OWNER_SLASH/git/matching-refs/tags/worker-v" 2>/dev/null)" || names=""
+  fi
+  printf '%s\n' "$names" \
+    | sed -n 's#.*refs/tags/\(worker-v[0-9][0-9.]*\).*#\1#p' \
+    | sort -t. -k1,1 -k2,2n -k3,3n -k4,4n \
+    | tail -n 1
+}
+
+# Releases by default; main only while no release exists yet.
+if [ -z "$BRANCH" ] && [ -z "$TAG" ]; then
+  TAG="$(latest_worker_tag)" || true
+  [ -n "$TAG" ] || BRANCH="main"
+fi
+if [ -n "$TAG" ]; then
+  TARGET="release $TAG"
+  FETCH_REF="refs/tags/$TAG:refs/tags/$TAG"
+  TARBALL_URL="https://github.com/$REPO_OWNER_SLASH/archive/refs/tags/$TAG.tar.gz"
+else
+  TARGET="branch $BRANCH"
+  FETCH_REF="$BRANCH"
+  TARBALL_URL="https://github.com/$REPO_OWNER_SLASH/archive/refs/heads/$BRANCH.tar.gz"
+fi
+
+# The worker's code is in app/worker/ once the repository moved it there,
+# worker/ before. Same rule as update-worker.sh and the toaster command.
+worker_dir_of() {
+  if [ -f "$1/app/worker/package.json" ]; then echo "$1/app/worker"; else echo "$1/worker"; fi
+}
+
+# Same as update-worker.sh's: after the code moved from $1 to $2, carries
+# over what git left behind (config.json, llama-builds/, logs/...). Kept in
+# both files because this one runs on its own, piped from curl.
+migrate_worker_state() {
+  local old="$1" new="$2" entry name child
+  [ -d "$old" ] || return 0
+  [ "$old" != "$new" ] || return 0
+  echo "The worker's code moved to $new -- moving its local files across..."
+  rm -rf "$old/node_modules"
+  for entry in "$old"/* "$old"/.[!.]* "$old"/..?*; do
+    [ -e "$entry" ] || [ -L "$entry" ] || continue
+    name="$(basename "$entry")"
+    if [ ! -e "$new/$name" ] && [ ! -L "$new/$name" ]; then
+      mv "$entry" "$new/$name"
+    elif [ -d "$entry" ] && [ -d "$new/$name" ]; then
+      for child in "$entry"/* "$entry"/.[!.]* "$entry"/..?*; do
+        [ -e "$child" ] || [ -L "$child" ] || continue
+        [ -e "$new/$name/$(basename "$child")" ] || mv "$child" "$new/$name/"
+      done
+      rmdir "$entry" 2>/dev/null || true
+    fi
+  done
+  if ! rmdir "$old" 2>/dev/null; then
+    echo "Left in $old (already present in $new):" >&2
+    ls -A "$old" >&2 || true
+  fi
+}
+
 # Trims a git checkout down to worker/ + shared/ -- everything directly in
 # the repo root (package.json, README, ...) is kept automatically by git's
 # cone mode. A worker never runs the server or its admin/client UIs, and
@@ -246,7 +318,7 @@ ensure_node "$DIR"
 prune_checkout() {
   local dir="$1"
   if git -C "$dir" sparse-checkout init --cone >/dev/null 2>&1; then
-    git -C "$dir" sparse-checkout set worker shared >/dev/null 2>&1 || true
+    git -C "$dir" sparse-checkout set worker app/worker shared >/dev/null 2>&1 || true
   fi
 }
 
@@ -254,11 +326,12 @@ prune_checkout() {
 # apply -- just remove the folders a worker doesn't need after extraction.
 prune_extracted_tarball() {
   local dir="$1"
-  rm -rf "$dir/admin" "$dir/client" "$dir/server" "$dir/docs" "$dir/deploy" "$dir/scripts" "$dir/assets" "$dir/bin" "$dir/.github"
+  rm -rf "$dir/admin" "$dir/client" "$dir/server" "$dir/docs" "$dir/deploy" "$dir/scripts" "$dir/assets" "$dir/bin" "$dir/.github" \
+    "$dir/extension" "$dir/app/admin" "$dir/app/client" "$dir/app/server" "$dir/app/deploy"
 }
 
 if [ ! -f "$DIR/package.json" ]; then
-  echo "$DIR has no LlamaToaster checkout yet -- downloading it (branch: $BRANCH)..."
+  echo "$DIR has no LlamaToaster checkout yet -- downloading it ($TARGET)..."
   mkdir -p "$DIR"
   if command -v git >/dev/null 2>&1; then
     # Not `git clone`: ensure_node above may already have put Node.js in
@@ -266,17 +339,17 @@ if [ ! -f "$DIR/package.json" ]; then
     # checkout works in a folder that already has files, and leaves them be.
     git -C "$DIR" init --quiet
     git -C "$DIR" remote add origin "$REPO_URL"
-    if ! git -C "$DIR" fetch --depth 1 origin "$BRANCH"; then
-      echo "git fetch failed -- check network access and the branch name ($BRANCH)." >&2
+    if ! git -C "$DIR" fetch --depth 1 origin "$FETCH_REF"; then
+      echo "git fetch failed -- check network access and the name ($TARGET)." >&2
       exit 1
     fi
     # Before the checkout, so the pruned folders are never written at all.
     prune_checkout "$DIR"
-    git -C "$DIR" checkout --quiet -B "$BRANCH" FETCH_HEAD
+    git -C "$DIR" checkout --quiet -B "${BRANCH:-main}" FETCH_HEAD
   else
     echo "git not found -- downloading a tarball of the repo instead."
     TMP_TAR="$(mktemp -t llamatoaster-XXXXXX).tar.gz"
-    curl -fsSL "https://github.com/$REPO_OWNER_SLASH/archive/refs/heads/$BRANCH.tar.gz" -o "$TMP_TAR"
+    curl -fsSL "$TARBALL_URL" -o "$TMP_TAR"
     # GitHub's archive tarball has one top-level folder (e.g.
     # LlamaToaster-main/) wrapping everything -- strip it on extract.
     tar -xzf "$TMP_TAR" -C "$DIR" --strip-components=1
@@ -291,22 +364,24 @@ elif [ -d "$DIR/.git" ] && command -v git >/dev/null 2>&1; then
   # git's view (.gitignore'd worker/config.json, *.db, logs/,
   # mtp-offsets.json, or plain untracked dirs like models/, data/, node_modules),
   # so none of it can be touched here.
-  echo "$DIR is already a git checkout -- updating to latest $BRANCH..."
+  echo "$DIR is already a git checkout -- updating to $TARGET..."
   cd "$DIR"
   # Converts a pre-existing full checkout (installed before pruning existed)
   # to sparse right here, so the very next `git fetch`/`reset --hard` below
   # -- and every one after, including from `toaster update` -- keeps the
   # working tree trimmed instead of only ever pruning brand-new installs.
   prune_checkout "$DIR"
-  if ! git fetch origin "$BRANCH"; then
-    echo "git fetch failed -- check network access and the branch name ($BRANCH)." >&2
+  OLD_WORKER_DIR="$(worker_dir_of "$DIR")"
+  if ! git fetch --force origin "$FETCH_REF"; then
+    echo "git fetch failed -- check network access and the name ($TARGET)." >&2
     exit 1
   fi
   if ! git reset --hard FETCH_HEAD; then
     echo "git reset --hard failed -- the checkout may be corrupt. Delete $DIR and re-run." >&2
     exit 1
   fi
-  echo "Updated $DIR to latest $BRANCH (config.json, models, and other local files kept)."
+  migrate_worker_state "$OLD_WORKER_DIR" "$(worker_dir_of "$DIR")"
+  echo "Updated $DIR to $TARGET (config.json, models, and other local files kept)."
 else
   # LlamaToaster files present but NOT a usable git checkout (originally
   # installed from a tarball, or git was removed since): sync a fresh tarball
@@ -328,10 +403,10 @@ else
       exit 1
       ;;
   esac
-  echo "Syncing latest $BRANCH over $DIR..."
+  echo "Syncing $TARGET over $DIR..."
   TMP_TAR="$(mktemp -t llamatoaster-XXXXXX).tar.gz"
   TMP_EXTRACT="$(mktemp -d)"
-  curl -fsSL "https://github.com/$REPO_OWNER_SLASH/archive/refs/heads/$BRANCH.tar.gz" -o "$TMP_TAR"
+  curl -fsSL "$TARBALL_URL" -o "$TMP_TAR"
   tar -xzf "$TMP_TAR" -C "$TMP_EXTRACT" --strip-components=1
   prune_extracted_tarball "$TMP_EXTRACT"
   if ! cp -R "$TMP_EXTRACT"/. "$DIR"/; then
@@ -339,14 +414,26 @@ else
     exit 1
   fi
   rm -rf "$TMP_TAR" "$TMP_EXTRACT"
-  echo "Synced $DIR to latest $BRANCH."
+  # A tarball has no deletions: the old worker/ code stays next to the new
+  # app/worker/. Its local files move across; the stale code is left.
+  if [ -f "$DIR/app/worker/package.json" ] && [ -f "$DIR/worker/config.json" ] && [ ! -f "$DIR/app/worker/config.json" ]; then
+    for f in config.json config.vps.json llama-builds logs header-cache kv-rows.json mtp-offsets.json; do
+      [ -e "$DIR/worker/$f" ] && [ ! -e "$DIR/app/worker/$f" ] && mv "$DIR/worker/$f" "$DIR/app/worker/$f"
+    done
+    for f in "$DIR"/worker/daemon-state.json*; do
+      [ -e "$f" ] && mv "$f" "$DIR/app/worker/"
+    done
+  fi
+  echo "Synced $DIR to $TARGET."
 fi
 
 cd "$DIR"
-echo "Installing worker dependencies (npm install --prefix worker)..."
+WORKER_DIR="$(worker_dir_of "$DIR")"
+WORKER_REL="${WORKER_DIR#"$DIR"/}"
+echo "Installing worker dependencies (npm install --prefix $WORKER_REL)..."
 # Only worker/package.json's runtime deps -- see setup-worker.sh. The root
 # manifest (server, UI builds, test tooling) is never installed on a worker.
-if ! npm install --prefix worker --omit=dev --ignore-scripts; then
+if ! npm install --prefix "$WORKER_REL" --omit=dev --ignore-scripts; then
   echo "npm install failed." >&2
   exit 1
 fi
@@ -358,4 +445,4 @@ SETUP_ARGS=(--dir "$DIR" --worker-name "$WORKER_NAME")
 [ "$RECONNECT" -eq 1 ] && SETUP_ARGS+=(--reconnect)
 [ "$ALLOW_INSECURE_URL" -eq 1 ] && SETUP_ARGS+=(--allow-insecure-url)
 
-exec "$DIR/worker/setup-worker.sh" "${SETUP_ARGS[@]}"
+exec "$WORKER_DIR/setup-worker.sh" "${SETUP_ARGS[@]}"

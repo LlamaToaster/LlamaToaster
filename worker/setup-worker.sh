@@ -111,8 +111,17 @@ case "$(uname -s 2>/dev/null)" in
 esac
 
 SCRIPT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
+# This script sits in worker/ or, once the repository moved the worker,
+# app/worker/. The checkout root is two levels up only when that is really
+# the new layout (root package.json beside app/) -- an old install that
+# happens to live in a folder named "app" stays one level up.
 REPO_ROOT="$(dirname "$SCRIPT_DIR")"
-CONFIG_PATH="$REPO_ROOT/worker/config.json"
+case "$SCRIPT_DIR" in
+  */app/worker)
+    if [ -f "${SCRIPT_DIR%/app/worker}/package.json" ]; then REPO_ROOT="${SCRIPT_DIR%/app/worker}"; fi ;;
+esac
+WORKER_REL="${SCRIPT_DIR#"$REPO_ROOT"/}"
+CONFIG_PATH="$SCRIPT_DIR/config.json"
 
 # bootstrap.sh downloads a private Node.js into <install>/.node when the
 # machine has none (or one older than 22). Prefer it here so running this
@@ -168,7 +177,7 @@ fi
 SKIPPED_SETUP=0
 if [ -f "$CONFIG_PATH" ] && [ "$FORCE" -ne 1 ] && [ "$RECONNECT" -ne 1 ]; then
   SKIPPED_SETUP=1
-  echo "worker/config.json already exists -- skipping setup, starting the worker with it as-is."
+  echo "$CONFIG_PATH already exists -- skipping setup, starting the worker with it as-is."
   echo "(Re-run with --force to redo setup from scratch, or --reconnect to just re-approve this machine.)"
 elif [ "$RECONNECT" -eq 1 ]; then
   SKIPPED_SETUP=1
@@ -270,25 +279,38 @@ if [ -x "$TOASTER_HOME/.node/bin/node" ]; then
   export PATH="$TOASTER_HOME/.node/bin:$PATH"
 fi
 
+# The worker's code is in app/worker/ once the repository moved it there,
+# worker/ before. Asked again after an update, which may be the move itself.
+worker_dir() {
+  if [ -f "$TOASTER_HOME/app/worker/package.json" ]; then
+    echo "$TOASTER_HOME/app/worker"
+  else
+    echo "$TOASTER_HOME/worker"
+  fi
+}
+
 case "${1:-start}" in
   start|restart)
     # setup-worker.sh is idempotent once config.json exists -- it skips setup
     # entirely and just runs the worker.
-    exec "$TOASTER_HOME/worker/setup-worker.sh"
+    exec "$(worker_dir)/setup-worker.sh"
     ;;
   update)
     # Pull the latest code and refresh dependencies, then start -- but only if
     # that succeeded (set -e above exits on failure). update-worker.sh prints
     # the real reason; starting anyway would silently run the old code.
-    bash "$TOASTER_HOME/worker/update-worker.sh"
-    exec "$TOASTER_HOME/worker/setup-worker.sh"
+    # Extra arguments pass through: toaster update --tag worker-v2026.12.20
+    # goes back to that release.
+    shift
+    bash "$(worker_dir)/update-worker.sh" "$@"
+    exec "$(worker_dir)/setup-worker.sh"
     ;;
   reconnect)
-    exec "$TOASTER_HOME/worker/setup-worker.sh" --reconnect
+    exec "$(worker_dir)/setup-worker.sh" --reconnect
     ;;
   logs)
-    echo "$TOASTER_HOME/worker/logs"
-    ls -1t "$TOASTER_HOME/worker/logs" 2>/dev/null | head -20 || true
+    echo "$(worker_dir)/logs"
+    ls -1t "$(worker_dir)/logs" 2>/dev/null | head -20 || true
     ;;
   where)
     echo "$TOASTER_HOME"
@@ -300,7 +322,8 @@ case "${1:-start}" in
   help|-h|--help)
     cat <<'USAGE'
   toaster             start the worker (same as: toaster start)
-  toaster update      pull latest code + dependencies, then start (stops on any error)
+  toaster update      move to the latest release + dependencies, then start (stops on any error)
+  toaster update --tag worker-vYYYY.MM.DD   move to that release instead (e.g. to go back)
   toaster restart     start again after stopping with Ctrl+C
   toaster reconnect   re-approve this machine after its session was revoked
   toaster logs        list the most recent worker log files
@@ -390,14 +413,14 @@ add_local_bin_to_path() {
 }
 
 cd "$REPO_ROOT"
-if [ ! -e worker/node_modules/.bin/tsx ]; then
-  echo "Installing worker dependencies (npm install --prefix worker)..."
+if [ ! -e "$WORKER_REL/node_modules/.bin/tsx" ]; then
+  echo "Installing worker dependencies (npm install --prefix $WORKER_REL)..."
   # worker/package.json lists only what the worker imports -- not the root
   # manifest, which also pulls in the server, UI builds and test tooling.
   # --ignore-scripts: nothing in it needs an install step (better-sqlite3
   # ships prebuilt binaries in the package), and skipping them means no
   # C++ toolchain is ever needed.
-  npm install --prefix worker --omit=dev --ignore-scripts
+  npm install --prefix "$WORKER_REL" --omit=dev --ignore-scripts
 fi
 
 # Runs on every setup/restart, not just first install: it's idempotent, and
@@ -407,7 +430,7 @@ install_toaster_shim "$REPO_ROOT"
 
 # Lets the LlamaToaster Chrome extension read this machine's VRAM through the
 # worker (Chrome starts worker/chrome-host/vram-host.sh on demand). Never fatal.
-sh "$REPO_ROOT/worker/chrome-host/register.sh" || echo "Warning: Chrome VRAM host not registered." >&2
+sh "$SCRIPT_DIR/chrome-host/register.sh" || echo "Warning: Chrome VRAM host not registered." >&2
 
 if [ "$RECONNECT" -eq 1 ]; then
   echo "Starting worker -- watch the console for a short code and a link to re-approve this machine."
