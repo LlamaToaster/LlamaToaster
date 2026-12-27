@@ -81,19 +81,19 @@ export async function scanModelDirectory(
         } else if (entry.isFile() || entry.isSymbolicLink()) {
           if (entry.name.endsWith(".part")) continue;
           try {
-            const stat = statSync(full);
+            const stat = statSync(full) as LooseStat;
             // Defensive for test mocks that return plain object without isFile
-            if (typeof (stat as any).isFile === "function" && !(stat as any).isFile()) continue;
-            if (typeof (stat as any).isDirectory === "function" && (stat as any).isDirectory()) continue;
+            if (typeof stat.isFile === "function" && !stat.isFile()) continue;
+            if (typeof stat.isDirectory === "function" && stat.isDirectory()) continue;
             if (entry.name.startsWith(".")) {
               // Skip hidden cache dirs that might be symlinked
-              if (entry.name === ".cache" && typeof (stat as any).isDirectory === "function" && (stat as any).isDirectory()) continue;
+              if (entry.name === ".cache" && typeof stat.isDirectory === "function" && stat.isDirectory()) continue;
             }
             const rel = relative(root, full).split(sep).join("/");
             scannedFiles.push({
               path: rel,
-              size: (stat as any).size,
-              mtime: (stat as any).mtimeMs ?? (stat as any).mtime?.getTime?.() ?? Date.now(),
+              size: stat.size as number,
+              mtime: stat.mtimeMs ?? stat.mtime?.getTime?.() ?? Date.now(),
               cachedEntry: cachedByPath.get(rel),
             });
             scannedPaths.add(rel);
@@ -215,7 +215,7 @@ export class HashingQueue {
         let finalSize = item.file.size;
         let finalMtime = item.file.mtime;
         try {
-          const finalStat = statSync(fullPath) as any;
+          const finalStat = statSync(fullPath) as LooseStat;
           // Defensive for test mocks returning plain object
           if (finalStat && typeof finalStat.size === "number") finalSize = finalStat.size;
           if (finalStat && typeof finalStat.mtimeMs === "number") finalMtime = finalStat.mtimeMs;
@@ -288,24 +288,36 @@ export class HashingQueue {
  * unknown marking. For partial failures, successful batches are returned and
  * failed batches are left for retry (not marked unknown).
  */
-export async function lookupHashes(
+export async function lookupHashes(apiBaseUrl: string, authToken: TokenSource, hashes: string[]): Promise<Map<string, HashMatch>> {
+  return (await lookupHashesWithFailures(apiBaseUrl, authToken, hashes)).matches;
+}
+
+// A stat result as the scanner reads it: test mocks hand back plain objects,
+// so every field may be missing.
+type LooseStat = { isFile?: () => boolean; isDirectory?: () => boolean; size?: number; mtimeMs?: number; mtime?: Date };
+
+export interface HashMatch {
+  repo_id: string;
+  filename: string;
+  revision: string;
+  deleted_at: number | null;
+  replaced_by_sha256: string | null;
+}
+
+/** As lookupHashes, plus the hashes whose batch failed (to retry, not mark unknown). */
+export async function lookupHashesWithFailures(
   apiBaseUrl: string,
   authToken: TokenSource,
   hashes: string[]
-): Promise<
-  Map<string, { repo_id: string; filename: string; revision: string; deleted_at: number | null; replaced_by_sha256: string | null }>
-> {
-  const results = new Map<
-    string,
-    { repo_id: string; filename: string; revision: string; deleted_at: number | null; replaced_by_sha256: string | null }
-  >();
+): Promise<{ matches: Map<string, HashMatch>; failed: Set<string> }> {
+  const results = new Map<string, HashMatch>();
+  const failedHashes = new Set<string>();
 
-  if (hashes.length === 0) return results;
+  if (hashes.length === 0) return { matches: results, failed: failedHashes };
 
   // Process in batches of 100 to avoid large payloads
   const BATCH_SIZE = 100;
   const HASH_LOOKUP_TIMEOUT_MS = 30_000;
-  const failedHashes = new Set<string>();
   for (let i = 0; i < hashes.length; i += BATCH_SIZE) {
     const batch = hashes.slice(i, i + BATCH_SIZE);
     try {
@@ -360,8 +372,7 @@ export async function lookupHashes(
 
   // Attach failed set to results for caller inspection so it can avoid marking those as unknown
   // If all batches failed, just return empty map with all hashes marked failed - caller will skip unknown marking and retry later
-  (results as any).__failedHashes = failedHashes;
-  return results;
+  return { matches: results, failed: failedHashes };
 }
 
 /**
@@ -398,23 +409,20 @@ export async function resolveHfMetadata(
 
   if (hashesToLookup.length === 0) return;
 
-  let matches: Map<
-    string,
-    { repo_id: string; filename: string; revision: string; deleted_at: number | null; replaced_by_sha256: string | null }
-  >;
+  let matches: Map<string, HashMatch>;
+  let failedHashes: Set<string>;
   try {
-    matches = await lookupHashes(apiBaseUrl, authToken, hashesToLookup);
+    ({ matches, failed: failedHashes } = await lookupHashesWithFailures(apiBaseUrl, authToken, hashesToLookup));
   } catch (err) {
     log.warn(`Hash lookup aborted: ${err instanceof Error ? err.message : String(err)} - will retry on next scan`);
     return;
   }
 
-  const failedHashes = (matches as any).__failedHashes as Set<string> | undefined;
 
   for (const entry of entries) {
     if (needsLookup(entry)) {
       // If this specific hash's batch failed, skip (retry later) rather than marking unknown
-      if (failedHashes?.has(entry.sha256!)) {
+      if (failedHashes.has(entry.sha256!)) {
         log.warn(`Skipping HF resolution for ${entry.path} - lookup batch failed, will retry`);
         continue;
       }
@@ -556,7 +564,7 @@ export async function runStartupReconciliation(
   for (const file of toHash) {
     // Don't await - let them queue up
     hashingQueue.enqueue(file).catch((err) => {
-      const isNotFound = (err as any)?.code === "ENOENT" || /ENOENT|disappeared/.test(err.message);
+      const isNotFound = (err as NodeJS.ErrnoException)?.code === "ENOENT" || /ENOENT|disappeared/.test(err.message);
       if (isNotFound) {
         log.warn(`File disappeared before hashing completed: ${file.path} - will be marked missing on next scan`);
         // Don't mark corrupted for vanished files; let next scan's missing detection handle it

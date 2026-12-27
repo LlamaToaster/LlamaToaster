@@ -2,7 +2,7 @@ import type { AuthStatus } from "../types";
 
 // Where a signed-out visitor was headed, kept across the GitHub OAuth round
 // trip so sign-in lands them back on it. sessionStorage rather than a ?next=
-// param: the server's OAuth callback always redirects to "/", and this way
+// param: the server's OAuth callback always lands on "/app", and this way
 // the return path never has to travel through the provider at all.
 const RETURN_KEY = "lt:returnTo";
 
