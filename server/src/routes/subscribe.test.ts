@@ -1,4 +1,4 @@
-import { afterAll, beforeAll, beforeEach, describe, expect, it } from "vitest";
+import { afterAll, beforeAll, beforeEach, describe, expect, it, vi } from "vitest";
 import { mkdtempSync, existsSync, rmSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
@@ -298,5 +298,58 @@ describe("confirm and unsubscribe links survive mail scanners", () => {
     const res = await fetch(`${baseUrl}${unsubPath}`, { method: "POST", headers: FORM, body: "List-Unsubscribe=One-Click" });
     expect(res.status).toBe(200);
     expect(subscriberRepo.listConfirmedEmails()).not.toContain("one-click@example.com");
+  });
+});
+
+describe("what the signup flow logs", () => {
+  async function logsOfOneSignup(email: string, sender: () => Promise<{ delivered: boolean; transport: string }>): Promise<string> {
+    const lines: string[] = [];
+    const logged = Fastify({ logger: { level: "info", stream: { write: (l: string) => void lines.push(l) } } });
+    await logged.register((await import("./subscribe.js")).subscribeRoutes);
+    setMailSenderForTest(sender as never);
+    try {
+      const res = await logged.inject({
+        method: "POST",
+        url: "/api/subscribe",
+        headers: { ...HEADERS, origin: process.env.PUBLIC_URL!, "x-forwarded-for": "192.0.2.77" },
+        payload: { email },
+      });
+      expect([200, 503]).toContain(res.statusCode);
+    } finally {
+      await logged.close();
+      setMailSenderForTest(async (msg) => {
+        sent.push(msg);
+        return { delivered: true, transport: "custom" };
+      });
+    }
+    return lines.join("");
+  }
+
+  // PUBLIC_URL is https://llamatoaster.com in this file, as in production.
+  it("on a public site, logs neither the address nor a working confirm link when no mailer is set", async () => {
+    const log = await logsOfOneSignup("private-person@example.org", async () => ({ delivered: false, transport: "none" }));
+    expect(log).toContain("mailer not configured");
+    expect(log).not.toContain("private-person");
+    expect(log).not.toContain("token=");
+    expect(log).toContain("example.org");
+  });
+
+  it("on a local site, logs the confirm link so a developer can confirm without a mailer", async () => {
+    vi.stubEnv("PUBLIC_URL", "http://localhost:8787");
+    try {
+      const log = await logsOfOneSignup("dev-person@example.org", async () => ({ delivered: false, transport: "none" }));
+      expect(log).toContain("http://localhost:8787/api/subscribe/confirm?token=");
+      expect(log).not.toContain("dev-person");
+    } finally {
+      vi.unstubAllEnvs();
+    }
+  });
+
+  it("logs a failed send by domain, not by address", async () => {
+    const log = await logsOfOneSignup("failing-person@example.net", async () => {
+      throw new Error("relay down");
+    });
+    expect(log).toContain("failed to send subscription confirmation email");
+    expect(log).not.toContain("failing-person");
   });
 });
