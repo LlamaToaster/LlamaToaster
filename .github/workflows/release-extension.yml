@@ -7,6 +7,10 @@ name: Release extension
 # updates the demo Space; without it, upload extension/dist-web by hand.
 # Submitting to the stores stays a manual step (extension/store/).
 #
+# Three jobs, so the write token and the HF token never share a job with
+# npm ci (third-party install scripts): build has read access only, release
+# runs nothing but git and gh, space installs only huggingface_hub.
+#
 # To release: bump "version" in extension/manifest.json on main, then
 #   git tag -a extension-v0.3.4 -m "extension-v0.3.4" origin/main
 #   git push origin extension-v0.3.4
@@ -23,10 +27,8 @@ concurrency:
   cancel-in-progress: false
 
 jobs:
-  release:
+  build:
     runs-on: ubuntu-latest
-    permissions:
-      contents: write
     defaults:
       run:
         working-directory: extension
@@ -34,6 +36,7 @@ jobs:
       - uses: actions/checkout@v7
         with:
           fetch-depth: 0
+          persist-credentials: false
 
       - name: Tag matches manifest.json, commit is on main
         run: |
@@ -44,7 +47,6 @@ jobs:
           fi
           git merge-base --is-ancestor "$GITHUB_SHA" origin/main \
             || { echo "::error::$GITHUB_REF_NAME points at a commit that is not on main"; exit 1; }
-          echo "VERSION=$version" >> "$GITHUB_ENV"
 
       - uses: actions/setup-node@v7
         with:
@@ -59,17 +61,53 @@ jobs:
       - run: npm run package:source
       - run: npm run build:web
 
+      - uses: actions/upload-artifact@v7
+        with:
+          name: packages
+          path: extension/store/build/*.zip
+          if-no-files-found: error
+      - uses: actions/upload-artifact@v7
+        with:
+          name: dist-web
+          path: extension/dist-web/
+          if-no-files-found: error
+
+  release:
+    needs: build
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          fetch-depth: 0
+          persist-credentials: false
+      - uses: actions/download-artifact@v8
+        with:
+          name: packages
+          path: packages
+
       - name: Publish the release
         env:
           GH_TOKEN: ${{ github.token }}
         run: |
+          version="${GITHUB_REF_NAME#extension-v}"
           previous="$(git tag --list 'extension-v*' --sort=-v:refname | grep -vx "$GITHUB_REF_NAME" | head -n 1 || true)"
           args=(--title "$GITHUB_REF_NAME" --generate-notes --verify-tag --latest=false)
           [ -n "$previous" ] && args+=(--notes-start-tag "$previous")
           gh release create "$GITHUB_REF_NAME" "${args[@]}" \
-            "store/build/llamatoaster-$VERSION.zip" \
-            "store/build/llamatoaster-firefox-$VERSION.zip" \
-            "store/build/llamatoaster-$VERSION-source.zip"
+            "packages/llamatoaster-$version.zip" \
+            "packages/llamatoaster-firefox-$version.zip" \
+            "packages/llamatoaster-$version-source.zip"
+
+  space:
+    needs: release
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/download-artifact@v8
+        with:
+          name: dist-web
+          path: dist-web
 
       - name: Update the demo Space
         env:
