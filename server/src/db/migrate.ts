@@ -377,6 +377,8 @@ const COLUMN_MIGRATIONS: ColumnSpec[] = [
   { table: "workers", column: "capabilities_json", ddlType: "TEXT" },
   { table: "workers", column: "sensors_json", ddlType: "TEXT" },
   { table: "workers", column: "cpu_isa", ddlType: "TEXT" },
+  // Worker code version from the heartbeat (worker/src/codeVersion.ts).
+  { table: "workers", column: "code_version", ddlType: "TEXT" },
   // N2 probe ladder rework -- probe_attempts is a new table (schema.sql's own
   // CREATE TABLE IF NOT EXISTS), but a table created on disk by an
   // in-progress version of that work before its final column set landed is

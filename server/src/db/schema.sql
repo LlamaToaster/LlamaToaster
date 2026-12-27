@@ -232,6 +232,8 @@ CREATE TABLE IF NOT EXISTS workers (
   sensors_json TEXT,
   -- N6 llama.cpp startup-banner ISA provenance
   cpu_isa TEXT,
+  -- worker/src/codeVersion.ts: git describe against worker-v* tags
+  code_version TEXT,
   pause_requested INTEGER NOT NULL DEFAULT 0, -- set by POST /api/runs/:id/pause|resume
   created_at INTEGER NOT NULL,
   updated_at INTEGER NOT NULL

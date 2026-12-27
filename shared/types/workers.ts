@@ -82,6 +82,8 @@ export interface Worker {
   sensors?: { clock: boolean; temp: boolean; source: SensorMeasurementSource | null } | null;
   // N6 -- llama.cpp startup-banner ISA provenance.
   cpuIsa?: string | null;
+  // WorkerStatePush.code_version from the latest heartbeat; null when unknown.
+  codeVersion?: string | null;
   status: "offline" | "idle" | "busy"; // DERIVED, never stored -- see server/src/liveness.ts
   lastHeartbeatAt: number | null;
   activeJobId: string | null;
@@ -130,6 +132,10 @@ export interface WorkerStatePush {
   // N6 -- llama.cpp startup-banner ISA provenance (the running build's own
   // dispatch), parsed once per binary identity. Absent for older workers.
   cpu_isa?: string | null;
+  // The worker's code: `git describe` against worker-v* tags (see
+  // worker/src/codeVersion.ts). null for an install without git; absent
+  // for workers predating the field.
+  code_version?: string | null;
   // See WorkerVramInfo's doc comment -- omitted (not just null) while busy,
   // since collectState() skips the read entirely rather than reporting a
   // stale/meaningless-while-busy figure.

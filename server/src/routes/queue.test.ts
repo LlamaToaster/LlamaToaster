@@ -223,6 +223,20 @@ describe("POST /api/worker/heartbeat", () => {
     expect(body.lease_until).toBeGreaterThan(Date.now());
   });
 
+  it("stores the worker's code version, and clears it when a beat no longer reports one", async () => {
+    const beat = (extra: Record<string, unknown>) =>
+      postJson("/api/worker/heartbeat", { ...hardwareState("hb-version", "idle"), ...extra });
+    expect((await beat({ code_version: "worker-v2026.12.27-2-gabc1234" })).status).toBe(200);
+    const id = repo.workerRepo.getOrCreateByMachineId("hb-version", "hb-version").id;
+    expect(repo.workerRepo.getWorker(id)!.codeVersion).toBe("worker-v2026.12.27-2-gabc1234");
+    // A worker rolled back to code that predates the field.
+    expect((await beat({})).status).toBe(200);
+    expect(repo.workerRepo.getWorker(id)!.codeVersion).toBeNull();
+    // Over-long strings are cut to size, like every other field of the push.
+    expect((await beat({ code_version: "x".repeat(500) })).status).toBe(200);
+    expect(repo.workerRepo.getWorker(id)!.codeVersion!.length).toBeLessThanOrEqual(128);
+  });
+
   it("reflects workers.pause_requested in control.pause", async () => {
     const worker = repo.workerRepo.getOrCreateByMachineId("hb-pause", "hb-pause");
     repo.workerRepo.setPauseRequested(worker.id, true);

@@ -8,6 +8,7 @@ import {
   type WorkerVramInfo,
 } from "../../../shared/types.js";
 import { readCpuIsa } from "../binary-probe.js";
+import { readCodeVersion } from "../codeVersion.js";
 import type { DaemonManager } from "../daemon/manager.js";
 import { listInstalledBuilds } from "../llama-builds.js";
 import type { LocalModelCache } from "../local-cache.js";
@@ -41,6 +42,8 @@ export function createMachineState({
   // binary-probe.ts). Recorded on this run's result rows so a > 2x PP gap
   // between two machines on the same build tag has an explanation attached.
   let detectedCpuIsa: string | null = null;
+  // Read once (see codeVersion.ts); the promise is shared by every beat.
+  const codeVersion = readCodeVersion();
 
   async function readBuildCpuIsa(benchPath: string): Promise<string | null> {
     detectedCpuIsa = await readCpuIsa(benchPath).catch(() => null);
@@ -122,6 +125,7 @@ export function createMachineState({
       // worker version always reports.
       sensors: sensorAvailability ?? { clock: false, temp: false, source: null },
       cpu_isa: detectedCpuIsa,
+      code_version: await codeVersion,
       hostname: osHostname(),
       backend: machine.backend,
       hardware: currentHardware(),
