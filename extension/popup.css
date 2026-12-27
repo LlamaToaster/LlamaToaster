@@ -1,4 +1,4 @@
-/* LlamaToaster v2 palette, as client/src/styles/index.css. */
+/* LlamaToaster v2 palette, as app/client/src/styles/index.css. */
 @font-face { font-family: "Barlow"; font-weight: 400; src: url("fonts/barlow-400.woff2") format("woff2"); }
 @font-face { font-family: "Barlow"; font-weight: 500; src: url("fonts/barlow-500.woff2") format("woff2"); }
 @font-face { font-family: "Barlow"; font-weight: 600; src: url("fonts/barlow-600.woff2") format("woff2"); }
