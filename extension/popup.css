@@ -1,0 +1,639 @@
+/* LlamaToaster v2 palette, as client/src/styles/index.css. */
+@font-face { font-family: "Barlow"; font-weight: 400; src: url("fonts/barlow-400.woff2") format("woff2"); }
+@font-face { font-family: "Barlow"; font-weight: 500; src: url("fonts/barlow-500.woff2") format("woff2"); }
+@font-face { font-family: "Barlow"; font-weight: 600; src: url("fonts/barlow-600.woff2") format("woff2"); }
+@font-face { font-family: "Barlow Condensed"; font-weight: 600; src: url("fonts/barlow-condensed-600.woff2") format("woff2"); }
+@font-face { font-family: "IBM Plex Mono"; font-weight: 400; src: url("fonts/plex-mono-400.woff2") format("woff2"); }
+
+:root {
+  --bg: #13100c;
+  --surface: #1b1611;
+  --surface-raised: #262019;
+  --well: #0b0907;
+  --border: #3d3329;
+  --border-strong: #64554a;
+  --fg: #f4efe6;
+  --fg-2: #d2c8b9;
+  --muted: #ab9f8d;
+  --accent: #f5a623;
+  --accent-hover: #ffbb4d;
+  --accent-fg: #1a1305;
+  --accent-tint: #35260f;
+  --success: #9fb6cc;
+  --danger: #ff7a6b;
+  --warning: #ffbb4d;
+  /* Accent used as text (links, best value, chosen option): the plain accent
+     on dark, a deeper amber on light so it keeps its contrast. */
+  --accent-text: #f5a623;
+  /* Keyboard focus ring: the accent where it keeps 3:1 against the page (WCAG 1.4.11). */
+  --focus: #f5a623;
+  /* Memory bars. */
+  --bar-free: #b9b0a3;
+  --bar-other: #4a4239;
+  --bar-keep: rgba(11, 9, 7, 0.55);
+  /* Unified memory: soft gold stripes over the part of RAM the GPU can use. */
+  --gpu-reach: rgba(232, 196, 92, 0.25);
+  --gpu-reach-swatch: rgba(232, 196, 92, 0.8);
+  --app-0: #554038; --app-1: #3f4d3e; --app-2: #3e4553; --app-3: #574a33;
+  --app-hairline: rgba(0, 0, 0, 0.35);
+  --app-hover: brightness(1.35);
+  /* What if: the imagined extra memory past the real bar fades from this into the page. */
+  --wi-proj: var(--bar-other);
+  /* Context slider: the bread slot, its glowing element, the scale dots under it and
+     the metal knob (also the memory levers' knob). */
+  --slot-border: #000;
+  --slot-bg: linear-gradient(#050403, #110d09);
+  --slot-coil: linear-gradient(#ffcf8a, #ff8a2a 50%, #d9480f);
+  --slot-shadow: inset 0 1px 3px rgba(0, 0, 0, 0.9), 0 1px 0 rgba(255, 255, 255, 0.05), 0 0 9px rgba(255, 90, 20, 0.16);
+  --scale-dot: rgba(255, 255, 255, 0.28);
+  --scale-dot-on: #ff8a2a;
+  --knob-border: #0b0a0a;
+  --knob-bg: linear-gradient(#6a6b6e, #3c3d3f);
+  --knob-groove: rgba(0, 0, 0, 0.45);
+  --knob-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.2), 0 2px 3px rgba(0, 0, 0, 0.6);
+  --ctx-val: #ffb066;
+  --ctx-glow: 0 0 4px rgba(255, 98, 20, 0.35);
+  /* Manual / Auto rocker key, light edge to dark edge. */
+  --key-hi: #6a6b6e; --key-mid: #4b4c4f; --key-lo: #242527; --key-low: #1a1b1c;
+  --key-border: #000;
+  --key-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.18), 0 2px 3px rgba(0, 0, 0, 0.6);
+  --key-glow: 0 0 6px rgba(255, 110, 20, 0.95), 0 0 12px rgba(255, 64, 0, 0.6);
+  /* Hover popups and the open select list. */
+  --tip-bg: #3a3128;
+  --tip-border: #8a7968;
+  --shadow-pop: 0 6px 18px rgba(0, 0, 0, 0.5);
+  --shadow-tip: 0 6px 16px rgba(0, 0, 0, 0.8);
+  /* Notice border and ghost button hover. */
+  --notice-border: #5a4421;
+  --ghost-hover: var(--surface-raised);
+  --chevron: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='10' height='6'%3E%3Cpath d='M1 1l4 4 4-4' stroke='%23ab9f8d' stroke-width='1.5' fill='none'/%3E%3C/svg%3E");
+  color-scheme: dark;
+}
+
+/* Day mode: Hugging Face's clean white page and grays, with the bread
+   marks' own colours (crumb, golden toast, crust) for every accent. Switched
+   on by the header's theme button (night is the default). */
+:root[data-theme="light"] {
+  --bg: #ffffff;
+  --surface: #ffffff;
+  --surface-raised: #ffffff;
+  --well: #ffffff;
+  --border: #e5e7eb;
+  --border-strong: #d1d5db;
+  --fg: #111827;
+  --fg-2: #374151;
+  --muted: #6b7280;
+  --accent: #f0a21e;
+  --accent-hover: #e0921a;
+  --accent-fg: #3b2a1a;
+  --accent-tint: #fbf3e2;
+  --accent-text: #9a5a0c;
+  --focus: #b5700f;
+  --success: #2f6f8f;
+  --danger: #c2321f;
+  --warning: #9a5a0c;
+  /* Memory bars, the night logic mirrored: there free is the light block
+     that stands out from the dark page and "in use" sits close to the page;
+     here free is the darker block and "in use" the light one. Apps are
+     translucent colour washes over "in use", barely tinting it, as at night. */
+  --bar-free: #b3a797;
+  --bar-other: #ebe6de;
+  --bar-keep: rgba(255, 255, 255, 0.5);
+  --gpu-reach: rgba(201, 151, 15, 0.25);
+  --gpu-reach-swatch: rgba(201, 151, 15, 0.8);
+  --app-0: rgba(176, 82, 58, 0.2); --app-1: rgba(70, 140, 70, 0.2); --app-2: rgba(70, 100, 170, 0.2); --app-3: rgba(190, 140, 40, 0.24);
+  --app-hairline: rgba(255, 255, 255, 0.85);
+  --app-hover: brightness(0.88);
+  --wi-proj: #cfc5b7;
+  --slot-border: #e3e5e8;
+  --slot-bg: #eceef1;
+  --slot-coil: linear-gradient(#fbd896, #f0a21e 60%, #d98a17);
+  --slot-shadow: inset 0 1px 2px rgba(17, 24, 39, 0.12);
+  --scale-dot: rgba(17, 24, 39, 0.3);
+  --scale-dot-on: #d98a17;
+  --knob-border: #c9cdd3;
+  --knob-bg: linear-gradient(#ffffff, #eef0f3);
+  --knob-groove: rgba(17, 24, 39, 0.18);
+  --knob-shadow: 0 1px 3px rgba(17, 24, 39, 0.18);
+  --ctx-val: #9a5a0c;
+  --ctx-glow: none;
+  --key-hi: #ffffff; --key-mid: #f3f4f6; --key-lo: #e5e7eb; --key-low: #d9dce1;
+  --key-border: #d1d5db;
+  --key-shadow: 0 1px 2px rgba(17, 24, 39, 0.12);
+  --key-glow: 0 0 6px rgba(240, 162, 30, 0.85), 0 0 12px rgba(240, 162, 30, 0.4);
+  --tip-bg: #ffffff;
+  --tip-border: #e5e7eb;
+  --shadow-pop: 0 8px 24px rgba(17, 24, 39, 0.12), 0 2px 6px rgba(17, 24, 39, 0.06);
+  --shadow-tip: 0 8px 24px rgba(17, 24, 39, 0.12), 0 2px 6px rgba(17, 24, 39, 0.06);
+  --notice-border: #f2dfb8;
+  --ghost-hover: #f9fafb;
+  --chevron: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='10' height='6'%3E%3Cpath d='M1 1l4 4 4-4' stroke='%236b7280' stroke-width='1.5' fill='none'/%3E%3C/svg%3E");
+  color-scheme: light;
+}
+
+* { box-sizing: border-box; }
+html, body { margin: 0; }
+body {
+  width: 400px;
+
+  background: var(--bg);
+  color: var(--fg);
+  font: 14px/1.5 "Barlow", system-ui, sans-serif;
+  font-variant-numeric: tabular-nums;
+  -webkit-font-smoothing: antialiased;
+}
+h1, h2 { font-family: "Barlow Condensed", "Barlow", sans-serif; font-weight: 600; margin: 0; }
+h1 { font-size: 22px; letter-spacing: 0.01em; }
+h2 { font-size: 13px; text-transform: uppercase; letter-spacing: 0.08em; color: var(--muted); margin-bottom: 8px; }
+.mono { font-family: "IBM Plex Mono", ui-monospace, monospace; }
+.muted { color: var(--muted); }
+.small { font-size: 12px; }
+
+header { display: flex; align-items: center; gap: 10px; padding: 12px 16px; border-bottom: 1px solid var(--border); background: var(--surface); }
+header img { width: 36px; height: 36px; }
+/* The llama grows upward only: its bottom stays where it was, the extra height goes into the header padding above it. */
+header .brand > img { width: 44px; height: 44px; margin-top: -8px; align-self: flex-end; }
+/* The llama and the wordmark are one link to llamatoaster.com. It stretches
+   to the header's height so the llama can still sit on its bottom edge. */
+header .brand { display: flex; align-items: center; gap: 10px; align-self: stretch; color: inherit; text-decoration: none; border-radius: 4px; }
+header .brand:hover h1.wordmark img { filter: brightness(1.08); }
+/* One focus look for every control: a 2px ring in --focus, a little off the edge. */
+:where(a, button, input, select, [tabindex]):focus-visible { outline: 2px solid var(--focus); outline-offset: 2px; border-radius: 3px; }
+header .dock { margin-left: 4px; }
+header .gh { display: inline-flex; padding: 4px; margin: -4px; color: var(--muted); }
+header .gh:hover { color: var(--accent-text); }
+header .theme { display: inline-flex; padding: 4px; margin: -2px -2px -2px auto; background: none; border: 0; color: var(--muted); }
+header .theme:hover { color: var(--accent-text); }
+
+section { padding: 12px 16px; border-bottom: 1px solid var(--border); }
+
+.row { display: flex; justify-content: space-between; align-items: baseline; gap: 12px; padding: 3px 0; }
+.row .k { color: var(--muted); white-space: nowrap; }
+.row .v { text-align: right; overflow-wrap: anywhere; }
+.row[hidden] { display: none; }
+
+.bar { height: 8px; background: var(--bar-free); border: 1px solid var(--border); margin: 4px 0 8px; position: relative; }
+.bar > i { position: absolute; top: 0; bottom: 0; width: 0; }
+.bar > i.llama { left: 0; background: var(--accent); }
+.bar > i.other { right: 0; background: var(--bar-other); display: flex; flex-direction: row-reverse; overflow: hidden; }
+/* The biggest apps inside "in use", biggest at the right edge: each a barely
+   tinted shade of the same grey, with a hairline between neighbours. */
+.bar > i.other > b.app { flex: 0 0 auto; height: 100%; box-shadow: inset 1px 0 0 var(--app-hairline); cursor: help; }
+.bar > i.other > b.app.t0 { background: var(--app-0); }
+.bar > i.other > b.app.t1 { background: var(--app-1); }
+.bar > i.other > b.app.t2 { background: var(--app-2); }
+.bar > i.other > b.app.t3 { background: var(--app-3); }
+.bar > i.other > b.app:hover { filter: var(--app-hover); }
+.legend-bar { display: flex; gap: 12px; font-size: 11px; color: var(--muted); margin-top: 2px; }
+.legend-bar .sw { display: inline-block; width: 8px; height: 8px; margin-right: 4px; border: 1px solid var(--border); }
+.legend-bar .sw.free { background: var(--bar-free); } .legend-bar .sw.other { background: var(--bar-other); } .legend-bar .sw.llama { background: var(--accent); }
+
+select {
+  appearance: none;
+  -webkit-appearance: none;
+  background: transparent var(--chevron) no-repeat right center;
+  color: var(--fg);
+  border: 0;
+  border-radius: 0;
+  font: inherit;
+  padding: 0 14px 0 0;
+  text-align: right;
+  cursor: pointer;
+}
+select:hover { color: var(--accent-text); }
+select option { background: var(--surface-raised); color: var(--fg); }
+/* Chrome 135+: the open list itself is styleable (customizable select). */
+@supports (appearance: base-select) {
+  select, ::picker(select) { appearance: base-select; }
+  select::picker-icon { display: none; }
+  ::picker(select) {
+    border: 0;
+    background: var(--surface-raised);
+    box-shadow: var(--shadow-pop);
+    padding: 4px 0;
+    margin-top: 4px;
+  }
+  select option { padding: 4px 12px; font-size: 13px; color: var(--fg-2); }
+  select option::checkmark { display: none; }
+  select option:hover, select option:focus-visible { background: var(--accent-tint); color: var(--fg); outline: 0; }
+  select option:checked { color: var(--accent-text); }
+  /* Open: a short fade and drop; close is instant (a closing picker leaves the top layer at once). */
+  ::picker(select) { transition: opacity 0.14s ease, translate 0.14s ease; }
+  select:open::picker(select) { opacity: 1; translate: 0 0; }
+  @starting-style { select:open::picker(select) { opacity: 0; translate: 0 -4px; } }
+}
+/* Folded sections slide in the same way when opened. */
+@keyframes unfold { from { opacity: 0; translate: 0 -4px; } }
+.fold-body:not([hidden]), .legend:not([hidden]), #workerBody:not([hidden]) { animation: unfold 0.16s ease; }
+@media (prefers-reduced-motion: reduce) {
+  ::picker(select), .fold-body, .legend, #workerBody, .chev { transition: none !important; animation: none !important; }
+}
+select.sub { font-size: 12px; color: var(--muted); }
+select.sub:hover { color: var(--accent-text); }
+.gpu-row { align-items: flex-start; }
+#memory .hw { color: var(--fg-2); }
+#memory .amt { color: var(--fg); font-weight: 600; }
+input[type="number"] {
+  background: var(--well);
+  color: var(--fg);
+  border: 1px solid var(--border);
+  border-radius: 0;
+  font: inherit;
+  padding: 2px 6px;
+}
+input[type="number"] { width: 80px; text-align: right; }
+
+input[type="range"] { width: 100%; accent-color: var(--accent); margin: 6px 0 2px; }
+
+input[type=range] { -webkit-appearance: none; appearance: none; height: 14px; background: transparent; }
+/* Context slider: a toaster's bread slot. Left of the handle it glows like a
+   heating element, smooth (coil bands aliased into ripples at 125%/150% zoom);
+   the handle is the carriage lever. The thumb is 22px wide incl. border, the
+   track has a 1px border, so the thumb centre runs from 12px to 100% - 12px
+   (ticksHtml matches). A dot under each label marks the scale, lit up to the
+   chosen context (setFill). */
+input[type=range] { --frac: 0; height: 22px; margin: 4px 0 2px; }
+input[type=range]::-webkit-slider-runnable-track {
+  height: 8px;
+  border: 1px solid var(--slot-border);
+  border-radius: 5px;
+  background:
+    var(--slot-coil) 0 0 / calc(11px + (100% - 22px) * var(--frac)) 100% no-repeat,
+    var(--slot-bg);
+  box-shadow: var(--slot-shadow);
+}
+input[type=range]::-webkit-slider-thumb {
+  -webkit-appearance: none;
+  width: 20px; height: 18px; margin-top: -6px;
+  border: 1px solid var(--knob-border); border-radius: 5px;
+  background:
+    linear-gradient(90deg, transparent calc(50% - 1px), var(--knob-groove) calc(50% - 1px) calc(50% + 1px), transparent calc(50% + 1px)),
+    var(--knob-bg);
+  box-shadow: var(--knob-shadow);
+  cursor: grab;
+}
+input[type=range]:active::-webkit-slider-thumb { cursor: grabbing; }
+/* The same slot and lever in Firefox, which has its own names for them (a rule listing both would be dropped by each browser). */
+input[type=range]::-moz-range-track {
+  box-sizing: border-box; height: 10px;
+  border: 1px solid var(--slot-border);
+  border-radius: 5px;
+  background:
+    var(--slot-coil) 0 0 / calc(11px + (100% - 22px) * var(--frac)) 100% no-repeat,
+    var(--slot-bg);
+  box-shadow: var(--slot-shadow);
+}
+input[type=range]::-moz-range-thumb {
+  box-sizing: border-box; width: 22px; height: 20px;
+  border: 1px solid var(--knob-border); border-radius: 5px;
+  background:
+    linear-gradient(90deg, transparent calc(50% - 1px), var(--knob-groove) calc(50% - 1px) calc(50% + 1px), transparent calc(50% + 1px)),
+    var(--knob-bg);
+  box-shadow: var(--knob-shadow);
+  cursor: grab;
+}
+input[type=range]:active::-moz-range-thumb { cursor: grabbing; }
+.ticks { position: relative; height: 15px; font-size: 11px; color: var(--muted); }
+.ticks span { position: absolute; top: 0; transform: translateX(-50%); white-space: nowrap; }
+#ticks span::before { content: ""; position: absolute; left: 50%; top: -6px; width: 3px; height: 3px; margin-left: -1.5px; border-radius: 50%; background: var(--scale-dot); }
+#ticks span.on::before { background: var(--scale-dot-on); }
+#ticks span.under::before { visibility: hidden; }
+/* A label hidden on a narrow scale (thinTicks): it would touch its neighbour. The dot stays. */
+#ticks span.quiet { color: transparent; }
+#ticks span { cursor: pointer; padding: 0 2px; }
+#ticks span:hover { color: var(--fg); }
+.ctxval { font-family: "Barlow Condensed", sans-serif; font-weight: 600; font-size: 17px; color: var(--ctx-val); text-shadow: var(--ctx-glow); }
+/* Digits of one width, so the number doesn't shake as it rolls. */
+/* A fixed box, number set to its right edge: the row stays put whatever the value ("4k" … "5.75k"). */
+.ctxval .num { font-variant-numeric: tabular-nums; display: inline-block; min-width: 4.9ch; text-align: right; }
+.ctxval .unit { font-family: inherit; font-weight: 500; font-size: 13px; color: var(--muted); text-shadow: none; }
+
+button {
+  font: inherit;
+  font-weight: 600;
+  border-radius: 0;
+  cursor: pointer;
+}
+button.primary { background: var(--accent); color: var(--accent-fg); border: 1px solid var(--accent); padding: 6px 12px; }
+button.primary:hover { background: var(--accent-hover); }
+button.primary:disabled { opacity: 0.6; cursor: default; }
+button.ghost { background: transparent; color: var(--fg-2); border: 1px solid var(--border); padding: 3px 8px; font-weight: 500; font-size: 12px; }
+button.ghost:hover { background: var(--surface-raised); }
+
+table { width: 100%; border-collapse: collapse; margin-top: 8px; font-size: 13px; }
+th { text-align: left; font-weight: 500; color: var(--muted); font-size: 11px; text-transform: uppercase; letter-spacing: 0.06em; padding: 4px 6px; border-bottom: 1px solid var(--border); }
+td { padding: 4px 6px; border-bottom: 1px solid var(--border); }
+td.best { color: var(--accent-text); font-weight: 600; }
+
+.pill { display: inline-block; font-size: 11px; padding: 0 6px; border: 1px solid var(--border-strong); color: var(--fg-2); }
+.pill.warn { border-color: var(--warning); color: var(--warning); }
+.pill.ok { border-color: var(--success, #6ccf7f); color: var(--success, #6ccf7f); }
+.note { font-size: 12px; color: var(--muted); margin-top: 6px; }
+.note.warn { color: var(--warning); }
+
+.lt-progress-fill {
+  height: 4px;
+  background: repeating-linear-gradient(90deg, var(--accent) 0 10px, var(--accent-hover) 10px 12px);
+  background-size: 24px 100%;
+  animation: lt-progress 1.2s linear infinite;
+}
+@keyframes lt-progress { from { background-position: 0 0; } to { background-position: 24px 0; } }
+
+.legend { display: grid; grid-template-columns: auto 1fr; gap: 2px 8px; font-size: 12px; color: var(--fg-2); }
+.legend[hidden] { display: none; }
+/* The legend folds (open by default, remembered). */
+.legend-head { margin: 10px 0 0; }
+.legend-title { font-size: 12px; color: var(--muted); }
+.legend-head:hover .legend-title { color: var(--fg-2); }
+.legend-head + .legend { margin-top: 6px; }
+.legend .mark { display: inline-flex; align-items: center; justify-content: flex-end; }
+footer { padding: 10px 16px 14px; font-size: 12px; color: var(--muted); }
+
+/* In the side panel the page fills the panel's width. */
+body.panel { width: auto; min-height: 100vh; }
+/* Firefox's sidebar opens about 340px wide and can go narrower: the header gives way before its button does. */
+header .dock { white-space: nowrap; flex: none; }
+@media (max-width: 360px) {
+  body.panel header { gap: 6px; padding: 12px; }
+  body.panel header .brand { gap: 6px; }
+  body.panel header .brand > img { width: 36px; height: 36px; margin-top: 0; }
+  body.panel header h1.wordmark img { height: 22px; }
+}
+@media (max-width: 310px) { body.panel header h1.wordmark { display: none; } }
+/* The side panel is often shorter than its content (a 1536x864 laptop shows about 730px of it),
+   so it scrolls. A slim scrollbar in the theme's colours keeps the strip beside it narrow. */
+html { scrollbar-width: thin; scrollbar-color: var(--border-strong) transparent; }
+
+footer p { margin: 0; }
+/* The accuracy note sits quietly in the footer: same muted text, a bit smaller. */
+.webapp-notice { margin-top: 22px !important; font-size: 11px; line-height: 1.45; text-align: center; }
+.webapp-notice a { color: var(--accent-text); }
+.note a { color: var(--accent-text); }
+
+button.ghost.tiny { padding: 0 5px; font-size: 11px; line-height: 16px; vertical-align: 1px; }
+/* The hint for a size the browser can't read: shows on hover or focus over the field. */
+.vram-hint { position: relative; }
+/* Same bubble as the More details and What if hints: same colours, shadow, fade and delay. */
+.vram-tip {
+  position: absolute; right: 0; top: calc(100% + 6px); z-index: 10; width: 260px;
+  padding: 8px 10px; border: 1px solid var(--tip-border); border-radius: 8px;
+  background: var(--tip-bg); color: var(--fg);
+  font: 400 12px/1.45 system-ui, sans-serif; letter-spacing: normal; text-transform: none; text-align: left; text-shadow: none;
+  box-shadow: 0 0 0 3px var(--bg), var(--shadow-tip);
+  opacity: 0; visibility: hidden; pointer-events: none;
+  transition: opacity 0.12s ease-out, visibility 0.12s;
+}
+/* A bridge over the gap, so the pointer can travel from the field to the links inside. */
+.vram-tip::before { content: ""; position: absolute; left: 0; right: 0; top: -8px; height: 8px; }
+.vram-hint:hover .vram-tip, .vram-hint:focus-within .vram-tip { opacity: 1; visibility: visible; pointer-events: auto; transition-delay: 0.6s; }
+.vram-tip .tip-title { display: block; color: var(--fg); font-weight: 600; margin-bottom: 4px; }
+.vram-tip ol { margin: 0; padding-left: 16px; }
+.vram-tip li { margin: 3px 0; }
+.vram-tip a { color: var(--accent-text); }
+/* Keep free: a toaster-lever paddle under each memory bar, over one line with
+   the labels and the two amounts. Where it stands is where the model's share ends; the part of the
+   bar right of it (kept free) is dimmed. */
+.bar > i.keep { right: 0; left: auto; background: var(--bar-keep); pointer-events: none; }
+/* Unified memory: the part of RAM the GPU can reach, as soft stripes over the bar (no fill, no tick). */
+.bar > i.reach { left: 0; pointer-events: none; display: none;
+  background: repeating-linear-gradient(135deg, transparent 0, var(--gpu-reach) 1px, var(--gpu-reach) 1.5px, transparent 2.5px, transparent 7px); }
+.bar.reach > i.reach { display: block; }
+/* The legend swatch is 8px: the bar's faint stripes would vanish there, so it draws them stronger. */
+.legend-bar .sw.reach { background: var(--bar-other) repeating-linear-gradient(135deg, transparent 0, var(--gpu-reach-swatch) 0.8px, var(--gpu-reach-swatch) 1.4px, transparent 2.2px, transparent 4px); }
+.bar > i.edge { width: 2px; margin-left: -1px; background: var(--accent); pointer-events: none; }
+.keep-track { position: relative; height: 24px; margin: -4px 1px 6px; cursor: pointer; user-select: none; touch-action: none; }
+.keep-track:focus-visible { outline: 0; }
+.keep-track:focus-visible .lever { outline: 2px solid var(--focus); outline-offset: 2px; }
+/* "Use" and "Keep free" at the two ends; keepRow.ts stops the amounts beside them. */
+.keep-track .lbl { position: absolute; top: 2px; line-height: 20px; font-size: 12px; color: var(--muted); white-space: nowrap; pointer-events: none; }
+.keep-track .lbl.use { left: -1px; }
+.keep-track .lbl.free { right: -1px; }
+/* The bar's scale, hanging from it: half, quarters, eighths. */
+.keep-track .tick { position: absolute; top: -3px; width: 1px; height: 3px; margin-left: -0.5px; background: var(--scale-dot); pointer-events: none; }
+.keep-track .tick.quarter { height: 5px; }
+.keep-track .tick.half { height: 7px; }
+/* The lever is the context slider's metal knob, narrower: 12 x 18 with a groove. */
+.keep-track .lever { position: absolute; top: -1px; width: 12px; height: 18px; margin-left: -6px; box-sizing: border-box; border: 1px solid var(--knob-border); border-radius: 4px;
+  background: linear-gradient(90deg, transparent calc(50% - 1px), var(--knob-groove) calc(50% - 1px) calc(50% + 1px), transparent calc(50% + 1px)), var(--knob-bg); box-shadow: var(--knob-shadow); cursor: grab; z-index: 1; }
+.keep-track.drag .lever { cursor: grabbing; }
+/* The paddle is thin; what grabs it is an unseen box around it, 25px wide. */
+.keep-track .lever::before { content: ""; position: absolute; inset: -6px -9px; }
+.keep-track .val { position: absolute; left: 0; top: 2px; line-height: 20px; font-size: 12px; color: var(--fg-2); white-space: nowrap; pointer-events: none; }
+.keep-track .val.use { color: var(--accent-text); }
+/* The keep-free levers sit on their bar, like the What if lever. Only the
+   lever moves up: the track stays on its row under the bar, so the bar's
+   per-app hover names still work. */
+.keep-track:not(.wi-track) .lever { top: -17px; }
+
+/* Manual / Auto: a rocker key between the two words. The chosen word gets an
+   outer glow, its letters keep their colour. */
+.fit-head { display: flex; align-items: center; justify-content: space-between; margin-bottom: 4px; }
+.fit-head h2 { margin: 0; }
+/* Off / Manual / Auto: a rotary knob. Off sits apart on the left, reached over
+   a dashed arc; Manual and Auto are on the right, joined by a solid one. */
+.mode { position: relative; width: 120px; height: 42px; flex: none; margin-left: 14px; } /* where the "Fit check" heading was, a little in */
+#fit > .fit-head { justify-content: flex-start; }
+.sr-only { position: absolute; width: 1px; height: 1px; margin: -1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
+.mode-arc { position: absolute; inset: 0; overflow: visible; pointer-events: none; }
+.mode-arc path { fill: none; stroke: var(--border-strong); stroke-width: 1.5; }
+.mode-arc .dash { stroke-dasharray: 2 3; }
+.mode-dot { position: absolute; width: 5px; height: 5px; margin: -2.5px 0 0 -2.5px; border-radius: 50%; background: var(--border-strong); pointer-events: none; }
+.mode[data-mode="manual"] .mode-dot[data-mode="manual"],
+.mode[data-mode="auto"] .mode-dot[data-mode="auto"] { background: var(--accent); box-shadow: 0 0 5px rgba(255, 110, 20, 0.9); }
+.mode[data-mode="off"] .mode-dot[data-mode="off"] { background: var(--fg-2); }
+/* A knurled black cylinder with a brushed aluminium cap and a white line down
+   its side, seen from above. The same real-object colours in both themes. */
+.mode-knob {
+  position: absolute; left: 34px; top: 6px; width: 30px; height: 30px; padding: 0;
+  border: 0; border-radius: 50%;
+  background: repeating-conic-gradient(#272727 0 4deg, #424242 4deg 6deg);
+  box-shadow: inset 0 0 0 1px #4c4c4c, 0 2px 4px rgba(0, 0, 0, 0.55);
+}
+.mode-knob::before {
+  content: ""; position: absolute; inset: 3px; border-radius: 50%; border: 1.5px solid #0d0d0d;
+  background:
+    radial-gradient(circle, transparent 30%, rgba(0, 0, 0, 0.08)),
+    conic-gradient(from 20deg, #b4b4b4, #5e5e5e 12%, #a8a8a8 25%, #545454 38%, #b2b2b2 50%, #5e5e5e 62%, #a4a4a4 75%, #565656 88%, #b4b4b4);
+  box-shadow: inset 0 0 0 1px rgba(0, 0, 0, 0.35), inset 0 1px 1px rgba(255, 255, 255, 0.6);
+}
+.mode-knob:hover { filter: brightness(1.12); }
+.mode, .mode-note, .fold-head, .ctx-row, .ticks, .keep-track { -webkit-user-select: none; user-select: none; }
+.mode-knob:focus:not(:focus-visible), .mode .toggle-label:focus:not(:focus-visible) { outline: none; }
+.mode-knob:focus-visible { border-radius: 50%; }
+/* The words are small: an unseen box around each makes it a 24px target (WCAG 2.5.8). */
+.mode .toggle-label::before { content: ""; position: absolute; inset: -3px -3px; }
+.mode-pointer { position: absolute; inset: 0; transform: rotate(45deg); transition: transform 0.25s ease-out; }
+.mode-pointer::after {
+  content: ""; position: absolute; left: 50%; top: 0; width: 2px; height: 5px; margin-left: -1px; border-radius: 1px;
+  background: #ece9e2;
+}
+.mode[data-mode="off"] .mode-pointer { transform: rotate(-90deg); }
+.mode[data-mode="auto"] .mode-pointer { transform: rotate(125deg); }
+.mode .toggle-label { position: absolute; white-space: nowrap; }
+.mode[data-mode="off"] .toggle-label[data-mode="off"] { color: var(--fg); }
+/* Top right of the mode block, beside the knob. */
+.mode-note { margin: 0 0 0 auto; padding-left: 12px; align-self: flex-start; min-width: 0; text-align: left; max-width: 190px; align-self: center; font-size: 12px; line-height: 1.3; color: var(--muted); }
+.ctx-row { align-items: baseline; }
+/* "Context" heads its block like "This machine" heads the memory block (h2 look, line 529). */
+.ctx-row .k { font-family: "Barlow", system-ui, sans-serif; font-size: 14px; font-weight: 600; color: var(--fg-2); }
+/* Off: the context value and the slot's glow go grey. */
+#fit.is-off .ctxval { color: var(--muted); text-shadow: none; }
+#fit.is-off input[type=range] { --slot-coil: linear-gradient(var(--border-strong), var(--border-strong)); --slot-bands: transparent; }
+.toggle-label {
+  background: none; border: 0; padding: 2px;
+  font: 600 15px/1 "Barlow Condensed", "Barlow", sans-serif; letter-spacing: 0.08em; text-transform: uppercase;
+  /* Brighter than the "Fit check" heading so the words read at a glance. */
+  color: var(--fg-2);
+  transition: text-shadow 0.12s ease-out, color 0.12s ease-out;
+}
+.mode[data-mode="manual"] .toggle-label[data-mode="manual"],
+.mode[data-mode="auto"] .toggle-label[data-mode="auto"] {
+  /* On: brightest, with an orange glow around the letters. */
+  color: var(--fg);
+  text-shadow: var(--key-glow);
+}
+/* What each mode does: a popup on hover (or keyboard focus). Its left edge sits at the
+   popup's own left padding (16px), so it stays inside however wide the label is: the .mode block
+   starts 30px in (16px padding + 14px margin) and the labels sit at left:74px (Manual, Auto) and -4px (Off). */
+.toggle-label[data-tip]::after {
+  content: attr(data-tip);
+  position: absolute; top: calc(100% + 6px); left: -88px; z-index: 10;
+  width: max-content; max-width: 230px;
+  padding: 6px 8px; border: 1px solid var(--border-strong); border-radius: 4px;
+  background: var(--surface-raised); color: var(--fg-2);
+  font: 400 12px/1.35 system-ui, sans-serif; letter-spacing: normal; text-transform: none; text-align: left; text-shadow: none;
+  white-space: normal; overflow-wrap: break-word;
+  box-shadow: var(--shadow-pop);
+  opacity: 0; visibility: hidden; pointer-events: none;
+  transition: opacity 0.12s ease-out, visibility 0.12s;
+}
+.toggle-label[data-mode="off"][data-tip]::after { left: -10px; }
+.toggle-label[data-tip]:hover::after,
+.toggle-label[data-tip]:focus-visible::after { opacity: 1; visibility: visible; transition-delay: 0.6s; }
+
+/* Collapsible section (the marks legend). */
+.fold-head {
+  display: flex; align-items: center; gap: 8px; width: 100%;
+  padding: 0; background: none; border: 0; color: inherit; text-align: left; font-weight: 400;
+}
+.fold-head h2 { margin: 0; }
+.fold-sum { margin-left: auto; font-size: 12px; color: var(--fg-2); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+/* Thin chevron whose tip sits at the middle of the lowercase letters: the box
+   rests on the text baseline (baseline alignment), its centre ~3.5px above it. */
+.fold-head { align-items: baseline; }
+.chev { box-sizing: border-box; width: 7px; height: 7px; border-right: 1.25px solid var(--muted); border-bottom: 1.25px solid var(--muted); transform: rotate(-45deg); transition: transform 0.2s ease; flex: none; margin: 0 4px 0 4px; }
+.fold-head[aria-expanded="true"] .chev { transform: translateY(-1px) rotate(45deg); }
+.fold-head:hover .chev { border-color: var(--fg-2); }
+.fold-body { padding-top: 10px; }
+
+
+header .brand > img { border-radius: 50%; }
+header h1.wordmark { display: flex; line-height: 0; }
+header h1.wordmark img { width: auto; height: 30px; border-radius: 0; }
+.logo-rule { display: flex; align-items: center; gap: 8px; padding: 12px 16px 0; color: var(--border-strong); }
+.logo-rule i { flex: 1; height: 1.5px; background: var(--border-strong); border-radius: 1px; }
+#legendSec { border-bottom: 0; }
+
+/* What if and More details: left-aligned checkbox rows, each on its own line. */
+.whatif-on { position: relative; font-size: 12px; color: var(--muted); display: flex; align-items: center; gap: 6px; cursor: pointer; width: fit-content; min-height: 24px; margin: -4px 0 2px; }
+.more-on { position: relative; font-size: 12px; color: var(--muted); display: flex; align-items: center; gap: 6px; cursor: pointer; width: fit-content; min-height: 24px; margin: 4px 0 -4px; }
+/* A hover popup that says what What if is, on the checkbox and on the title once it is on.
+   Anchored to the left edge, since the checkboxes sit at the left. */
+.whatif-on[data-tip]::after, .more-on[data-tip]::after, #memTitle[data-tip]::after {
+  content: attr(data-tip);
+  position: absolute; top: calc(100% + 6px); left: 0; z-index: 10;
+  width: max-content; max-width: 250px;
+  padding: 6px 8px; border: 1px solid var(--tip-border); border-radius: 4px;
+  background: var(--tip-bg); color: var(--fg);
+  font: 400 12px/1.35 system-ui, sans-serif; letter-spacing: normal; text-transform: none; text-align: left; text-shadow: none;
+  white-space: normal; overflow-wrap: break-word;
+  box-shadow: 0 0 0 3px var(--bg), var(--shadow-tip);
+  opacity: 0; visibility: hidden; pointer-events: none;
+  transition: opacity 0.12s ease-out, visibility 0.12s;
+}
+#memTitle[data-tip] { position: relative; cursor: help; }
+.whatif-on[data-tip]:hover::after, .more-on[data-tip]:hover::after, #memTitle[data-tip]:hover::after,
+.whatif-on[data-tip]:has(:focus-visible)::after, .more-on[data-tip]:has(:focus-visible)::after { opacity: 1; visibility: visible; transition-delay: 0.6s; }
+.whatif-max { margin-top: 0; font-size: 11px; display: flex; justify-content: space-between; }
+
+#memory:not(.whatif) .wi, #memory.whatif .real { display: none !important; }
+.wi-notches { position: relative; height: 6px; margin: 6px 0 0; }
+.wi-notches i { position: absolute; bottom: 0; width: 1px; height: 4px; margin-left: -0.5px; background: var(--border-strong); }
+.wi-notches i.own { height: 6px; background: var(--accent); }
+.wi-track { margin: -12px 0 8px; }
+.wi-bar { display: flex; height: 8px; margin: 1px 0 0; }
+.wi-real { flex: 0 0 50%; margin: 0; height: 100%; box-sizing: border-box; }
+.wi-real.empty { background: var(--well); }
+.wi-proj { flex: 1; position: relative; box-sizing: border-box; border: 1px solid var(--border); border-left: 0; background: linear-gradient(to right, var(--wi-proj), var(--bg)); }
+.whatif-on input[type=checkbox], .more-on input[type=checkbox] { -webkit-appearance: none; appearance: none; width: 14px; height: 14px; margin: 0; box-sizing: border-box; flex: none; background: var(--well); border: 1px solid var(--border-strong); border-radius: 2px; position: relative; cursor: pointer; }
+.whatif-on input[type=checkbox], .more-on input[type=checkbox] { display: grid; place-content: center; }
+.whatif-on input[type=checkbox]::after, .more-on input[type=checkbox]::after { content: ""; width: 6px; height: 6px; border-radius: 1px; background: var(--ctx-val); transform: scale(0); transition: transform 0.12s ease; }
+.whatif-on input[type=checkbox]:checked, .more-on input[type=checkbox]:checked { border-color: var(--ctx-val); }
+.whatif-on input[type=checkbox]:checked::after, .more-on input[type=checkbox]:checked::after { transform: scale(1); }
+.whatif-on input[type=checkbox]:focus:not(:focus-visible), .more-on input[type=checkbox]:focus:not(:focus-visible) { outline: none; }
+
+/* One layout for both themes: flat full-width sections split by a rule
+   (no cards: the popup is small and the notice, bars and slider already
+   have their own frames), sentence-case headings and rounded controls,
+   as on Hugging Face. Only the colours differ between night and day. */
+h2 { text-transform: none; letter-spacing: 0; font-family: "Barlow", system-ui, sans-serif; font-size: 14px; font-weight: 600; color: var(--fg-2); }
+
+.bar { border: 0; border-radius: 4px; overflow: hidden; }
+.legend-bar .sw { border-radius: 2px; border-color: transparent; }
+/* One bar in two parts: round at its ends, flat where the real memory meets the imagined. */
+.wi-real { border-radius: 4px 0 0 4px; }
+.wi-proj { border: 0; border-radius: 0 4px 4px 0; }
+input[type="number"] { border-radius: 6px; border-color: var(--border-strong); }
+button.primary, button.ghost { border-radius: 8px; }
+button.ghost:hover { background: var(--ghost-hover); }
+.pill { border-radius: 6px; }
+.toggle-label[data-tip]::after, .whatif-on[data-tip]::after, .more-on[data-tip]::after, #memTitle[data-tip]::after { border-radius: 8px; }
+::picker(select) { border: 1px solid var(--border); border-radius: 8px; }
+
+/* "To read free VRAM automatically": folded away on the legend row, like "What the marks mean". */
+.legend-bar { align-items: center; }
+.legend-bar .worker-head { width: auto; margin-left: auto; }
+.legend-bar .worker-head[hidden] { display: none; }
+.worker-head:hover .legend-title { color: var(--fg-2); }
+
+.helper-reason { margin: 0 0 6px; }
+.helper-meta { margin: 6px 0 0; font-size: 11px; color: var(--muted); }
+.helper-cmd { border: 1px solid var(--border); background: var(--well); border-radius: 4px; overflow: hidden; }
+.helper-cmd-bar { display: flex; align-items: center; justify-content: space-between; gap: 6px; padding: 3px 6px; border-bottom: 1px solid var(--border); background: var(--surface); }
+.helper-os { display: flex; gap: 4px; }
+.os-tab { background: none; border: 0; padding: 2px 6px; font: inherit; font-size: 11px; color: var(--muted); cursor: pointer; border-radius: 3px; }
+.os-tab:hover { color: var(--fg-2); }
+.os-tab[aria-selected="true"] { color: var(--accent-text); background: var(--accent-tint); font-weight: 500; }
+.cmd-copy { background: none; border: 1px solid var(--border-strong); padding: 1px 7px; font: inherit; font-size: 11px; color: var(--fg-2); cursor: pointer; border-radius: 3px; }
+.cmd-copy:hover { border-color: var(--accent-text); color: var(--accent-text); }
+.helper-code { margin: 0; padding: 6px 8px; font-size: 11px; line-height: 1.4; color: var(--fg); overflow-x: auto; white-space: pre-wrap; word-break: break-all; -webkit-user-select: all; user-select: all; }
+
+/* The VRAM size field: no frame, no spin arrows. A faint hint shows while it is empty; a thin line marks it on focus. */
+:is(#vramTotal, #ramTotal) { background: transparent; border: 0; border-radius: 0; padding: 2px 0; width: 3.2ch; min-width: 36px; appearance: textfield; -moz-appearance: textfield; font-weight: 600; }
+:is(#vramTotal, #ramTotal)::-webkit-inner-spin-button, :is(#vramTotal, #ramTotal)::-webkit-outer-spin-button { -webkit-appearance: none; margin: 0; }
+:is(#vramTotal, #ramTotal)::placeholder { color: var(--muted); font-weight: 400; opacity: 0.55; }
+:is(#vramTotal, #ramTotal) { box-shadow: 0 1px 0 var(--border-strong); }
+:is(#vramTotal, #ramTotal):focus { outline: 0; box-shadow: 0 2px 0 var(--focus); }
+.pill[hidden] { display: none; }
+/* Room before "GB". */
+:is(#vramTotal, #ramTotal) { margin-right: 6px; caret-color: var(--fg-2); }
+:is(#vramTotal, #ramTotal)::placeholder { opacity: 0.3; }
+/* The ordinary thin caret, in a muted text colour. */
+:is(#vramTotal, #ramTotal) { padding: 2px; width: calc(3ch + 8px); min-width: 0; }
+/* Where the size came from ("typed by you", ...): left of the value, no frame, half-transparent. */
+:is(#vramSrc, #ramSrc) { border: 0; padding: 0; margin-right: 6px; color: var(--muted); }
+#vramSrc.ok, #vramSrc.warn { color: var(--muted); }
+
+/* No size of this machine's own (VRAM not detected or set): the imagined range fills the whole bar, from the left. */
+.wi-real.empty { flex-basis: 0; }
+.wi-bar:has(.wi-real.empty) .wi-proj { border-radius: 4px; }
+
+/* Escape hides whatever tip is showing (WCAG 1.4.13: dismissible without moving
+   the pointer or focus); the next pointer move or focus change brings tips back. */
+.tips-off [data-tip]::after, .tips-off .vram-tip { opacity: 0 !important; visibility: hidden !important; pointer-events: none !important; }
+
+#legendReach[title]:not([title=""]) { cursor: help; }
+
+/* No VRAM size yet: the bar is an empty, hatched slot, not a full "free" block. */
+.bar.unknown { background: repeating-linear-gradient(135deg, transparent 0 4px, var(--border) 4px 5px), var(--well); box-shadow: inset 0 0 0 1px var(--border-strong); }
+.bar.unknown > i { display: none; }

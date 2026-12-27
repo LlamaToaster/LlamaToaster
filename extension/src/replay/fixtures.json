@@ -1,0 +1,2190 @@
+{
+  "about": "Recorded by scripts/record-replay.ts from real Hugging Face headers. Do not edit by hand: run npm run record-replay.",
+  "models": [
+    {
+      "repo": "unsloth/Qwen3-0.6B-GGUF",
+      "file": "Qwen3-0.6B-Q4_K_M.gguf",
+      "note": "small dense model",
+      "revision": "50968a4468ef4233ed78cd7c3de230dd1d61a56b",
+      "facts": {
+        "repo": "unsloth/Qwen3-0.6B-GGUF",
+        "file": "Qwen3-0.6B-Q4_K_M.gguf",
+        "shards": ["Qwen3-0.6B-Q4_K_M.gguf"],
+        "totalBytes": 396705472,
+        "fetchedBytes": 6291456,
+        "architecture": "qwen3",
+        "nLayer": 28,
+        "mtpLayers": null,
+        "trainedCtx": 40960,
+        "expertCount": null,
+        "expertUsedCount": null,
+        "paramCount": 596049920,
+        "quant": "Q4_K_M",
+        "breakdown": {
+          "dense": [9937920, 9937920, 9937920, 8856576, 8856576, 9937920, 8856576, 8856576, 9937920, 8856576, 8856576, 9937920, 8856576, 8856576, 9937920, 8856576, 8856576, 9937920, 8856576, 8856576, 9937920, 8856576, 8856576, 9937920, 9937920, 9937920, 9937920, 9937920],
+          "moe": [0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0],
+          "embed": 127626240,
+          "output": 4096,
+          "other": 0,
+          "max_dense": 2580480,
+          "max_moe": 0,
+          "max_embed": 127626240,
+          "max_output": 4096,
+          "ffn_gate": [1769472, 1769472, 1769472, 1769472, 1769472, 1769472, 1769472, 1769472, 1769472, 1769472, 1769472, 1769472, 1769472, 1769472, 1769472, 1769472, 1769472, 1769472, 1769472, 1769472, 1769472, 1769472, 1769472, 1769472, 1769472, 1769472, 1769472, 1769472],
+          "ffn_up": [1769472, 1769472, 1769472, 1769472, 1769472, 1769472, 1769472, 1769472, 1769472, 1769472, 1769472, 1769472, 1769472, 1769472, 1769472, 1769472, 1769472, 1769472, 1769472, 1769472, 1769472, 1769472, 1769472, 1769472, 1769472, 1769472, 1769472, 1769472],
+          "ffn_down": [2580480, 2580480, 2580480, 1769472, 1769472, 2580480, 1769472, 1769472, 2580480, 1769472, 1769472, 2580480, 1769472, 1769472, 2580480, 1769472, 1769472, 2580480, 1769472, 1769472, 2580480, 1769472, 1769472, 2580480, 2580480, 2580480, 2580480, 2580480],
+          "ffn_pair_max": 4349952,
+          "ffn_rows": 3072
+        },
+        "layout": {
+          "full_k": 28672,
+          "full_v": 28672,
+          "swa_k": 0,
+          "swa_v": 0,
+          "window": 0,
+          "vocab": 151936,
+          "kinds": "ffffffffffffffffffffffffffff",
+          "full_max": 2048
+        }
+      },
+      "calls": [
+        {
+          "memory": "vram8",
+          "ctx": 4096,
+          "expect": {
+            "level": "fits",
+            "grade": 4,
+            "mark": "✅✅",
+            "headline": "Full GPU offload · no MTP head",
+            "ctx": 4096,
+            "ctxCapped": false,
+            "sim": {
+              "verdict": "full",
+              "layers_gpu": 29,
+              "layers_total": 29,
+              "overflow_layers": 0,
+              "dev_used_mib": 1133,
+              "host_used_mib": 142,
+              "kv_mib": 448,
+              "compute_mib": 313
+            }
+          }
+        },
+        {
+          "memory": "vram8",
+          "ctx": 65536,
+          "expect": {
+            "level": "fits",
+            "grade": 4,
+            "mark": "✅✅",
+            "headline": "Full GPU offload · no MTP head",
+            "ctx": 40960,
+            "ctxCapped": true,
+            "sim": {
+              "verdict": "full",
+              "layers_gpu": 29,
+              "layers_total": 29,
+              "overflow_layers": 0,
+              "dev_used_mib": 5201,
+              "host_used_mib": 178,
+              "kv_mib": 4480,
+              "compute_mib": 349
+            }
+          }
+        },
+        {
+          "memory": "vram8",
+          "ctx": 1048576,
+          "expect": {
+            "level": "fits",
+            "grade": 4,
+            "mark": "✅✅",
+            "headline": "Full GPU offload · no MTP head",
+            "ctx": 40960,
+            "ctxCapped": true,
+            "sim": {
+              "verdict": "full",
+              "layers_gpu": 29,
+              "layers_total": 29,
+              "overflow_layers": 0,
+              "dev_used_mib": 5201,
+              "host_used_mib": 178,
+              "kv_mib": 4480,
+              "compute_mib": 349
+            }
+          }
+        },
+        {
+          "memory": "vram24",
+          "ctx": 4096,
+          "expect": {
+            "level": "fits",
+            "grade": 4,
+            "mark": "✅✅",
+            "headline": "Full GPU offload · no MTP head",
+            "ctx": 4096,
+            "ctxCapped": false,
+            "sim": {
+              "verdict": "full",
+              "layers_gpu": 29,
+              "layers_total": 29,
+              "overflow_layers": 0,
+              "dev_used_mib": 1133,
+              "host_used_mib": 142,
+              "kv_mib": 448,
+              "compute_mib": 313
+            }
+          }
+        },
+        {
+          "memory": "vram24",
+          "ctx": 65536,
+          "expect": {
+            "level": "fits",
+            "grade": 4,
+            "mark": "✅✅",
+            "headline": "Full GPU offload · no MTP head",
+            "ctx": 40960,
+            "ctxCapped": true,
+            "sim": {
+              "verdict": "full",
+              "layers_gpu": 29,
+              "layers_total": 29,
+              "overflow_layers": 0,
+              "dev_used_mib": 5201,
+              "host_used_mib": 178,
+              "kv_mib": 4480,
+              "compute_mib": 349
+            }
+          }
+        },
+        {
+          "memory": "vram24",
+          "ctx": 1048576,
+          "expect": {
+            "level": "fits",
+            "grade": 4,
+            "mark": "✅✅",
+            "headline": "Full GPU offload · no MTP head",
+            "ctx": 40960,
+            "ctxCapped": true,
+            "sim": {
+              "verdict": "full",
+              "layers_gpu": 29,
+              "layers_total": 29,
+              "overflow_layers": 0,
+              "dev_used_mib": 5201,
+              "host_used_mib": 178,
+              "kv_mib": 4480,
+              "compute_mib": 349
+            }
+          }
+        },
+        {
+          "memory": "cpu32",
+          "ctx": 4096,
+          "expect": {
+            "level": "fits",
+            "grade": 2,
+            "mark": "✅✅",
+            "headline": "Fits in memory · no MTP head",
+            "ctx": 4096,
+            "ctxCapped": false,
+            "sim": {
+              "verdict": "cpu_only",
+              "layers_gpu": 0,
+              "layers_total": 29,
+              "overflow_layers": 0,
+              "dev_used_mib": 434,
+              "host_used_mib": 841,
+              "kv_mib": 448,
+              "compute_mib": 434
+            }
+          }
+        },
+        {
+          "memory": "cpu32",
+          "ctx": 65536,
+          "expect": {
+            "level": "fits",
+            "grade": 2,
+            "mark": "✅✅",
+            "headline": "Fits in memory · no MTP head",
+            "ctx": 40960,
+            "ctxCapped": true,
+            "sim": {
+              "verdict": "cpu_only",
+              "layers_gpu": 0,
+              "layers_total": 29,
+              "overflow_layers": 0,
+              "dev_used_mib": 470,
+              "host_used_mib": 4909,
+              "kv_mib": 4480,
+              "compute_mib": 470
+            }
+          }
+        },
+        {
+          "memory": "cpu32",
+          "ctx": 1048576,
+          "expect": {
+            "level": "fits",
+            "grade": 2,
+            "mark": "✅✅",
+            "headline": "Fits in memory · no MTP head",
+            "ctx": 40960,
+            "ctxCapped": true,
+            "sim": {
+              "verdict": "cpu_only",
+              "layers_gpu": 0,
+              "layers_total": 29,
+              "overflow_layers": 0,
+              "dev_used_mib": 470,
+              "host_used_mib": 4909,
+              "kv_mib": 4480,
+              "compute_mib": 470
+            }
+          }
+        },
+        {
+          "memory": "unified64",
+          "ctx": 4096,
+          "expect": {
+            "level": "fits",
+            "grade": 4,
+            "mark": "✅✅",
+            "headline": "Full GPU offload · no MTP head",
+            "ctx": 4096,
+            "ctxCapped": false,
+            "sim": {
+              "verdict": "full",
+              "layers_gpu": 29,
+              "layers_total": 29,
+              "overflow_layers": 0,
+              "dev_used_mib": 1133,
+              "host_used_mib": 142,
+              "kv_mib": 448,
+              "compute_mib": 313
+            }
+          }
+        },
+        {
+          "memory": "unified64",
+          "ctx": 65536,
+          "expect": {
+            "level": "fits",
+            "grade": 4,
+            "mark": "✅✅",
+            "headline": "Full GPU offload · no MTP head",
+            "ctx": 40960,
+            "ctxCapped": true,
+            "sim": {
+              "verdict": "full",
+              "layers_gpu": 29,
+              "layers_total": 29,
+              "overflow_layers": 0,
+              "dev_used_mib": 5201,
+              "host_used_mib": 178,
+              "kv_mib": 4480,
+              "compute_mib": 349
+            }
+          }
+        },
+        {
+          "memory": "unified64",
+          "ctx": 1048576,
+          "expect": {
+            "level": "fits",
+            "grade": 4,
+            "mark": "✅✅",
+            "headline": "Full GPU offload · no MTP head",
+            "ctx": 40960,
+            "ctxCapped": true,
+            "sim": {
+              "verdict": "full",
+              "layers_gpu": 29,
+              "layers_total": 29,
+              "overflow_layers": 0,
+              "dev_used_mib": 5201,
+              "host_used_mib": 178,
+              "kv_mib": 4480,
+              "compute_mib": 349
+            }
+          }
+        }
+      ]
+    },
+    {
+      "repo": "bartowski/Llama-3.2-1B-Instruct-GGUF",
+      "file": "Llama-3.2-1B-Instruct-Q4_K_M.gguf",
+      "note": "dense, output tied to the token embedding",
+      "revision": "067b946cf014b7c697f3654f621d577a3e3afd1c",
+      "facts": {
+        "repo": "bartowski/Llama-3.2-1B-Instruct-GGUF",
+        "file": "Llama-3.2-1B-Instruct-Q4_K_M.gguf",
+        "shards": ["Llama-3.2-1B-Instruct-Q4_K_M.gguf"],
+        "totalBytes": 807694464,
+        "fetchedBytes": 8388608,
+        "architecture": "llama",
+        "nLayer": 16,
+        "mtpLayers": null,
+        "trainedCtx": 131072,
+        "expertCount": null,
+        "expertUsedCount": null,
+        "paramCount": 1235814432,
+        "quant": "Q4_K_M",
+        "breakdown": {
+          "dense": [38821888, 38821888, 34226176, 34226176, 38821888, 34226176, 34226176, 38821888, 38821888, 38821888, 34226176, 34226176, 38821888, 34226176, 34226176, 38821888],
+          "moe": [0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0],
+          "embed": 215470080,
+          "output": 8192,
+          "other": 128,
+          "max_dense": 13762560,
+          "max_moe": 0,
+          "max_embed": 215470080,
+          "max_output": 8192,
+          "ffn_gate": [9437184, 9437184, 9437184, 9437184, 9437184, 9437184, 9437184, 9437184, 9437184, 9437184, 9437184, 9437184, 9437184, 9437184, 9437184, 9437184],
+          "ffn_up": [9437184, 9437184, 9437184, 9437184, 9437184, 9437184, 9437184, 9437184, 9437184, 9437184, 9437184, 9437184, 9437184, 9437184, 9437184, 9437184],
+          "ffn_down": [13762560, 13762560, 9437184, 9437184, 13762560, 9437184, 9437184, 13762560, 13762560, 13762560, 9437184, 9437184, 13762560, 9437184, 9437184, 13762560],
+          "ffn_pair_max": 23199744,
+          "ffn_rows": 8192
+        },
+        "layout": {
+          "full_k": 8192,
+          "full_v": 8192,
+          "swa_k": 0,
+          "swa_v": 0,
+          "window": 0,
+          "vocab": 128256,
+          "kinds": "ffffffffffffffff",
+          "full_max": 1024
+        }
+      },
+      "calls": [
+        {
+          "memory": "vram8",
+          "ctx": 4096,
+          "expect": {
+            "level": "fits",
+            "grade": 4,
+            "mark": "✅✅",
+            "headline": "Full GPU offload · no MTP head",
+            "ctx": 4096,
+            "ctxCapped": false,
+            "sim": {
+              "verdict": "full",
+              "layers_gpu": 17,
+              "layers_total": 17,
+              "overflow_layers": 0,
+              "dev_used_mib": 1157,
+              "host_used_mib": 225,
+              "kv_mib": 128,
+              "compute_mib": 267
+            }
+          }
+        },
+        {
+          "memory": "vram8",
+          "ctx": 65536,
+          "expect": {
+            "level": "fits",
+            "grade": 4,
+            "mark": "✅✅",
+            "headline": "Full GPU offload · no MTP head",
+            "ctx": 65536,
+            "ctxCapped": false,
+            "sim": {
+              "verdict": "full",
+              "layers_gpu": 17,
+              "layers_total": 17,
+              "overflow_layers": 0,
+              "dev_used_mib": 3137,
+              "host_used_mib": 285,
+              "kv_mib": 2048,
+              "compute_mib": 327
+            }
+          }
+        },
+        {
+          "memory": "vram8",
+          "ctx": 1048576,
+          "expect": {
+            "level": "fits",
+            "grade": 4,
+            "mark": "✅✅",
+            "headline": "Full GPU offload · no MTP head",
+            "ctx": 131072,
+            "ctxCapped": true,
+            "sim": {
+              "verdict": "full",
+              "layers_gpu": 17,
+              "layers_total": 17,
+              "overflow_layers": 0,
+              "dev_used_mib": 5249,
+              "host_used_mib": 349,
+              "kv_mib": 4096,
+              "compute_mib": 391
+            }
+          }
+        },
+        {
+          "memory": "vram24",
+          "ctx": 4096,
+          "expect": {
+            "level": "fits",
+            "grade": 4,
+            "mark": "✅✅",
+            "headline": "Full GPU offload · no MTP head",
+            "ctx": 4096,
+            "ctxCapped": false,
+            "sim": {
+              "verdict": "full",
+              "layers_gpu": 17,
+              "layers_total": 17,
+              "overflow_layers": 0,
+              "dev_used_mib": 1157,
+              "host_used_mib": 225,
+              "kv_mib": 128,
+              "compute_mib": 267
+            }
+          }
+        },
+        {
+          "memory": "vram24",
+          "ctx": 65536,
+          "expect": {
+            "level": "fits",
+            "grade": 4,
+            "mark": "✅✅",
+            "headline": "Full GPU offload · no MTP head",
+            "ctx": 65536,
+            "ctxCapped": false,
+            "sim": {
+              "verdict": "full",
+              "layers_gpu": 17,
+              "layers_total": 17,
+              "overflow_layers": 0,
+              "dev_used_mib": 3137,
+              "host_used_mib": 285,
+              "kv_mib": 2048,
+              "compute_mib": 327
+            }
+          }
+        },
+        {
+          "memory": "vram24",
+          "ctx": 1048576,
+          "expect": {
+            "level": "fits",
+            "grade": 4,
+            "mark": "✅✅",
+            "headline": "Full GPU offload · no MTP head",
+            "ctx": 131072,
+            "ctxCapped": true,
+            "sim": {
+              "verdict": "full",
+              "layers_gpu": 17,
+              "layers_total": 17,
+              "overflow_layers": 0,
+              "dev_used_mib": 5249,
+              "host_used_mib": 349,
+              "kv_mib": 4096,
+              "compute_mib": 391
+            }
+          }
+        },
+        {
+          "memory": "cpu32",
+          "ctx": 4096,
+          "expect": {
+            "level": "fits",
+            "grade": 2,
+            "mark": "✅✅",
+            "headline": "Fits in memory · no MTP head",
+            "ctx": 4096,
+            "ctxCapped": false,
+            "sim": {
+              "verdict": "cpu_only",
+              "layers_gpu": 0,
+              "layers_total": 17,
+              "overflow_layers": 0,
+              "dev_used_mib": 472,
+              "host_used_mib": 911,
+              "kv_mib": 128,
+              "compute_mib": 472
+            }
+          }
+        },
+        {
+          "memory": "cpu32",
+          "ctx": 65536,
+          "expect": {
+            "level": "fits",
+            "grade": 2,
+            "mark": "✅✅",
+            "headline": "Fits in memory · no MTP head",
+            "ctx": 65536,
+            "ctxCapped": false,
+            "sim": {
+              "verdict": "cpu_only",
+              "layers_gpu": 0,
+              "layers_total": 17,
+              "overflow_layers": 0,
+              "dev_used_mib": 532,
+              "host_used_mib": 2891,
+              "kv_mib": 2048,
+              "compute_mib": 532
+            }
+          }
+        },
+        {
+          "memory": "cpu32",
+          "ctx": 1048576,
+          "expect": {
+            "level": "fits",
+            "grade": 2,
+            "mark": "✅✅",
+            "headline": "Fits in memory · no MTP head",
+            "ctx": 131072,
+            "ctxCapped": true,
+            "sim": {
+              "verdict": "cpu_only",
+              "layers_gpu": 0,
+              "layers_total": 17,
+              "overflow_layers": 0,
+              "dev_used_mib": 596,
+              "host_used_mib": 5003,
+              "kv_mib": 4096,
+              "compute_mib": 596
+            }
+          }
+        },
+        {
+          "memory": "unified64",
+          "ctx": 4096,
+          "expect": {
+            "level": "fits",
+            "grade": 4,
+            "mark": "✅✅",
+            "headline": "Full GPU offload · no MTP head",
+            "ctx": 4096,
+            "ctxCapped": false,
+            "sim": {
+              "verdict": "full",
+              "layers_gpu": 17,
+              "layers_total": 17,
+              "overflow_layers": 0,
+              "dev_used_mib": 1157,
+              "host_used_mib": 225,
+              "kv_mib": 128,
+              "compute_mib": 267
+            }
+          }
+        },
+        {
+          "memory": "unified64",
+          "ctx": 65536,
+          "expect": {
+            "level": "fits",
+            "grade": 4,
+            "mark": "✅✅",
+            "headline": "Full GPU offload · no MTP head",
+            "ctx": 65536,
+            "ctxCapped": false,
+            "sim": {
+              "verdict": "full",
+              "layers_gpu": 17,
+              "layers_total": 17,
+              "overflow_layers": 0,
+              "dev_used_mib": 3137,
+              "host_used_mib": 285,
+              "kv_mib": 2048,
+              "compute_mib": 327
+            }
+          }
+        },
+        {
+          "memory": "unified64",
+          "ctx": 1048576,
+          "expect": {
+            "level": "fits",
+            "grade": 4,
+            "mark": "✅✅",
+            "headline": "Full GPU offload · no MTP head",
+            "ctx": 131072,
+            "ctxCapped": true,
+            "sim": {
+              "verdict": "full",
+              "layers_gpu": 17,
+              "layers_total": 17,
+              "overflow_layers": 0,
+              "dev_used_mib": 5249,
+              "host_used_mib": 349,
+              "kv_mib": 4096,
+              "compute_mib": 391
+            }
+          }
+        }
+      ]
+    },
+    {
+      "repo": "unsloth/gemma-3-1b-it-GGUF",
+      "file": "gemma-3-1b-it-Q4_K_M.gguf",
+      "note": "sliding-window attention on most layers",
+      "revision": "f0b45be0aac41bd6a100a4b5734cad5f67255bfb",
+      "facts": {
+        "repo": "unsloth/gemma-3-1b-it-GGUF",
+        "file": "gemma-3-1b-it-Q4_K_M.gguf",
+        "shards": ["gemma-3-1b-it-Q4_K_M.gguf"],
+        "totalBytes": 806058272,
+        "fetchedBytes": 8388608,
+        "architecture": "gemma3",
+        "nLayer": 26,
+        "mtpLayers": null,
+        "trainedCtx": 32768,
+        "expertCount": null,
+        "expertUsedCount": null,
+        "paramCount": 999885952,
+        "quant": "Q4_K_M",
+        "breakdown": {
+          "dense": [19491584, 19491584, 19491584, 17328128, 17328128, 19491584, 17328128, 17328128, 19491584, 17328128, 17328128, 19491584, 17328128, 17328128, 19491584, 17328128, 17328128, 19491584, 17328128, 17328128, 19491584, 17328128, 19491584, 19491584, 19491584, 19491584],
+          "moe": [0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0],
+          "embed": 320864256,
+          "output": 4608,
+          "other": 0,
+          "max_dense": 6531840,
+          "max_moe": 0,
+          "max_embed": 320864256,
+          "max_output": 4608,
+          "ffn_gate": [5474304, 5474304, 5474304, 5474304, 5474304, 5474304, 5474304, 5474304, 5474304, 5474304, 5474304, 5474304, 5474304, 5474304, 5474304, 5474304, 5474304, 5474304, 5474304, 5474304, 5474304, 5474304, 5474304, 5474304, 5474304, 5474304],
+          "ffn_up": [5474304, 5474304, 5474304, 5474304, 5474304, 5474304, 5474304, 5474304, 5474304, 5474304, 5474304, 5474304, 5474304, 5474304, 5474304, 5474304, 5474304, 5474304, 5474304, 5474304, 5474304, 5474304, 5474304, 5474304, 5474304, 5474304],
+          "ffn_down": [6531840, 6531840, 6531840, 4478976, 4478976, 6531840, 4478976, 4478976, 6531840, 4478976, 4478976, 6531840, 4478976, 4478976, 6531840, 4478976, 4478976, 6531840, 4478976, 4478976, 6531840, 4478976, 6531840, 6531840, 6531840, 6531840],
+          "ffn_pair_max": 12006144,
+          "ffn_rows": 6912
+        },
+        "layout": {
+          "full_k": 1024,
+          "full_v": 1024,
+          "swa_k": 5632,
+          "swa_v": 5632,
+          "window": 512,
+          "vocab": 262144,
+          "kinds": "sssssfsssssfsssssfsssssfss",
+          "full_max": 512
+        }
+      },
+      "calls": [
+        {
+          "memory": "vram8",
+          "ctx": 4096,
+          "expect": {
+            "level": "fits",
+            "grade": 4,
+            "mark": "✅✅",
+            "headline": "Full GPU offload · no MTP head",
+            "ctx": 4096,
+            "ctxCapped": false,
+            "sim": {
+              "verdict": "full",
+              "layers_gpu": 27,
+              "layers_total": 27,
+              "overflow_layers": 0,
+              "dev_used_mib": 1328,
+              "host_used_mib": 326,
+              "kv_mib": 38,
+              "compute_mib": 528
+            }
+          }
+        },
+        {
+          "memory": "vram8",
+          "ctx": 65536,
+          "expect": {
+            "level": "fits",
+            "grade": 4,
+            "mark": "✅✅",
+            "headline": "Full GPU offload · no MTP head",
+            "ctx": 32768,
+            "ctxCapped": true,
+            "sim": {
+              "verdict": "full",
+              "layers_gpu": 27,
+              "layers_total": 27,
+              "overflow_layers": 0,
+              "dev_used_mib": 1468,
+              "host_used_mib": 354,
+              "kv_mib": 150,
+              "compute_mib": 556
+            }
+          }
+        },
+        {
+          "memory": "vram8",
+          "ctx": 1048576,
+          "expect": {
+            "level": "fits",
+            "grade": 4,
+            "mark": "✅✅",
+            "headline": "Full GPU offload · no MTP head",
+            "ctx": 32768,
+            "ctxCapped": true,
+            "sim": {
+              "verdict": "full",
+              "layers_gpu": 27,
+              "layers_total": 27,
+              "overflow_layers": 0,
+              "dev_used_mib": 1468,
+              "host_used_mib": 354,
+              "kv_mib": 150,
+              "compute_mib": 556
+            }
+          }
+        },
+        {
+          "memory": "vram24",
+          "ctx": 4096,
+          "expect": {
+            "level": "fits",
+            "grade": 4,
+            "mark": "✅✅",
+            "headline": "Full GPU offload · no MTP head",
+            "ctx": 4096,
+            "ctxCapped": false,
+            "sim": {
+              "verdict": "full",
+              "layers_gpu": 27,
+              "layers_total": 27,
+              "overflow_layers": 0,
+              "dev_used_mib": 1328,
+              "host_used_mib": 326,
+              "kv_mib": 38,
+              "compute_mib": 528
+            }
+          }
+        },
+        {
+          "memory": "vram24",
+          "ctx": 65536,
+          "expect": {
+            "level": "fits",
+            "grade": 4,
+            "mark": "✅✅",
+            "headline": "Full GPU offload · no MTP head",
+            "ctx": 32768,
+            "ctxCapped": true,
+            "sim": {
+              "verdict": "full",
+              "layers_gpu": 27,
+              "layers_total": 27,
+              "overflow_layers": 0,
+              "dev_used_mib": 1468,
+              "host_used_mib": 354,
+              "kv_mib": 150,
+              "compute_mib": 556
+            }
+          }
+        },
+        {
+          "memory": "vram24",
+          "ctx": 1048576,
+          "expect": {
+            "level": "fits",
+            "grade": 4,
+            "mark": "✅✅",
+            "headline": "Full GPU offload · no MTP head",
+            "ctx": 32768,
+            "ctxCapped": true,
+            "sim": {
+              "verdict": "full",
+              "layers_gpu": 27,
+              "layers_total": 27,
+              "overflow_layers": 0,
+              "dev_used_mib": 1468,
+              "host_used_mib": 354,
+              "kv_mib": 150,
+              "compute_mib": 556
+            }
+          }
+        },
+        {
+          "memory": "cpu32",
+          "ctx": 4096,
+          "expect": {
+            "level": "fits",
+            "grade": 2,
+            "mark": "✅✅",
+            "headline": "Fits in memory · no MTP head",
+            "ctx": 4096,
+            "ctxCapped": false,
+            "sim": {
+              "verdict": "cpu_only",
+              "layers_gpu": 0,
+              "layers_total": 27,
+              "overflow_layers": 0,
+              "dev_used_mib": 834,
+              "host_used_mib": 820,
+              "kv_mib": 38,
+              "compute_mib": 834
+            }
+          }
+        },
+        {
+          "memory": "cpu32",
+          "ctx": 65536,
+          "expect": {
+            "level": "fits",
+            "grade": 2,
+            "mark": "✅✅",
+            "headline": "Fits in memory · no MTP head",
+            "ctx": 32768,
+            "ctxCapped": true,
+            "sim": {
+              "verdict": "cpu_only",
+              "layers_gpu": 0,
+              "layers_total": 27,
+              "overflow_layers": 0,
+              "dev_used_mib": 862,
+              "host_used_mib": 960,
+              "kv_mib": 150,
+              "compute_mib": 862
+            }
+          }
+        },
+        {
+          "memory": "cpu32",
+          "ctx": 1048576,
+          "expect": {
+            "level": "fits",
+            "grade": 2,
+            "mark": "✅✅",
+            "headline": "Fits in memory · no MTP head",
+            "ctx": 32768,
+            "ctxCapped": true,
+            "sim": {
+              "verdict": "cpu_only",
+              "layers_gpu": 0,
+              "layers_total": 27,
+              "overflow_layers": 0,
+              "dev_used_mib": 862,
+              "host_used_mib": 960,
+              "kv_mib": 150,
+              "compute_mib": 862
+            }
+          }
+        },
+        {
+          "memory": "unified64",
+          "ctx": 4096,
+          "expect": {
+            "level": "fits",
+            "grade": 4,
+            "mark": "✅✅",
+            "headline": "Full GPU offload · no MTP head",
+            "ctx": 4096,
+            "ctxCapped": false,
+            "sim": {
+              "verdict": "full",
+              "layers_gpu": 27,
+              "layers_total": 27,
+              "overflow_layers": 0,
+              "dev_used_mib": 1328,
+              "host_used_mib": 326,
+              "kv_mib": 38,
+              "compute_mib": 528
+            }
+          }
+        },
+        {
+          "memory": "unified64",
+          "ctx": 65536,
+          "expect": {
+            "level": "fits",
+            "grade": 4,
+            "mark": "✅✅",
+            "headline": "Full GPU offload · no MTP head",
+            "ctx": 32768,
+            "ctxCapped": true,
+            "sim": {
+              "verdict": "full",
+              "layers_gpu": 27,
+              "layers_total": 27,
+              "overflow_layers": 0,
+              "dev_used_mib": 1468,
+              "host_used_mib": 354,
+              "kv_mib": 150,
+              "compute_mib": 556
+            }
+          }
+        },
+        {
+          "memory": "unified64",
+          "ctx": 1048576,
+          "expect": {
+            "level": "fits",
+            "grade": 4,
+            "mark": "✅✅",
+            "headline": "Full GPU offload · no MTP head",
+            "ctx": 32768,
+            "ctxCapped": true,
+            "sim": {
+              "verdict": "full",
+              "layers_gpu": 27,
+              "layers_total": 27,
+              "overflow_layers": 0,
+              "dev_used_mib": 1468,
+              "host_used_mib": 354,
+              "kv_mib": 150,
+              "compute_mib": 556
+            }
+          }
+        }
+      ]
+    },
+    {
+      "repo": "LiquidAI/LFM2-1.2B-GGUF",
+      "file": "LFM2-1.2B-Q4_K_M.gguf",
+      "note": "hybrid: convolution and attention layers",
+      "revision": "5399e76c648f4eb8c053feb1ab747277dea5bf8b",
+      "facts": {
+        "repo": "LiquidAI/LFM2-1.2B-GGUF",
+        "file": "LFM2-1.2B-Q4_K_M.gguf",
+        "shards": ["LFM2-1.2B-Q4_K_M.gguf"],
+        "totalBytes": 730893248,
+        "fetchedBytes": 4194304,
+        "architecture": "lfm2",
+        "nLayer": 16,
+        "mtpLayers": null,
+        "trainedCtx": 128000,
+        "expertCount": null,
+        "expertUsedCount": null,
+        "paramCount": 1170340608,
+        "quant": "Q4_K_M",
+        "breakdown": {
+          "dense": [42115072, 42115072, 34226688, 37789696, 42115072, 34226688, 37789696, 42115072, 34497024, 37789696, 38552064, 37789696, 34226688, 42115072, 38822400, 42115072],
+          "moe": [0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0],
+          "embed": 110100480,
+          "output": 0,
+          "other": 8192,
+          "max_dense": 13762560,
+          "max_moe": 0,
+          "max_embed": 110100480,
+          "max_output": 0,
+          "ffn_gate": [9437184, 9437184, 9437184, 9437184, 9437184, 9437184, 9437184, 9437184, 9437184, 9437184, 9437184, 9437184, 9437184, 9437184, 9437184, 9437184],
+          "ffn_up": [9437184, 9437184, 9437184, 9437184, 9437184, 9437184, 9437184, 9437184, 9437184, 9437184, 9437184, 9437184, 9437184, 9437184, 9437184, 9437184],
+          "ffn_down": [13762560, 13762560, 9437184, 9437184, 13762560, 9437184, 9437184, 13762560, 9437184, 9437184, 13762560, 9437184, 9437184, 13762560, 13762560, 13762560],
+          "ffn_pair_max": 23199744,
+          "ffn_rows": 8192
+        },
+        "layout": {
+          "full_k": 3072,
+          "full_v": 3072,
+          "swa_k": 0,
+          "swa_v": 0,
+          "window": 0,
+          "vocab": 65536,
+          "kinds": "rrfrrfrrfrfrfrfr",
+          "full_max": 1024
+        }
+      },
+      "calls": [
+        {
+          "memory": "vram8",
+          "ctx": 4096,
+          "expect": {
+            "level": "fits",
+            "grade": 4,
+            "mark": "✅✅",
+            "headline": "Full GPU offload · no MTP head",
+            "ctx": 4096,
+            "ctxCapped": false,
+            "sim": {
+              "verdict": "full",
+              "layers_gpu": 17,
+              "layers_total": 17,
+              "overflow_layers": 0,
+              "dev_used_mib": 887,
+              "host_used_mib": 125,
+              "kv_mib": 48,
+              "compute_mib": 144
+            }
+          }
+        },
+        {
+          "memory": "vram8",
+          "ctx": 65536,
+          "expect": {
+            "level": "fits",
+            "grade": 4,
+            "mark": "✅✅",
+            "headline": "Full GPU offload · no MTP head",
+            "ctx": 65536,
+            "ctxCapped": false,
+            "sim": {
+              "verdict": "full",
+              "layers_gpu": 17,
+              "layers_total": 17,
+              "overflow_layers": 0,
+              "dev_used_mib": 1667,
+              "host_used_mib": 185,
+              "kv_mib": 768,
+              "compute_mib": 204
+            }
+          }
+        },
+        {
+          "memory": "vram8",
+          "ctx": 1048576,
+          "expect": {
+            "level": "fits",
+            "grade": 4,
+            "mark": "✅✅",
+            "headline": "Full GPU offload · no MTP head",
+            "ctx": 128000,
+            "ctxCapped": true,
+            "sim": {
+              "verdict": "full",
+              "layers_gpu": 17,
+              "layers_total": 17,
+              "overflow_layers": 0,
+              "dev_used_mib": 2460,
+              "host_used_mib": 246,
+              "kv_mib": 1500,
+              "compute_mib": 265
+            }
+          }
+        },
+        {
+          "memory": "vram24",
+          "ctx": 4096,
+          "expect": {
+            "level": "fits",
+            "grade": 4,
+            "mark": "✅✅",
+            "headline": "Full GPU offload · no MTP head",
+            "ctx": 4096,
+            "ctxCapped": false,
+            "sim": {
+              "verdict": "full",
+              "layers_gpu": 17,
+              "layers_total": 17,
+              "overflow_layers": 0,
+              "dev_used_mib": 887,
+              "host_used_mib": 125,
+              "kv_mib": 48,
+              "compute_mib": 144
+            }
+          }
+        },
+        {
+          "memory": "vram24",
+          "ctx": 65536,
+          "expect": {
+            "level": "fits",
+            "grade": 4,
+            "mark": "✅✅",
+            "headline": "Full GPU offload · no MTP head",
+            "ctx": 65536,
+            "ctxCapped": false,
+            "sim": {
+              "verdict": "full",
+              "layers_gpu": 17,
+              "layers_total": 17,
+              "overflow_layers": 0,
+              "dev_used_mib": 1667,
+              "host_used_mib": 185,
+              "kv_mib": 768,
+              "compute_mib": 204
+            }
+          }
+        },
+        {
+          "memory": "vram24",
+          "ctx": 1048576,
+          "expect": {
+            "level": "fits",
+            "grade": 4,
+            "mark": "✅✅",
+            "headline": "Full GPU offload · no MTP head",
+            "ctx": 128000,
+            "ctxCapped": true,
+            "sim": {
+              "verdict": "full",
+              "layers_gpu": 17,
+              "layers_total": 17,
+              "overflow_layers": 0,
+              "dev_used_mib": 2460,
+              "host_used_mib": 246,
+              "kv_mib": 1500,
+              "compute_mib": 265
+            }
+          }
+        },
+        {
+          "memory": "cpu32",
+          "ctx": 4096,
+          "expect": {
+            "level": "fits",
+            "grade": 2,
+            "mark": "✅✅",
+            "headline": "Fits in memory · no MTP head",
+            "ctx": 4096,
+            "ctxCapped": false,
+            "sim": {
+              "verdict": "cpu_only",
+              "layers_gpu": 0,
+              "layers_total": 17,
+              "overflow_layers": 0,
+              "dev_used_mib": 249,
+              "host_used_mib": 763,
+              "kv_mib": 48,
+              "compute_mib": 249
+            }
+          }
+        },
+        {
+          "memory": "cpu32",
+          "ctx": 65536,
+          "expect": {
+            "level": "fits",
+            "grade": 2,
+            "mark": "✅✅",
+            "headline": "Fits in memory · no MTP head",
+            "ctx": 65536,
+            "ctxCapped": false,
+            "sim": {
+              "verdict": "cpu_only",
+              "layers_gpu": 0,
+              "layers_total": 17,
+              "overflow_layers": 0,
+              "dev_used_mib": 309,
+              "host_used_mib": 1543,
+              "kv_mib": 768,
+              "compute_mib": 309
+            }
+          }
+        },
+        {
+          "memory": "cpu32",
+          "ctx": 1048576,
+          "expect": {
+            "level": "fits",
+            "grade": 2,
+            "mark": "✅✅",
+            "headline": "Fits in memory · no MTP head",
+            "ctx": 128000,
+            "ctxCapped": true,
+            "sim": {
+              "verdict": "cpu_only",
+              "layers_gpu": 0,
+              "layers_total": 17,
+              "overflow_layers": 0,
+              "dev_used_mib": 439,
+              "host_used_mib": 2336,
+              "kv_mib": 1500,
+              "compute_mib": 439
+            }
+          }
+        },
+        {
+          "memory": "unified64",
+          "ctx": 4096,
+          "expect": {
+            "level": "fits",
+            "grade": 4,
+            "mark": "✅✅",
+            "headline": "Full GPU offload · no MTP head",
+            "ctx": 4096,
+            "ctxCapped": false,
+            "sim": {
+              "verdict": "full",
+              "layers_gpu": 17,
+              "layers_total": 17,
+              "overflow_layers": 0,
+              "dev_used_mib": 887,
+              "host_used_mib": 125,
+              "kv_mib": 48,
+              "compute_mib": 144
+            }
+          }
+        },
+        {
+          "memory": "unified64",
+          "ctx": 65536,
+          "expect": {
+            "level": "fits",
+            "grade": 4,
+            "mark": "✅✅",
+            "headline": "Full GPU offload · no MTP head",
+            "ctx": 65536,
+            "ctxCapped": false,
+            "sim": {
+              "verdict": "full",
+              "layers_gpu": 17,
+              "layers_total": 17,
+              "overflow_layers": 0,
+              "dev_used_mib": 1667,
+              "host_used_mib": 185,
+              "kv_mib": 768,
+              "compute_mib": 204
+            }
+          }
+        },
+        {
+          "memory": "unified64",
+          "ctx": 1048576,
+          "expect": {
+            "level": "fits",
+            "grade": 4,
+            "mark": "✅✅",
+            "headline": "Full GPU offload · no MTP head",
+            "ctx": 128000,
+            "ctxCapped": true,
+            "sim": {
+              "verdict": "full",
+              "layers_gpu": 17,
+              "layers_total": 17,
+              "overflow_layers": 0,
+              "dev_used_mib": 2460,
+              "host_used_mib": 246,
+              "kv_mib": 1500,
+              "compute_mib": 265
+            }
+          }
+        }
+      ]
+    },
+    {
+      "repo": "unsloth/Qwen3-30B-A3B-GGUF",
+      "file": "Qwen3-30B-A3B-Q4_K_M.gguf",
+      "note": "mixture of experts",
+      "revision": "d5b1d57bd0b504ac62ae6c725904e96ef228dc74",
+      "facts": {
+        "repo": "unsloth/Qwen3-30B-A3B-GGUF",
+        "file": "Qwen3-30B-A3B-Q4_K_M.gguf",
+        "shards": ["Qwen3-30B-A3B-Q4_K_M.gguf"],
+        "totalBytes": 18556686912,
+        "fetchedBytes": 6291456,
+        "architecture": "qwen3moe",
+        "nLayer": 48,
+        "mtpLayers": null,
+        "trainedCtx": 40960,
+        "expertCount": 128,
+        "expertUsedCount": 8,
+        "paramCount": 30532122624,
+        "quant": "Q4_K_M",
+        "breakdown": {
+          "dense": [11953152, 11953152, 11953152, 11953152, 11953152, 11953152, 11682816, 11682816, 11953152, 11682816, 11682816, 11953152, 11682816, 11682816, 11953152, 11682816, 11682816, 11953152, 11682816, 11682816, 11953152, 11682816, 11682816, 11953152, 11682816, 11682816, 11953152, 11682816, 11682816, 11953152, 11682816, 11682816, 11953152, 11682816, 11682816, 11953152, 11682816, 11682816, 11953152, 11682816, 11682816, 11953152, 11953152, 11953152, 11953152, 11953152, 11953152, 11953152],
+          "moe": [391643136, 391643136, 391643136, 391643136, 391643136, 391643136, 339738624, 339738624, 391643136, 339738624, 339738624, 391643136, 339738624, 339738624, 391643136, 339738624, 339738624, 391643136, 339738624, 339738624, 391643136, 339738624, 339738624, 391643136, 339738624, 339738624, 391643136, 339738624, 339738624, 391643136, 339738624, 339738624, 391643136, 339738624, 339738624, 391643136, 339738624, 339738624, 391643136, 339738624, 339738624, 391643136, 391643136, 391643136, 391643136, 391643136, 391643136, 391643136],
+          "embed": 175030272,
+          "output": 255260672,
+          "other": 0,
+          "max_dense": 4718592,
+          "max_moe": 165150720,
+          "max_embed": 175030272,
+          "max_output": 255252480,
+          "ffn_gate": [114294784, 114294784, 114294784, 114294784, 114294784, 114294784, 114294784, 114294784, 114294784, 114294784, 114294784, 114294784, 114294784, 114294784, 114294784, 114294784, 114294784, 114294784, 114294784, 114294784, 114294784, 114294784, 114294784, 114294784, 114294784, 114294784, 114294784, 114294784, 114294784, 114294784, 114294784, 114294784, 114294784, 114294784, 114294784, 114294784, 114294784, 114294784, 114294784, 114294784, 114294784, 114294784, 114294784, 114294784, 114294784, 114294784, 114294784, 114294784],
+          "ffn_up": [113246208, 113246208, 113246208, 113246208, 113246208, 113246208, 113246208, 113246208, 113246208, 113246208, 113246208, 113246208, 113246208, 113246208, 113246208, 113246208, 113246208, 113246208, 113246208, 113246208, 113246208, 113246208, 113246208, 113246208, 113246208, 113246208, 113246208, 113246208, 113246208, 113246208, 113246208, 113246208, 113246208, 113246208, 113246208, 113246208, 113246208, 113246208, 113246208, 113246208, 113246208, 113246208, 113246208, 113246208, 113246208, 113246208, 113246208, 113246208],
+          "ffn_down": [165150720, 165150720, 165150720, 165150720, 165150720, 165150720, 113246208, 113246208, 165150720, 113246208, 113246208, 165150720, 113246208, 113246208, 165150720, 113246208, 113246208, 165150720, 113246208, 113246208, 165150720, 113246208, 113246208, 165150720, 113246208, 113246208, 165150720, 113246208, 113246208, 165150720, 113246208, 113246208, 165150720, 113246208, 113246208, 165150720, 113246208, 113246208, 165150720, 113246208, 113246208, 165150720, 165150720, 165150720, 165150720, 165150720, 165150720, 165150720]
+        },
+        "layout": {
+          "full_k": 24576,
+          "full_v": 24576,
+          "swa_k": 0,
+          "swa_v": 0,
+          "window": 0,
+          "vocab": 151936,
+          "kinds": "ffffffffffffffffffffffffffffffffffffffffffffffff",
+          "full_max": 1024
+        }
+      },
+      "calls": [
+        {
+          "memory": "vram8",
+          "ctx": 4096,
+          "expect": {
+            "level": "partial",
+            "grade": 3,
+            "mark": "✅",
+            "headline": "Full GPU offload · experts in RAM · no MTP head",
+            "ctx": 4096,
+            "ctxCapped": false,
+            "sim": {
+              "verdict": "partial",
+              "layers_gpu": 49,
+              "layers_total": 49,
+              "overflow_layers": 32,
+              "dev_used_mib": 7110,
+              "host_used_mib": 11298,
+              "kv_mib": 384,
+              "compute_mib": 313
+            }
+          }
+        },
+        {
+          "memory": "vram8",
+          "ctx": 65536,
+          "expect": {
+            "level": "partial",
+            "grade": 3,
+            "mark": "✅",
+            "headline": "Full GPU offload · experts in RAM · no MTP head",
+            "ctx": 40960,
+            "ctxCapped": true,
+            "sim": {
+              "verdict": "partial",
+              "layers_gpu": 49,
+              "layers_total": 49,
+              "overflow_layers": 43,
+              "dev_used_mib": 7057,
+              "host_used_mib": 14879,
+              "kv_mib": 3840,
+              "compute_mib": 349
+            }
+          }
+        },
+        {
+          "memory": "vram8",
+          "ctx": 1048576,
+          "expect": {
+            "level": "partial",
+            "grade": 3,
+            "mark": "✅",
+            "headline": "Full GPU offload · experts in RAM · no MTP head",
+            "ctx": 40960,
+            "ctxCapped": true,
+            "sim": {
+              "verdict": "partial",
+              "layers_gpu": 49,
+              "layers_total": 49,
+              "overflow_layers": 43,
+              "dev_used_mib": 7057,
+              "host_used_mib": 14879,
+              "kv_mib": 3840,
+              "compute_mib": 349
+            }
+          }
+        },
+        {
+          "memory": "vram24",
+          "ctx": 4096,
+          "expect": {
+            "level": "fits",
+            "grade": 4,
+            "mark": "✅✅",
+            "headline": "Full GPU offload · no MTP head",
+            "ctx": 4096,
+            "ctxCapped": false,
+            "sim": {
+              "verdict": "full",
+              "layers_gpu": 49,
+              "layers_total": 49,
+              "overflow_layers": 0,
+              "dev_used_mib": 18221,
+              "host_used_mib": 187,
+              "kv_mib": 384,
+              "compute_mib": 313
+            }
+          }
+        },
+        {
+          "memory": "vram24",
+          "ctx": 65536,
+          "expect": {
+            "level": "fits",
+            "grade": 4,
+            "mark": "✅✅",
+            "headline": "Full GPU offload · no MTP head",
+            "ctx": 40960,
+            "ctxCapped": true,
+            "sim": {
+              "verdict": "full",
+              "layers_gpu": 49,
+              "layers_total": 49,
+              "overflow_layers": 0,
+              "dev_used_mib": 21713,
+              "host_used_mib": 223,
+              "kv_mib": 3840,
+              "compute_mib": 349
+            }
+          }
+        },
+        {
+          "memory": "vram24",
+          "ctx": 1048576,
+          "expect": {
+            "level": "fits",
+            "grade": 4,
+            "mark": "✅✅",
+            "headline": "Full GPU offload · no MTP head",
+            "ctx": 40960,
+            "ctxCapped": true,
+            "sim": {
+              "verdict": "full",
+              "layers_gpu": 49,
+              "layers_total": 49,
+              "overflow_layers": 0,
+              "dev_used_mib": 21713,
+              "host_used_mib": 223,
+              "kv_mib": 3840,
+              "compute_mib": 349
+            }
+          }
+        },
+        {
+          "memory": "cpu32",
+          "ctx": 4096,
+          "expect": {
+            "level": "fits",
+            "grade": 2,
+            "mark": "✅✅",
+            "headline": "Fits in memory · no MTP head",
+            "ctx": 4096,
+            "ctxCapped": false,
+            "sim": {
+              "verdict": "cpu_only",
+              "layers_gpu": 0,
+              "layers_total": 49,
+              "overflow_layers": 0,
+              "dev_used_mib": 556,
+              "host_used_mib": 18095,
+              "kv_mib": 384,
+              "compute_mib": 556
+            }
+          }
+        },
+        {
+          "memory": "cpu32",
+          "ctx": 65536,
+          "expect": {
+            "level": "fits",
+            "grade": 2,
+            "mark": "✅✅",
+            "headline": "Fits in memory · no MTP head",
+            "ctx": 40960,
+            "ctxCapped": true,
+            "sim": {
+              "verdict": "cpu_only",
+              "layers_gpu": 0,
+              "layers_total": 49,
+              "overflow_layers": 0,
+              "dev_used_mib": 592,
+              "host_used_mib": 21587,
+              "kv_mib": 3840,
+              "compute_mib": 592
+            }
+          }
+        },
+        {
+          "memory": "cpu32",
+          "ctx": 1048576,
+          "expect": {
+            "level": "fits",
+            "grade": 2,
+            "mark": "✅✅",
+            "headline": "Fits in memory · no MTP head",
+            "ctx": 40960,
+            "ctxCapped": true,
+            "sim": {
+              "verdict": "cpu_only",
+              "layers_gpu": 0,
+              "layers_total": 49,
+              "overflow_layers": 0,
+              "dev_used_mib": 592,
+              "host_used_mib": 21587,
+              "kv_mib": 3840,
+              "compute_mib": 592
+            }
+          }
+        },
+        {
+          "memory": "unified64",
+          "ctx": 4096,
+          "expect": {
+            "level": "fits",
+            "grade": 4,
+            "mark": "✅✅",
+            "headline": "Full GPU offload · no MTP head",
+            "ctx": 4096,
+            "ctxCapped": false,
+            "sim": {
+              "verdict": "full",
+              "layers_gpu": 49,
+              "layers_total": 49,
+              "overflow_layers": 0,
+              "dev_used_mib": 18221,
+              "host_used_mib": 187,
+              "kv_mib": 384,
+              "compute_mib": 313
+            }
+          }
+        },
+        {
+          "memory": "unified64",
+          "ctx": 65536,
+          "expect": {
+            "level": "fits",
+            "grade": 4,
+            "mark": "✅✅",
+            "headline": "Full GPU offload · no MTP head",
+            "ctx": 40960,
+            "ctxCapped": true,
+            "sim": {
+              "verdict": "full",
+              "layers_gpu": 49,
+              "layers_total": 49,
+              "overflow_layers": 0,
+              "dev_used_mib": 21713,
+              "host_used_mib": 223,
+              "kv_mib": 3840,
+              "compute_mib": 349
+            }
+          }
+        },
+        {
+          "memory": "unified64",
+          "ctx": 1048576,
+          "expect": {
+            "level": "fits",
+            "grade": 4,
+            "mark": "✅✅",
+            "headline": "Full GPU offload · no MTP head",
+            "ctx": 40960,
+            "ctxCapped": true,
+            "sim": {
+              "verdict": "full",
+              "layers_gpu": 49,
+              "layers_total": 49,
+              "overflow_layers": 0,
+              "dev_used_mib": 21713,
+              "host_used_mib": 223,
+              "kv_mib": 3840,
+              "compute_mib": 349
+            }
+          }
+        }
+      ]
+    },
+    {
+      "repo": "ggml-org/gpt-oss-20b-GGUF",
+      "file": "gpt-oss-20b-MXFP4.gguf",
+      "note": "mixture of experts, sliding-window layers, MXFP4",
+      "revision": "41e8a94d15d62070b36cf4553a0250717ecf46b8",
+      "facts": {
+        "repo": "ggml-org/gpt-oss-20b-GGUF",
+        "file": "gpt-oss-20b-MXFP4.gguf",
+        "shards": ["gpt-oss-20b-MXFP4.gguf"],
+        "totalBytes": 12109566624,
+        "fetchedBytes": 14680064,
+        "architecture": "gpt-oss",
+        "nLayer": 24,
+        "mtpLayers": null,
+        "trainedCtx": 131072,
+        "expertCount": 32,
+        "expertUsedCount": 4,
+        "paramCount": 20914757184,
+        "quant": null,
+        "breakdown": {
+          "dense": [28625024, 28625024, 28625024, 28625024, 28625024, 28625024, 28625024, 28625024, 28625024, 28625024, 28625024, 28625024, 28625024, 28625024, 28625024, 28625024, 28625024, 28625024, 28625024, 28625024, 28625024, 28625024, 28625024, 28625024],
+          "moe": [424120320, 424120320, 424120320, 424120320, 424120320, 424120320, 424120320, 424120320, 424120320, 424120320, 424120320, 424120320, 424120320, 424120320, 424120320, 424120320, 424120320, 424120320, 424120320, 424120320, 424120320, 424120320, 424120320, 424120320],
+          "embed": 615329280,
+          "output": 615340800,
+          "other": 0,
+          "max_dense": 12533760,
+          "max_moe": 141004800,
+          "max_embed": 615329280,
+          "max_output": 615329280,
+          "ffn_gate": [141742208, 141742208, 141742208, 141742208, 141742208, 141742208, 141742208, 141742208, 141742208, 141742208, 141742208, 141742208, 141742208, 141742208, 141742208, 141742208, 141742208, 141742208, 141742208, 141742208, 141742208, 141742208, 141742208, 141742208],
+          "ffn_up": [141373440, 141373440, 141373440, 141373440, 141373440, 141373440, 141373440, 141373440, 141373440, 141373440, 141373440, 141373440, 141373440, 141373440, 141373440, 141373440, 141373440, 141373440, 141373440, 141373440, 141373440, 141373440, 141373440, 141373440],
+          "ffn_down": [141373440, 141373440, 141373440, 141373440, 141373440, 141373440, 141373440, 141373440, 141373440, 141373440, 141373440, 141373440, 141373440, 141373440, 141373440, 141373440, 141373440, 141373440, 141373440, 141373440, 141373440, 141373440, 141373440, 141373440]
+        },
+        "layout": {
+          "full_k": 6144,
+          "full_v": 6144,
+          "swa_k": 6144,
+          "swa_v": 6144,
+          "window": 128,
+          "vocab": 201088,
+          "kinds": "sfsfsfsfsfsfsfsfsfsfsfsf",
+          "full_max": 1024
+        }
+      },
+      "calls": [
+        {
+          "memory": "vram8",
+          "ctx": 4096,
+          "expect": {
+            "level": "partial",
+            "grade": 3,
+            "mark": "✅",
+            "headline": "Full GPU offload · experts in RAM · no MTP head",
+            "ctx": 4096,
+            "ctxCapped": false,
+            "sim": {
+              "verdict": "partial",
+              "layers_gpu": 25,
+              "layers_total": 25,
+              "overflow_layers": 11,
+              "dev_used_mib": 7157,
+              "host_used_mib": 4922,
+              "kv_mib": 114,
+              "compute_mib": 409
+            }
+          }
+        },
+        {
+          "memory": "vram8",
+          "ctx": 65536,
+          "expect": {
+            "level": "partial",
+            "grade": 3,
+            "mark": "✅",
+            "headline": "Full GPU offload · experts in RAM · no MTP head",
+            "ctx": 65536,
+            "ctxCapped": false,
+            "sim": {
+              "verdict": "partial",
+              "layers_gpu": 25,
+              "layers_total": 25,
+              "overflow_layers": 15,
+              "dev_used_mib": 7039,
+              "host_used_mib": 6599,
+              "kv_mib": 1554,
+              "compute_mib": 469
+            }
+          }
+        },
+        {
+          "memory": "vram8",
+          "ctx": 1048576,
+          "expect": {
+            "level": "partial",
+            "grade": 3,
+            "mark": "✅",
+            "headline": "Full GPU offload · experts in RAM · no MTP head",
+            "ctx": 131072,
+            "ctxCapped": true,
+            "sim": {
+              "verdict": "partial",
+              "layers_gpu": 25,
+              "layers_total": 25,
+              "overflow_layers": 19,
+              "dev_used_mib": 7157,
+              "host_used_mib": 8146,
+              "kv_mib": 3090,
+              "compute_mib": 533
+            }
+          }
+        },
+        {
+          "memory": "vram24",
+          "ctx": 4096,
+          "expect": {
+            "level": "fits",
+            "grade": 4,
+            "mark": "✅✅",
+            "headline": "Full GPU offload · no MTP head",
+            "ctx": 4096,
+            "ctxCapped": false,
+            "sim": {
+              "verdict": "full",
+              "layers_gpu": 25,
+              "layers_total": 25,
+              "overflow_layers": 0,
+              "dev_used_mib": 11472,
+              "host_used_mib": 607,
+              "kv_mib": 114,
+              "compute_mib": 409
+            }
+          }
+        },
+        {
+          "memory": "vram24",
+          "ctx": 65536,
+          "expect": {
+            "level": "fits",
+            "grade": 4,
+            "mark": "✅✅",
+            "headline": "Full GPU offload · no MTP head",
+            "ctx": 65536,
+            "ctxCapped": false,
+            "sim": {
+              "verdict": "full",
+              "layers_gpu": 25,
+              "layers_total": 25,
+              "overflow_layers": 0,
+              "dev_used_mib": 12972,
+              "host_used_mib": 667,
+              "kv_mib": 1554,
+              "compute_mib": 469
+            }
+          }
+        },
+        {
+          "memory": "vram24",
+          "ctx": 1048576,
+          "expect": {
+            "level": "fits",
+            "grade": 4,
+            "mark": "✅✅",
+            "headline": "Full GPU offload · no MTP head",
+            "ctx": 131072,
+            "ctxCapped": true,
+            "sim": {
+              "verdict": "full",
+              "layers_gpu": 25,
+              "layers_total": 25,
+              "overflow_layers": 0,
+              "dev_used_mib": 14572,
+              "host_used_mib": 731,
+              "kv_mib": 3090,
+              "compute_mib": 533
+            }
+          }
+        },
+        {
+          "memory": "cpu32",
+          "ctx": 4096,
+          "expect": {
+            "level": "fits",
+            "grade": 2,
+            "mark": "✅✅",
+            "headline": "Fits in memory · no MTP head",
+            "ctx": 4096,
+            "ctxCapped": false,
+            "sim": {
+              "verdict": "cpu_only",
+              "layers_gpu": 0,
+              "layers_total": 25,
+              "overflow_layers": 0,
+              "dev_used_mib": 996,
+              "host_used_mib": 11670,
+              "kv_mib": 114,
+              "compute_mib": 996
+            }
+          }
+        },
+        {
+          "memory": "cpu32",
+          "ctx": 65536,
+          "expect": {
+            "level": "fits",
+            "grade": 2,
+            "mark": "✅✅",
+            "headline": "Fits in memory · no MTP head",
+            "ctx": 65536,
+            "ctxCapped": false,
+            "sim": {
+              "verdict": "cpu_only",
+              "layers_gpu": 0,
+              "layers_total": 25,
+              "overflow_layers": 0,
+              "dev_used_mib": 1056,
+              "host_used_mib": 13170,
+              "kv_mib": 1554,
+              "compute_mib": 1056
+            }
+          }
+        },
+        {
+          "memory": "cpu32",
+          "ctx": 1048576,
+          "expect": {
+            "level": "fits",
+            "grade": 2,
+            "mark": "✅✅",
+            "headline": "Fits in memory · no MTP head",
+            "ctx": 131072,
+            "ctxCapped": true,
+            "sim": {
+              "verdict": "cpu_only",
+              "layers_gpu": 0,
+              "layers_total": 25,
+              "overflow_layers": 0,
+              "dev_used_mib": 1120,
+              "host_used_mib": 14770,
+              "kv_mib": 3090,
+              "compute_mib": 1120
+            }
+          }
+        },
+        {
+          "memory": "unified64",
+          "ctx": 4096,
+          "expect": {
+            "level": "fits",
+            "grade": 4,
+            "mark": "✅✅",
+            "headline": "Full GPU offload · no MTP head",
+            "ctx": 4096,
+            "ctxCapped": false,
+            "sim": {
+              "verdict": "full",
+              "layers_gpu": 25,
+              "layers_total": 25,
+              "overflow_layers": 0,
+              "dev_used_mib": 11472,
+              "host_used_mib": 607,
+              "kv_mib": 114,
+              "compute_mib": 409
+            }
+          }
+        },
+        {
+          "memory": "unified64",
+          "ctx": 65536,
+          "expect": {
+            "level": "fits",
+            "grade": 4,
+            "mark": "✅✅",
+            "headline": "Full GPU offload · no MTP head",
+            "ctx": 65536,
+            "ctxCapped": false,
+            "sim": {
+              "verdict": "full",
+              "layers_gpu": 25,
+              "layers_total": 25,
+              "overflow_layers": 0,
+              "dev_used_mib": 12972,
+              "host_used_mib": 667,
+              "kv_mib": 1554,
+              "compute_mib": 469
+            }
+          }
+        },
+        {
+          "memory": "unified64",
+          "ctx": 1048576,
+          "expect": {
+            "level": "fits",
+            "grade": 4,
+            "mark": "✅✅",
+            "headline": "Full GPU offload · no MTP head",
+            "ctx": 131072,
+            "ctxCapped": true,
+            "sim": {
+              "verdict": "full",
+              "layers_gpu": 25,
+              "layers_total": 25,
+              "overflow_layers": 0,
+              "dev_used_mib": 14572,
+              "host_used_mib": 731,
+              "kv_mib": 3090,
+              "compute_mib": 533
+            }
+          }
+        }
+      ]
+    },
+    {
+      "repo": "unsloth/gpt-oss-120b-GGUF",
+      "file": "Q4_K_M/gpt-oss-120b-Q4_K_M-00001-of-00002.gguf",
+      "note": "split into two shards",
+      "revision": "ff1a82da6ad466e32284fa3d2b86694db3204789",
+      "facts": {
+        "repo": "unsloth/gpt-oss-120b-GGUF",
+        "file": "Q4_K_M/gpt-oss-120b-Q4_K_M-00001-of-00002.gguf",
+        "shards": ["Q4_K_M/gpt-oss-120b-Q4_K_M-00001-of-00002.gguf", "Q4_K_M/gpt-oss-120b-Q4_K_M-00002-of-00002.gguf"],
+        "totalBytes": 62768723552,
+        "fetchedBytes": 16777216,
+        "architecture": "gpt-oss",
+        "nLayer": 36,
+        "mtpLayers": null,
+        "trainedCtx": 131072,
+        "expertCount": 128,
+        "expertUsedCount": 4,
+        "paramCount": 92213488640,
+        "quant": "Q4_K_M",
+        "breakdown": {
+          "dense": [18856448, 18856448, 18856448, 18856448, 18303488, 18303488, 18856448, 18303488, 18303488, 18856448, 18303488, 18303488, 18856448, 18303488, 18303488, 18856448, 18303488, 18303488, 18856448, 18303488, 18303488, 18856448, 18303488, 18303488, 18856448, 18303488, 18303488, 18856448, 18303488, 18303488, 18856448, 18856448, 18856448, 18856448, 18856448, 18856448],
+          "moe": [1696481280, 1696481280, 1696481280, 1696481280, 1696481280, 1696481280, 1696481280, 1696481280, 1696481280, 1696481280, 1696481280, 1696481280, 1696481280, 1696481280, 1696481280, 1696481280, 1696481280, 1696481280, 1696481280, 1696481280, 1696481280, 1696481280, 1696481280, 1696481280, 1696481280, 1696481280, 1696481280, 1696481280, 1696481280, 1696481280, 1696481280, 1696481280, 1696481280, 1696481280, 1696481280, 1696481280],
+          "embed": 398154240,
+          "output": 615340800,
+          "other": 0,
+          "max_dense": 8110080,
+          "max_moe": 564019200,
+          "max_embed": 398154240,
+          "max_output": 615329280,
+          "ffn_gate": [566968832, 566968832, 566968832, 566968832, 566968832, 566968832, 566968832, 566968832, 566968832, 566968832, 566968832, 566968832, 566968832, 566968832, 566968832, 566968832, 566968832, 566968832, 566968832, 566968832, 566968832, 566968832, 566968832, 566968832, 566968832, 566968832, 566968832, 566968832, 566968832, 566968832, 566968832, 566968832, 566968832, 566968832, 566968832, 566968832],
+          "ffn_up": [565493760, 565493760, 565493760, 565493760, 565493760, 565493760, 565493760, 565493760, 565493760, 565493760, 565493760, 565493760, 565493760, 565493760, 565493760, 565493760, 565493760, 565493760, 565493760, 565493760, 565493760, 565493760, 565493760, 565493760, 565493760, 565493760, 565493760, 565493760, 565493760, 565493760, 565493760, 565493760, 565493760, 565493760, 565493760, 565493760],
+          "ffn_down": [565493760, 565493760, 565493760, 565493760, 565493760, 565493760, 565493760, 565493760, 565493760, 565493760, 565493760, 565493760, 565493760, 565493760, 565493760, 565493760, 565493760, 565493760, 565493760, 565493760, 565493760, 565493760, 565493760, 565493760, 565493760, 565493760, 565493760, 565493760, 565493760, 565493760, 565493760, 565493760, 565493760, 565493760, 565493760, 565493760]
+        },
+        "layout": {
+          "full_k": 9216,
+          "full_v": 9216,
+          "swa_k": 9216,
+          "swa_v": 9216,
+          "window": 128,
+          "vocab": 201088,
+          "kinds": "sfsfsfsfsfsfsfsfsfsfsfsfsfsfsfsfsfsf",
+          "full_max": 1024
+        }
+      },
+      "calls": [
+        {
+          "memory": "vram8",
+          "ctx": 4096,
+          "expect": {
+            "level": "no_fit",
+            "grade": 0,
+            "mark": "❗",
+            "headline": "Not enough memory · no MTP head",
+            "ctx": 4096,
+            "ctxCapped": false,
+            "sim": {
+              "verdict": "partial",
+              "layers_gpu": 37,
+              "layers_total": 37,
+              "overflow_layers": 33,
+              "dev_used_mib": 6910,
+              "host_used_mib": 53792,
+              "kv_mib": 171,
+              "compute_mib": 662
+            }
+          }
+        },
+        {
+          "memory": "vram8",
+          "ctx": 65536,
+          "expect": {
+            "level": "no_fit",
+            "grade": 0,
+            "mark": "❗",
+            "headline": "Not enough memory · no MTP head",
+            "ctx": 65536,
+            "ctxCapped": false,
+            "sim": {
+              "verdict": "partial",
+              "layers_gpu": 37,
+              "layers_total": 37,
+              "overflow_layers": 35,
+              "dev_used_mib": 6974,
+              "host_used_mib": 56007,
+              "kv_mib": 2331,
+              "compute_mib": 722
+            }
+          }
+        },
+        {
+          "memory": "vram8",
+          "ctx": 1048576,
+          "expect": {
+            "level": "no_fit",
+            "grade": 0,
+            "mark": "❗",
+            "headline": "Not enough memory · no MTP head",
+            "ctx": 131072,
+            "ctxCapped": true,
+            "sim": {
+              "verdict": "partial",
+              "layers_gpu": 29,
+              "layers_total": 37,
+              "overflow_layers": 27,
+              "dev_used_mib": 7091,
+              "host_used_mib": 58322,
+              "kv_mib": 4635,
+              "compute_mib": 786
+            }
+          }
+        },
+        {
+          "memory": "vram24",
+          "ctx": 4096,
+          "expect": {
+            "level": "no_fit",
+            "grade": 0,
+            "mark": "❗",
+            "headline": "Not enough memory · no MTP head",
+            "ctx": 4096,
+            "ctxCapped": false,
+            "sim": {
+              "verdict": "partial",
+              "layers_gpu": 37,
+              "layers_total": 37,
+              "overflow_layers": 23,
+              "dev_used_mib": 23089,
+              "host_used_mib": 37613,
+              "kv_mib": 171,
+              "compute_mib": 662
+            }
+          }
+        },
+        {
+          "memory": "vram24",
+          "ctx": 65536,
+          "expect": {
+            "level": "no_fit",
+            "grade": 0,
+            "mark": "❗",
+            "headline": "Not enough memory · no MTP head",
+            "ctx": 65536,
+            "ctxCapped": false,
+            "sim": {
+              "verdict": "partial",
+              "layers_gpu": 37,
+              "layers_total": 37,
+              "overflow_layers": 25,
+              "dev_used_mib": 23153,
+              "host_used_mib": 39828,
+              "kv_mib": 2331,
+              "compute_mib": 722
+            }
+          }
+        },
+        {
+          "memory": "vram24",
+          "ctx": 1048576,
+          "expect": {
+            "level": "no_fit",
+            "grade": 0,
+            "mark": "❗",
+            "headline": "Not enough memory · no MTP head",
+            "ctx": 131072,
+            "ctxCapped": true,
+            "sim": {
+              "verdict": "partial",
+              "layers_gpu": 37,
+              "layers_total": 37,
+              "overflow_layers": 26,
+              "dev_used_mib": 23362,
+              "host_used_mib": 42051,
+              "kv_mib": 4635,
+              "compute_mib": 786
+            }
+          }
+        },
+        {
+          "memory": "cpu32",
+          "ctx": 4096,
+          "expect": {
+            "level": "no_fit",
+            "grade": 0,
+            "mark": "❗",
+            "headline": "Not enough memory · no MTP head",
+            "ctx": 4096,
+            "ctxCapped": false,
+            "sim": {
+              "verdict": "cpu_only",
+              "layers_gpu": 0,
+              "layers_total": 37,
+              "overflow_layers": 0,
+              "dev_used_mib": 996,
+              "host_used_mib": 60039,
+              "kv_mib": 171,
+              "compute_mib": 996
+            }
+          }
+        },
+        {
+          "memory": "cpu32",
+          "ctx": 65536,
+          "expect": {
+            "level": "no_fit",
+            "grade": 0,
+            "mark": "❗",
+            "headline": "Not enough memory · no MTP head",
+            "ctx": 65536,
+            "ctxCapped": false,
+            "sim": {
+              "verdict": "cpu_only",
+              "layers_gpu": 0,
+              "layers_total": 37,
+              "overflow_layers": 0,
+              "dev_used_mib": 1056,
+              "host_used_mib": 62259,
+              "kv_mib": 2331,
+              "compute_mib": 1056
+            }
+          }
+        },
+        {
+          "memory": "cpu32",
+          "ctx": 1048576,
+          "expect": {
+            "level": "no_fit",
+            "grade": 0,
+            "mark": "❗",
+            "headline": "Not enough memory · no MTP head",
+            "ctx": 131072,
+            "ctxCapped": true,
+            "sim": {
+              "verdict": "cpu_only",
+              "layers_gpu": 0,
+              "layers_total": 37,
+              "overflow_layers": 0,
+              "dev_used_mib": 1120,
+              "host_used_mib": 64627,
+              "kv_mib": 4635,
+              "compute_mib": 1120
+            }
+          }
+        },
+        {
+          "memory": "unified64",
+          "ctx": 4096,
+          "expect": {
+            "level": "partial",
+            "grade": 2,
+            "mark": "✅",
+            "headline": "Partial GPU offload · no MTP head",
+            "ctx": 4096,
+            "ctxCapped": false,
+            "sim": {
+              "verdict": "partial",
+              "layers_gpu": 37,
+              "layers_total": 37,
+              "overflow_layers": 8,
+              "dev_used_mib": 47896,
+              "host_used_mib": 12805,
+              "kv_mib": 171,
+              "compute_mib": 662
+            }
+          }
+        },
+        {
+          "memory": "unified64",
+          "ctx": 65536,
+          "expect": {
+            "level": "partial",
+            "grade": 2,
+            "mark": "✅",
+            "headline": "Partial GPU offload · no MTP head",
+            "ctx": 65536,
+            "ctxCapped": false,
+            "sim": {
+              "verdict": "partial",
+              "layers_gpu": 37,
+              "layers_total": 37,
+              "overflow_layers": 9,
+              "dev_used_mib": 47959,
+              "host_used_mib": 15022,
+              "kv_mib": 2331,
+              "compute_mib": 722
+            }
+          }
+        },
+        {
+          "memory": "unified64",
+          "ctx": 1048576,
+          "expect": {
+            "level": "no_fit",
+            "grade": 0,
+            "mark": "❗",
+            "headline": "Not enough memory · no MTP head",
+            "ctx": 131072,
+            "ctxCapped": true,
+            "sim": {
+              "verdict": "partial",
+              "layers_gpu": 37,
+              "layers_total": 37,
+              "overflow_layers": 11,
+              "dev_used_mib": 47631,
+              "host_used_mib": 17783,
+              "kv_mib": 4635,
+              "compute_mib": 786
+            }
+          }
+        }
+      ]
+    }
+  ]
+}

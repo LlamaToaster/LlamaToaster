@@ -1,0 +1,145 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>LlamaToaster: will it fit?</title>
+  <meta name="description" content="Will this local AI model run on your PC? Paste a Hugging Face GGUF repository and see how many layers fit in VRAM and what context you can afford, before you download.">
+  <link rel="icon" href="icons/icon-32.png">
+  <link rel="stylesheet" href="popup.css">
+  <link rel="stylesheet" href="app.css">
+  <link rel="stylesheet" href="terminal.css">
+  <script>try{if(localStorage.getItem("lt-theme")==="light")document.documentElement.dataset.theme="light";var k=new URLSearchParams(location.search).get("skin")||localStorage.getItem("lt-web-skin");if(k==="terminal")document.documentElement.dataset.skin="terminal"}catch{}</script>
+</head>
+<body>
+  <header>
+    <a class="brand" href="https://llamatoaster.com" target="_blank" rel="noopener" title="Open llamatoaster.com">
+      <img src="icons/llama-44.png" srcset="icons/llama-88.png 2x, icons/llama-132.png 3x" alt="">
+      <h1 class="wordmark"><img src="icons/wordmark.png" alt="LlamaToaster"></h1>
+    </a>
+    <span class="tagline muted">Will it fit?</span>
+    <a class="ext-link" href="https://github.com/LlamaToaster/extension" target="_blank" rel="noopener" title="The LlamaToaster Chrome extension: these marks right on Hugging Face model pages, with your RAM and GPU read automatically">
+      <svg viewBox="0 0 16 16" width="14" height="14" aria-hidden="true"><path fill="currentColor" d="M6.5 1a2 2 0 0 1 2 2v.5H11a1 1 0 0 1 1 1V7h.5a2 2 0 1 1 0 4H12v2.5a1 1 0 0 1-1 1H8.5V14a1.5 1.5 0 0 0-3 0v.5H3a1 1 0 0 1-1-1V11h.5a1.5 1.5 0 0 0 0-3H2V4.5a1 1 0 0 1 1-1h1.5V3a2 2 0 0 1 2-2z"/></svg>
+      <span>Chrome extension</span>
+    </a>
+    <a class="gh" href="https://github.com/LlamaToaster/LlamaToaster" target="_blank" rel="noopener" title="LlamaToaster on GitHub" aria-label="LlamaToaster on GitHub">
+      <svg viewBox="0 0 16 16" width="16" height="16" aria-hidden="true"><path fill="currentColor" d="M8 0C3.58 0 0 3.58 0 8c0 3.54 2.29 6.53 5.47 7.59.4.07.55-.17.55-.38 0-.19-.01-.82-.01-1.49-2.01.37-2.53-.49-2.69-.94-.09-.23-.48-.94-.82-1.13-.28-.15-.68-.52-.01-.53.63-.01 1.08.58 1.23.82.72 1.21 1.87.87 2.33.66.07-.52.28-.87.51-1.07-1.78-.2-3.64-.89-3.64-3.95 0-.87.31-1.59.82-2.15-.08-.2-.36-1.02.08-2.12 0 0 .67-.21 2.2.82.64-.18 1.32-.27 2-.27.68 0 1.36.09 2 .27 1.53-1.04 2.2-.82 2.2-.82.44 1.1.16 1.92.08 2.12.51.56.82 1.27.82 2.15 0 3.07-1.87 3.75-3.65 3.95.29.25.54.73.54 1.48 0 1.07-.01 1.93-.01 2.2 0 .21.15.46.55.38A8.013 8.013 0 0016 8c0-4.42-3.58-8-8-8z"/></svg>
+    </a>
+    <button class="skin" id="skin" type="button">&gt;_</button>
+    <button class="theme" id="theme" type="button"></button>
+  </header>
+
+  <div class="layout">
+    <aside class="panel">
+      <section id="fit">
+        <h2>Fit check</h2>
+        <div class="row ctx-row"><span class="k">Context</span><span class="ctxval" id="ctxValue">4k</span></div>
+        <input type="range" id="ctx" min="0" step="1" aria-label="Context length">
+        <div class="ticks" id="ticks" aria-hidden="true"></div>
+        <label class="more-on" data-tip="Show more details about each quant: memory, layers, KV cache, file"><input type="checkbox" id="moreDetails"> More details</label>
+      </section>
+
+      <section id="memory">
+        <h2 id="memTitle">This machine</h2>
+        <label class="whatif-on" data-tip="What if you had more memory? Check models against bigger RAM and VRAM without changing your own."><input type="checkbox" id="whatIfOn"> What if I had more?</label>
+        <div class="wi">
+          <div class="row"><span class="k" id="whatIfRamLabel">RAM</span><span class="v" id="whatIfVal_ram"></span></div>
+          <div class="wi-notches" id="whatIfNotches_ram"></div>
+          <div class="wi-bar" id="whatIfBar_ram"><div class="bar wi-real" id="whatIfReal_ram"></div><div class="wi-proj"></div></div>
+          <div class="keep-track wi-track" id="whatIf_ram" role="slider" tabindex="0" aria-label="Imagined RAM size"><i class="lever"></i></div>
+          <div id="whatIfVramRow">
+          <div class="row"><span class="k">VRAM</span><span class="v" id="whatIfVal_vram"></span></div>
+          <div class="wi-notches" id="whatIfNotches_vram"></div>
+          <div class="wi-bar" id="whatIfBar_vram"><div class="bar wi-real" id="whatIfReal_vram"></div><div class="wi-proj"></div></div>
+          <div class="keep-track wi-track" id="whatIf_vram" role="slider" tabindex="0" aria-label="Imagined VRAM size"><i class="lever"></i></div>
+          </div>
+        </div>
+        <div class="real-in">
+        <div class="row"><span class="k">Hugging Face</span>
+          <span class="v hf-in"><span id="hfWho" class="amt"></span><button id="hfLogin" class="ghost" type="button">Sign in</button></span>
+        </div>
+        <div class="note" id="hfNote">Loads the hardware listed in your <a href="https://huggingface.co/settings/hardware" target="_blank" rel="noopener">Hugging Face settings</a>.</div>
+        <div id="hfList" class="hf-list"></div>
+
+        <div class="row"><span class="k">RAM</span><span class="v"><input id="ram" type="number" min="1" step="1" inputmode="decimal"> GB</span></div>
+        <div class="bar" id="ramBar"><i class="keep"></i><i class="edge"></i></div>
+        <div class="keep-track" id="ramKeep" role="slider" tabindex="0" aria-label="Keep free: RAM the model may use"><span class="lbl use">Use</span><span class="lbl free">Keep free</span><i class="lever"></i><span class="val use"></span><span class="val free"></span></div>
+        <div class="row gpu-row"><span class="k">GPU</span>
+          <span class="v"><span id="gpu">…</span><br>
+            <select id="memType" class="sub" aria-label="Memory type">
+              <option value="auto">Auto</option>
+              <option value="vram">Dedicated VRAM</option>
+              <option value="unified">Unified (shared memory)</option>
+              <option value="cpu">CPU only</option>
+            </select>
+          </span>
+        </div>
+        <div class="row"><span class="k">VRAM</span><span class="v"><input id="vram" type="number" min="0" step="0.5" inputmode="decimal" placeholder="?"> GB</span></div>
+        <div class="bar" id="vramBar"><i class="keep"></i><i class="edge"></i></div>
+        <div class="keep-track" id="vramKeep" role="slider" tabindex="0" aria-label="Keep free: GPU memory the model may use"><span class="lbl use">Use</span><span class="lbl free">Keep free</span><i class="lever"></i><span class="val use"></span><span class="val free"></span></div>
+        <div class="note" id="detected"></div>
+        </div>
+        <div class="note" id="machineNote"></div>
+        <label class="more-on" data-tip="Hide the memory notices under each repo's list of quants"><input type="checkbox" id="hideNotices"> Hide memory notices</label>
+      </section>
+
+      <section id="legendSec">
+        <button type="button" class="fold-head legend-head" id="legendHead" aria-expanded="true" aria-controls="legend">
+          <h2>What the marks mean</h2>
+          <span class="chev" aria-hidden="true"></span>
+        </button>
+        <div class="legend" id="legend"></div>
+      </section>
+
+      <div class="logo-rule" aria-hidden="true"><i></i><svg viewBox="0 0 22 12" width="22" height="12"><path d="M6 1.5 1.5 6 6 10.5M16 1.5 20.5 6 16 10.5M13 1 9 11" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"/></svg><i></i></div>
+      <footer>
+        <p class="ext"><strong>Skip the typing.</strong> The <a href="https://github.com/LlamaToaster/extension" target="_blank" rel="noopener">LlamaToaster Chrome extension</a> reads your RAM and GPU itself and puts these marks right on Hugging Face model pages, gated repos included.</p>
+        <p class="webapp-notice">
+          These are estimates from the model file. Only each file's header is read, never the weights;
+          everything runs in your browser. For measured speed and memory on your machine:
+          the LlamaToaster app, <a href="https://llamatoaster.com/#family" target="_blank" rel="noopener">coming soon</a>.
+        </p>
+      </footer>
+    </aside>
+
+    <main>
+      <section class="search-sec">
+        <h2>Search Hugging Face</h2>
+        <p class="lede muted">Search by model name, pick a repo to see its quant files, then click a mark to see how a quant fits this machine. Only each file's header is read.</p>
+        <form class="search" id="searchForm">
+          <label class="field grow"><span class="muted">Model name</span>
+            <input id="query" type="text" placeholder="e.g. qwen3-8b, owner/name, or a huggingface.co link" autocomplete="off" spellcheck="false">
+          </label>
+          <button class="primary" type="submit">Search</button>
+        </form>
+        <div class="search-opts">
+          <div class="field"><span class="muted">Parameters</span>
+            <div class="params">
+              <div class="params-track"><i class="params-rail"></i><i class="params-sel" id="paramsSel"></i>
+                <input type="range" id="paramsLo" min="0" step="1" aria-label="Minimum parameters">
+                <input type="range" id="paramsHi" min="0" step="1" aria-label="Maximum parameters">
+              </div>
+              <div class="params-labels" id="paramsLabels"></div>
+            </div>
+          </div>
+          <label class="field"><span class="muted">Sort by</span>
+            <span class="sort-in"><select id="sort"></select><button id="sortDir" class="ghost" type="button"></button></span>
+          </label>
+          <button id="clearFilters" class="ghost" type="button" hidden>Clear filters</button>
+        </div>
+        <p id="searchMsg" class="muted"></p>
+      </section>
+      <section class="results">
+        <div id="repos"></div>
+        <div class="pager" id="pager" hidden>
+          <button id="prev" class="ghost" type="button">← Prev</button>
+          <span id="pageNo" class="muted">Page 1</span>
+          <button id="next" class="ghost" type="button">Next →</button>
+        </div>
+      </section>
+    </main>
+  </div>
+
+  <script type="module" src="app.js"></script>
+</body>
+</html>

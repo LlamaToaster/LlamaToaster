@@ -1,0 +1,152 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>LlamaToaster</title>
+    <link rel="stylesheet" href="popup.css" />
+    <script src="theme.js"></script>
+  </head>
+  <body>
+    <header>
+      <a class="brand" href="https://llamatoaster.com" target="_blank" rel="noopener" title="Open llamatoaster.com">
+        <img src="icons/llama-44.png" srcset="icons/llama-88.png 2x, icons/llama-132.png 3x" alt="" />
+        <h1 class="wordmark"><img src="icons/wordmark.png" alt="LlamaToaster" /></h1>
+      </a>
+      <a class="gh" href="https://github.com/LlamaToaster/LlamaToaster" target="_blank" rel="noopener" title="LlamaToaster on GitHub" aria-label="LlamaToaster on GitHub">
+        <svg viewBox="0 0 16 16" width="16" height="16" aria-hidden="true"><path fill="currentColor" d="M8 0C3.58 0 0 3.58 0 8c0 3.54 2.29 6.53 5.47 7.59.4.07.55-.17.55-.38 0-.19-.01-.82-.01-1.49-2.01.37-2.53-.49-2.69-.94-.09-.23-.48-.94-.82-1.13-.28-.15-.68-.52-.01-.53.63-.01 1.08.58 1.23.82.72 1.21 1.87.87 2.33.66.07-.52.28-.87.51-1.07-1.78-.2-3.64-.89-3.64-3.95 0-.87.31-1.59.82-2.15-.08-.2-.36-1.02.08-2.12 0 0 .67-.21 2.2.82.64-.18 1.32-.27 2-.27.68 0 1.36.09 2 .27 1.53-1.04 2.2-.82 2.2-.82.44 1.1.16 1.92.08 2.12.51.56.82 1.27.82 2.15 0 3.07-1.87 3.75-3.65 3.95.29.25.54.73.54 1.48 0 1.07-.01 1.93-.01 2.2 0 .21.15.46.55.38A8.013 8.013 0 0016 8c0-4.42-3.58-8-8-8z"/></svg>
+      </a>
+      <button class="theme" id="theme" type="button"></button>
+      <button class="ghost dock" id="dock" type="button"></button>
+    </header>
+
+    <section id="fit">
+      <div class="fit-head">
+        <h2 class="sr-only">Fit check</h2>
+        <div class="mode" id="lever" data-mode="manual" role="radiogroup" aria-label="Fit check mode">
+          <svg class="mode-arc" viewBox="0 0 120 42" aria-hidden="true">
+            <path class="dash" d="M 28 21 A 21 21 0 0 1 63.85 6.15" />
+            <path d="M 63.85 6.15 A 21 21 0 0 1 66.2 33.05" />
+          </svg>
+          <i class="mode-dot" data-mode="off" style="left:28px;top:21px"></i>
+          <i class="mode-dot" data-mode="manual" style="left:63.85px;top:6.15px"></i>
+          <i class="mode-dot" data-mode="auto" style="left:66.2px;top:33.05px"></i>
+          <button type="button" class="toggle-label" data-mode="off" role="radio" aria-checked="false" style="left:-4px;top:11.5px" data-tip="LlamaToaster leaves Hugging Face pages alone: no toaster, no marks, nothing is read.">Off</button>
+          <button type="button" class="mode-knob" id="leverSlot" aria-label="Turn the knob to the next mode" title="Turn to the next mode"><span class="mode-pointer"></span></button>
+          <button type="button" class="toggle-label" data-mode="manual" role="radio" aria-checked="false" style="left:74px;top:0" data-tip="Click the toaster on a Hugging Face GGUF page to check its quants.">Manual</button>
+          <button type="button" class="toggle-label" data-mode="auto" role="radio" aria-checked="false" style="left:74px;top:25px" data-tip="Every GGUF page on Hugging Face is checked as it opens.">Auto</button>
+        </div>
+        <p class="mode-note" id="modeNote"></p>
+      </div>
+      <div class="row ctx-row"><span class="k">Context</span><span class="ctxval" id="ctxVal">4k</span></div>
+      <input type="range" id="ctx" min="0" max="9" step="1" aria-label="Context size" />
+      <div class="ticks" id="ticks"></div>
+      <label class="more-on" data-tip="On the Hugging Face page, show more details about each file when you hover its mark"><input type="checkbox" id="moreDetails" /> More details</label>
+    </section>
+
+    <section id="memory">
+      <div class="fit-head">
+        <h2 id="memTitle">This machine</h2>
+      </div>
+      <label class="whatif-on" data-tip="What if you had more memory? Slide right to check models against bigger RAM and VRAM."><input type="checkbox" id="whatIfOn" /> What if I had more?</label>
+      <div class="row"><span class="k">CPU</span><span class="v" id="cpu">…</span></div>
+      <div class="real" id="ramReal">
+        <div class="row"><span class="k">RAM</span><span class="v"><span id="ram">…</span><span id="ramInput" hidden><span class="pill" id="ramSrc"></span> <input type="number" id="ramTotal" min="0" step="1" max="9999" aria-label="RAM size, GiB" title="Your browser can't read the RAM size: type it here, set it in your Hugging Face hardware settings, or install the local helper" /> GiB</span></span></div>
+        <div class="bar" id="ramBar"><i class="llama"></i><i class="other"></i><i class="keep"></i><i class="edge"></i></div>
+        <div class="keep-track" id="ramKeep" role="slider" tabindex="0" aria-label="Keep free: RAM the model may use"><span class="lbl use">Use</span><span class="lbl free">Keep free</span><i class="lever"></i><span class="val use"></span><span class="val free"></span></div>
+      </div>
+      <div class="wi">
+        <div class="row"><span class="k" id="whatIfRamLabel">RAM</span><span class="v" id="whatIfVal_ram"></span></div>
+        <div class="wi-notches" id="whatIfNotches_ram"></div>
+        <div class="wi-bar" id="whatIfBar_ram"><div class="bar wi-real" id="whatIfReal_ram"><i class="llama"></i><i class="other"></i></div><div class="wi-proj"></div></div>
+        <div class="keep-track wi-track" id="whatIf_ram" role="slider" tabindex="0" aria-label="Imagined RAM size"><i class="lever"></i></div>
+      </div>
+      <div class="row gpu-row">
+        <span class="k">GPU</span>
+        <span class="v"><span id="gpu">…</span><br />
+          <select id="kind" class="sub" aria-label="Memory type">
+            <option value="auto" id="kindAuto">Auto</option>
+            <option value="vram">Dedicated VRAM</option>
+            <option value="unified">Unified (shared memory)</option>
+            <option value="cpu">CPU only</option>
+          </select>
+        </span>
+      </div>
+      <div class="real">
+        <div class="row" id="vramRow">
+          <span class="k" id="availLabel">VRAM</span>
+          <span class="v vram-hint">
+            <span id="vramAvail">…</span>
+            <span id="vramInput" hidden>
+              <span class="pill" id="vramSrc"></span> <input type="number" id="vramTotal" min="0" step="0.5" max="999" aria-describedby="vramTip" /> GiB
+              <span class="vram-tip" id="vramTip" role="tooltip">
+                <span class="tip-title">Read it automatically</span>
+                <ol>
+                  <li>Install the optional local helper (open <strong>See free VRAM live</strong> below for the terminal command).</li>
+                  <li>Turn on "<a href="chrome://flags/#enable-webgpu-developer-features" id="flagsTip">WebGPU Developer Features</a>" and restart the browser.</li>
+                  <li>Sign in to Hugging Face and pick your hardware in <a href="https://huggingface.co/settings/hardware" target="_blank" rel="noopener">its settings</a>. The size is read the next time you open a Hugging Face page.</li>
+                </ol>
+              </span>
+            </span>
+            <br /><select id="vramMode" class="sub" aria-label="Where the VRAM size comes from">
+              <option value="auto" id="vramModeAuto">Auto</option>
+              <option value="manual">Manual</option>
+            </select>
+          </span>
+        </div>
+        <div class="bar" id="vramBar"><i class="llama"></i><i class="other"></i><i class="keep"></i><i class="edge"></i><i class="reach"></i></div>
+        <div class="keep-track" id="vramKeep" role="slider" tabindex="0" aria-label="Keep free: GPU memory the model may use"><span class="lbl use">Use</span><span class="lbl free">Keep free</span><i class="lever"></i><span class="val use"></span><span class="val free"></span></div>
+        <div class="legend-bar" id="legendBar">
+          <span><b class="sw free"></b>free</span><span><b class="sw other"></b>in use</span><span id="legendReach" hidden><b class="sw reach"></b>GPU can use</span><span id="legendLlama"><b class="sw llama"></b><span id="legendLlamaText">LlamaToaster (RAM)</span></span>
+          <button type="button" class="fold-head worker-head" id="workerHead" aria-expanded="false" aria-controls="workerBody" hidden>
+            <span class="legend-title">See free VRAM live</span>
+            <span class="chev" aria-hidden="true"></span>
+          </button>
+        </div>
+        <div class="note" id="workerBody" hidden>
+          <p class="helper-reason" id="workerReason"></p>
+          <div class="helper-cmd">
+            <div class="helper-cmd-bar">
+              <div class="helper-os" role="tablist" aria-label="Operating system">
+                <button type="button" class="os-tab" data-os="win" role="tab" aria-selected="true">Windows (PowerShell)</button>
+                <button type="button" class="os-tab" data-os="unix" role="tab" aria-selected="false">macOS / Linux</button>
+              </div>
+              <button type="button" class="cmd-copy" id="helperCopy">Copy</button>
+            </div>
+            <pre class="mono helper-code"><code id="helperCmd"></code></pre>
+          </div>
+          <p class="helper-meta">Offline, read-only, no admin rights. <a href="https://llamatoaster.com/#dirty-memory" target="_blank" rel="noopener">How it works</a> · <a href="https://github.com/LlamaToaster/extension/tree/main/helper" target="_blank" rel="noopener">Source</a></p>
+        </div>
+        <div class="note" id="memNote"></div>
+      </div>
+      <div class="wi">
+        <div id="whatIfVramRow">
+          <div class="row"><span class="k">VRAM</span><span class="v" id="whatIfVal_vram"></span></div>
+          <div class="wi-notches" id="whatIfNotches_vram"></div>
+        <div class="wi-bar" id="whatIfBar_vram"><div class="bar wi-real" id="whatIfReal_vram"><i class="llama"></i><i class="other"></i></div><div class="wi-proj"></div></div>
+        <div class="keep-track wi-track" id="whatIf_vram" role="slider" tabindex="0" aria-label="Imagined VRAM size"><i class="lever"></i></div>
+        </div>
+        <div class="note" id="whatIfNote"></div>
+      </div>
+      <label class="more-on" data-tip="Hide the memory notices under the list of quants on Hugging Face pages"><input type="checkbox" id="hideNotices" /> Hide memory notices</label>
+    </section>
+
+    <section id="legendSec">
+      <button type="button" class="fold-head legend-head" id="legendHead" aria-expanded="true" aria-controls="fitLegend">
+        <span class="legend-title">What the marks mean</span>
+        <span class="chev" aria-hidden="true"></span>
+      </button>
+      <div class="legend" id="fitLegend"></div>
+    </section>
+
+    <div class="logo-rule" aria-hidden="true"><i></i><svg viewBox="0 0 22 12" width="22" height="12"><path d="M6 1.5 1.5 6 6 10.5M16 1.5 20.5 6 16 10.5M13 1 9 11" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"/></svg><i></i></div>
+    <footer>
+      <p>Open a GGUF model page on Hugging Face and click the toaster (or switch to Auto). Changes here update the marks on open pages.</p>
+      <p class="webapp-notice">
+        These are estimates from the model file. For measured speed and memory on your machine:
+        the LlamaToaster app, <a href="https://llamatoaster.com/#family" target="_blank" rel="noopener">coming soon</a>.
+      </p>
+    </footer>
+    <script type="module" src="popup.js"></script>
+  </body>
+</html>
