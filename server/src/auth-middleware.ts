@@ -105,8 +105,8 @@ export interface AuthenticatedRequest extends FastifyRequest {
 }
 
 // Authorization: Bearer first (workers, API clients), then the lt_session
-// cookie (browser) -- @fastify/cookie must be registered for req.cookies to
-// exist at all; server/src/index.ts only does so when AUTH_ENABLED.
+// cookie (browser) -- req.cookies exists because server/src/index.ts
+// registers @fastify/cookie (always, not only when AUTH_ENABLED).
 export function extractToken(req: FastifyRequest): string | undefined {
   const auth = req.headers.authorization;
   if (auth?.startsWith("Bearer ")) return auth.slice("Bearer ".length);
