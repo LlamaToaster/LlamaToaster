@@ -11,7 +11,7 @@
 import { buildTensorLayerBreakdown, parseGgufInfo, rowTablesReadLazily, type TensorSize } from "../shared/gguf";
 import type { KvLayout, TensorLayerBreakdown } from "../shared/vramEstimate";
 import { shardNames } from "./fileMap";
-import { notModelKind, type NotModelKind } from "./headerKind";
+import { notModelKind, onlyLookupTables, type NotModelKind } from "./headerKind";
 import { rateLimitError } from "./rateLimit";
 
 export const CHUNK_BYTES = 2 * 1024 * 1024;
@@ -22,6 +22,8 @@ const FIRST_CHUNK_BYTES = 8 * 1024 * 1024;
 // Parts after the first hold no vocabulary, only their tensor list (about
 // 70 bytes a tensor).
 const LATER_PART_CHUNK_BYTES = 256 * 1024;
+// Separate tables looked at per model: repos keep a handful (one per quant).
+const MAX_TABLES = 12;
 const CHUNK_TIMEOUT_MS = 90_000;
 // Same ceiling the worker uses (worker/src/headerFit.ts HEADER_MAX_BYTES).
 const HEADER_MAX_BYTES = 64 * 1024 * 1024;
@@ -51,6 +53,16 @@ export interface ModelFacts {
   quant: string | null;
   breakdown: TensorLayerBreakdown;
   layout: KvLayout;
+  /** The separate n-gram tables in the repo, smallest first, for a model whose
+   * own files lack its table (breakdown.row_tables_external); absent otherwise. */
+  tables?: SeparateTable[];
+}
+
+export interface SeparateTable {
+  path: string;
+  bytes: number;
+  /** Bytes of one row of the table. */
+  rowBytes: number;
 }
 
 /** What a chip says for a file this extension cannot size: an architecture
@@ -303,10 +315,29 @@ export interface FactsProgress {
   fetchedBytes: number;
 }
 
+// One read per table file: every quant of a repo shares them.
+const tableReads = new Map<string, Promise<SeparateTable | null>>();
+
+/** The table in a file, or null when its header shows something else. */
+function readTable(url: string, path: string, bytes: number, onBytes: (n: number) => void, signal?: AbortSignal): Promise<SeparateTable | null> {
+  const known = tableReads.get(url);
+  if (known) return known;
+  const read = fetchShardHeader(url, LATER_PART_CHUNK_BYTES, onBytes, signal).then(({ walk }) => {
+    if (!onlyLookupTables(walk.tensors)) return null;
+    // The table's rows are its longest side; helpers beside it are small, and some files pad the shape with ones.
+    const rows = Math.max(...walk.tensors.flatMap((t) => t.dims));
+    return { path, bytes, rowBytes: rows > 0 ? Math.ceil(bytes / rows) : 0 };
+  });
+  tableReads.set(url, read);
+  // A failed read is tried again next time.
+  read.catch(() => tableReads.delete(url));
+  return read;
+}
+
 export async function readModelFacts(
   repo: string,
   file: string,
-  opts: { revision?: string; /** The model's files when they are not simply its shards (fileMap.ts modelParts). */ parts?: string[]; onProgress?: (p: FactsProgress) => void; signal?: AbortSignal; /** Read a header over HEADER_MAX_BYTES too. */ long?: boolean } = {}
+  opts: { revision?: string; /** The model's files when they are not simply its shards (fileMap.ts modelParts). */ parts?: string[]; /** Files that may be the model's separate table (fileMap.ts tableCandidates). */ tables?: { path: string; bytes: number }[]; onProgress?: (p: FactsProgress) => void; signal?: AbortSignal; /** Read a header over HEADER_MAX_BYTES too. */ long?: boolean } = {}
 ): Promise<ModelFacts> {
   const shards = opts.parts ?? shardNames(file);
   let fetched = 0;
@@ -362,9 +393,21 @@ export async function readModelFacts(
     CHUNK_BYTES
   );
   if (info.n_layer == null || info.n_layer <= 0) throw new HeaderError(`Cannot size this model (${info.debugReason ?? "no layer count"})`, "unsupported");
+  if (info.unsupported) throw new HeaderError(`Not supported: ${info.unsupported}`, "unsupported");
   if (!info.kv_layout) throw new HeaderError("Cannot read this model's attention layout", "unsupported");
-  const breakdown = shards.length > 1 ? buildTensorLayerBreakdown(allTensors, info.n_layer, info.mtp_layers ?? 0, rowTablesReadLazily(first.walk.architecture)) : info.tensor_layer_bytes;
+  // A part of a split model is counted with the parts read here (a shared table may be all that is missing).
+  const breakdown = shards.length > 1 || shardNames(file).length > 1 ? buildTensorLayerBreakdown(allTensors, info.n_layer, info.mtp_layers ?? 0, rowTablesReadLazily(first.walk.architecture), info.engram_heads ?? null) : info.tensor_layer_bytes;
   if (!breakdown) throw new HeaderError("Cannot read this model's tensor list", "unsupported");
+
+  if (shards.length < shardNames(file).length && !breakdown.row_tables_external) throw new HeaderError("A part of this model is not in the repo", "not_found");
+  let tables: SeparateTable[] | undefined;
+  if (breakdown.row_tables_external) {
+    const count = (n: number) => {
+      fetched += n;
+    };
+    const read = await Promise.all((opts.tables ?? []).slice(0, MAX_TABLES).map((t) => readTable(resolveUrl(repo, t.path, opts.revision), t.path, t.bytes, count, opts.signal)));
+    tables = read.filter((t) => t != null).toSorted((a, b) => a.bytes - b.bytes);
+  }
 
   return {
     repo,
@@ -382,5 +425,6 @@ export async function readModelFacts(
     quant: info.quant,
     breakdown,
     layout: info.kv_layout,
+    ...(tables ? { tables } : {}),
   };
 }

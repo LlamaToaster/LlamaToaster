@@ -81,14 +81,24 @@ export function tableFiles(files: RepoFile[]): string[] {
     .map((f) => f.path);
 }
 
-/** The files a model is made of: its shards, with the one the repo lacks
- * replaced by the shared lookup table (tableFiles). */
+/** Files that may be a separate n-gram table (llama.cpp's --ple), by name; the
+ * header has the last word (hfHeader.ts). A split one is given by its part 1,
+ * with the size of all its parts. Of 274 separate tables found in Hugging
+ * Face's repos, all but one are named so. */
+export function tableCandidates(files: RepoFile[]): { path: string; bytes: number }[] {
+  return files
+    .filter((f) => /\.gguf$/i.test(f.path) && !LATER_SHARD.test(f.path) && !notAQuant(f.path) && TABLE_NAME.test(f.path))
+    .map((f) => ({ path: f.path, bytes: modelBytes(f.path, files) ?? 0 }))
+    .filter((f) => f.bytes > 0);
+}
+
+/** The files a model is made of: its shards, without the one the repo lacks
+ * when that is the shared lookup table (tableFiles), a separate file to get. */
 export function modelParts(file: string, files: RepoFile[]): string[] {
   const names = shardNames(file);
   const have = new Set(files.map((f) => f.path));
   const missing = names.filter((n) => !have.has(n));
-  const table = missing.length === 1 ? tableFiles(files)[0] : undefined;
-  return table ? names.map((n) => (n === missing[0] ? table : n)) : names;
+  return missing.length === 1 && tableFiles(files).length > 0 ? names.filter((n) => n !== missing[0]) : names;
 }
 
 export interface ChipFiles {

@@ -18,7 +18,7 @@ import type { NotModelKind } from "./headerKind";
 import { transformerLayers } from "./layers";
 import { tipTable, tipText } from "./tooltip";
 import { CTX_SLIDER_MAX, thinTicks, ctxFromSlider, ctxLabel, getGpu, getSettings, setSettings, sliderFromCtx, ticksHtml, type GpuInfo, type Settings } from "./settings";
-import { mapChipFiles, mapChipsBySize, modelParts, NOT_MODEL_TAGS, type ChipTag } from "./fileMap";
+import { mapChipFiles, mapChipsBySize, modelParts, NOT_MODEL_TAGS, tableCandidates, type ChipTag } from "./fileMap";
 import { HF_AUX_LABELS, hfAuxRole } from "../shared/hfAuxFiles";
 import { gradeSvg } from "../shared/breadMarks";
 import { escapeHtml, setHtml } from "./trustedHtml";
@@ -114,6 +114,8 @@ interface Chip {
   file: string | null;
   /** The files that make up the model (fileMap.ts modelParts). */
   parts?: string[];
+  /** The repo's files that may be a separate n-gram table (fileMap.ts tableCandidates). */
+  tables?: { path: string; bytes: number }[];
   /** "skipped": an MTP head, a DFlash/DSpark/EAGLE3 draft or an n-gram table, not a model: no mark, no check of its own. */
   state: "idle" | "pending" | "done" | "error" | "skipped";
   facts: ModelFacts | null;
@@ -700,6 +702,7 @@ async function mapChips(p: PageState): Promise<boolean> {
   p.sha = listing.sha;
   const { models, drafts } = mapChipFiles(p.chips.map((c) => c.label), listing.files);
   const bySize = mapChipsBySize(p.chips.map((c) => ({ label: c.label, gb: c.gb, badged: !!hfBadge(c.button) })), listing.files);
+  const tables = tableCandidates(listing.files);
   p.chips.forEach((c, i) => {
     const badged = !!hfBadge(c.button);
     c.file = bySize[i] ?? (badged ? null : models.get(c.label)) ?? null;
@@ -709,6 +712,7 @@ async function mapChips(p: PageState): Promise<boolean> {
       return;
     }
     if (c.file) c.parts = modelParts(c.file, listing.files);
+    c.tables = tables;
     const tag = c.file ? undefined : drafts.get(c.label);
     if (!tag) return;
     c.state = "skipped";
@@ -740,7 +744,7 @@ async function runChip(p: PageState, c: Chip, force: boolean, cacheOnly = false,
     return;
   }
   try {
-    const res = await ask<{ facts: ModelFacts | null; kind?: NotModelKind }>({ type: "facts", repo: p.repo, file: c.file, parts: c.parts, sha: p.sha, force, cacheOnly, long }, (prog: { shard: number; shards: number; fetchedBytes: number }) => {
+    const res = await ask<{ facts: ModelFacts | null; kind?: NotModelKind }>({ type: "facts", repo: p.repo, file: c.file, parts: c.parts, tables: c.tables, sha: p.sha, force, cacheOnly, long }, (prog: { shard: number; shards: number; fetchedBytes: number }) => {
       c.progress = `${(prog.fetchedBytes / 1048576).toFixed(0)} MB${prog.shards > 1 ? ` · part ${prog.shard}/${prog.shards}` : ""}`;
     });
     c.longHeader = false;
