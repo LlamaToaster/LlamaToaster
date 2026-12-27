@@ -189,9 +189,48 @@ function Set-SparseCheckout {
     }
 }
 
-# Newest worker-v* tag (worker-vYYYY.MM.DD, optional .N), or $null. Asks git
-# when there is one, else GitHub's API -- the zip path has no git. Sorted as
-# numbers field by field, so .10 comes after .9.
+# worker-v* tags that have a published GitHub release, or $null when the list
+# can't be had (no network, not on GitHub, rate limit) -- the caller then falls
+# back to the newest tag. The release workflow publishes one only for a tag on
+# main whose tests passed on Linux and Windows, so a mistaken tag (or one whose
+# tests failed) is never installed. LLAMATOASTER_RELEASES_JSON names a file to
+# read instead (tests).
+function Get-ReleasedWorkerTags {
+    param([string]$Slug)
+    try {
+        if ($env:LLAMATOASTER_RELEASES_JSON) {
+            $releases = Get-Content -Raw -LiteralPath $env:LLAMATOASTER_RELEASES_JSON | ConvertFrom-Json
+        } elseif ($Slug) {
+            [Net.ServicePointManager]::SecurityProtocol = [Net.ServicePointManager]::SecurityProtocol -bor [Net.SecurityProtocolType]::Tls12
+            $releases = Invoke-RestMethod -TimeoutSec 20 -Uri "https://api.github.com/repos/$Slug/releases?per_page=100"
+        } else {
+            return $null
+        }
+    } catch {
+        return $null
+    }
+    return ,@($releases | ForEach-Object { $_ } | ForEach-Object { "$($_.tag_name)" } | Where-Object { $_ -match '^worker-v[0-9][0-9.]*$' })
+}
+
+# The newest of $Tags, sorted as numbers field by field so .10 comes after .9;
+# kept to those in $Released unless that is $null.
+function Select-NewestWorkerTag {
+    param([string[]]$Tags, $Released)
+    $Tags = @($Tags | Where-Object { $_ })
+    if ($null -ne $Released) {
+        $Tags = @($Tags | Where-Object { $Released -contains $_ })
+    } elseif ($Tags.Count -gt 0) {
+        Write-Host "Couldn't read the list of releases from GitHub -- taking the newest worker-v* tag." -ForegroundColor Yellow
+    }
+    if ($Tags.Count -eq 0) { return $null }
+    return ($Tags | Sort-Object -Property @{ Expression = {
+        (($_ -replace '^worker-v', '') -split '\.' | ForEach-Object { '{0:D8}' -f [int]$_ }) -join '.'
+    } } | Select-Object -Last 1)
+}
+
+# Newest released worker-v* tag (worker-vYYYY.MM.DD, optional .N), or $null.
+# The tags come from git when there is one, else GitHub's API -- the zip path
+# has no git.
 function Get-LatestWorkerTag {
     $names = @()
     if (Get-Command git -ErrorAction SilentlyContinue) {
@@ -205,10 +244,7 @@ function Get-LatestWorkerTag {
         } catch { $names = @() }
     }
     $tags = @($names | ForEach-Object { if ("$_" -match 'refs/tags/(worker-v[0-9][0-9.]*)\s*$') { $Matches[1] } })
-    if ($tags.Count -eq 0) { return $null }
-    return ($tags | Sort-Object -Property @{ Expression = {
-        (($_ -replace '^worker-v', '') -split '\.' | ForEach-Object { '{0:D8}' -f [int]$_ }) -join '.'
-    } } | Select-Object -Last 1)
+    return Select-NewestWorkerTag $tags (Get-ReleasedWorkerTags $RepoOwnerSlash)
 }
 
 # app\worker once the repository moved the worker there, worker\ before.

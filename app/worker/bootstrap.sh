@@ -241,19 +241,56 @@ if [ -n "$BRANCH" ] && [ -n "$TAG" ]; then
   exit 1
 fi
 
-# Newest worker-v* tag (worker-vYYYY.MM.DD, optional .N), or nothing. Asks
-# git when there is one, else GitHub's API -- the tarball path has no git.
+# worker-v* tags that have a published GitHub release, one per line. The
+# release workflow publishes one only for a tag on main whose tests passed on
+# Linux and Windows, so a mistaken tag (or one whose tests failed) is never
+# installed. Fails when the list can't be had (no network, not on GitHub, rate
+# limit); the caller then falls back to the newest tag. $1 is owner/repo.
+# LLAMATOASTER_RELEASES_JSON names a file to read instead (tests).
+released_worker_tags() {
+  local json
+  if [ -n "${LLAMATOASTER_RELEASES_JSON:-}" ]; then
+    json="$(cat "$LLAMATOASTER_RELEASES_JSON")" || return 1
+  else
+    [ -n "$1" ] && command -v curl >/dev/null 2>&1 || return 1
+    json="$(curl -fsSL --max-time 20 "https://api.github.com/repos/$1/releases?per_page=100" 2>/dev/null)" || return 1
+  fi
+  printf '%s\n' "$json" \
+    | grep -o '"tag_name"[[:space:]]*:[[:space:]]*"worker-v[0-9][0-9.]*"' \
+    | sed 's/.*"\(worker-v[0-9][0-9.]*\)"$/\1/' || true
+}
+
+# Keeps the lines of stdin that are in the list $1 (one per line).
+only_listed() {
+  local line
+  while IFS= read -r line; do
+    [ -n "$line" ] || continue
+    case "
+$1
+" in *"
+$line
+"*) printf '%s\n' "$line" ;; esac
+  done
+}
+
+# Newest released worker-v* tag (worker-vYYYY.MM.DD, optional .N), or nothing.
+# The tags come from git when there is one, else GitHub's API -- the tarball
+# path has no git.
 latest_worker_tag() {
-  local names
+  local names tags released
   if command -v git >/dev/null 2>&1; then
     names="$(git ls-remote --tags --refs "$REPO_URL" 'worker-v*' 2>/dev/null)" || names=""
   else
     names="$(curl -fsSL "https://api.github.com/repos/$REPO_OWNER_SLASH/git/matching-refs/tags/worker-v" 2>/dev/null)" || names=""
   fi
-  printf '%s\n' "$names" \
-    | sed -n 's#.*refs/tags/\(worker-v[0-9][0-9.]*\).*#\1#p' \
-    | sort -t. -k1,1 -k2,2n -k3,3n -k4,4n \
-    | tail -n 1
+  tags="$(printf '%s\n' "$names" | sed -n 's#.*refs/tags/\(worker-v[0-9][0-9.]*\).*#\1#p')"
+  if released="$(released_worker_tags "$REPO_OWNER_SLASH")"; then
+    tags="$(printf '%s\n' "$tags" | only_listed "$released")"
+  elif [ -n "$tags" ]; then
+    echo "Couldn't read the list of releases from GitHub -- taking the newest worker-v* tag." >&2
+  fi
+  [ -n "$tags" ] || return 0
+  printf '%s\n' "$tags" | sort -t. -k1,1 -k2,2n -k3,3n -k4,4n | tail -n 1
 }
 
 # Releases by default; main only while no release exists yet.

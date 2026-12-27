@@ -114,6 +114,10 @@ type Shell = "bash" | "powershell";
 
 // -Tag/-Branch for PowerShell, --tag/--branch for bash.
 function update(shell: Shell, install: string, ...args: string[]): string {
+  return updateWith({}, shell, install, ...args);
+}
+
+function updateWith(extraEnv: Record<string, string>, shell: Shell, install: string, ...args: string[]): string {
   const workerDir = existsSync(join(install, "app", "worker", "package.json"))
     ? join(install, "app", "worker")
     : join(install, "worker");
@@ -130,9 +134,19 @@ function update(shell: Shell, install: string, ...args: string[]): string {
   return execFileSync(exe, argv, {
     cwd: install,
     encoding: "utf8",
-    env: { ...process.env, npm_config_audit: "false", npm_config_fund: "false", npm_config_update_notifier: "false" },
+    env: { ...process.env, npm_config_audit: "false", npm_config_fund: "false", npm_config_update_notifier: "false", ...extraEnv },
     stdio: ["ignore", "pipe", "pipe"],
   });
+}
+
+// GitHub's release list as the updaters read it, for a remote that is not on
+// GitHub (the test remotes are local folders).
+function releasesFile(...tags: string[]): string {
+  const dir = mkdtempSync(join(tmpdir(), "lt-releases-"));
+  dirs.push(dir);
+  const file = join(dir, "releases.json");
+  writeFileSync(file, JSON.stringify(tags.map((tag_name) => ({ tag_name, draft: false }))));
+  return file;
 }
 
 const SHELLS: Shell[] = [
@@ -158,6 +172,19 @@ describe.each(SHELLS)("update-worker (%s)", (shell) => {
     expect(existsSync(join(install, "worker"))).toBe(false);
     // Sparse: the server is not checked out on a worker.
     expect(existsSync(join(install, "app", "server"))).toBe(false);
+  });
+
+  it("skips a tag that has no published release", { timeout: 120_000 }, () => {
+    const remote = makeRemote({ tags: true });
+    const install = makeInstall(remote, "refs/tags/worker-v2026.12.20");
+
+    // worker-v2026.12.27 is tagged, but its release workflow never published it.
+    updateWith({ LLAMATOASTER_RELEASES_JSON: releasesFile("worker-v2026.12.20", "extension-v1.0.0") }, shell, install);
+    expect(git(install, "describe", "--tags")).toBe("worker-v2026.12.20");
+    expect(existsSync(join(install, "app", "worker"))).toBe(false);
+
+    updateWith({ LLAMATOASTER_RELEASES_JSON: releasesFile("worker-v2026.12.27", "worker-v2026.12.20") }, shell, install);
+    expect(git(install, "describe", "--tags")).toBe("worker-v2026.12.27");
   });
 
   it("goes back to an older release with --tag, files and all", { timeout: 120_000 }, () => {
