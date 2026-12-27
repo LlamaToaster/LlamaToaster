@@ -6,7 +6,7 @@
 // qwen4exp) reads K/V through the selection's row lists when the backend runs
 // FLASH_ATTN_EXT with them. Whether it does depends on the build, the backend,
 // flash attention and the GPU (ggml-cuda only on NVIDIA from Turing on, b13171
-// fattn.cu), so the worker asks llama.cpp itself (worker/src/kvRows.ts).
+// fattn.cu), so the worker asks llama.cpp itself (app/worker/src/kvRows.ts).
 // Without that answer the estimate keeps the mask path measured on Vulkan and
 // ROCm, which counts more than either CUDA path: no guess from the GPU's name.
 

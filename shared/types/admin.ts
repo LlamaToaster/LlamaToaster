@@ -20,7 +20,7 @@ export interface AdminStats {
   modelsTested: number;
   // Unique quant variants among ONLY the tested models above -- metadata.quant
   // where present, else parsed off the model filename (same pattern as
-  // server/src/hf.ts's parseQuant / client/src/modelGrouping.ts's extractQuant).
+  // app/server/src/hf.ts's parseQuant / app/client/src/modelGrouping.ts's extractQuant).
   quants: number;
   // Individual sweep tests that reached a FINAL outcome (done/failed/
   // failed_oom/cancelled) -- pre-created-but-still-'queued'/in-flight items
@@ -28,7 +28,7 @@ export interface AdminStats {
   // "at least partially completed" reading.
   tests: number;
   // Individual physical executions (items x repeats), not run/job rows --
-  // matches client/src/pages/Dashboard.tsx's own "Total runs" vocabulary
+  // matches app/client/src/pages/Dashboard.tsx's own "Total runs" vocabulary
   // ("runs" means repeats (-r), not sweep combinations or job rows).
   runs: number;
 }

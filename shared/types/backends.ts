@@ -3,10 +3,10 @@
 import { COMMUNITY_ROCM_GPUS, gpuNameInList, isRocmSupportedGpu, type RocmSupportList } from "../rocmSupport.js";
 
 // Well-known values used for auto-detection's own guess (see
-// worker/src/hardware.ts's detectBackend) and as UI suggestions -- NOT an
+// app/worker/src/hardware.ts's detectBackend) and as UI suggestions -- NOT an
 // exhaustive allowlist. Backend itself is a plain string (below): any value
 // is accepted end-to-end, matched against release asset names generically
-// (see server/src/github-releases.ts), so a future llama.cpp release adding
+// (see app/server/src/github-releases.ts), so a future llama.cpp release adding
 // a new backend variant works without a code change here.
 export const KNOWN_BACKENDS = [
   "cpu",
@@ -22,10 +22,10 @@ export type Backend = string;
 
 // Best-effort default when a worker's config.json doesn't pin a `backend`.
 // Only a guess -- an explicit value in config.json always overrides this,
-// see worker/src/index.ts's startup logic. Picks among KNOWN_BACKENDS above;
+// see app/worker/src/index.ts's startup logic. Picks among KNOWN_BACKENDS above;
 // a user who wants something this heuristic doesn't know about (or gets
 // wrong for their exact hardware) can always set `backend` explicitly
-// instead -- see server/src/github-releases.ts's generic asset matching,
+// instead -- see app/server/src/github-releases.ts's generic asset matching,
 // which accepts any backend string, not just these.
 //
 // macOS is a hard special case, confirmed against a real llama.cpp release's
@@ -50,8 +50,8 @@ export type Backend = string;
 // AMD, ...) -- the broadest cross-vendor option that reliably works. No GPU
 // at all falls back to `cpu`.
 //
-// Originally worker-only (worker/src/hardware.ts, still re-exported from
-// there for that file's own callers) -- moved here so client/src/pages/
+// Originally worker-only (app/worker/src/hardware.ts, still re-exported from
+// there for that file's own callers) -- moved here so app/client/src/pages/
 // CustomTest.tsx can run the exact same per-GPU logic client-side, instantly,
 // when a user picks a specific GPU: see backendVisibleGpus in hardware.ts for the
 // inverse operation (given a backend, which already-detected GPUs can it

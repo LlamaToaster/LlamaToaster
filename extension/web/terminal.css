@@ -1,0 +1,172 @@
+/* Terminal skin: the same page and the same palette (popup.css's colours,
+   night and day), drawn like a terminal: one monospace face, square corners,
+   shell prompts on the headings, bracketed controls. On when <html> carries
+   data-skin="terminal" (the header's >_ button, or ?skin=terminal). */
+
+:root[data-skin="terminal"] body,
+:root[data-skin="terminal"] input,
+:root[data-skin="terminal"] select,
+:root[data-skin="terminal"] button,
+:root[data-skin="terminal"] h1,
+:root[data-skin="terminal"] h2,
+:root[data-skin="terminal"] .ctxval,
+:root[data-skin="terminal"] .toggle-label {
+  font-family: "IBM Plex Mono", ui-monospace, monospace !important;
+}
+:root[data-skin="terminal"] body { font-size: 13px; letter-spacing: 0; }
+:root[data-skin="terminal"] * { border-radius: 0 !important; }
+
+/* A faint scanline over the page background. */
+:root[data-skin="terminal"] body {
+  background-image: repeating-linear-gradient(0deg, transparent 0 2px, color-mix(in srgb, var(--fg) 2.5%, transparent) 2px 3px);
+}
+
+/* Headings as prompts: "$ fit-check", "$ search". */
+:root[data-skin="terminal"] h2 {
+  font-size: 12px; font-weight: 400; color: var(--accent-text); text-transform: lowercase; letter-spacing: 0;
+}
+:root[data-skin="terminal"] h2::before { content: "$ "; color: var(--muted); }
+
+/* Header: the wordmark stays (it is the brand), the bar reads like a title bar. */
+:root[data-skin="terminal"] header { border-bottom: 1px dashed var(--border-strong); }
+:root[data-skin="terminal"] header .tagline::before { content: "~/llamatoaster "; color: var(--accent-text); }
+
+:root[data-skin="terminal"] section { border-bottom: 1px dashed var(--border); }
+:root[data-skin="terminal"] .panel { border-right: 1px dashed var(--border); }
+
+/* Key/value rows: "ram ......... 32 GB". */
+:root[data-skin="terminal"] .row .k { text-transform: lowercase; }
+:root[data-skin="terminal"] .row .k::after { content: ":"; }
+
+/* Fields: an underline and a caret, no box. The memory sizes stay bare (app.css), only the caret is amber. */
+:root[data-skin="terminal"] input[type="text"] {
+  background: transparent; border: 0; border-bottom: 1px solid var(--border-strong); padding: 1px 2px; caret-color: var(--accent);
+}
+:root[data-skin="terminal"] input[type="text"]:focus { outline: 0; border-bottom-color: var(--accent); }
+:root[data-skin="terminal"] .panel input[type="number"] { caret-color: var(--accent); }
+:root[data-skin="terminal"] .search { align-items: flex-end; }
+:root[data-skin="terminal"] .search::before { content: ">"; color: var(--accent-text); font-weight: 600; }
+
+/* Buttons in brackets. */
+:root[data-skin="terminal"] button.primary,
+:root[data-skin="terminal"] button.ghost {
+  background: transparent; border: 0; padding: 2px 4px; color: var(--accent-text); font-weight: 600;
+}
+:root[data-skin="terminal"] button.primary::before, :root[data-skin="terminal"] button.ghost::before { content: "["; color: var(--muted); font-weight: 400; }
+:root[data-skin="terminal"] button.primary::after, :root[data-skin="terminal"] button.ghost::after { content: "]"; color: var(--muted); font-weight: 400; }
+:root[data-skin="terminal"] button.primary:hover, :root[data-skin="terminal"] button.ghost:hover { background: var(--accent-tint); color: var(--accent-hover); }
+
+/* Checkboxes as [x] / [ ]. */
+:root[data-skin="terminal"] .more-on input, :root[data-skin="terminal"] .whatif-on input, :root[data-skin="terminal"] .hf-list input {
+  width: auto !important; height: auto !important; border: 0 !important; background: none !important; display: inline !important;
+}
+:root[data-skin="terminal"] .more-on input::after, :root[data-skin="terminal"] .whatif-on input::after, :root[data-skin="terminal"] .hf-list input::after {
+  content: "[ ]" !important; width: auto !important; height: auto !important; background: none !important; transform: none !important;
+  color: var(--muted); font-family: "IBM Plex Mono", ui-monospace, monospace;
+}
+:root[data-skin="terminal"] .more-on input:checked::after, :root[data-skin="terminal"] .whatif-on input:checked::after, :root[data-skin="terminal"] .hf-list input:checked::after {
+  content: "[x]" !important; color: var(--accent-text);
+}
+
+/* Memory bars: block characters' look, square. */
+:root[data-skin="terminal"] .bar { height: 10px; background: repeating-linear-gradient(90deg, var(--bar-free) 0 6px, transparent 6px 8px); border: 0; }
+/* What if: the imagined part goes on in the same blocks, at the same height. */
+:root[data-skin="terminal"] .wi-bar { height: 10px; -webkit-mask: repeating-linear-gradient(90deg, #000 0 6px, transparent 6px 8px); mask: repeating-linear-gradient(90deg, #000 0 6px, transparent 6px 8px); }
+
+/* Context slider as a progress bar of blocks: "[█████░░░░░░░]", the thumb a block cursor. */
+:root[data-skin="terminal"] input[type=range]::-webkit-slider-runnable-track {
+  height: 12px; border: 0; border-radius: 0; box-shadow: none;
+  background:
+    repeating-linear-gradient(90deg, var(--accent) 0 7px, transparent 7px 9px) 0 0 / calc(11px + (100% - 22px) * var(--frac)) 100% no-repeat,
+    repeating-linear-gradient(90deg, color-mix(in srgb, var(--muted) 35%, transparent) 0 7px, transparent 7px 9px);
+}
+:root[data-skin="terminal"] input[type=range]::-moz-range-track {
+  height: 12px; border: 0;
+  background: repeating-linear-gradient(90deg, color-mix(in srgb, var(--muted) 35%, transparent) 0 7px, transparent 7px 9px);
+}
+:root[data-skin="terminal"] input[type=range]::-moz-range-progress { height: 12px; background: repeating-linear-gradient(90deg, var(--accent) 0 7px, transparent 7px 9px); }
+:root[data-skin="terminal"] input[type=range]::-webkit-slider-thumb {
+  width: 10px; height: 18px; margin-top: -3px; border: 0; border-radius: 0; box-shadow: none;
+  background: var(--fg);
+}
+:root[data-skin="terminal"] input[type=range]::-moz-range-thumb { width: 10px; height: 18px; border: 0; background: var(--fg); }
+:root[data-skin="terminal"] input[type=range]:active::-webkit-slider-thumb { background: var(--accent-hover); }
+:root[data-skin="terminal"] #fit .ctx-row + input[type=range] { margin: 6px 0 2px; }
+:root[data-skin="terminal"] .ctxval { text-shadow: none; font-size: 15px; }
+:root[data-skin="terminal"] .ctxval::before { content: "= "; color: var(--muted); font-weight: 400; }
+
+/* Keep-free levers: the same block cursor as the context slider's handle. */
+:root[data-skin="terminal"] .keep-track .lever {
+  width: 8px; height: 16px; margin-left: -4px; border-radius: 0; box-shadow: none;
+  background: var(--fg);
+}
+:root[data-skin="terminal"] .keep-track:not(.wi-track) .lever { top: -14px; }
+:root[data-skin="terminal"] .keep-track .lever::after { content: none; }
+:root[data-skin="terminal"] .keep-track.drag .lever, :root[data-skin="terminal"] .keep-track:hover .lever { background: var(--accent-hover); }
+:root[data-skin="terminal"] .bar > i.edge { display: none; }
+
+/* Repos: a listing, one line each, "+"/"-" for open. */
+:root[data-skin="terminal"] .repo { border: 0; border-bottom: 1px dashed var(--border); margin: 0; }
+:root[data-skin="terminal"] .repo-head { background: transparent; padding: 6px 4px; font-size: 13px; }
+:root[data-skin="terminal"] .repo-head:hover { background: var(--accent-tint); }
+:root[data-skin="terminal"] .repo-name::before { content: "+ "; color: var(--muted); }
+:root[data-skin="terminal"] .repo.open .repo-name::before { content: "- "; color: var(--accent-text); }
+:root[data-skin="terminal"] .repo-meta .chev { display: none; }
+:root[data-skin="terminal"] .repo-body { border-top: 0; background: transparent; padding-left: 16px; }
+:root[data-skin="terminal"] .tier { border-top: 0; padding: 3px 4px; }
+:root[data-skin="terminal"] .tier-label { color: var(--accent-text); padding-top: 3px; }
+:root[data-skin="terminal"] .tier-label::after { content: " │"; color: var(--border-strong); }
+
+/* Quants as bracketed tokens. */
+:root[data-skin="terminal"] .chip { background: transparent; border: 0; padding: 2px 4px; gap: 4px; }
+:root[data-skin="terminal"] .chip::before { content: "["; color: var(--muted); }
+:root[data-skin="terminal"] .chip::after { content: "]"; color: var(--muted); }
+:root[data-skin="terminal"] .chip.open { background: var(--accent-tint); }
+:root[data-skin="terminal"] .chip .tag { border: 0; }
+:root[data-skin="terminal"] .chip .tag::before { content: "#"; }
+
+/* The verdict as command output. */
+:root[data-skin="terminal"] .verdict { background: transparent; border: 0; border-left: 2px solid var(--accent); margin-left: 4px; padding: 4px 10px; }
+:root[data-skin="terminal"] .verdict ul { list-style: none; padding-left: 0; }
+:root[data-skin="terminal"] .verdict li::before { content: "  └ "; color: var(--border-strong); }
+:root[data-skin="terminal"] .notice, :root[data-skin="terminal"] footer .ext { background: transparent; border: 1px dashed var(--notice-border); }
+:root[data-skin="terminal"] .notice::before { content: "! "; font-weight: 600; }
+
+/* A steady block cursor after the progress line. */
+:root[data-skin="terminal"] .repo-facts:not(:empty)::after { content: "▌"; margin-left: 4px; color: var(--accent); }
+
+/* The legend fold: "+"/"-" like the repo rows. */
+:root[data-skin="terminal"] .legend-head .chev { display: none; }
+:root[data-skin="terminal"] .legend-head h2::before { content: "$ "; }
+:root[data-skin="terminal"] .legend-head::after { content: "[+]"; margin-left: auto; color: var(--muted); font: 12px "IBM Plex Mono", ui-monospace, monospace; }
+:root[data-skin="terminal"] .legend-head[aria-expanded="true"]::after { content: "[-]"; color: var(--accent-text); }
+
+/* Search: labels as flags, the Parameters range as blocks with square cursors. */
+:root[data-skin="terminal"] .field > span.muted::before { content: "--"; }
+:root[data-skin="terminal"] .field > span.muted { text-transform: lowercase; }
+:root[data-skin="terminal"] .search::before { content: none; }
+:root[data-skin="terminal"] .field.grow input { padding-left: 14px; }
+:root[data-skin="terminal"] .field.grow { position: relative; }
+:root[data-skin="terminal"] .field.grow::after { content: ">"; position: absolute; left: 0; bottom: 7px; color: var(--accent-text); font-weight: 600; }
+:root[data-skin="terminal"] .params-rail { height: 10px; background: repeating-linear-gradient(90deg, color-mix(in srgb, var(--muted) 35%, transparent) 0 7px, transparent 7px 9px); }
+:root[data-skin="terminal"] .params-sel { height: 10px; background: repeating-linear-gradient(90deg, var(--accent) 0 7px, transparent 7px 9px); }
+:root[data-skin="terminal"] .params-track input[type=range]::-webkit-slider-thumb { width: 8px; height: 16px; margin-top: 0; border: 0; background: var(--fg); }
+:root[data-skin="terminal"] .params-track input[type=range]::-moz-range-thumb { width: 8px; height: 16px; border: 0; background: var(--fg); }
+:root[data-skin="terminal"] .repo { border-radius: 0; }
+:root[data-skin="terminal"] #repos { gap: 0; }
+:root[data-skin="terminal"] .repo-body { background: transparent; }
+:root[data-skin="terminal"] .repo.open .repo-head { background: transparent; }
+:root[data-skin="terminal"] .fit-all { border: 0; padding: 2px 4px; color: var(--accent-text); font-weight: 600; }
+:root[data-skin="terminal"] .fit-all::before { content: "["; color: var(--muted); font-weight: 400; }
+:root[data-skin="terminal"] .fit-all::after { content: "]"; color: var(--muted); font-weight: 400; }
+:root[data-skin="terminal"] .fit-all span { display: none; }
+:root[data-skin="terminal"] .fit-all.on { background: var(--accent-tint); }
+:root[data-skin="terminal"] header .ext-link { border: 0; background: transparent; padding: 2px 4px; }
+:root[data-skin="terminal"] header .ext-link svg { display: none; }
+:root[data-skin="terminal"] header .ext-link::before { content: "["; color: var(--muted); font-weight: 400; }
+:root[data-skin="terminal"] header .ext-link::after { content: "]"; color: var(--muted); font-weight: 400; }
+:root[data-skin="terminal"] header .ext-link span::before { content: "+ "; }
+
+/* The skin switch in the header. */
+header .skin { display: inline-flex; margin-left: 8px; padding: 2px 4px; background: none; border: 0; color: var(--muted); font: 600 12px/1 "IBM Plex Mono", ui-monospace, monospace; cursor: pointer; }
+header .skin:hover, :root[data-skin="terminal"] header .skin { color: var(--accent-text); }

@@ -114,7 +114,7 @@ describe("estimateResidentGpuLayers", () => {
 
 describe("estimateResidentGpuLayersFromBufferSizes", () => {
   it("reproduces the diagnosed sysmem-fallback fingerprint from llama.cpp's own buffer report: all weight bytes on CPU", () => {
-    // worker/src/bench.ts's parseModelBufferSizes for run 2bf0ce32 item 1
+    // app/worker/src/bench.ts's parseModelBufferSizes for run 2bf0ce32 item 1
     // would have reported this exact split if it had been captured at the
     // time: llama.cpp claimed 33/33 offloaded but its own allocator put
     // every byte in CPU_Mapped.

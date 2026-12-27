@@ -5,7 +5,7 @@ import type { Model } from "./models.js";
 
 // N4's "bundled default corpus with a pinned hash" -- every worker
 // provisions this file into its corpora/ directory at startup (see
-// worker/assets/default-corpus.txt and worker/src/index.ts's
+// app/worker/assets/default-corpus.txt and app/worker/src/index.ts's
 // ensureDefaultQualityCorpus), so a quality run never needs a manually
 // placed dataset for the common case. Original composition written for this
 // project, not derived from any existing work -- licensing is unambiguous.

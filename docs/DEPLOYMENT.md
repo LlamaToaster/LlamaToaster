@@ -13,7 +13,7 @@ public Internet:
 1. Point a domain (and, for the optional admin surface, a subdomain — e.g.
    `supervise.llamatoaster.com`) at the server's public IP.
 2. Put nginx or Caddy in front of it and get real TLS certs — see
-   [`deploy/nginx.conf`](../deploy/nginx.conf) for a ready-to-adapt config
+   [`app/deploy/nginx.conf`](../app/deploy/nginx.conf) for a ready-to-adapt config
    (security headers, CSP, both hostnames) and its own header comment for
    the Caddy-equivalent shape. `certbot --nginx -d yourdomain.com -d
    supervise.yourdomain.com` handles the cert.
@@ -22,7 +22,7 @@ public Internet:
    value) and `PORT` to whatever the proxy config forwards to.
 4. Set `AUTH_ENABLED=true` and the OAuth/`PUBLIC_URL`/`ADMIN_PUBLIC_URL` vars
    from "Accounts & multi-user" in the README.
-5. Back up the DB on a schedule — [`scripts/backup-db.sh`](../scripts/backup-db.sh)
+5. Back up the DB on a schedule — [`app/scripts/backup-db.sh`](../app/scripts/backup-db.sh)
    (WAL-safe `sqlite3 .backup`, integrity-checked, retention-pruned) is meant
    to run daily from cron.
 
@@ -41,8 +41,8 @@ stored value of exactly 24 to 40 and leaves any other value alone.
 Same worker process as any other, just declared `"backend": "cpu"`. As of
 the pull-queue architecture, this machine is **not** special-cased at all —
 it enrolls exactly the way any user's GPU box does (see "Running a worker"
-in the README): run `worker/bootstrap.sh` on the VPS itself, approve the
-resulting device-flow code from your own account, done. `worker/config.vps.json.example`
+in the README): run `app/worker/bootstrap.sh` on the VPS itself, approve the
+resulting device-flow code from your own account, done. `app/worker/config.vps.json.example`
 exists as a reference for what the resulting config roughly looks like, but
 there's no need to hand-author it — bootstrap.sh does it, including
 generating and persisting the session credentials.
@@ -54,13 +54,13 @@ generating and persisting the session credentials.
    rather than a dedicated system account — simpler for a single-operator
    VPS, at the cost of the app running with the same privileges as your
    login user instead of an isolated one. Adjust `User=`/`Group=`/paths in
-   both `deploy/*.service` files if your username or clone path differs.
-2. Copy [`deploy/orchestrator.env.example`](../deploy/orchestrator.env.example)
-   to `deploy/orchestrator.env` and fill it in (see "Running the server" and
+   both `app/deploy/*.service` files if your username or clone path differs.
+2. Copy [`app/deploy/orchestrator.env.example`](../app/deploy/orchestrator.env.example)
+   to `app/deploy/orchestrator.env` and fill it in (see "Running the server" and
    "Accounts & multi-user" in the README for what each var does).
 3. Install the two systemd units:
    ```bash
-   sudo cp deploy/llamatoaster-worker.service deploy/llamatoaster-server.service /etc/systemd/system/
+   sudo cp app/deploy/llamatoaster-worker.service app/deploy/llamatoaster-server.service /etc/systemd/system/
    sudo systemctl daemon-reload
    sudo systemctl enable --now llamatoaster-server
    ```
@@ -68,12 +68,12 @@ generating and persisting the session credentials.
    enrolled `config.json` first (see step 5), or it'll crash-loop looking
    for one.
 
-   Prefer PM2? [`deploy/ecosystem.server.config.cjs`](../deploy/ecosystem.server.config.cjs)
-   and [`deploy/ecosystem.worker.config.cjs`](../deploy/ecosystem.worker.config.cjs)
+   Prefer PM2? [`app/deploy/ecosystem.server.config.cjs`](../app/deploy/ecosystem.server.config.cjs)
+   and [`app/deploy/ecosystem.worker.config.cjs`](../app/deploy/ecosystem.worker.config.cjs)
    are the equivalent, kept as two separate files deliberately — server and
    worker are independent processes that should be deployable, and able to
-   fail, independently. `pm2 start deploy/ecosystem.server.config.cjs` for
-   one, `pm2 start deploy/ecosystem.worker.config.cjs` for the other (after
+   fail, independently. `pm2 start app/deploy/ecosystem.server.config.cjs` for
+   one, `pm2 start app/deploy/ecosystem.worker.config.cjs` for the other (after
    step 5).
 4. Once `llamatoaster-server` is up, open the dashboard from your own
    machine and confirm it loads.

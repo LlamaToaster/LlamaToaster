@@ -19,7 +19,7 @@ export interface FitMapJobPayload {
 
 // One llama-fit-params call per model at one
 // context, for the model list's verdicts. A model not on the machine is sized
-// from its GGUF header (worker/src/headerFit.ts).
+// from its GGUF header (app/worker/src/headerFit.ts).
 export interface FitCheckJobPayload {
   ctx: number;
   margin_mib: number;

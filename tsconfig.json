@@ -13,5 +13,5 @@
     "noEmit": true,
     "types": ["node"]
   },
-  "include": ["server", "worker", "shared"]
+  "include": ["app/server", "app/worker", "shared"]
 }

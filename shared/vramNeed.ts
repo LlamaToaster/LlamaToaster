@@ -15,7 +15,7 @@ export interface VramNeedEstimateInput {
   // alongside tensorBreakdown below; the flat fallback path has no way to
   // see which bytes are MoE-expert weights at all.
   nCpuMoe?: number;
-  // Real per-tensor byte breakdown (worker/src/gguf.ts's readGgufInfo, see
+  // Real per-tensor byte breakdown (app/worker/src/gguf.ts's readGgufInfo, see
   // ModelMetadata.tensor_layer_bytes) -- when present, drives the accurate
   // placeWeightBytes path instead of the flat per-layer average.
   // Absent/null for a model registered before this field existed (or a

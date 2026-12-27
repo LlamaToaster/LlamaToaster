@@ -40,7 +40,7 @@ export interface MaxCtxInput {
   cacheTypeV: string;
   slidingWindow?: number;
   // <architecture>.attention.sliding_window_pattern / .shared_kv_layers --
-  // see worker/src/gguf.ts's GgufInfo doc comments for what each means and
+  // see app/worker/src/gguf.ts's GgufInfo doc comments for what each means and
   // SWA_PATTERN_FALLBACK/swaGlobalLayersInSuffix for how they refine the SWA
   // branch below. Both undefined (the common case) reproduces the exact
   // pre-existing behavior: the hardcoded ~1-in-6 fallback, no shared layers.
@@ -116,7 +116,7 @@ export function maxAffordableContext(input: MaxCtxInput): MaxCtxEstimate {
     const period = input.slidingWindowPattern ?? SWA_PATTERN_FALLBACK;
     // Shared (KV-reusing) layers are themselves the model's own trailing
     // suffix (llama.cpp reuses an earlier layer's cache for exactly its LAST
-    // `sharedKvLayers` blocks -- see worker/src/gguf.ts's
+    // `sharedKvLayers` blocks -- see app/worker/src/gguf.ts's
     // GgufInfo.shared_kv_layers), so subtracting a same-anchor suffix count
     // from the whole-model count is exact given the pattern assumption, the
     // same trick ./poolFit.ts's GPU/CPU split uses. Clamped to

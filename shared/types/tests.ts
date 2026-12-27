@@ -46,7 +46,7 @@ export interface SweepConfig {
   flash_attn: string[];
   // "on"/"off" -- whether to run this combo's benchmark via llama-server
   // with --spec-type draft-mtp instead of the normal llama-bench path. See
-  // worker/src/serverBench.ts; llama-bench itself has no MTP support at all.
+  // app/worker/src/serverBench.ts; llama-bench itself has no MTP support at all.
   mtp: string[];
   // GPU layers offloaded for the MTP/draft companion model -- llama-server's
   // -ngld/--n-gpu-layers-draft, swept independently of the base model's own
@@ -79,7 +79,7 @@ export interface TestConfig {
   // main_gpu_backend below when set, otherwise the worker's own default
   // backend. Restricts this run to that one GPU on a multi-GPU worker,
   // forwarded to llama-bench/llama-server as `-sm none -mg <index>` (see
-  // worker/src/bench.ts and worker/src/serverBench/args.ts's buildArgs).
+  // app/worker/src/bench.ts and app/worker/src/serverBench/args.ts's buildArgs).
   // Undefined means "let llama.cpp use its own default" (split across every
   // visible GPU) -- same as before this field existed. Meaningless (ignored)
   // on a single-GPU or cpu-only worker.
@@ -87,7 +87,7 @@ export interface TestConfig {
   // Set only when main_gpu names a GPU the worker's own default backend
   // can't see at all (e.g. an Intel iGPU on a worker whose default backend
   // is cuda) and the user confirmed switching for this run -- see
-  // client/src/components/customTest/GpuPicker.tsx and server/src/routes/tests/resolveBuild.ts's
+  // app/client/src/components/customTest/GpuPicker.tsx and app/server/src/routes/tests/resolveBuild.ts's
   // ensureBuildForBackend. Tells the worker to run this sweep against a
   // *different* installed build than whatever's currently its persisted
   // "active" one, without changing that persisted default -- see worker/
@@ -167,7 +167,7 @@ export interface Test {
   // from the worker's own hardware detection as soon as the run starts
   // (always available), then upgraded once the first non-MTP item's
   // llama-bench JSON output reports its exact gpu_info string (see
-  // worker/src/bench.ts) -- a run made entirely of MTP items never gets the
+  // app/worker/src/bench.ts) -- a run made entirely of MTP items never gets the
   // upgrade and keeps the first-tier value, since llama-server never prints
   // an equivalent device-enumeration line at any verbosity (confirmed live).
   // Undefined only for a run predating this field.
@@ -202,13 +202,13 @@ export type TestItemStatus =
   | "failed_oom"
   // Not a capacity/config failure -- llama-server rejected the model's own
   // generated output the same way at every placement tried (a
-  // LlamaServerOutputError, see worker/src/runtimeBench.ts). Distinct from
+  // LlamaServerOutputError, see app/worker/src/runtimeBench.ts). Distinct from
   // failed/failed_oom so callers can tell "this model can't be tested at
   // all" apart from an ordinary too-slow/OOM outcome that a different
   // placement might still pass.
   | "failed_unsupported"
   // The worker's own idle-timeout watchdog killed the process (see
-  // worker/src/bench.ts's runBench/classifyFailure) -- not a crash, not an
+  // app/worker/src/bench.ts's runBench/classifyFailure) -- not a crash, not an
   // OOM, and not evidence the config doesn't work, just "this took longer
   // than the configured budget without making progress." Distinct from
   // failed/failed_oom so the UI can present it as informational (the item
@@ -264,7 +264,7 @@ export interface TestItem {
   ram_free_before_mib?: number | null;
   vram_free_before_mib?: number | null;
   // Measured per-repeat throughput from the most recently completed repeat
-  // (see worker/src/jobs/sweepItem.ts's repeat-marker parsing) -- refined every
+  // (see app/worker/src/jobs/sweepItem.ts's repeat-marker parsing) -- refined every
   // repeat, undefined until the first repeat of the current phase finishes.
   live_tps?: number | null;
   error?: string;
@@ -301,7 +301,7 @@ export interface TestItemTerminalInput {
   error?: string;
   // Tier-2 device-name upgrade (see Test.backend_device_name) -- only ever
   // sent alongside status "done" from the llama-bench path, when that item's
-  // llama-bench JSON output included a gpu_info string (worker/src/jobs/sweepItem.ts's
+  // llama-bench JSON output included a gpu_info string (app/worker/src/jobs/sweepItem.ts's
   // runSweepItem). Absent on every other item; the server applies it as a
   // plain UPDATE onto the parent run, not per-item.
   backend_device_name?: string;
@@ -310,7 +310,7 @@ export interface TestItemTerminalInput {
   // become `results` rows) only applies when status is "done" -- an array
   // since one llama-bench process can produce up to two rows for a single
   // sweep item (a pp row and a tg row) when both n_prompt and n_gen are set
-  // without -pg, see worker/src/bench.ts's parseLlamaBench.
+  // without -pg, see app/worker/src/bench.ts's parseLlamaBench.
   ram_peak_mib?: number;
   vram_peak_mib?: number | null;
   ram_avg_mib?: number;

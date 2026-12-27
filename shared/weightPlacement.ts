@@ -3,7 +3,7 @@
 // Real on-disk byte sizes per tensor, bucketed by what placeWeightBytes below
 // needs to place them: which transformer block (if any) each belongs to, and
 // whether it's a MoE expert tensor (subject to --n-cpu-moe) or not. Built by
-// worker/src/gguf.ts's readGgufInfo from each tensor_info entry's OWN
+// app/worker/src/gguf.ts's readGgufInfo from each tensor_info entry's OWN
 // declared byte offset -- consecutive tensors' offsets subtracted give the
 // exact stored size regardless of quantization format, so this needs no
 // per-type block-size table and never goes stale against a new GGUF quant

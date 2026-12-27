@@ -22,7 +22,7 @@ export interface ResultRow {
   model_id: string;
   // The backend/device that actually produced this result -- denormalized
   // from the parent run (runs.llama_cpp_backend/backend_device_name, see
-  // Test's own doc comments) via a JOIN in server/src/db/repo.ts's
+  // Test's own doc comments) via a JOIN in app/server/src/db/repo.ts's
   // getResultsForRun, not stored per-row: a run's backend can't vary between
   // its own items. backend_device_name is null exactly when the run's
   // two-tier detection (see Test) hasn't captured one at all.
@@ -131,7 +131,7 @@ export interface ResultRow {
   system_memory_total_mb: number | null;
   // Total VRAM capacity (Metal: total unified memory, per the spec's
   // explicit "use total unified memory" instruction for that backend) --
-  // see worker/src/vram.ts's per-backend readGpuMemory. Null + accuracy
+  // see app/worker/src/vram.ts's per-backend readGpuMemory. Null + accuracy
   // "unavailable" on a cpu-backend run.
   gpu_memory_total_mb: number | null;
   // accuracy is always one of the 4 concrete levels, never absent -- it's
@@ -160,7 +160,7 @@ export interface ResultRow {
   gpu_memory_used_avg_source?: GpuMemoryMeasurementSource | null;
   gpu_memory_used_peak_accuracy?: GpuMemoryAccuracyLevel;
   gpu_memory_used_peak_source?: GpuMemoryMeasurementSource | null;
-  // The benchmark process's own VRAM usage (worker/src/vram.ts's per-backend
+  // The benchmark process's own VRAM usage (app/worker/src/vram.ts's per-backend
   // per-process readers: nvidia-smi --query-compute-apps, Windows' WDDM
   // "GPU Process Memory" counter, rocm-smi --showpids / amdgpu fdinfo).
   // Null + accuracy "unavailable" whenever the backend has no per-process
@@ -185,7 +185,7 @@ export interface ResultRow {
   gpu_memory_host_pinned_mib?: number | null;
   gpu_memory_cpu_mapped_mib?: number | null;
   // Actual GPU layers loaded and the model's real total layer count, both
-  // read from llama.cpp's own runtime output (worker/src/bench.ts's
+  // read from llama.cpp's own runtime output (app/worker/src/bench.ts's
   // parseOffloadLayers, scraping "load_tensors: offloaded X/Y layers to
   // GPU") -- never inferred/calculated. total_model_layers is deliberately
   // NOT sourced from models.metadata.n_layer: confirmed live that llama.cpp's
@@ -199,8 +199,8 @@ export interface ResultRow {
   // separate "load_tensors: offloaded X/Y layers to GPU" line -- llama-server
   // prints one such line per model it loads, and an MTP item loads two (the
   // base model and its --model-draft companion). Only ever populated by the
-  // llama-server/MTP path (worker/src/serverBench.ts via
-  // worker/src/bench.ts's parseOffloadLayers, which disambiguates the two
+  // llama-server/MTP path (app/worker/src/serverBench.ts via
+  // app/worker/src/bench.ts's parseOffloadLayers, which disambiguates the two
   // lines by total layer count -- a draft/companion model is always far
   // smaller than the base model it's paired with). Both undefined on every
   // non-MTP row (nothing to report) and on an MTP row where the draft
@@ -214,7 +214,7 @@ export interface ResultRow {
   // Worker-derived ESTIMATE of how many of gpu_layers_loaded's layers were
   // actually VRAM-resident -- computed on EVERY run (not just suspicious
   // ones) whenever llama.cpp's own post-allocation buffer report is
-  // available (see worker/src/bench.ts's parseModelBufferSizes), or from the
+  // available (see app/worker/src/bench.ts's parseModelBufferSizes), or from the
   // VRAM-discrepancy heuristic on a run where that report was missing and
   // the claim looked wrong. llama.cpp's own count above reflects buffer
   // *assignment*, never residency, and Windows can silently back those
@@ -233,7 +233,7 @@ export interface ResultRow {
   // lines (the external VRAM sample can't split base vs draft). Optional +
   // undefined on every non-MTP row, same as gpu_layers_loaded_draft.
   gpu_layers_resident_est_draft?: number | null;
-  // Only ever populated by the llama-server/MTP path (worker/src/serverBench.ts)
+  // Only ever populated by the llama-server/MTP path (app/worker/src/serverBench.ts)
   // -- the llama-bench-CLI path (bench.ts) does its own internal repeat
   // averaging and never sees individual readings, so these stay undefined
   // there. sample_count is every repeat that produced a computable reading
@@ -270,7 +270,7 @@ export interface ResultRow {
   stats_mismatch?: boolean | null;
   worker_avg_tps?: number | null;
   worker_stddev_tps?: number | null;
-  // Only populated on the tg row of an MTP item (worker/src/serverBench.ts) --
+  // Only populated on the tg row of an MTP item (app/worker/src/serverBench.ts) --
   // llama-server's own /metrics speculative-decoding counters, the only
   // direct evidence the --spec-type draft-mtp draft head actually contributed
   // accepted tokens to this item's tg number rather than silently no-opping
@@ -300,13 +300,13 @@ export interface IngestResultInput {
   mtp: string;
   // Optional (unlike every other field here): an older worker that predates
   // this column simply won't send it. Defaulted to 0 server-side (see
-  // server/src/db/repo.ts's buildResultRow) rather than required, so a
+  // app/server/src/db/repo.ts's buildResultRow) rather than required, so a
   // version-skewed worker's real results still get saved instead of the
   // whole item being rejected over one missing/new metric.
   n_gpu_layers_draft?: number;
   // See ResultRow.n_cpu_moe above. Optional like n_gpu_layers_draft above --
   // an older worker that predates this column simply won't send it,
-  // defaulted to 0 server-side (server/src/db/repo.ts's buildResultRow)
+  // defaulted to 0 server-side (app/server/src/db/repo.ts's buildResultRow)
   // rather than required.
   n_cpu_moe?: number;
   avg_tps: number;

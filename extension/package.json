@@ -1,0 +1,33 @@
+{
+  "name": "llamatoaster-extension",
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "build": "node build.mjs",
+    "build:firefox": "node build.mjs --firefox",
+    "package": "node package-store.mjs",
+    "package:firefox": "node package-store.mjs --firefox",
+    "package:source": "node package-source.mjs",
+    "watch": "node build.mjs --watch",
+    "typecheck": "tsc -p tsconfig.json",
+    "test": "vitest run",
+    "record-replay": "node scripts/record-replay.mjs",
+    "build:web": "node web/build.mjs",
+    "serve:web": "node web/build.mjs --serve"
+  },
+  "devDependencies": {
+    "@fontsource/barlow": "^5.3.0",
+    "@fontsource/barlow-condensed": "^5.3.0",
+    "@fontsource/ibm-plex-mono": "^5.3.0",
+    "@huggingface/hub": "^2.18.0",
+    "@types/chrome": "^0.1.4",
+    "@webgpu/types": "^0.1.60",
+    "esbuild": "^0.28.2",
+    "typescript": "^7.0.2",
+    "vitest": "^4.1.11"
+  },
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/LlamaToaster/LlamaToaster.git"
+  }
+}

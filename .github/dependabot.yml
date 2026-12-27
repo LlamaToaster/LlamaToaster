@@ -1,11 +1,11 @@
 version: 2
 updates:
-  # One ecosystem entry per package.json in the tree -- the root, and the two
-  # SPAs that carry their own dependencies and lockfiles. The worker shares the
-  # root's entry: worker/package.test.ts requires its version ranges to match
-  # the root's, so both have to move in the same PR.
+  # One ecosystem entry per package.json in the tree -- the root, the two
+  # SPAs and the browser extension carry their own dependencies and lockfiles.
+  # The worker shares the root's entry: app/worker/package.test.ts requires its
+  # version ranges to match the root's, so both have to move in the same PR.
   - package-ecosystem: npm
-    directories: ["/", "/worker"]
+    directories: ["/", "/app/worker"]
     schedule:
       interval: weekly
     open-pull-requests-limit: 5
@@ -15,7 +15,7 @@ updates:
         update-types: ["minor", "patch"]
 
   - package-ecosystem: npm
-    directory: "/client"
+    directory: "/app/client"
     schedule:
       interval: weekly
     open-pull-requests-limit: 5
@@ -24,7 +24,16 @@ updates:
         update-types: ["minor", "patch"]
 
   - package-ecosystem: npm
-    directory: "/admin"
+    directory: "/app/admin"
+    schedule:
+      interval: weekly
+    open-pull-requests-limit: 5
+    groups:
+      minor-and-patch:
+        update-types: ["minor", "patch"]
+
+  - package-ecosystem: npm
+    directory: "/extension"
     schedule:
       interval: weekly
     open-pull-requests-limit: 5

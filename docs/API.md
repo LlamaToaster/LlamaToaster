@@ -1,6 +1,6 @@
 # API
 
-A representative slice — see `server/src/routes/*.ts` for the full set
+A representative slice — see `app/server/src/routes/*.ts` for the full set
 (auth, device-flow enrolment, sessions, and admin routes all exist too, but
 are meant to be driven by the SPA, not called directly).
 

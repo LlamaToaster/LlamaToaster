@@ -45,7 +45,7 @@ export interface ProbeAttemptReport {
   // as context, so a row is only interpretable alongside the ngl it used.
   ngl?: number | null;
   // MemorySampler's used.mib stream -- WHOLE-ADAPTER usage (every process on
-  // the GPU combined, worker/src/vram.ts's GpuMemoryReading.used doc
+  // the GPU combined, app/worker/src/vram.ts's GpuMemoryReading.used doc
   // comment: "never process-isolated"), despite the name. Kept as-is for
   // back-compat with every existing consumer (CSV columns, the
   // vram_discrepancy heuristic); vram_process_peak_mib below is the
@@ -73,7 +73,7 @@ export interface ProbeAttemptReport {
   ram_total_peak_mib?: number | null;
   // MemorySampler's vram_process_shared_peak_mib -- this same process's peak
   // system-RAM-backed GPU allocation (Windows WDDM "Shared Usage" or Linux
-  // amdgpu GTT, see worker/src/vram.ts's GpuMemoryReading.processShared). The
+  // amdgpu GTT, see app/worker/src/vram.ts's GpuMemoryReading.processShared). The
   // DIRECT measured answer to "how much silently spilled into system RAM
   // instead of erroring" -- vram_discrepancy below only ever INFERS that from
   // a needed-vs-peak gap. Null wherever no such counter/file exists at all
@@ -182,7 +182,7 @@ export interface ProbeAttemptReport {
    * shared/api-v8.ts's ProbeDedupPoint). */
   reused_from_run_id?: string | null;
   /** True when this rung's observed vram_peak_mib came in far below
-   * vram_needed_mib for the ngl it claimed -- worker/src/runtimeBench.ts's
+   * vram_needed_mib for the ngl it claimed -- app/worker/src/runtimeBench.ts's
    * probeSucceeded, via shared/vramEstimate.ts's isVramDiscrepancy. The same
    * silent-sysmem-fallback signature shared/vramEstimate.ts's top comment
    * documents (confirmed on both NVIDIA/CUDA and AMD/Vulkan): llama.cpp's own
@@ -190,8 +190,8 @@ export interface ProbeAttemptReport {
    * from a worker predating this check. */
   vram_discrepancy?: boolean;
   /** How many of `ngl`'s claimed layers actually landed in a GPU buffer, per
-   * llama.cpp's own post-allocation buffer-size report (worker/src/bench.ts's
-   * parseModelBufferSizes, via worker/src/benchOutput.ts's computeResidentLayers) --
+   * llama.cpp's own post-allocation buffer-size report (app/worker/src/bench.ts's
+   * parseModelBufferSizes, via app/worker/src/benchOutput.ts's computeResidentLayers) --
    * the same claimed-vs-landed check ResultRow.gpu_layers_resident_est already
    * runs on the sweep path. Null when ngl<=0, an older worker, or the load
    * failed before tensor loading finished. */
@@ -205,7 +205,7 @@ export interface ProbeAttemptReport {
 
 // failed_unsupported: not a capacity/config failure at all -- llama-server
 // rejected the model's own generated output the same way at every placement
-// tried (see worker/src/runtimeBench.ts's LlamaServerOutputError). Distinct
+// tried (see app/worker/src/runtimeBench.ts's LlamaServerOutputError). Distinct
 // from failed/failed_oom so the UI can say "this model can't be tested"
 // instead of implying a VRAM/RAM/config problem the user could fix.
 export type ProbeResultStatus = "verified" | "failed" | "failed_oom" | "failed_unsupported" | "stopped";

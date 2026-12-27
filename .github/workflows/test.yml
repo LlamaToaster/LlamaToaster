@@ -31,21 +31,21 @@ jobs:
           cache: npm
           cache-dependency-path: |
             package-lock.json
-            client/package-lock.json
-            admin/package-lock.json
+            app/client/package-lock.json
+            app/admin/package-lock.json
 
       # better-sqlite3 ships prebuilt binaries but also a binding.gyp, so a plain
       # `npm ci` runs node-gyp, which fails on windows-latest (its Visual Studio
       # is newer than node-gyp knows). --ignore-scripts skips that build; the
-      # root postinstall hook (which installs worker/, client/ and admin/) is
+      # root postinstall hook (which installs app/worker, app/client, app/admin) is
       # then done by hand: `npm run postinstall` would recurse, because each
       # nested `npm install --prefix` runs the root postinstall again.
       - run: npm ci --ignore-scripts
       # `npm ci`, not the install:worker script: on windows-latest `npm install
-      # --prefix worker` wrote the root package into worker/package.json.
-      - run: npm ci --omit=dev --ignore-scripts --prefix worker
-      - run: npm ci --ignore-scripts --prefix client
-      - run: npm ci --ignore-scripts --prefix admin
+      # --prefix app/worker` wrote the root package into worker/package.json.
+      - run: npm ci --omit=dev --ignore-scripts --prefix app/worker
+      - run: npm ci --ignore-scripts --prefix app/client
+      - run: npm ci --ignore-scripts --prefix app/admin
 
       # Informational: a new advisory shouldn't turn every open PR red.
       - name: Audit runtime dependencies

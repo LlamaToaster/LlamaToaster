@@ -5,7 +5,7 @@
 //
 //   llama.cpp's  after allocating, it logs exactly how many MiB it put in each
 //                GPU buffer -- weights, KV cache, recurrent state, compute,
-//                output (worker/src/bench.ts's parseGpuBufferReport)
+//                output (app/worker/src/bench.ts's parseGpuBufferReport)
 //   the OS's     how much of this process's GPU memory is in dedicated VRAM
 //                (Windows WDDM "Dedicated Usage", amdgpu fdinfo, nvidia-smi
 //                per process)

@@ -268,7 +268,7 @@ export function computeDualPoolFit(input: DualPoolInput): DualPoolFit {
   return { gpu, cpu, unifiedPool: false, fits, confidence };
 }
 
-// Matches MIN_PROBE_CTX (server/src/routes/measurements.ts) -- every
+// Matches MIN_PROBE_CTX (app/server/src/routes/measurements.ts) -- every
 // suggestion below must also be a legal later probe candidate.
 export const MIN_FEASIBLE_CTX = 256;
 

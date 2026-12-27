@@ -1,0 +1,39 @@
+name: Extension
+
+# The browser extension (extension/), its demo page (extension/web/) and the
+# helper copy the worker ships. Runs on every change, like test.yml: shared/
+# is the extension's fit logic too, and a required check that never starts
+# would block the pull request.
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: extension-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  extension:
+    runs-on: ubuntu-latest
+    defaults:
+      run:
+        working-directory: extension
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-node@v7
+        with:
+          node-version: 22
+          cache: npm
+          cache-dependency-path: extension/package-lock.json
+      - run: npm ci
+      - run: npm run typecheck
+      - run: npm test
+      # Also checks the store packages: every file the manifest and pages refer to.
+      - run: npm run package
+      - run: npm run package:firefox
+      - run: npm run build:web
