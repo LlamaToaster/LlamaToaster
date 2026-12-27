@@ -147,8 +147,8 @@ describe("buildTensorLayerBreakdown: tensors llama.cpp does not place", () => {
     expect(b.mtp).toBe(11);
   });
 
+  const r = (name: string, size: number, rows: number) => ({ name, size, rows });
   it("tells an engram from per-layer embeddings by row count against token_embd", () => {
-    const r = (name: string, size: number, rows: number) => ({ name, size, rows });
     const qwen4 = buildTensorLayerBreakdown([r("token_embd.weight", 10, 248320), r("per_layer_token_embd.weight", 900, 160003584)], 1);
     expect(qwen4.row_tables).toBe(900);
     expect(qwen4.row_tables_kind).toBe("engram");
@@ -183,6 +183,22 @@ describe("buildTensorLayerBreakdown: tensors llama.cpp does not place", () => {
     // Decided in llama.cpp's model code: every table is lazy but Gemma-3n's.
     for (const a of ["gemma4", "qwen4exp", "deepseek41", "hy_v4_flash", "llama", null, undefined]) expect(rowTablesReadLazily(a)).toBe(true);
     expect(rowTablesReadLazily("gemma3n")).toBe(false);
+  });
+
+  it("records how many rows a token reads and how long one is", () => {
+    const engram = buildTensorLayerBreakdown([r("token_embd.weight", 50, 100), r("per_layer_token_embd.weight", 72_000, 1000)], 1, 0, true, 16);
+    expect(engram).toMatchObject({ row_tables_token_rows: 16, row_tables_row_bytes: 72 });
+    expect("row_tables_external" in engram).toBe(false);
+    const ple = buildTensorLayerBreakdown([r("token_embd.weight", 50, 100), r("per_layer_token_embd.weight", 700, 100)], 1);
+    expect(ple).toMatchObject({ row_tables_token_rows: 1, row_tables_row_bytes: 7 });
+  });
+
+  it("tells a model whose engram is in another file from one with a stub", () => {
+    const away = buildTensorLayerBreakdown([r("token_embd.weight", 50, 100)], 1, 0, true, 48);
+    expect(away).toMatchObject({ row_tables_external: true, row_tables_token_rows: 48, row_tables_kind: "engram", row_tables_lazy: true });
+    expect("row_tables" in away).toBe(false);
+    const stub = buildTensorLayerBreakdown([r("token_embd.weight", 50, 100), r("per_layer_token_embd.weight", 4, 16)], 1, 0, true, 16);
+    expect("row_tables_external" in stub).toBe(false);
   });
 
   it("adds neither field when there is nothing to put in it", () => {

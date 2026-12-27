@@ -280,39 +280,61 @@ describe("tensors llama.cpp does not place", () => {
     expect(ngl2.dev_used_mib).toBe(simulateFitAt({ ...base, ctx: 4096 }, { output: true, blocks: 1, movedBlocks: 0 })!.dev_used_mib + 460);
   });
 
-  it("keeps a lazily read table over 4 GiB on the SSD: no RAM, only the OS file cache of the rows the context touches", () => {
-    const b: TensorLayerBreakdown = { ...dense, row_tables: 10_000 * MiB, row_tables_lazy: true };
+  describe("row lookup tables", () => {
     const all = { output: true, blocks: 8, movedBlocks: 0 };
-    const without = simulateFitAt({ ...base, ctx: 16384 }, all)!;
-    const at16k = simulateFitAt({ ...base, breakdown: b, ctx: 16384 }, all)!;
-    expect(at16k.dev_used_mib).toBe(without.dev_used_mib);
-    // mmap'd rows are reclaimable cache, not RAM the model needs.
-    expect(at16k.host_used_mib).toBe(without.host_used_mib);
-    expect(at16k.row_tables_mib).toBe(0);
-    expect(at16k.row_tables_file_mib).toBe(10_000);
-    expect(at16k.row_tables_on_ssd).toBe(true);
-    // 24 KiB a token: 384 MiB at 16k (Qwen4's engram measured 323-369 MiB at 15.9k tokens).
-    expect(at16k.row_tables_cache_mib).toBe(384);
-    // Never more than the table itself.
-    const huge = simulateFitAt({ ...base, breakdown: b, ctx: 1_048_576 }, all)!;
-    expect(huge.row_tables_cache_mib).toBe(10_000);
-  });
+    // Qwen4: 16 rows a token, 72 bytes a row.
+    const engram: TensorLayerBreakdown = { ...dense, row_tables: 10_000 * MiB, row_tables_lazy: true, row_tables_kind: "engram", row_tables_token_rows: 16, row_tables_row_bytes: 72 };
+    const at = (b: TensorLayerBreakdown, ctx = 16384, extra: object = {}) => simulateFitAt({ ...base, breakdown: b, ctx, ...extra }, all)!;
+    const host = (b: TensorLayerBreakdown, extra: object = {}) => at(b, 16384, extra).host_used_mib - at(dense).host_used_mib;
 
-  it("loads a lazy table of 4 GiB or less whole (--lazy-mode auto)", () => {
-    const b: TensorLayerBreakdown = { ...dense, row_tables: 3_072 * MiB, row_tables_lazy: true };
-    const all = { output: true, blocks: 8, movedBlocks: 0 };
-    const p = simulateFitAt({ ...base, breakdown: b, ctx: 16384 }, all)!;
-    expect(p.host_used_mib - simulateFitAt({ ...base, ctx: 16384 }, all)!.host_used_mib).toBe(3_072);
-    expect(p.row_tables_mib).toBe(3_072);
-    expect(p.row_tables_on_ssd).toBeUndefined();
-  });
+    it("counts the pages one micro-batch reads, and keeps the rest on the SSD", () => {
+      const p = at(engram);
+      expect(p.dev_used_mib).toBe(at(dense).dev_used_mib);
+      // 16 x 512 rows, a 4 KiB page and 72 bytes each: 32 MiB counted in memory with random tokens.
+      expect(p.row_tables_mib).toBe(33);
+      expect(host(engram)).toBe(33);
+      expect(p.row_tables_file_mib).toBe(10_000);
+      expect(p.row_tables_on_ssd).toBe(true);
+      // 24 KiB a token: 384 MiB at 16k (measured 323-369 MiB at 15.9k tokens); never more than the table.
+      expect(p.row_tables_cache_mib).toBe(384);
+      expect(at(engram, 1_048_576).row_tables_cache_mib).toBe(10_000);
+    });
 
-  it("counts a table llama.cpp loads whole (Gemma-3n) in full", () => {
-    const b: TensorLayerBreakdown = { ...dense, row_tables: 2_000 * MiB };
-    const all = { output: true, blocks: 8, movedBlocks: 0 };
-    const p = simulateFitAt({ ...base, breakdown: b, ctx: 4096 }, all)!;
-    expect(p.host_used_mib - simulateFitAt({ ...base, ctx: 4096 }, all)!.host_used_mib).toBe(2_000);
-    expect(p.row_tables_mib).toBe(2_000);
+    it("grows with the rows a token reads (DeepSeek-V4.1: 48)", () => {
+      expect(at({ ...engram, row_tables_token_rows: 48, row_tables_row_bytes: 144 }).row_tables_mib).toBe(99);
+    });
+
+    it("counts no more for a table under 4 GiB, or one of an architecture that is not lazy", () => {
+      expect(at({ ...engram, row_tables: 2_746 * MiB }).row_tables_mib).toBe(33);
+      const gemma3n: TensorLayerBreakdown = { ...dense, row_tables: 1_440 * MiB, row_tables_kind: "ple", row_tables_token_rows: 1, row_tables_row_bytes: 5760 };
+      expect(at(gemma3n).row_tables_mib).toBe(5);
+      expect(at(gemma3n).row_tables_on_ssd).toBe(true);
+    });
+
+    it("never counts more than the table itself", () => {
+      expect(at({ ...engram, row_tables: 10 * MiB }).row_tables_mib).toBe(10);
+    });
+
+    it("takes the ceiling of 64 rows for rows stored before the header's number was kept, 1 for per-layer embeddings", () => {
+      const old: TensorLayerBreakdown = { ...dense, row_tables: 10_000 * MiB, row_tables_lazy: true, row_tables_kind: "engram" };
+      expect(at(old).row_tables_mib).toBe(128);
+      expect(at({ ...old, row_tables_kind: "ple" }).row_tables_mib).toBe(2);
+    });
+
+    it("loads the table whole without a memory map, unless --lazy-mode on applies", () => {
+      expect(host(engram, { noMmap: true })).toBe(10_000);
+      expect(at(engram, 16384, { noMmap: true }).row_tables_on_ssd).toBeUndefined();
+      expect(host(engram, { noMmap: true, lazyOn: true })).toBe(33);
+      const eager: TensorLayerBreakdown = { ...engram, row_tables_lazy: undefined };
+      expect(host(eager, { noMmap: true, lazyOn: true })).toBe(10_000);
+    });
+
+    it("counts the minimum of a table kept in another file, and says it is missing", () => {
+      const p = at({ ...dense, row_tables_external: true, row_tables_kind: "engram", row_tables_token_rows: 48, row_tables_lazy: true });
+      expect(p.row_tables_mib).toBe(96);
+      expect(p.row_tables_external).toBe(true);
+      expect(p.row_tables_file_mib).toBeUndefined();
+    });
   });
 
   it("reports the MTP head's size and whether it is loaded", () => {

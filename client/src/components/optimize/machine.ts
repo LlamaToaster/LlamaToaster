@@ -66,13 +66,18 @@ export interface FitAnswer {
   source: "fit" | "estimate";
   /** Estimate only: weights the backend keeps in RAM whatever the placement. */
   kept_in_ram_mib?: number;
-  /** Estimate only: a row table (engram, per-layer embeddings) llama.cpp maps
-   * lazily and that is over 4 GiB stays on the SSD, outside RAM. */
+  /** Estimate only: a row table (engram, per-layer embeddings) read from the
+   * file on the SSD; row_tables_mib is the part RAM must hold. */
   row_tables_on_ssd?: boolean;
+  row_tables_mib?: number;
   row_tables_file_mib?: number;
   row_tables_cache_mib?: number;
   row_tables_kind?: "ple" | "engram";
+  /** The model's files lack its engram. */
+  row_tables_external?: boolean;
 }
+
+const EXTERNAL_TABLE_NOTE = "Needs a separate n-gram table";
 
 // The header-only stand-in for llama-fit-params (shared/fitSimulate.ts), at
 // fit's default margin so it reads like a fit check. Null when the row lacks
@@ -89,10 +94,11 @@ export function estimateFitAnswer(model: Model, freeMib: number, ctx: number, de
 // The SSD note of a table that stays out of RAM, added to any verdict.
 function fitVerdict(a: FitAnswer, freeMib: number, ramMib: number | null, ctx: number): Verdict {
   const v = fitVerdictBase(a, freeMib, ramMib, ctx);
+  if (a.row_tables_external) return { ...v, text: `${v.text} · ${EXTERNAL_TABLE_NOTE}` };
   if (!a.row_tables_on_ssd || !a.row_tables_file_mib) return v;
   const name = a.row_tables_kind === "ple" ? "Per-layer embeddings" : a.row_tables_kind === "engram" ? "Engram" : "Row table";
   const cache = a.row_tables_cache_mib ? `, about ${fmtGb(a.row_tables_cache_mib)} of it in the OS file cache at ${ctxLabel(ctx)}` : "";
-  const note = `${name} (${fmtGb(a.row_tables_file_mib)}) is read from the SSD by row, not loaded into RAM${cache}. The cache is reclaimable and not counted in the RAM figure.`;
+  const note = `${name} (${fmtGb(a.row_tables_file_mib)}) is read from the SSD by row, not loaded into RAM whole: ${Math.max(1, Math.round(a.row_tables_mib ?? 0))} MB of it is counted in the RAM figure${cache}. The cache is reclaimable and not counted.`;
   return { ...v, text: `${v.text} · ${name} ${fmtGb(a.row_tables_file_mib)} on SSD`, title: v.title ? `${v.title} ${note}` : note };
 }
 
@@ -174,8 +180,14 @@ export function modelVerdict(model: Model, w: Worker | undefined, ctx: number, f
   const breakdown = model.metadata.tensor_layer_bytes ?? null;
   let gpuWeights: number;
   let cpuWeights: number;
+  // An integrated GPU loads without a memory map, so llama.cpp reads the whole
+  // table into RAM unless told --lazy-mode on. Metal and the CPU use the map.
+  const { hasGpu, unified } = machineKind(w);
+  const wholeRowTables = hasGpu && unified && w.backend !== "metal";
+  let lazySavesMib = 0;
   if (breakdown) {
-    const placed = placeWeightPools(breakdown, n, n + 1);
+    const placed = placeWeightPools(breakdown, n, n + 1, 0, wholeRowTables);
+    if (wholeRowTables && breakdown.row_tables_lazy) lazySavesMib = (placed.cpuBytes - placeWeightPools(breakdown, n, n + 1).cpuBytes) / BYTES_PER_MIB;
     gpuWeights = placed.gpuBytes / BYTES_PER_MIB;
     cpuWeights = placed.cpuBytes / BYTES_PER_MIB;
   } else if (model.size_bytes > 0) {
@@ -209,7 +221,6 @@ export function modelVerdict(model: Model, w: Worker | undefined, ctx: number, f
     ? estimateRuntimeExtrasMib(layout) + (layout.vocab ? 0 : VRAM_ESTIMATE_FIXED_OVERHEAD_MIB)
     : VRAM_ESTIMATE_FIXED_OVERHEAD_MIB;
   const deviceNeed = gpuWeights + (kv ?? 0) + runtime;
-  const { hasGpu, unified } = machineKind(w);
   const ramMib = w.hardware?.mem_total_bytes ? w.hardware.mem_total_bytes / BYTES_PER_MIB : null;
   if (!hasGpu || unified) {
     if (ramMib == null) return null;
@@ -223,6 +234,14 @@ export function modelVerdict(model: Model, w: Worker | undefined, ctx: number, f
         icon: "spill",
         text: `${fmtGb(deviceNeed)} on the GPU vs Metal's ${fmtGb(metal.mib)} limit at ${ctxLabel(ctx)}${how} · lower the offload, or raise iogpu.wired_limit_mb`,
         title: metalBudgetNote(metal.source, macosMajor(w.hardware?.os?.name)),
+        tone: "text-warning",
+      };
+    }
+    if (need > ramMib * 0.9 && need - lazySavesMib <= ramMib * 0.9) {
+      return {
+        icon: "spill",
+        text: `Fits with --lazy-mode on · ${fmtGb(need - lazySavesMib)} / ${fmtGb(ramMib, 0)}`,
+        title: `Without it llama.cpp loads the whole lookup table into RAM on an integrated GPU: ${fmtGb(need)} in all.`,
         tone: "text-warning",
       };
     }

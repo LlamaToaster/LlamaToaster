@@ -569,6 +569,24 @@ describe("readGgufInfo", () => {
     expect(info.debugReason).toMatch(/another engine.*deepseek4\.num_hidden_layers instead of deepseek4\.block_count/);
   });
 
+  it("tells a DeepSeek-V4.1 GGUF llama.cpp refuses (no ple.head_vocab_sizes) from one it loads", async () => {
+    const base: Kv[] = [
+      ["general.architecture", T.STRING, "deepseek41"],
+      ["deepseek41.block_count", T.UINT32, 2],
+    ];
+    const tensors = [{ name: "token_embd.weight", dims: [4, 100] }];
+    const fork = await readGgufInfo(writeTempGguf([...base, ["deepseek41.engram.primes", T.ARRAY, { arr: [3, 5] }]], tensors));
+    expect(fork.n_layer).toBe(2);
+    expect(fork.unsupported).toMatch(/another engine.*ple\.head_vocab_sizes/);
+    const mainline = await readGgufInfo(writeTempGguf([...base, ["deepseek41.ple.head_vocab_sizes", T.ARRAY, { arr: [3, 5, 7] }]], tensors));
+    expect(mainline.unsupported).toBeUndefined();
+    expect(mainline.engram_heads).toBe(3);
+    // The table is not in this file, and nothing says there are more parts.
+    expect(mainline.tensor_layer_bytes).toMatchObject({ row_tables_external: true, row_tables_token_rows: 3 });
+    const shard = await readGgufInfo(writeTempGguf([...base, ["split.count", T.UINT32, 2], ["deepseek41.ple.head_vocab_sizes", T.ARRAY, { arr: [3, 5, 7] }]], tensors));
+    expect("row_tables_external" in shard.tensor_layer_bytes!).toBe(false);
+  });
+
   it("returns null with a debugReason for a file with a bad magic number", async () => {
     const path = join(tmpDir, `bad-magic-${counter++}.gguf`);
     writeFileSync(path, Buffer.from([0, 0, 0, 0]));
