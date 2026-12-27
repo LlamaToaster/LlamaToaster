@@ -77,3 +77,4 @@ worker/chrome-host/vram-host.sh
 
 # Brand assets (icon sources and generated PNGs)
 brand/
+coverage/
