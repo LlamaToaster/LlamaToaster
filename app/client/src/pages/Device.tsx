@@ -11,7 +11,7 @@ import { AddMachinePanel } from "../components/AddMachinePanel";
 export function Device() {
   // Reachable directly by URL even when nothing links to it on a
   // Stage-1-only (no AUTH_ENABLED) deployment -- deviceApprovalRoutes are
-  // only ever registered server-side when AUTH_ENABLED (server/src/index.ts),
+  // only ever registered server-side when AUTH_ENABLED (app/server/src/index.ts),
   // so this page needs to know that too rather than attempting fetches
   // against routes that don't exist.
   const [authEnabled, setAuthEnabled] = useState<boolean | null>(null);

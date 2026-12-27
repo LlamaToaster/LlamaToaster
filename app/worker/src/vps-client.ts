@@ -25,7 +25,7 @@ import type { KvSupportRow } from "../../../shared/kvSupport.js";
 import type { FitCheckResult, ModelFitReport } from "../../../shared/types.js";
 
 // The server's daily-refreshed list of AMD GPUs ROCm supports -- used only to
-// pick the default backend at startup (see worker/src/index.ts). Public route
+// pick the default backend at startup (see app/worker/src/index.ts). Public route
 // (no credential: the worker hasn't authenticated yet at that point) and
 // best-effort by design: null on any failure, so the caller falls back to
 // the built-in list and a worker never fails to start over this.
@@ -51,13 +51,13 @@ export function writeRawJson(runDir: string, name: string, data: unknown): strin
 
 // Single endpoint for both tiers of per-item reporting (see shared/types.ts's
 // TestItemTickInput/TestItemTerminalInput) -- the caller decides how to treat
-// failures: worker/src/index.ts awaits-and-swallows for ticks, and wraps
+// failures: app/worker/src/index.ts awaits-and-swallows for ticks, and wraps
 // this in its own retry-with-backoff for terminal outcomes.
 //
 // Multi-user Stage 4: now Bearer-authenticated like
 // every other pull-queue call below -- this route used to accept an
 // unauthenticated POST at all (a real gap the server-side fix closes; see
-// server/src/routes/tests/reportItem.ts's own comment on it), so worker/src/index.ts's
+// app/server/src/routes/tests/reportItem.ts's own comment on it), so app/worker/src/index.ts's
 // callers now route through withAuth the same way postHeartbeat/pollQueue
 // already do.
 export async function postTestItemUpdate(
@@ -104,7 +104,7 @@ export async function postProbeResult(
 }
 
 // N2 batch dedup -- every already-measured (ctx, ngl) point from an earlier
-// sibling run under the same batch root (see server/src/routes/
+// sibling run under the same batch root (see app/server/src/routes/
 // measurements.ts's own comment on the route). Best-effort, short timeout:
 // on failure the caller just proceeds without dedup, exactly as if this
 // probe weren't part of a batch at all.
@@ -234,7 +234,7 @@ export async function postQualityResult(
 }
 
 // Reports a model download's terminal outcome (success or failure) once the
-// background transfer in worker/src/index.ts's POST /models/download
+// background transfer in app/worker/src/index.ts's POST /models/download
 // settles. Same retry-with-backoff posture as postTestItemUpdate's terminal
 // use above -- this is what actually gets a completed download registered
 // as a Model server-side, so losing it silently would leave a fully
@@ -261,8 +261,8 @@ export async function postModelDownloadResult(
 // either with a per-worker session token (Stage 3, the default for a newly
 // enrolled worker) or the legacy shared secret (config.worker_shared_token,
 // still supported for an already-deployed Stage 1 worker -- see
-// server/src/worker-auth.ts's dual-mode authenticateWorker). The wire shape
-// is identical either way; only which token worker/src/process/auth.ts passes in
+// app/server/src/worker-auth.ts's dual-mode authenticateWorker). The wire shape
+// is identical either way; only which token app/worker/src/process/auth.ts passes in
 // changes. ---
 
 function authHeader(token: string): Record<string, string> {
@@ -272,7 +272,7 @@ function authHeader(token: string): Record<string, string> {
 // Carries the HTTP status alongside the message so a caller can distinguish
 // "credential rejected, worth trying to refresh" (401) from any other
 // failure (network error, 5xx, malformed request) without parsing the
-// message string -- see worker/src/process/auth.ts's withAuth, which retries once
+// message string -- see app/worker/src/process/auth.ts's withAuth, which retries once
 // after a refresh on exactly this error/status combination.
 export class HttpError extends Error {
   constructor(
@@ -291,7 +291,7 @@ export async function postHeartbeat(
   activeJob: ActiveJobReport | null,
   // Concurrently-running download_model jobs (process/downloads.ts's pool) --
   // reported alongside activeJob, not exclusive with it. See
-  // server/src/validate-worker-state.ts's parseActiveDownloads.
+  // app/server/src/validate-worker-state.ts's parseActiveDownloads.
   activeDownloads: ActiveJobReport[],
   timeoutMs = 10_000
 ): Promise<HeartbeatResponse> {
@@ -343,7 +343,7 @@ export async function pollQueue(
 }
 
 // The ONLY thing that ever moves a claimed job out of 'claimed' on success --
-// see server/src/routes/queue.ts's doc comment on this endpoint for why it's
+// see app/server/src/routes/queue.ts's doc comment on this endpoint for why it's
 // required (without it, the reaper eventually treats a finished job as if
 // the worker had crashed and re-hands it out).
 export async function reportJobResult(
@@ -367,7 +367,7 @@ export async function reportJobResult(
   if (!res.ok) throw new HttpError(res.status, `job completion report failed (${res.status}): ${await res.text()}`);
 }
 
-// Pushes a completed run's gzipped log file -- see server/src/routes/tests/pushLog.ts,
+// Pushes a completed run's gzipped log file -- see app/server/src/routes/tests/pushLog.ts,
 // POST /api/tests/:id/log. Identified by X-Machine-Id (not machine_id in a
 // JSON body, since the body here is raw gzip bytes) so the server can verify
 // this machine actually executed that run before accepting it.
@@ -395,7 +395,7 @@ export async function pushTestLog(
 // --- Device enrolment -- unauthenticated,
 // called before this worker holds any credential at all. ---
 
-// A one-time nonce to sign with this machine's key (worker/src/machine-key.ts)
+// A one-time nonce to sign with this machine's key (app/worker/src/machine-key.ts)
 // before startDeviceEnrolment, so an owned machine can reconnect without a
 // human re-approving it.
 export async function requestDeviceChallenge(url: string, machineId: string, timeoutMs = 10_000): Promise<DeviceChallengeResponse> {
@@ -484,8 +484,8 @@ export async function pollDeviceToken(url: string, deviceCode: string, timeoutMs
 }
 
 // Rotates a worker session -- called reactively
-// by worker/src/process/auth.ts when a session-authenticated call comes back 401,
-// not on a timer: the session's own sliding expiry (server/src/db/repo.ts's
+// by app/worker/src/process/auth.ts when a session-authenticated call comes back 401,
+// not on a timer: the session's own sliding expiry (app/server/src/db/repo.ts's
 // sessionRepo.touch, refreshed on every authenticated call up to once/hour)
 // means an actively-heartbeating worker's session effectively never expires
 // on its own, so there is no fixed schedule to refresh against in the first

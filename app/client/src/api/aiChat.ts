@@ -1,4 +1,4 @@
-// Talks to LlamaToaster's own /api/ai/chat proxy (server/src/routes/ai.ts),
+// Talks to LlamaToaster's own /api/ai/chat proxy (app/server/src/routes/ai.ts),
 // not the AI provider directly -- the server holds the API key (AI_API_KEY
 // in a .env file) and forwards to whatever OpenAI-compatible provider is
 // configured (AI_BASE_URL/AI_MODEL), streaming the SSE response straight

@@ -1,6 +1,6 @@
 // Adapter clock/temperature telemetry, read on
 // the same cadence and with the same vendor-split dispatch as the VRAM
-// reader (worker/src/vram.ts). There is no cross-platform GPU sensor source,
+// reader (app/worker/src/vram.ts). There is no cross-platform GPU sensor source,
 // and systeminformation's own fields were already proven unusable on the
 // reference box for memory, so each platform/vendor pair gets the source the
 // plan names for it -- and every pair the plan leaves out reports NULL with

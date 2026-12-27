@@ -1,9 +1,9 @@
 // Drives llama-server over HTTP to benchmark MTP (multi-token-prediction)
 // speculative decoding -- llama-bench itself has no --spec-type/--model-draft
 // support at all (confirmed against its actual upstream source), so an
-// "mtp: on" sweep item can't go through worker/src/bench.ts's normal path.
+// "mtp: on" sweep item can't go through app/worker/src/bench.ts's normal path.
 // Returns the same BenchResult shape runBench does so the caller
-// (worker/src/jobs/sweepItem.ts) can reuse its existing OOM classification and
+// (app/worker/src/jobs/sweepItem.ts) can reuse its existing OOM classification and
 // results-reporting logic unchanged regardless of which path ran.
 //
 // This file runs the test; its parts live in ./serverBench/.
@@ -196,7 +196,7 @@ export async function runServerBench(input: ServerBenchRunInput): Promise<BenchR
     // preferred ground truth for the VRAM-discrepancy check.
     const modelBufferSizes = parseModelBufferSizes(stderr) ?? undefined;
     // "(claimed)" -- same honesty rule as the llama-bench path's live line
-    // (worker/src/jobs/sweepItem.ts's matchOffloadLine handler): llama.cpp's own
+    // (app/worker/src/jobs/sweepItem.ts's matchOffloadLine handler): llama.cpp's own
     // "offloaded X/Y" reflects buffer assignment only, never actual VRAM
     // residency. The post-allocation buffer report (modelBufferSizes) is
     // already in hand here, so each model's actual-resident estimate is
@@ -430,8 +430,8 @@ export async function runServerBench(input: ServerBenchRunInput): Promise<BenchR
       ram_free_before_mib: null,
       vram_free_before_mib: null,
       // Memory/offload fields are filled in by the caller
-      // (worker/src/jobs/sweepItem.ts's finalizeSweepItemResult), same as the ram/
-      // vram placeholders above -- see worker/src/bench.ts's parseLlamaBench
+      // (app/worker/src/jobs/sweepItem.ts's finalizeSweepItemResult), same as the ram/
+      // vram placeholders above -- see app/worker/src/bench.ts's parseLlamaBench
       // for the identical pattern on the non-MTP path.
       system_memory_total_mb: null,
       gpu_memory_total_mb: null,
@@ -540,7 +540,7 @@ export async function runServerBench(input: ServerBenchRunInput): Promise<BenchR
     // Unlike bench.ts's llama-bench path -- which never manually kills its
     // process except via the shared timeout above -- this module kills the
     // server on *every* caught error as normal cleanup, so blindly
-    // reporting SIGKILL here would make worker/src/jobs/sweepItem.ts's
+    // reporting SIGKILL here would make app/worker/src/jobs/sweepItem.ts's
     // classifyFailure (signal === SIGKILL => "failed_oom") misfire on every
     // single MTP failure regardless of actual cause. Confirmed live: a
     // llama-server 500 ("model produced output that does not match the

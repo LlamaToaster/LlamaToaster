@@ -101,7 +101,7 @@ export interface PlacementVerifyResult {
   // same way at every placement tried (see runtimeBench.ts's
   // LlamaServerOutputError); no placement this card could pick would fix it.
   // "failed_timeout" -- the worker's own idle-timeout watchdog killed the
-  // probe (see worker/src/bench.ts's classifyFailure); says nothing about
+  // probe (see app/worker/src/bench.ts's classifyFailure); says nothing about
   // whether this placement actually fits, so ModeCard keeps it out of
   // the failedCapacity "didn't fit" bucket.
   status: "pending" | "verified" | "failed" | "failed_oom" | "failed_unsupported" | "failed_timeout" | "cancelled" | "error";
@@ -118,7 +118,7 @@ export interface PlacementVerifyResult {
   testedAt?: number;
   /** The in-flight run_item's own live detail text (e.g. "probe load 5: ctx
    * 16,384 / 49 layers"), refreshed by Benchmark.tsx's poll while status is
-   * still "pending" -- see worker/src/jobs/probe.ts's sendTick call in
+   * still "pending" -- see app/worker/src/jobs/probe.ts's sendTick call in
    * executeRunProbeJob. Absent until the worker's first tick lands. */
   liveDetail?: string;
   /** Scheduled (queued behind an earlier batch member, not yet claimed) vs

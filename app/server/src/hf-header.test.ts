@@ -11,7 +11,7 @@ let repo: typeof import("./db/repo.js")["repo"];
 let fetchHfHeader: typeof import("./hf-header.js")["fetchHfHeader"];
 let runHfHeaderTick: typeof import("./hf-header.js")["runHfHeaderTick"];
 
-// --- minimal GGUF writer (same format as worker/src/gguf.test.ts's) ---
+// --- minimal GGUF writer (same format as app/worker/src/gguf.test.ts's) ---
 function u32(n: number): Buffer {
   const b = Buffer.alloc(4);
   b.writeUInt32LE(n, 0);

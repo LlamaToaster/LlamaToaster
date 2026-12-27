@@ -428,7 +428,7 @@ export async function modelsRoutes(app: FastifyInstance): Promise<void> {
   // returns the matching HF metadata (repo_id, filename, revision) so the
   // client can display "this is bartowski/gemma-3-27b-it-GGUF/…". This is
   // the bridge between the worker's local file scan and the server's
-  // hf_gguf_index table (see server/src/hf-index.ts for how that index is
+  // hf_gguf_index table (see app/server/src/hf-index.ts for how that index is
   // built). Hashes not in the index are simply absent from the result --
   // the caller falls back to "unknown" state for those.
   // Rate-limited per IP/user (same posture as registry writes) to prevent abuse.

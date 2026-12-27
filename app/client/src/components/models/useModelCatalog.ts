@@ -22,7 +22,7 @@ export function useModelCatalog(downloadWorker: string) {
   const [paramLookupErr, setParamLookupErr] = useState<Record<string, string>>({});
 
   // Live "which worker(s) have this model's file" map -- see
-  // server/src/routes/models.ts's /api/models/locations. Drives the
+  // app/server/src/routes/models.ts's /api/models/locations. Drives the
   // Local/Remote (one collapsible section per configured worker) split
   // on the page.
   const [locations, setLocations] = useState<Record<string, string[]>>({});
@@ -158,7 +158,7 @@ export function useModelCatalog(downloadWorker: string) {
 
   // Backfills param_count for a model registered before real HF-derived
   // lookup existed (or downloaded before this app fetched it) -- see
-  // server/src/routes/models.ts's backfill-param-count route. Never touches
+  // app/server/src/routes/models.ts's backfill-param-count route. Never touches
   // a worker, just the model's hf_repo, so it's fast.
   async function lookupParamCount(m: Model) {
     setParamLookupBusyId(m.id);

@@ -19,7 +19,7 @@ export function hfResolveUrl(repo: string, file: string): string {
   return `https://huggingface.co/${encRepo}/resolve/main/${encFile}`;
 }
 
-// --- Hugging Face auth + resolver helpers (mirrors server/src/hf-rate-limit.ts) ---
+// --- Hugging Face auth + resolver helpers (mirrors app/server/src/hf-rate-limit.ts) ---
 
 function getWorkerHfToken(): string | undefined {
   const raw =
@@ -43,7 +43,7 @@ export function getWorkerHfHeaders(extra?: Record<string, string>): Record<strin
 }
 
 // Fetched BEFORE download to obtain expected SHA256 (LFS oid) for verification.
-// Same source of truth as server/src/hf.ts's listHfGgufFiles: HF's tree API
+// Same source of truth as app/server/src/hf.ts's listHfGgufFiles: HF's tree API
 // (/api/models/{repo}/tree/main?recursive=true) returns a JSON *ARRAY* of
 // {type, path, lfs:{oid}} entries paginated via Link headers. There is no
 // single-file form of this endpoint -- appending the filename to the path
@@ -102,7 +102,7 @@ export async function fetchExpectedSha256(
       }
       url = parseHfNextLink(res.headers.get("link"));
       pages++;
-      if (pages > 500) return null; // defensive cap, mirrors server/src/hf.ts
+      if (pages > 500) return null; // defensive cap, mirrors app/server/src/hf.ts
     }
     return null;
   } catch {

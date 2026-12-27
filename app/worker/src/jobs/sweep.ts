@@ -52,7 +52,7 @@ export async function executeBenchmarkJob(worker: WorkerServices, job: JobContro
   }
 
   // The server always resolves the exact tag this run should execute
-  // against (see server/src/routes/tests/resolveBuild.ts's resolveBuildForRun) -- look it
+  // against (see app/server/src/routes/tests/resolveBuild.ts's resolveBuildForRun) -- look it
   // up directly in this worker's own registry rather than assuming it
   // matches activeBuild, which may be a different installed tag for the
   // same backend.

@@ -2,7 +2,7 @@ import { useEffect, useState } from "react";
 import { api } from "./client";
 import type { DeviceStatusResponse } from "../types";
 
-// Matches server/src/session.ts's generateUserCode (4 chars, a dash, 4 more,
+// Matches app/server/src/session.ts's generateUserCode (4 chars, a dash, 4 more,
 // drawn from Crockford base32 minus ambiguous characters) -- used both to
 // know when the field is "full enough to poll" and to reject obviously
 // unfinished input before it ever reaches the server.
@@ -74,7 +74,7 @@ export function useDeviceEnrolment() {
     setError(null);
     try {
       // confirm_duplicate reflects what the last status poll already showed
-      // -- see server/src/routes/device.ts's POST /api/device/approve and
+      // -- see app/server/src/routes/device.ts's POST /api/device/approve and
       // workerRepo.findPossibleDuplicate's doc comment for why this exists:
       // deleting a worker's install folder wipes its persisted machine_id,
       // so re-running setup looks like a brand-new machine to the server,
@@ -99,7 +99,7 @@ export function useDeviceEnrolment() {
   }
 
   // No dedicated deny endpoint exists (or needs to) -- a code nobody approves
-  // just expires on its own in 15 minutes (server/src/routes/device.ts's
+  // just expires on its own in 15 minutes (app/server/src/routes/device.ts's
   // ENROLMENT_TTL_MS). This just walks the user away from the confirm card.
   function handleDeny() {
     setCodeInput("");

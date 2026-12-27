@@ -122,7 +122,7 @@ function ItemRow({
   // word whenever there's an error/warning to show at all --
   // see shortItemErrorLabel's own comment for why (a raw
   // stderr tail or MTP warning message, even after
-  // worker/src/bench.ts's tensor-load-spam collapsing,
+  // app/worker/src/bench.ts's tensor-load-spam collapsing,
   // routinely runs well past what this "11ch" column can
   // show without wrapping every other cell in the row down
   // with it).
@@ -188,7 +188,7 @@ function ItemRow({
             actually-GPU-resident estimate, written on every
             row where it was computable from llama.cpp's own
             post-allocation buffer report (preferred, see
-            worker/src/bench.ts's parseModelBufferSizes) or
+            app/worker/src/bench.ts's parseModelBufferSizes) or
             the VRAM-sample heuristic -- see shared/types.ts's
             ResultRow.gpu_layers_resident_est. The claimed
             gpu_layers_loaded figure is the scheduler's

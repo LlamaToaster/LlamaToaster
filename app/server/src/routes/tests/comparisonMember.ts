@@ -7,7 +7,7 @@ import type { Backend, Model, Test, TestConfig, TriggerPayload, Worker } from ".
 import type { ResolvedBuild } from "./resolveBuild.js";
 
 // N3 fairness preconditions -- BLOCKING, at trigger and re-checked per
-// member (server/src/routes/comparisons.ts). Comparison members ride
+// member (app/server/src/routes/comparisons.ts). Comparison members ride
 // ordinary sweeps with a shared comparison_id, and the interesting
 // variable is the model file, so same worker / build / backend / GPU /
 // flags / repeats are all held fixed.

@@ -3,7 +3,7 @@
 // on the worker at startup and in the client's backend-mismatch check.
 //
 // The list itself is refreshed daily by the server from AMD's own docs (see
-// server/src/rocm-support.ts) and served at GET /api/rocm-support. Everything
+// app/server/src/rocm-support.ts) and served at GET /api/rocm-support. Everything
 // here is pure and has no I/O, so worker, client and server share one matcher.
 //
 // Support is tracked per platform because AMD publishes it per platform and the

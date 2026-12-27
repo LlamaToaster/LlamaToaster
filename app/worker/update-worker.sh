@@ -268,7 +268,7 @@ main() {
   # Never fatal.
   sh "$worker_dir/chrome-host/register.sh" || echo "Warning: Chrome VRAM host not registered." >&2
 
-  # Installs from before worker/package.json existed have the whole repo's
+  # Installs from before app/worker/package.json existed have the whole repo's
   # dependency tree in the root node_modules, which nothing on a worker uses
   # any more. Only removed on a worker-only checkout (no server/ folder) -- a
   # dev checkout needs it -- and only after the running-worker check above.

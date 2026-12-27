@@ -10,7 +10,7 @@
 #   irm https://llamatoaster.com/install.ps1 | iex
 #
 # That short URL is a 302 redirect to THIS file's raw.githubusercontent.com
-# address (server/src/routes/install.ts) -- the bytes that run still come
+# address (app/server/src/routes/install.ts) -- the bytes that run still come
 # from the public repo, where they can be read and diffed, the domain just
 # supplies the short name. The raw URL keeps working directly if you prefer
 # to see exactly where it points, or the origin is unreachable:

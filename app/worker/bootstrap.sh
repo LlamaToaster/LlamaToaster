@@ -11,7 +11,7 @@
 #   curl -fsSL https://llamatoaster.com/install.sh | bash
 #
 # That short URL is a 302 redirect to THIS file's raw.githubusercontent.com
-# address (server/src/routes/install.ts) -- the bytes that run still come
+# address (app/server/src/routes/install.ts) -- the bytes that run still come
 # from the public repo, where they can be read and diffed, the domain just
 # supplies the short name. The raw URL keeps working directly if you prefer
 # to see exactly where it points, or the origin is unreachable:
@@ -468,7 +468,7 @@ cd "$DIR"
 WORKER_DIR="$(worker_dir_of "$DIR")"
 WORKER_REL="${WORKER_DIR#"$DIR"/}"
 echo "Installing worker dependencies (npm install --prefix $WORKER_REL)..."
-# Only worker/package.json's runtime deps -- see setup-worker.sh. The root
+# Only app/worker/package.json's runtime deps -- see setup-worker.sh. The root
 # manifest (server, UI builds, test tooling) is never installed on a worker.
 if ! npm install --prefix "$WORKER_REL" --omit=dev --ignore-scripts; then
   echo "npm install failed." >&2

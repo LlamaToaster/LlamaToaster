@@ -2,7 +2,7 @@
 
 // Tolerates a corrupt/unexpected JSON blob by falling back to the given
 // default rather than throwing -- a worker-supplied state push is validated
-// before it's ever written (see server/src/validate-worker-state.ts), but a
+// before it's ever written (see app/server/src/validate-worker-state.ts), but a
 // read-side parse failure (a hand-edited DB row, a future format change)
 // should degrade to "nothing reported yet," not take the whole route down.
 export function safeParseJson<T>(json: string | null, fallback: T): T {

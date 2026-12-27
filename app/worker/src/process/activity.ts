@@ -38,7 +38,7 @@ export interface Activity {
   // AbortController isn't JSON-serializable state.
   readonly activeDownloadControllers: Map<string, AbortController>;
   // Job ids the server has told this worker to discard (Cancel Download,
-  // server/src/routes/workers.ts's cancel route -> heartbeat's
+  // app/server/src/routes/workers.ts's cancel route -> heartbeat's
   // discard_job_ids), as opposed to merely pause (cancel_job_ids alone) --
   // executeDownloadModelJob checks this on abort to decide whether to delete
   // the .part file or keep it for resume. Cleared in runDownloadJob's finally

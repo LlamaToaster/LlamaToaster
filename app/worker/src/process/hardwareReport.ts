@@ -65,7 +65,7 @@ export function createHardwareReport({
     }
   }
 
-  // Whether the active build attends through K/V row lists here (worker/src/kvRows.ts):
+  // Whether the active build attends through K/V row lists here (app/worker/src/kvRows.ts):
   // probed once per build and backend while idle, kept in kv-rows.json for the
   // Chrome extension's native helper too. A failed probe is retried after an hour.
   let kvRows: KvRowsRecord | null = readKvRowsRecord(kvRowsPath);

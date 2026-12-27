@@ -20,7 +20,7 @@ export function useHfSearch(initialPrefs: DisplayPrefs) {
   // built below (filteredHfResults/visibleHfResults): "Prev" just moves the
   // index back (already-fetched raw pages are re-sliced, never refetched);
   // "Next" (goToNextHfPage) fetches more raw pages on demand, via HF's
-  // forward-only opaque cursor (server/src/hf.ts), until the filtered buffer
+  // forward-only opaque cursor (app/server/src/hf.ts), until the filtered buffer
   // covers the next display page or the cursor runs out.
   const [hfPages, setHfPages] = useState<HfPage[]>(() => loadPersistedHfSearch()?.pages ?? []);
   const [hfPageIndex, setHfPageIndex] = useState(() => loadPersistedHfSearch()?.pageIndex ?? 0);
@@ -62,7 +62,7 @@ export function useHfSearch(initialPrefs: DisplayPrefs) {
   );
   const [hfSortDir, setHfSortDir] = useState<SortDir>(() => loadPersistedHfSearch()?.sortDir ?? initialPrefs.hfSortDir);
 
-  // Sort is applied server-side now (server/src/hf.ts) -- params filtering
+  // Sort is applied server-side now (app/server/src/hf.ts) -- params filtering
   // stays client-side (HF's search API has no equivalent). Pages are built
   // FROM the filtered results, not the other way around: every fetched raw
   // HF page (hfPages) is flattened and filtered first, then re-chunked into

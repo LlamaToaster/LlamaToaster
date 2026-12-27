@@ -6,7 +6,7 @@ import Fastify, { type FastifyInstance } from "fastify";
 import type { AdminStats } from "../../../../shared/types.js";
 
 // Operator request (following on from Multi-user Stage 5): GET /api/stats moved from a single unscoped user count to the full
-// cross-tenant AdminStats shape -- see this route's own file and client/src/
+// cross-tenant AdminStats shape -- see this route's own file and app/client/src/
 // pages/Dashboard.tsx's header comment. No auth hook registered here, same
 // reasoning as models.test.ts: the route has no gate of its own, so this
 // exercises exactly what AUTH_ENABLED=off (or a public path) sees in

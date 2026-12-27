@@ -1,4 +1,4 @@
-// The worker's VRAM host (worker/chrome-host/, registered by the worker
+// The worker's VRAM host (app/worker/chrome-host/, registered by the worker
 // installer and updater). Chrome exposes no VRAM figures to extensions, so
 // this native-messaging host reads them:
 // DXGI + the GPU Adapter Memory counters on Windows (any vendor), DRM sysfs
@@ -31,7 +31,7 @@ export interface HelperGpu {
   kvRows?: HelperKvRows | null;
 }
 
-/** The worker's probe of its active llama.cpp build (the app's worker/src/kvRows.ts):
+/** The worker's probe of its active llama.cpp build (the app's app/worker/src/kvRows.ts):
  * whether pooled sparse attention reads K/V through row lists on this machine. */
 export interface HelperKvRows {
   build: string;

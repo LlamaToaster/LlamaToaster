@@ -4,7 +4,7 @@
 // outside any request context, so they have no `app.log` to reach for.
 // Fastify's own logger already timestamps every line it produces; this
 // brings the same consistency to these standalone lines. Mirrors
-// worker/src/log.ts's format so `[TAG] message` lines look the same in both
+// app/worker/src/log.ts's format so `[TAG] message` lines look the same in both
 // processes' output.
 export type LogLevel = "debug" | "info" | "warn" | "error";
 

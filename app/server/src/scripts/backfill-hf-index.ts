@@ -19,13 +19,13 @@
 // (upsertHfGgufEntry is ON CONFLICT DO UPDATE, so scanning an already-indexed
 // repo a second time is a harmless no-op).
 //
-// Usage: npx tsx server/src/scripts/backfill-hf-index.ts
+// Usage: npx tsx app/server/src/scripts/backfill-hf-index.ts
 //
 // Ends with a breakdown of why whatever is still missing couldn't be added, and
 // writes every such repo with its reason to hf-backfill-still-missing.tsv in
 // the current directory.
 //
-// Reads HF_TOKEN and DB_PATH from deploy/orchestrator.env (same file the
+// Reads HF_TOKEN and DB_PATH from app/deploy/orchestrator.env (same file the
 // real pm2-launched server reads via ecosystem.server.config.cjs) so this
 // runs against the real production DB and quota by default -- override
 // either by exporting the env var yourself before running, which takes

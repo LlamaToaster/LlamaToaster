@@ -97,7 +97,7 @@ const app = Fastify({
 // calls the legacy /api/runs/... aliases (see legacy-use.ts).
 logLegacyRunsPaths(app);
 
-// The main dashboard SPA lives under /app (with base: "/app/" in client/vite.config.ts),
+// The main dashboard SPA lives under /app (with base: "/app/" in app/client/vite.config.ts),
 // leaving "/" free for the static marketing landing page (served directly by nginx in
 // production, or via LANDING_DIR in single-process dev).
 app.register(fastifyStatic, {
@@ -120,8 +120,8 @@ if (landingDir && existsSync(landingDir)) {
 // Multi-user Stage 5: a SECOND static root, active
 // only for requests whose Host matches the admin hostname -- Fastify (via
 // find-my-way's built-in host-constraint strategy) tries constrained routes
-// before the unconstrained one above, so admin. gets admin/dist and every
-// other hostname keeps getting client/dist, with no explicit branching
+// before the unconstrained one above, so admin. gets app/admin/dist and every
+// other hostname keeps getting app/client/dist, with no explicit branching
 // logic needed here. decorateReply: false avoids a "reply.sendFile already
 // exists" clash with the registration above -- nothing here calls it
 // directly. Skipped entirely (with a warning, not a crash) if
@@ -296,15 +296,15 @@ const runLogPruneInterval = setInterval(pruneRunLogsSafely, 3600_000);
 runLogPruneInterval.unref();
 pruneRunLogsSafely();
 
-// Hugging Face GGUF index service -- see server/src/hf-index.ts for the
+// Hugging Face GGUF index service -- see app/server/src/hf-index.ts for the
 // full indexing flow. Started after the server is listening so a slow
 // initial scan doesn't delay the first request; stopped on shutdown
 // alongside the other background intervals.
 startHfIndexService();
 // Reads catalog files' GGUF headers from Hugging Face in the background --
-// see server/src/hf-header.ts.
+// see app/server/src/hf-header.ts.
 startHfHeaderService();
-// Re-reads AMD's ROCm support tables once a day -- see server/src/rocm-support.ts.
+// Re-reads AMD's ROCm support tables once a day -- see app/server/src/rocm-support.ts.
 startRocmSupportService();
 
 app.addHook("onClose", async () => {
@@ -337,7 +337,7 @@ app.get("/health", async (_req, reply) => {
 // the browser. Non-GET or /api/* misses still get a real JSON 404.
 //
 // index.html is re-read from disk on every fallback request rather than
-// cached at startup: a client-only deploy (new client/dist/ copied in without
+// cached at startup: a client-only deploy (new app/client/dist/ copied in without
 // restarting this process) would otherwise leave this route serving an
 // index.html whose hashed asset filenames no longer exist on disk, which
 // breaks every path except "/" (served fresh by fastifyStatic) -- the app
@@ -345,7 +345,7 @@ app.get("/health", async (_req, reply) => {
 const indexHtmlPath = join(clientDist, "index.html");
 // Multi-user Stage 5: the admin SPA's own
 // client-side routes (a stats page, the runs table, ...) need the exact same
-// index.html fallback treatment, just from admin/dist instead.
+// index.html fallback treatment, just from app/admin/dist instead.
 const adminIndexHtmlPath = join(adminDist, "index.html");
 
 app.get("/sitemap.xml", (request, reply) => {

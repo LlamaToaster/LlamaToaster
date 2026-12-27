@@ -62,7 +62,7 @@ export function CustomTest() {
   // GPU-layers and threads sliders below. Best-effort: hardware is only
   // known once that worker's own /llama-cpp+/hardware fetch resolves (see
   // useWorkerStatuses), and a model's layer count is only known if it was
-  // downloaded through this app after GGUF parsing existed (worker/src/gguf.ts).
+  // downloaded through this app after GGUF parsing existed (app/worker/src/gguf.ts).
   const selectedModel = models.find((m) => m.id === modelId);
   const modelLayerCount = typeof selectedModel?.metadata.n_layer === "number" ? selectedModel.metadata.n_layer : null;
 
@@ -93,7 +93,7 @@ export function CustomTest() {
   // The draft/MTP model's own layers ride alongside -ngl but are offloaded
   // independently of it, via llama-server's own -ngld/--n-gpu-layers-draft
   // (confirmed live against the installed build's --help -- see
-  // worker/src/serverBench/args.ts's buildArgs) -- hence its own slider below
+  // app/worker/src/serverBench/args.ts's buildArgs) -- hence its own slider below
   // rather than folding it into the base model's -ngl range. Qwen-style
   // self-sufficient models (modelMtpCapable) fold their MTP head into the
   // same file's own n_layer already, so there's no separate draft model or
@@ -191,7 +191,7 @@ export function CustomTest() {
 
   // Backfills n_layer for a model registered before GGUF parsing existed --
   // asks every configured worker for whichever of them already has the file
-  // (see server/src/routes/models.ts) rather than re-downloading anything.
+  // (see app/server/src/routes/models.ts) rather than re-downloading anything.
   async function lookupLayerCount() {
     if (!modelId) return;
     setLookingUpLayers(true);

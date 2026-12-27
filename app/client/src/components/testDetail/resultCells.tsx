@@ -7,7 +7,7 @@ import { TERMINAL_ITEM_STATUSES } from "./itemStatus";
 
 // Mirrors shared/sweep.ts's deriveTestType -- kept as a tiny local inline
 // rather than importing across the client/shared boundary for one 3-line
-// cosmetic label (see client/src/types.ts's comment on why client files
+// cosmetic label (see app/client/src/types.ts's comment on why client files
 // don't poke ../../../shared directly).
 export function testTypeLabel(nPrompt: number, nGen: number): string {
   if (nGen === 0) return "pp";
@@ -15,7 +15,7 @@ export function testTypeLabel(nPrompt: number, nGen: number): string {
   return "pg";
 }
 
-// Mirrors server/src/routes/results.ts's fmtSpecDecode (the CSV export's own
+// Mirrors app/server/src/routes/results.ts's fmtSpecDecode (the CSV export's own
 // formatting for this same pair of counters) -- kept as a tiny local inline
 // for the same client/shared-boundary reason as testTypeLabel above.
 // undefined means /metrics never confirmed anything (unreachable, or no
@@ -29,7 +29,7 @@ export function fmtSpecDecode(drafted: number | null | undefined, accepted: numb
 }
 
 // suspect_count/suspect_samples are only ever populated by the llama-server/
-// MTP path (worker/src/serverBench.ts) -- a nonzero count means at least one
+// MTP path (app/worker/src/serverBench.ts) -- a nonzero count means at least one
 // repeat's reading was computable but outside plausible bounds (see
 // MAX_PLAUSIBLE_*_TOKENS_PER_SECOND there), most often the known
 // llama-server MTP timing bug. Rather than silently averaging those out
@@ -41,7 +41,7 @@ function resultSuspectTitle(r: ResultRow): string | undefined {
   if (!r.suspect_count) return undefined;
   const raw = r.suspect_samples?.map((v) => v.toFixed(1)).join(", ") ?? "unknown";
   const total = r.sample_count ?? r.suspect_count;
-  // Mirrors worker/src/serverBench/summary.ts's buildPhaseSummary, which only
+  // Mirrors app/worker/src/serverBench/summary.ts's buildPhaseSummary, which only
   // excludes suspect readings from the average when at least one clean one
   // exists -- if every repeat came back suspect, there's nothing clean left
   // to average, so it falls back to averaging the flagged values anyway
@@ -176,7 +176,7 @@ export function memoryCells(item: TestItem, result: ResultRow | undefined): Memo
 // (nullish -> -1, sorts to one end) instead of display strings, for the
 // header-click sort below. `results` may hold up to two rows for one idx
 // (a pp row and a tg row from the same llama-bench process, see
-// worker/src/jobs/sweepItem.ts's runSweepItem) -- picked apart by test_type below.
+// app/worker/src/jobs/sweepItem.ts's runSweepItem) -- picked apart by test_type below.
 export function mergedSortValue(item: TestItem, results: ResultRow[] | undefined, key: string): number | string {
   const anyResult = results?.[0];
   const ppResult = results?.find((r) => r.test_type === "pp");

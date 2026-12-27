@@ -238,7 +238,7 @@ describe("duplicate-machine detection (bug fix: deleted worker folder loses mach
     const first = await startDevice("dupfix-original-machine", { hostname: "dupfix-box-b" });
     await postJson("/api/device/approve", { user_code: first.user_code }, authed(token));
 
-    // Same physical box, but its worker/config.json (and machine_id) was
+    // Same physical box, but its app/worker/config.json (and machine_id) was
     // wiped -- a brand-new machine_id enrols under the identical hostname.
     const second = await startDevice("dupfix-rebuilt-machine", { hostname: "dupfix-box-b" });
     const statusRes = await fetch(`${baseUrl}/api/device/status?user_code=${second.user_code}`, { headers: authed(token) });

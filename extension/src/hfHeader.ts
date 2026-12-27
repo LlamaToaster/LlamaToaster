@@ -25,7 +25,7 @@ const LATER_PART_CHUNK_BYTES = 256 * 1024;
 // Separate tables looked at per model: repos keep a handful (one per quant).
 const MAX_TABLES = 12;
 const CHUNK_TIMEOUT_MS = 90_000;
-// Same ceiling the worker uses (worker/src/headerFit.ts HEADER_MAX_BYTES).
+// Same ceiling the worker uses (app/worker/src/headerFit.ts HEADER_MAX_BYTES).
 const HEADER_MAX_BYTES = 64 * 1024 * 1024;
 // A metadata value longer than this is jumped over, not downloaded: files
 // embedded in the header (a 74 MB draft table, a 755 MB voice pack). The

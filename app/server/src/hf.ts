@@ -1,5 +1,5 @@
 // Shared Hugging Face lookups -- used both by the /api/hf/* routes (client's
-// model-download picker) and by the AI assistant's tool calls (server/src/routes/ai.ts),
+// model-download picker) and by the AI assistant's tool calls (app/server/src/routes/ai.ts),
 // so the assistant grounds model suggestions in live HF data instead of its own
 // training data, which goes stale as new model generations ship.
 //
@@ -24,7 +24,7 @@ export interface HfSearchResult {
   // the "Newest" sort option. null if the API response omitted it.
   created_at: string | null;
   // Last-modified timestamp HF reports (ISO string) -- powers the
-  // incremental lastModified sweep (server/src/hf-index.ts). null if
+  // incremental lastModified sweep (app/server/src/hf-index.ts). null if
   // the API omitted it (older repos, non-standard responses).
   last_modified: string | null;
 }
@@ -55,7 +55,7 @@ export function isHfFilePath(value: unknown): value is string {
 }
 // Group 1 is unsloth's "Dynamic" quant prefix (UD-Q4_K_XL, UD-IQ2_M, ...) --
 // optional; group 2 is the actual quant code. Mirrored in
-// client/src/modelGrouping.ts's own QUANT_PATTERN.
+// app/client/src/modelGrouping.ts's own QUANT_PATTERN.
 const QUANT_PATTERN = /(?:^|[-_.])(UD[-_])?((?:IQ|Q|MXFP)[0-9]+(?:_[A-Z0-9]+)*|F16|F32|BF16)(?=[-_.]|$)/i;
 
 export function parseQuant(filename: string): string | null {
@@ -177,7 +177,7 @@ function mergeAbortSignals(a: AbortSignal | undefined, b: AbortSignal | undefine
  * optional, so a new call site can't silently go untagged. It costs nothing
  * at request time and is what lets hf-rate-limit.ts's low-remaining/
  * window-full log lines say *what* has been consuming the shared budget
- * instead of just reporting a bare number (see server/src/hf-rate-limit.ts).
+ * instead of just reporting a bare number (see app/server/src/hf-rate-limit.ts).
  */
 export async function hfFetch(
   url: string,
@@ -364,7 +364,7 @@ export interface HfGgufMeta {
   // tensor shapes (repo-wide, not per-quant-file -- quantization changes
   // bytes-per-parameter, not the element count). null if the repo has no
   // "gguf" section yet (non-GGUF repo, or HF hasn't parsed it) or the fetch
-  // failed -- fail-soft, same posture as worker/src/gguf.ts's layer-count
+  // failed -- fail-soft, same posture as app/worker/src/gguf.ts's layer-count
   // reader: callers treat this as "unknown", never block on it.
   param_count: number | null;
   // Repo-level "last modified" timestamp (ISO string) HF's own API reports --
@@ -459,7 +459,7 @@ async function fetchDuplicatedFrom(
   }
 }
 
-// Resolves the two facts server/src/hf-index.ts's isBetterMatch needs to
+// Resolves the two facts app/server/src/hf-index.ts's isBetterMatch needs to
 // correctly break a hash shared by more than one live repo -- see that
 // function's doc comment for the "pleasen/model" and
 // "mingxianderen/Qwen3.8-27B-GGUF" incidents this replaces. Never throws --

@@ -1,13 +1,13 @@
 // One-off repair for catalog rows squatted through POST /api/models before
 // that route stopped trusting the request body -- see
-// server/src/db/catalogRepair.ts for what counts as a squat and what the repair changes.
+// app/server/src/db/catalogRepair.ts for what counts as a squat and what the repair changes.
 //
 // Dry run by default: prints what it would change and exits. Back the DB up
-// first (scripts/backup-db.sh), then re-run with --apply.
+// first (app/scripts/backup-db.sh), then re-run with --apply.
 //
 // Usage (from the repo root, with the server stopped):
-//   DB_PATH=/path/to/llamatoaster.db npx tsx scripts/repair-catalog-n3.ts
-//   DB_PATH=/path/to/llamatoaster.db npx tsx scripts/repair-catalog-n3.ts --apply
+//   DB_PATH=/path/to/llamatoaster.db npx tsx app/scripts/repair-catalog-n3.ts
+//   DB_PATH=/path/to/llamatoaster.db npx tsx app/scripts/repair-catalog-n3.ts --apply
 
 import Database from "better-sqlite3";
 import { join } from "node:path";

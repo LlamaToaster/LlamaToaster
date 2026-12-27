@@ -2,7 +2,7 @@ import type { FastifyInstance } from "fastify";
 import { repo } from "../db/repo.js";
 
 // The intentionally cross-tenant numbers available on the main site
-// (outside the admin-only surface in routes/admin.ts) -- see client/src/
+// (outside the admin-only surface in routes/admin.ts) -- see app/client/src/
 // pages/Dashboard.tsx's own header comment for why its whole stat-card row
 // is platform-wide rather than scoped to the caller's own account. Reuses
 // adminRepo.stats() itself (same query as GET /api/admin/stats) rather than

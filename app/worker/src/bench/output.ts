@@ -55,14 +55,14 @@ export function extractCudaDiagnosticLines(stderr: string): string[] {
 }
 
 // llama-bench's -v/--verbose (see ../bench.ts's supportsVerboseFlag) and
-// llama-server's --verbosity 5 (see worker/src/serverBench/args.ts's buildArgs and
-// worker/src/loadDriver.ts's buildServerArgs) both print one line per tensor
+// llama-server's --verbosity 5 (see app/worker/src/serverBench/args.ts's buildArgs and
+// app/worker/src/loadDriver.ts's buildServerArgs) both print one line per tensor
 // while a model loads, and (for a
 // CPU_REPACK-eligible quant) a second one per tensor while it repacks --
 // confirmed live against a 541-tensor/402-repackable-tensor model that this
 // alone is >900 near-identical lines. Harmless noise on a successful run
 // (nothing here reads it), but on a *failed* one this raw stderr becomes
-// the item's stored `error` verbatim (see worker/src/jobs/sweepItem.ts's
+// the item's stored `error` verbatim (see app/worker/src/jobs/sweepItem.ts's
 // runSweepItem), so it previously buried the one line that actually
 // explained the failure underneath a tensor-by-tensor transcript. Collapses
 // each contiguous run of 2+ matching lines into a single count-bearing

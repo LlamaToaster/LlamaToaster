@@ -17,7 +17,7 @@ interface UserRow {
 // Server-internal -- isSuperadmin is NOT a column,
 // so a row alone can never populate it; every caller that needs a real
 // AuthUser gets this back from getUser with isSuperadmin hardcoded false and
-// is expected to override it (see server/src/auth-middleware.ts), exactly
+// is expected to override it (see app/server/src/auth-middleware.ts), exactly
 // like the plan's own `{ ...user, isSuperadmin }` spread.
 export type UserRecord = AuthUser & { shareBenchmarks: boolean; createdAt: number; updatedAt: number; lastLoginAt: number | null };
 

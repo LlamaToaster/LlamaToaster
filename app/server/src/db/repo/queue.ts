@@ -199,9 +199,9 @@ export const queueRepo = {
   // sees this job's id in the next heartbeat's cancel_job_ids either way),
   // but also flags discard_requested so the worker deletes the .part file
   // instead of keeping it for resume (see routes/queue.ts's heartbeat
-  // handler and worker/src/process/downloads.ts's discard handling). Only meaningful
+  // handler and app/worker/src/process/downloads.ts's discard handling). Only meaningful
   // for a download_model job -- the route calling this already checked
-  // that (server/src/routes/workers.ts).
+  // that (app/server/src/routes/workers.ts).
   requestDiscard(jobId: string): void {
     getDb().prepare(`UPDATE worker_jobs SET cancel_requested = 1, discard_requested = 1 WHERE id = ?`).run(jobId);
   },
@@ -239,10 +239,10 @@ export const queueRepo = {
   // 'claimed' rows, so a job that's already back in 'pending' never gets a
   // second look. Swept on the same reap cycle as listExpiredLeases, gated
   // on the worker's own last_heartbeat_at rather than a fixed delay so it
-  // tracks the real liveness definition (see server/src/liveness.ts).
+  // tracks the real liveness definition (see app/server/src/liveness.ts).
   // attempts >= 1 (not 0) deliberately excludes a job still awaiting its
   // very first claim -- that path is instead guarded at trigger time
-  // (server/src/routes/tests/trigger.ts rejects triggering against an
+  // (app/server/src/routes/tests/trigger.ts rejects triggering against an
   // already-offline worker), so a fresh job's worker going offline before
   // ever claiming anything is not this function's concern.
   listStuckPendingJobsForOfflineWorkers(

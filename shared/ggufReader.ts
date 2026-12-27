@@ -1,7 +1,7 @@
 // Reads a GGUF file's header bytes one value at a time, with limits against corrupt or hostile files.
 
 // Where the parser's bytes come from -- a local file on a worker
-// (worker/src/gguf.ts), or HTTP Range reads of a Hugging Face file on the
+// (app/worker/src/gguf.ts), or HTTP Range reads of a Hugging Face file on the
 // server. Read strictly
 // sequentially from byte 0; size() is the whole file's length (needed for
 // the last tensor's byte size). Deliberately Node-free (Uint8Array/DataView/

@@ -16,7 +16,7 @@ export function useTestSelection(workerOrder: string[]) {
   const [workerId, setWorkerId] = useState("");
   // Live per-model HF "last modified" check, keyed by model id -- not stored
   // anywhere, just fetched once for the picker's "Updated X ago" / "update?"
-  // hints. See server/src/routes/models.ts's /api/models/hf-updates.
+  // hints. See app/server/src/routes/models.ts's /api/models/hf-updates.
   const [hfUpdates, setHfUpdates] = useState<Record<string, string | null>>({});
   // Live "which worker(s) have this model's file" map, same endpoint Models.tsx
   // uses to hide deleted-from-disk models. null until the fetch resolves --

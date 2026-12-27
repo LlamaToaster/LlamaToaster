@@ -96,7 +96,7 @@ function repoIdsWithLiveHashCollision(rows: HfIndexRow[]): string[] {
 // files (a genuine mirror, or a spam/reupload account that copied a popular
 // quant under its own name, or an HF-native "Duplicate this repository").
 // Without this, lookupHfGgufHashes returned every row for a hash and callers
-// (worker/src/model-scanner.ts's lookupHashes) picked whichever one happened
+// (app/worker/src/model-scanner.ts's lookupHashes) picked whichever one happened
 // to come back last from this unordered SQL scan -- a coin flip that could
 // just as easily land on a since-deleted spam mirror as the real, still-live
 // source (live-confirmed 2026-09-05: a "pleasen/model" mirror repo, already

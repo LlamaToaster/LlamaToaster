@@ -85,7 +85,7 @@
 // Rate limits -- see https://huggingface.co/docs/hub/rate-limits :
 //   HF enforces per-bucket 5-minute FIXED windows (RateLimit / RateLimit-Policy
 //   headers with r=remaining, t=secondsUntilReset, q=quota, w=300). This module
-//   tracks usage via server/src/hf-rate-limit.ts's sliding-window limiter and
+//   tracks usage via app/server/src/hf-rate-limit.ts's sliding-window limiter and
 //   honors 429's t= via parse429WaitSeconds, so callers never blind-sleep 30s.
 //   Set HF_TOKEN (or HF_API_KEY / HUGGING_FACE_HUB_TOKEN) for higher quotas:
 //     Anonymous: API 500,  Resolvers 3000 /5min

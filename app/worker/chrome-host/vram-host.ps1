@@ -179,7 +179,7 @@ function Read-Ram {
   return [ordered]@{ type = $type; mts = $mts; ratedMts = $(if ($ratedMin -and $mts -and $ratedMin -gt $mts) { $ratedMin } else { $null }); modules = $mods.Count }
 }
 
-# The worker's K/V row-list answer for its active llama.cpp build (worker/src/kvRows.ts,
+# The worker's K/V row-list answer for its active llama.cpp build (app/worker/src/kvRows.ts,
 # kv-rows.json in the worker's folder), when it has one: the extension's fit estimate
 # for pooled sparse attention follows it. Read on every request, the worker rewrites it.
 function Read-KvRows {

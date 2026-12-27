@@ -39,7 +39,7 @@ export function logMachine(config: WorkerConfig, backend: Backend, detectedHardw
 
   // Windows AMD/Intel adapters have no vendor CLI for clock/temperature
   // (nvidia-smi is NVIDIA-only), so on win32 their adapter sensors come from
-  // LibreHardwareMonitor alone (worker/src/sensors.ts's readLhmSensors): it must
+  // LibreHardwareMonitor alone (app/worker/src/sensors.ts's readLhmSensors): it must
   // be running elevated with its "Remote Web Server" enabled on the port below,
   // or the machine card reports "neither available on this platform". Stated
   // once at startup -- guidance, not a fault -- so the remedy is already in the

@@ -77,7 +77,7 @@ export interface KneeSpec {
 // is gone under the pull model, so these have to become queue jobs like
 // everything else, or the feature silently breaks. Kept minimal on purpose:
 // both payloads are just the tag the worker already knows how to resolve
-// against its own installed-build registry (worker/src/llama-builds.ts).
+// against its own installed-build registry (app/worker/src/llama-builds.ts).
 export interface ActivateBuildJobPayload {
   tag: string;
 }

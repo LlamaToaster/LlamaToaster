@@ -13,7 +13,7 @@ export const SORT_OPTIONS: { value: SortField; label: string }[] = [
 
 // "Name (A-Z)" and "Parameters" (the old client-side-only sort options) are
 // gone -- HF's search API has no equivalent for either, and now that results
-// are real paginated pages (server/src/hf.ts), a client-only re-sort would
+// are real paginated pages (app/server/src/hf.ts), a client-only re-sort would
 // only ever see the current page's 15 items, not the true global order,
 // which would be actively misleading rather than just a lesser feature.
 export type HfSortField = "relevance" | "downloads" | "likes" | "newest" | "updated";

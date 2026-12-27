@@ -68,7 +68,7 @@ interface RateReading {
 // implausible (observed live: every tg repeat hitting the timer bug
 // described above) then produced literally zero data for that test_type,
 // with the item still reporting "done" (see finalizeSweepItemResult in
-// worker/src/jobs/sweepItem.ts, which only checks results.length > 0). Now always
+// app/worker/src/jobs/sweepItem.ts, which only checks results.length > 0). Now always
 // returns the computed value when one exists at all, flagged suspect
 // instead of erased, so the caller can still show a real number -- labeled
 // as questionable -- instead of a silent gap. Returns undefined only when

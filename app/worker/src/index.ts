@@ -51,7 +51,7 @@ const { config, persistConfig } = openConfig(configPath);
 const buildsDir = resolve(config.llama_cpp_builds_dir ?? join(__dirname, "..", "llama-builds"));
 
 // Header placeholders for sizing a model that is
-// not on this machine (worker/src/headerFit.ts). In the OS temp folder, never
+// not on this machine (app/worker/src/headerFit.ts). In the OS temp folder, never
 // inside model_dir, so no scan or download ever takes one for a model; emptied
 // at startup in case a crash left one behind, and after every use. Named per
 // machine id: two workers on one box must not sweep each other's files.
@@ -87,7 +87,7 @@ try {
 // run never needs a manually placed dataset for the common case.
 ensureDefaultQualityCorpus(join(config.model_dir, "corpora"), join(__dirname, "..", "assets", "default-corpus.txt"), log);
 
-// run_id is always a uuid (server/src/routes/tests/trigger.ts's uuid()), but it also
+// run_id is always a uuid (app/server/src/routes/tests/trigger.ts's uuid()), but it also
 // names files on this machine (the run log here, raw dumps in vps-client.ts's
 // writeRawJson), so a bad one from a buggy or compromised server must not
 // reach a path. Every job handler builds this path first, inside executeJob,
@@ -122,7 +122,7 @@ if (!config.backend) {
 
 logMachine(config, machine.backend, detectedHardware);
 
-// Best-effort warm-up of the VRAM-reading path (worker/src/vram.ts). On
+// Best-effort warm-up of the VRAM-reading path (app/worker/src/vram.ts). On
 // Windows the generic backend's free/used reading spawns `powershell.exe`
 // running Get-Counter against the "GPU Adapter Memory" category -- confirmed
 // live that the *very first* invocation of that pipeline in a freshly
@@ -140,7 +140,7 @@ void readGpuMemory(machine.backend, undefined).catch(() => {});
 machine.activeBuild = configuredBuild(config);
 
 // Local port the worker binds llama-server to for MTP benchmarking (see
-// worker/src/serverBench.ts). Only one job ever runs at a time per worker
+// app/worker/src/serverBench.ts). Only one job ever runs at a time per worker
 // (the pull loop is strictly serial), so a fixed port carries no real
 // collision risk -- config.mtp_server_port overrides it if needed.
 const DEFAULT_MTP_SERVER_PORT = 8899;

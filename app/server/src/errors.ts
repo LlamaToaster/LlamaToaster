@@ -1,5 +1,5 @@
 // Typed HTTP errors a route handler can `throw` directly -- caught by the
-// app-wide error handler (server/src/index.ts's setErrorHandler), which maps
+// app-wide error handler (app/server/src/index.ts's setErrorHandler), which maps
 // `error.statusCode` onto the actual HTTP response. Route code should prefer
 // throwing one of these subclasses over `reply.code(...).send(...)`, so the
 // status/message pairing lives in one place instead of being repeated at

@@ -60,7 +60,7 @@ function residentCell(a: Pick<ProbeAttemptDto, "ngl" | "gpu_layers_resident_est"
   };
 }
 
-// Mirrors worker/src/runtimeBench.ts's failedForHostBackedLayers on the stored
+// Mirrors app/worker/src/runtimeBench.ts's failedForHostBackedLayers on the stored
 // row. A row carrying host_backed_fail says outright which spill failed it. One
 // from a worker predating that column falls back to the old derivation: the
 // only failure that left it with generation, no OOM, no adapter spill and a

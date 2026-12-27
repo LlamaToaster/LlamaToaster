@@ -46,7 +46,7 @@ export const catalogRepo = {
 
   // Spends `bytes` of `scope`'s current hour on the same table, under its own
   // key space -- false, spending nothing, when that would pass `limit`. See
-  // server/src/ingest-budget.ts. A single request larger than the limit is
+  // app/server/src/ingest-budget.ts. A single request larger than the limit is
   // still refused, which no real report is.
   takeIngestBudget(scope: string, bytes: number, limit: number): boolean {
     const database = getDb();

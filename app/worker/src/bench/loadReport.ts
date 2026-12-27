@@ -17,7 +17,7 @@
 // printing its own line.
 const OFFLOAD_LAYERS_RE = /load_tensors: offloaded (\d+)\/(\d+) layers to GPU/g;
 // Non-global sibling of the above, for matching a single already-isolated
-// line (e.g. worker/src/jobs/sweepItem.ts's live onStderrLine scan) without having to
+// line (e.g. app/worker/src/jobs/sweepItem.ts's live onStderrLine scan) without having to
 // worry about a shared regex's lastIndex state across repeated .exec calls.
 export const OFFLOAD_LAYERS_LINE_RE = /load_tensors: offloaded (\d+)\/(\d+) layers to GPU/;
 
@@ -71,7 +71,7 @@ export function parseOffloadLayers(stderr: string, hasMtpDraft: boolean): Offloa
 }
 
 // Live sibling of parseOffloadLayers, for a caller streaming stderr one line
-// at a time (worker/src/jobs/sweepItem.ts's onStderrLine) that wants to surface
+// at a time (app/worker/src/jobs/sweepItem.ts's onStderrLine) that wants to surface
 // offload as soon as it's known -- right when model loading finishes, well
 // before the first benchmark repeat -- rather than only after the whole
 // process has exited. Only ever finds the *first* model's own line this way
@@ -93,7 +93,7 @@ export function matchOffloadLine(line: string): OffloadInfo | null {
 // actually allocated -- this line is emitted after allocation, so a weight
 // buffer the scheduler assigned to the GPU but that a backend-level failure
 // bounced back to the CPU shows up here as CPU_Mapped, not CUDA0. This is
-// the ground-truth signal worker/src/jobs/sweepItem.ts's finalizeSweepItemResult
+// the ground-truth signal app/worker/src/jobs/sweepItem.ts's finalizeSweepItemResult
 // prefers for its VRAM-discrepancy check over the external VRAM-sample-based
 // estimate, when available. VERIFIED against real captured transcripts from
 // this repo's own b10605 build (llama-bench and llama-server with a real

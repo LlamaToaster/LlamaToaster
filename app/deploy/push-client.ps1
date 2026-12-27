@@ -1,4 +1,4 @@
-# Rebuilds the client + admin SPAs and copies client/dist/ and admin/dist/ to
+# Rebuilds the client + admin SPAs and copies app/client/dist/ and app/admin/dist/ to
 # the VPS, then restarts the server via pm2. Run this from anywhere -- it
 # resolves paths off its own location, not the caller's working directory.
 #

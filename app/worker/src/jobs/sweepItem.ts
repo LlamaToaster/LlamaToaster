@@ -90,7 +90,7 @@ interface TestSweepItemInput {
 }
 
 // Marker lines llama-bench prints to stderr when run with --progress (see
-// worker/src/bench.ts's supportsProgressFlag) -- e.g.
+// app/worker/src/bench.ts's supportsProgressFlag) -- e.g.
 // "llama-bench: benchmark 1/1: prompt run 2/3". Confirmed against upstream
 // llama-bench.cpp; there's no live in-repeat percentage or tokens/sec, only
 // these repeat-boundary markers, so live t/s below is derived by timing the
@@ -764,7 +764,7 @@ interface TestSweepItemViaServerInput {
 // MTP-benchmarking sibling of runSweepItem above: same outer shape (baseline
 // capture, memory sampling, raw output dump, shared finalization, always
 // resolves rather than throwing), but drives llama-server over HTTP via
-// worker/src/serverBench.ts instead of spawning llama-bench, since
+// app/worker/src/serverBench.ts instead of spawning llama-bench, since
 // llama-bench has no MTP/speculative-decoding support at all. Progress
 // reporting is simpler here: serverBench.ts drives its own repeat loop
 // directly, so ticks come from a plain callback rather than regex-scraped

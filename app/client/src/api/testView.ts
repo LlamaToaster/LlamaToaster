@@ -7,7 +7,7 @@
 //
 //   * where the data comes from -- the main site reads its own tenant-scoped
 //     /api/tests/... routes; the console reads read-only /api/admin/... mirrors
-//     of them (server/src/routes/admin.ts) that serve the same payloads for any
+//     of them (app/server/src/routes/admin.ts) that serve the same payloads for any
 //     tenant;
 //   * whether the viewer may change anything -- the console only observes, so
 //     every control that pauses, stops, triggers or deletes is hidden;

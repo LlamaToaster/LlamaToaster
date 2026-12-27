@@ -1,6 +1,6 @@
 // Hugging Face search and a repo's quant table, as the LlamaToaster app's
-// Models page has them (server/src/hf.ts searchHfGgufModels / listHfGgufFiles,
-// client/src/modelGrouping.ts groupHfFilesByTier), called straight from the
+// Models page has them (app/server/src/hf.ts searchHfGgufModels / listHfGgufFiles,
+// app/client/src/modelGrouping.ts groupHfFilesByTier), called straight from the
 // browser: the Hub API answers with CORS, Link header included.
 
 import { auxTags } from "../../shared/hfAuxFiles";
@@ -93,7 +93,7 @@ export async function listHfGgufFiles(repoId: string, signal?: AbortSignal): Pro
   return files;
 }
 
-/* ---------- the bit-width table (client/src/modelGrouping.ts) ---------- */
+/* ---------- the bit-width table (app/client/src/modelGrouping.ts) ---------- */
 
 const QUANT_PATTERN = /(?:^|[-_.])(UD[-_])?((?:IQ|Q|MXFP)[0-9]+(?:_[A-Z0-9]+)*|F16|F32|BF16)(?=[-_.]|$)/i;
 
@@ -184,7 +184,7 @@ export function formatBytes(b: number): string {
   return `${Math.max(1, Math.round(b / 1024))} KB`;
 }
 
-/* ---------- the Parameters filter (client/src/components/ParamsRangeSlider.tsx, utils.ts) ---------- */
+/* ---------- the Parameters filter (app/client/src/components/ParamsRangeSlider.tsx, utils.ts) ---------- */
 
 export const HF_PAGE_SIZE = PAGE_SIZE;
 export const PARAMS_STOPS = [0, 1, 3, 6, 9, 12, 24, 32, Infinity];

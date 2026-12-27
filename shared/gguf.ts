@@ -85,7 +85,7 @@ export interface GgufInfo {
   // base model (Qwen/DeepSeek/GLM-style, directly benchmarkable with
   // --spec-type draft-mtp and no companion file), or, for a standalone
   // drafter file (Gemma-4-style, detected separately via filename -- see
-  // server/src/routes/workers.ts), this key describes the drafter itself.
+  // app/server/src/routes/workers.ts), this key describes the drafter itself.
   // See shared/types.ts's ModelMetadata.mtp_layers/mtp_role.
   mtp_layers: number | null;
   // Quant code derived from general.file_type (see FTYPE_QUANT_LABEL above),
@@ -181,11 +181,11 @@ export interface GgufInfo {
   tensor_layer_bytes: TensorLayerBreakdown | null;
   // Every tensor's name and stored byte size, read whether or not n_layer
   // resolved: shard 2+ of a split GGUF carries no architecture keys, and the
-  // worker adds its tensors to shard 1's breakdown (worker/src/gguf.ts).
+  // worker adds its tensors to shard 1's breakdown (app/worker/src/gguf.ts).
   // Local-only, never sent over the wire. Null when the tensor walk failed.
   tensor_sizes?: TensorSize[] | null;
   // Local-only diagnostic for why n_layer/mtp_layers came back
-  // null -- never sent over the wire (worker/src/index.ts logs it, nothing
+  // null -- never sent over the wire (app/worker/src/index.ts logs it, nothing
   // else reads it), purely so a failed lookup says WHY instead of leaving
   // "unknown" to guess at (bad magic? unreadable file? architecture key
   // never found? found but no matching block_count key?).
@@ -197,7 +197,7 @@ export interface GgufInfo {
   // a known architecture written for another engine.
   unsupported?: string;
   // general.architecture, null when absent. Local-only: the worker needs it to
-  // rebuild a split model's breakdown (worker/src/gguf.ts).
+  // rebuild a split model's breakdown (app/worker/src/gguf.ts).
   architecture?: string | null;
 }
 

@@ -57,8 +57,8 @@ export function parseLlamaBench(stdout: string, nCpuMoe: number, repeats?: numbe
       cache_type_v: String(entry.type_v ?? "f16"),
       flash_attn: String(entry.flash_attn ?? "off"),
       // Always "off" here -- this whole path only ever runs for mtp:"off"
-      // sweep items (an "on" item takes worker/src/serverBench.ts's
-      // llama-server path instead, see worker/src/jobs/sweep.ts's per-item loop),
+      // sweep items (an "on" item takes app/worker/src/serverBench.ts's
+      // llama-server path instead, see app/worker/src/jobs/sweep.ts's per-item loop),
       // and llama-bench's own JSON output has no such field to read anyway.
       mtp: "off",
       // llama-bench has no draft-model concept at all -- always 0 here, same
@@ -71,7 +71,7 @@ export function parseLlamaBench(stdout: string, nCpuMoe: number, repeats?: numbe
       avg_tps: entry.avg_ts ?? 0,
       stddev_tps: entry.stddev_ts ?? 0,
       // Memory/offload fields are filled in by the caller
-      // (worker/src/jobs/sweepItem.ts's finalizeSweepItemResult) from its own
+      // (app/worker/src/jobs/sweepItem.ts's finalizeSweepItemResult) from its own
       // MemorySampler/baseline reading and parseOffloadLayers -- llama-bench's
       // JSON output doesn't report any of this itself.
       ram_peak_mib: 0,

@@ -13,7 +13,7 @@ import { isMtpDraftModel } from "../../../../shared/types.js";
 import { ggufMetadataPatch, withHeaderFields } from "../model-header.js";
 
 // 25s keeps the hanging long-poll comfortably under Caddy's/any intermediary's
-// 30s idle default. 10s heartbeat (worker/src/process/heartbeat.ts) gives cancel/pause a
+// 30s idle default. 10s heartbeat (app/worker/src/process/heartbeat.ts) gives cancel/pause a
 // worst-case ~10s latency -- fine for a Stop button on a multi-hour job.
 const LONG_POLL_MS = 25_000;
 const BACKSTOP_MS = 5_000; // safety net only; the queueEvents emit is the primary wake-up
@@ -55,7 +55,7 @@ function backfillParamCountInBackground(modelId: string, hfRepo: string): void {
 
 // A worker's reconciliation just told us, per model_dir file, whether its
 // SHA-256 matched the server's HF index (state "verified" + hf_match -- see
-// worker/src/model-scanner.ts's resolveHfMetadata). Any such file whose hash
+// app/worker/src/model-scanner.ts's resolveHfMetadata). Any such file whose hash
 // isn't in the catalog yet gets registered here, keyed by sha256 exactly like
 // download-callback registrations are (routes/workers.ts). This is what makes
 // a model dropped into a worker's model_dir by hand -- never downloaded
@@ -103,7 +103,7 @@ function registerHashVerifiedModelFiles(workerId: string, files: WorkerStatePush
       }
 
       // The file's own GGUF header metadata rides along on the heartbeat (see
-      // ModelDirFile's doc comments and worker/src/model-scanner.ts's
+      // ModelDirFile's doc comments and app/worker/src/model-scanner.ts's
       // backfillGgufMetadata) -- the per-file authoritative source for a
       // hand-dropped file's quant/param_count/layer-count, adopted here the
       // way the download-callback route adopts it for an in-app download.
@@ -290,7 +290,7 @@ export async function queueRoutes(app: FastifyInstance): Promise<void> {
         pause: repo.workerRepo.getPauseRequested(worker.id),
       };
       // Same lease-extend-and-check-cancel dance for both the one serial job
-      // and every concurrently-active download (worker/src/process/downloads.ts's
+      // and every concurrently-active download (app/worker/src/process/downloads.ts's
       // download pool) -- extendLeaseAndGetFlags is generic per job id, not
       // tied to job type, so a download's Pause/Cancel buttons
       // (routes/workers.ts) reach the worker through this exact same

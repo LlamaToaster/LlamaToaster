@@ -6,7 +6,7 @@ import type { ResultRow, Test, Worker } from "../../types";
 // isn't part of HardwareInfo), so it's only ever available once a result
 // reports gpu_memory_total_mb -- absent for the whole time a run is still
 // "running" with no item finished yet. RAM does have a static source (hw
-// .mem_total_bytes, see worker/src/hardware.ts's detectHardware) and is
+// .mem_total_bytes, see app/worker/src/hardware.ts's detectHardware) and is
 // shown immediately from that, upgrading to a result's own
 // system_memory_total_mb once one exists -- same numbers either way (both
 // ultimately read si.mem().total on that worker), just available sooner.

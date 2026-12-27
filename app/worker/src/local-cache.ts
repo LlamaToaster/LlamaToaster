@@ -29,7 +29,7 @@ export interface LocalCacheEntry {
   // a download reports to the server's catalog, so a file dropped into
   // model_dir by hand (never downloaded through the app) can still get its
   // real quant/param_count/layer-count reported on the heartbeat instead of
-  // sitting at "?" / "—". See worker/src/gguf.ts's readGgufInfo for what
+  // sitting at "?" / "—". See app/worker/src/gguf.ts's readGgufInfo for what
   // each field means; all absent for a file whose header couldn't be parsed.
   n_layer?: number;
   mtp_layers?: number;
@@ -68,7 +68,7 @@ export interface LocalCacheEntry {
 const LOCAL_CACHE_DB_NAME = "local-model-cache.sqlite";
 
 // Public methods stay `async`/Promise-returning even though better-sqlite3
-// itself is synchronous -- callers (model-scanner.ts, worker/src/index.ts)
+// itself is synchronous -- callers (model-scanner.ts, app/worker/src/index.ts)
 // already await these, and keeping the same contract means this file is the
 // only one that needed to change when the driver did. Was `sqlite`/`sqlite3`
 // (async node-sqlite3 wrapper) until that package's unreliable prebuild
@@ -248,7 +248,7 @@ export class LocalModelCache {
     // (this whole branch runs exactly once, the first time `trained_ctx`
     // appears). Rows written by an OLDER GGUF reader have those columns NULL
     // but a fresh `gguf_checked_at`, so the scanner's 24h staleness gate
-    // (worker/src/model-scanner.ts's isGgufCheckStale) would suppress
+    // (app/worker/src/model-scanner.ts's isGgufCheckStale) would suppress
     // re-reading them for up to a day. Clear the gate once so the next
     // reconciliation (backfillGgufMetadata) re-reads every header with the
     // richer reader -- a one-time cost per file, bounded by model count.

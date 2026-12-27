@@ -142,7 +142,7 @@ export function createWorkerAuth({
     // file, plus the instruction of where the code actually goes. On an
     // interactive terminal the critical pieces are highlighted (bold-yellow
     // header, bold-bright-green code); log files and piped output get the same
-    // text with the escape sequences stripped out by worker/src/log.ts.
+    // text with the escape sequences stripped out by app/worker/src/log.ts.
     const color = colorsEnabled();
     const border = "=".repeat(66);
     const codeBanner = [
@@ -203,9 +203,9 @@ export function createWorkerAuth({
   // loop and the queue loop -- which run concurrently and can both
   // hit a 401 around the same moment, e.g. right after a session is revoked
   // from Settings -- never each present the refresh token independently. A
-  // refresh token is single-use (server/src/db/repo.ts's sessionRepo.rotate);
+  // refresh token is single-use (app/server/src/db/repo.ts's sessionRepo.rotate);
   // the second caller to present an already-rotated-away one would trip the
-  // server's replay detection and get the WHOLE session revoked (server/src/
+  // server's replay detection and get the WHOLE session revoked (app/server/src/
   // routes/sessions.ts) -- worse than either caller just waiting for the
   // other's in-flight refresh to finish.
   let refreshInFlight: Promise<void> | null = null;
@@ -215,7 +215,7 @@ export function createWorkerAuth({
   // withAuth below), never on a timer (see refreshWorkerSession's own doc
   // comment for why a fixed schedule isn't needed). Persists the rotated pair
   // immediately: the server's refresh-replay detection revokes the whole
-  // session if a stale refresh token is ever presented again (server/src/
+  // session if a stale refresh token is ever presented again (app/server/src/
   // routes/sessions.ts), so a crash between rotating here and persisting would
   // strand this worker on a refresh token the server no longer accepts.
   async function refreshAuth(): Promise<void> {

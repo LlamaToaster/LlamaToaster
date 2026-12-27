@@ -3,7 +3,7 @@ import { api } from "./client";
 import type { RocmSupportList } from "../types";
 
 // The server's daily-refreshed list of AMD GPUs ROCm supports (see
-// server/src/rocm-support.ts) -- the input detectBackend needs to decide
+// app/server/src/rocm-support.ts) -- the input detectBackend needs to decide
 // "rocm or vulkan" for a specific GPU. Read once per page load and shared by
 // every caller; undefined until it arrives, or if the fetch fails, in which
 // case detectBackend just uses its built-in snapshot -- a missing list never

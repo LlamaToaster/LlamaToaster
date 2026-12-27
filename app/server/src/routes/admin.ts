@@ -97,7 +97,7 @@ export async function adminRoutes(app: FastifyInstance): Promise<void> {
 
   // --- Per-test observation ---------------------------------------------------
   // Read-only mirrors of every endpoint the main site's TestDetail page reads
-  // (client/src/pages/TestDetail.tsx and the components it embeds), so the
+  // (app/client/src/pages/TestDetail.tsx and the components it embeds), so the
   // console can render ANY user's test with that very page. Each is the main
   // route's own handler (a `(scope) => handler` factory, see UserScope in
   // auth-middleware.ts) built with allUsersScope, so the payloads are

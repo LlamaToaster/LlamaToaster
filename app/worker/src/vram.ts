@@ -23,7 +23,7 @@ const execFileAsync = promisify(execFile);
 // + the "GPU Adapter Memory" performance-counter provider's own first-use
 // init) was confirmed live to occasionally exceed 5s on a freshly started
 // worker process, silently reporting vram_free_before as "unavailable" for
-// that one call. worker/src/index.ts now also fires a warm-up call at
+// that one call. app/worker/src/index.ts now also fires a warm-up call at
 // startup so this mostly shouldn't matter in practice, but a wider margin
 // here is a cheap second line of defense (every other exec call using this
 // constant normally completes in well under 1s either way, so raising it
@@ -88,7 +88,7 @@ function reading(
 
 const UNAVAILABLE_READING: GpuMemoryReading = { total: unavailable(), used: unavailable() };
 
-// The one entry point every caller (worker/src/sampler.ts) uses. `pid` is
+// The one entry point every caller (app/worker/src/sampler.ts) uses. `pid` is
 // the spawned llama-bench/llama-server child's pid when known (the interval
 // sampler has one; the pre-spawn baseline capture never does, since the
 // process doesn't exist yet -- which is exactly why free_start can never be

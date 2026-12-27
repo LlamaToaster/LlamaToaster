@@ -43,7 +43,7 @@ export function PowerShellNotice() {
 }
 
 // Best-effort guess at the OS of the machine viewing the page -- used to
-// pre-select client/src/pages/Device.tsx's OS tab so the right setup command
+// pre-select app/client/src/pages/Device.tsx's OS tab so the right setup command
 // is already showing on first paint instead of defaulting to one OS
 // regardless of who's looking. navigator.userAgentData (Chromium) is
 // preferred where present since it's a plain platform string rather than a
@@ -56,7 +56,7 @@ export function detectOS(): SetupOS {
   return platform.includes("win") ? "windows" : "unix";
 }
 
-// worker.platform is Node's raw os.platform() value (see worker/src/
+// worker.platform is Node's raw os.platform() value (see app/worker/src/
 // hardware.ts), not the SetupOS union above -- maps one to the other so the
 // Workers-list setup panel can show just THAT machine's own command instead
 // of every OS's. Returns null for a worker that's never heartbeated hardware

@@ -193,7 +193,7 @@ export function ProfileCards({ testId, refreshKey, modelId, workerId }: ProfileC
 
   // N4 -- one llama-perplexity measurement for this card's own KV pair,
   // against the bundled default corpus (every worker provisions it at
-  // startup, see worker/src/qualityCorpus.ts) so this never needs a manually
+  // startup, see app/worker/src/qualityCorpus.ts) so this never needs a manually
   // placed dataset. Rides the ordinary trigger route, same as N2's probe --
   // every guard applies unchanged, and the result is a labeled
   // synthetic proxy that never enters ranking (see QUALITY_NOT_MEASURED_

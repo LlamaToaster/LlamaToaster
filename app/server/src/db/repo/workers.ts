@@ -193,7 +193,7 @@ function hardwareLooksTheSame(
 
 // Unlike the single active_job_id FK on `workers` (JOINed in via
 // WORKER_SELECT_SQL above), several download_model jobs can be genuinely
-// 'claimed' for the same worker at once (worker/src/process/downloads.ts's
+// 'claimed' for the same worker at once (app/worker/src/process/downloads.ts's
 // download pool), so this is a second, one-to-many query rather than
 // another JOIN column. Small worker/job counts in practice make the N+1
 // query pattern (once per mapWorker call) a non-issue here.
@@ -276,7 +276,7 @@ export const workerRepo = {
     return row ? mapWorker(row) : undefined;
   },
 
-  // A worker's own persisted config.json (worker/src/process/config.ts) -- not
+  // A worker's own persisted config.json (app/worker/src/process/config.ts) -- not
   // anything Tailscale/network-derived, unlike the old config.ts. Used by
   // routes/queue.ts to resolve a re-enrolling or re-connecting worker's
   // existing row without creating a duplicate.
@@ -336,7 +336,7 @@ export const workerRepo = {
 
   // Searches every worker's cached model_files_json (from its last
   // heartbeat, see WorkerStatePush.model_files) for a matching filename --
-  // replaces the old live "ask every worker" fan-out (server/src/routes/
+  // replaces the old live "ask every worker" fan-out (app/server/src/routes/
   // models.ts's findGgufInfoFromWorkers) now that there's no outbound HTTP
   // to workers at all. The stored JSON is the richer WorkerStatePush shape
   // (path + size_bytes + n_layer/mtp_layers), even though the public
@@ -440,7 +440,7 @@ export const workerRepo = {
   // poll to build HeartbeatResponse.control.pause. Persists until an
   // explicit resume -- unlike a job's one-shot cancel_requested, pause is
   // a standing state, matching the worker's own existing
-  // pause/resume semantics (worker/src/jobControl.ts).
+  // pause/resume semantics (app/worker/src/jobControl.ts).
   setPauseRequested(workerId: string, paused: boolean): void {
     const database = getDb();
     const now = Date.now();
@@ -592,7 +592,7 @@ export const workerRepo = {
     return this.getEnrolmentById(workerId)!;
   },
 
-  // Bug fix: worker/config.json's machine_id (worker/src/process/config.ts) is
+  // Bug fix: app/worker/config.json's machine_id (app/worker/src/process/config.ts) is
   // generated once with randomUUID() and lives ONLY in that file -- there's
   // no other on-disk or OS-level trace of it. So a user who deletes a
   // worker's install folder and re-runs setup gets a fresh machine_id;

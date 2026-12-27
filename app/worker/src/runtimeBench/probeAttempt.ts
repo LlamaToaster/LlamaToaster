@@ -90,14 +90,14 @@ export interface ProbeAttemptOutcome {
   stderrTail?: string;
   /** N2 batch dedup -- set when this "attempt" was never actually loaded,
    * but reused verbatim from an earlier sibling run's own measurement of
-   * this exact (candidateCtx, ngl) point (see worker/src/jobs/probe.ts's
+   * this exact (candidateCtx, ngl) point (see app/worker/src/jobs/probe.ts's
    * findDedupMatch). Names the sibling run it came from. */
   reusedFromRunId?: string | null;
   /** True when this rung's GPU memory was not all in VRAM: MEASURED when
    * probeSucceeded could hold llama.cpp's buffer report against a per-process
    * dedicated reading (gpuInSystemRamMib is set, and the rung failed), else
    * INFERRED from an observed VRAM peak far below computeDualPoolFit's
-   * prediction, which only ever warns. worker/src/jobs/probe.ts's
+   * prediction, which only ever warns. app/worker/src/jobs/probe.ts's
    * describeProbeVramDiscrepancy explains the inferred case.
    * vramDiscrepancyPolicy's retry/fail escalation never applies here -- that is
    * the sweep path's. */

@@ -73,7 +73,7 @@ function isProbeBatch(members: Test[]): boolean {
   return members.length > 1 && members.every((m) => m.kind === "probe");
 }
 
-// Mirrors finalizeTest's own precedence (server/src/db/repo.ts) one level up,
+// Mirrors finalizeTest's own precedence (app/server/src/db/repo.ts) one level up,
 // across sibling tests instead of items within one test: a batch stopped
 // partway through reads "partial" (some scenarios did complete) rather than
 // whatever status currentMember() happens to have picked.

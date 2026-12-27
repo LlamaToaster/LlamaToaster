@@ -3,7 +3,7 @@
 import { getDb } from "../migrate.js";
 // Only the pure filename parser is used from here -- adminRepo.stats()'s
 // quant card needs it and it must match what the client's model picker shows
-// (client/src/modelGrouping.ts's extractQuant mirrors this same pattern).
+// (app/client/src/modelGrouping.ts's extractQuant mirrors this same pattern).
 import { parseQuant } from "../../hf.js";
 import type {
   AdminStats,
@@ -68,7 +68,7 @@ export const adminRepo = {
     // "Ever connected" per the AdminStats doc comment -- a worker row
     // created by enrolment but never heartbeated (abandoned before
     // approval, or approved but never actually started) must not inflate
-    // this, same as client/src/pages/Dashboard.tsx's own
+    // this, same as app/client/src/pages/Dashboard.tsx's own
     // machinesEverConnected filter.
     const machines = scalar(
       `SELECT COUNT(DISTINCT machine_id) AS n FROM workers WHERE last_heartbeat_at IS NOT NULL`

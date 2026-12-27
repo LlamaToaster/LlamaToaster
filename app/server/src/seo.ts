@@ -1,6 +1,6 @@
 // Search-engine plumbing for the SPA: which paths are real client routes (so
 // unknown ones get a true 404 status instead of a soft-404 200) and the
-// sitemap / robots.txt. Keep SPA_ROUTES in step with client/src/App.tsx
+// sitemap / robots.txt. Keep SPA_ROUTES in step with app/client/src/App.tsx
 // (mounted under /app).
 
 export const SITE_URL = (process.env.SITE_URL ?? "https://llamatoaster.com").replace(/\/+$/, "");

@@ -193,7 +193,7 @@ export function estimateKvCacheMib(
 }
 
 // Fallback global:local interleave period, used only when a model's own
-// header doesn't resolve a real one (worker/src/gguf.ts's
+// header doesn't resolve a real one (app/worker/src/gguf.ts's
 // GgufInfo.sliding_window_pattern -- null either because the key is absent,
 // or because the architecture writes it as a full per-layer array rather
 // than a scalar period, confirmed live on a real Gemma-4 GGUF). Matches

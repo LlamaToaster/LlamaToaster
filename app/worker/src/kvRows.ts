@@ -9,7 +9,7 @@
 // single-sequence context.
 //
 // The probe is one llama-fit-params call on a qwen4exp header placeholder
-// (worker/src/headerFit.ts) with every layer on the GPU and flash attention on:
+// (app/worker/src/headerFit.ts) with every layer on the GPU and flash attention on:
 // no weights are read and no search runs, a few seconds per build. The answer
 // is kept in kv-rows.json in the worker's folder, where the Chrome extension's
 // native helper (chrome-host/) reads it too.

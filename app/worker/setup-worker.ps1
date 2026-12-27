@@ -36,7 +36,7 @@
 #                        that, e.g. for hardware the auto-detect heuristic
 #                        doesn't specifically know about.
 #   -InstallLhm          fetch LibreHardwareMonitor onto this machine -- the
-#                        sensor_lhm clock/temperature source worker/src/
+#                        sensor_lhm clock/temperature source app/worker/src/
 #                        sensors.ts reads on Windows AMD/Intel GPUs (an NVIDIA
 #                        box needs only nvidia-smi, which ships with its own
 #                        driver -- nothing to install). Tries winget first,
@@ -407,7 +407,7 @@ if ($Reconnect) {
     if ($Backend) { $config.backend = $Backend }
     $json = $config | ConvertTo-Json
     # Set-Content -Encoding utf8 writes a BOM on Windows PowerShell 5.1, which
-    # Node's JSON.parse (used by loadConfig in worker/src/process/config.ts) chokes on --
+    # Node's JSON.parse (used by loadConfig in app/worker/src/process/config.ts) chokes on --
     # write plain UTF-8 without one instead.
     [System.IO.File]::WriteAllText($ConfigPath, $json, (New-Object System.Text.UTF8Encoding($false)))
     Write-Host "Wrote $ConfigPath"

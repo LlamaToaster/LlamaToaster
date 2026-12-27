@@ -61,7 +61,7 @@ export function stripAnsi(s: string): string {
 
 
 // Optional extra sink, active only while a run is in flight (see
-// worker/src/index.ts's /run handler) -- every line that clears the level
+// app/worker/src/index.ts's /run handler) -- every line that clears the level
 // filter below is *also* appended here, in addition to the console and the
 // shared daily file, so each run gets its own dedicated, human-readable log
 // file rather than requiring someone to dig it out of the shared stream.

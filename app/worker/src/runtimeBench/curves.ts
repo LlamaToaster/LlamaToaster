@@ -431,7 +431,7 @@ export async function executeKneeLadder(input: KneeExecutionInput): Promise<Inge
 }
 
 // Shared BenchResult shaping so both runtime paths report through
-// worker/src/jobs/sweepItem.ts's existing finalization unchanged.
+// app/worker/src/jobs/sweepItem.ts's existing finalization unchanged.
 export function toBenchResult(input: {
   results: IngestResultInput[];
   stderr: string;

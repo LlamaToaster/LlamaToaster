@@ -54,7 +54,7 @@ export function useDownloads({
 
   // Cleans up a download once the worker stops reporting progress for it --
   // the only signal available that it's done, since the worker's download
-  // now runs fully in the background (see worker/src/index.ts's POST
+  // now runs fully in the background (see app/worker/src/index.ts's POST
   // /models/download) and doesn't distinguish "finished" from "failed" via
   // this progress endpoint, only "no longer in flight". Refreshing the model
   // list either way is harmless: it either surfaces the newly-registered
@@ -108,7 +108,7 @@ export function useDownloads({
     // byte transfer is done, not that the server has finished registering
     // the model (that still needs the worker's callback to reach
     // POST /api/models/download-callback and hit repo.registerModel -- see
-    // worker/src/jobs/download.ts's executeDownloadModelJob). The pass above can race ahead
+    // app/worker/src/jobs/download.ts's executeDownloadModelJob). The pass above can race ahead
     // of that and miss the new row/location; this second pass catches it.
     setTimeout(() => {
       void loadModels();
@@ -124,7 +124,7 @@ export function useDownloads({
   // that heartbeat cadence wouldn't see any new data, so this ticks every 2s
   // (matching RunDetail's own live-poll interval) rather than the old 750ms.
   //
-  // Each entry is matched by jobId now (worker/src/process/downloads.ts's pool
+  // Each entry is matched by jobId now (app/worker/src/process/downloads.ts's pool
   // reports every concurrently-active download's own progress, keyed by its
   // own job id) rather than string-matching a single shared activeJobProgress
   // -- several downloads on the SAME worker genuinely run and report progress
@@ -159,7 +159,7 @@ export function useDownloads({
           const prevSample = prevSampleRef.current[key];
           const now = Date.now();
           // The server-side number only moves once per worker heartbeat
-          // (worker/src/process/heartbeat.ts's HEARTBEAT_INTERVAL_MS/_ACTIVE_DOWNLOAD_MS),
+          // (app/worker/src/process/heartbeat.ts's HEARTBEAT_INTERVAL_MS/_ACTIVE_DOWNLOAD_MS),
           // which can still be slower than this 2s poll. Only recompute speed
           // when bytes actually advanced since the last real sample --
           // treating an unchanged poll as "0 B/s just now" (the old
@@ -195,7 +195,7 @@ export function useDownloads({
           // below always used) instead of trusting the miss count alone. A
           // job can legitimately vanish from activeDownloads while still
           // genuinely in progress -- e.g. its lease got reaped back to
-          // 'pending' for retry (server/src/reaper.ts) while the worker
+          // 'pending' for retry (app/server/src/reaper.ts) while the worker
           // itself is still actually mid-transfer -- and blindly finalizing
           // after 3 misses used to drop a real in-progress download from the
           // UI (most visible right after a page reload, when seenRef has
@@ -278,7 +278,7 @@ export function useDownloads({
       // "Resume" (ActiveDownloads.tsx) -- calling
       // this again for the same worker/repo/file just re-queues a fresh
       // download_model job, which the worker's own .part-file detection
-      // (worker/src/jobs/download.ts's executeDownloadModelJob) picks up and
+      // (app/worker/src/jobs/download.ts's executeDownloadModelJob) picks up and
       // continues rather than restarting from byte 0.
       const { job_id } = await api.downloadHfFile(workerId, repoId, file.path);
       setDownloading((d) => ({

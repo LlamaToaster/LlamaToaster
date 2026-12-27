@@ -84,7 +84,7 @@ export interface Worker {
   cpuIsa?: string | null;
   // WorkerStatePush.code_version from the latest heartbeat; null when unknown.
   codeVersion?: string | null;
-  status: "offline" | "idle" | "busy"; // DERIVED, never stored -- see server/src/liveness.ts
+  status: "offline" | "idle" | "busy"; // DERIVED, never stored -- see app/server/src/liveness.ts
   lastHeartbeatAt: number | null;
   activeJobId: string | null;
   // The two pieces of live detail a UI needs while activeJobId is set --
@@ -96,7 +96,7 @@ export interface Worker {
   // point at, just activeJobProgress's phase/bytes.
   activeTestId?: string;
   activeJobProgress?: ActiveJobReport;
-  // Concurrently-running download_model jobs (worker/src/process/downloads.ts's
+  // Concurrently-running download_model jobs (app/worker/src/process/downloads.ts's
   // download pool) -- separate from activeJobProgress above, which is
   // reserved for the ONE serial (benchmark/build) job slot. A worker can
   // have several of these at once (up to its configured
@@ -110,13 +110,13 @@ export interface Worker {
 // What a worker reports of itself on every heartbeat/queue poll -- replaces
 // the old live `GET /health` + `GET /llama-cpp` + `GET /hardware` fan-out
 // with one self-reported snapshot. Validated and capped server-side (see
-// server/src/validate-worker-state.ts) before being persisted or trusted.
+// app/server/src/validate-worker-state.ts) before being persisted or trusted.
 export interface WorkerStatePush {
   machine_id: string;
   capabilities: string[];
   hostname: string;
   // The worker's own configured/detected backend (WorkerConfig.backend,
-  // worker/src/index.ts -- explicit override or detectBackend's guess). Not
+  // app/worker/src/index.ts -- explicit override or detectBackend's guess). Not
   // derivable server-side from `hardware` alone: a box with an NVIDIA GPU
   // could still be pinned to `cpu`, and this is what `workers.backend`
   // (schema.sql) actually stores.
@@ -133,7 +133,7 @@ export interface WorkerStatePush {
   // dispatch), parsed once per binary identity. Absent for older workers.
   cpu_isa?: string | null;
   // The worker's code: `git describe` against worker-v* tags (see
-  // worker/src/codeVersion.ts). null for an install without git; absent
+  // app/worker/src/codeVersion.ts). null for an install without git; absent
   // for workers predating the field.
   code_version?: string | null;
   // See WorkerVramInfo's doc comment -- omitted (not just null) while busy,
@@ -162,7 +162,7 @@ export interface HeartbeatResponse {
   // also a cancelled one) -- Cancel Download vs Pause on the Models page:
   // both abort the same in-flight fetch, but only Cancel also tells the
   // worker to delete the .part file instead of keeping it for resume (see
-  // worker/src/process/downloads.ts's discard handling).
+  // app/worker/src/process/downloads.ts's discard handling).
   control: { cancel_job_ids: string[]; discard_job_ids: string[]; pause: boolean };
   lease_until: number;
   // Operator-controlled settings (see AppSettings) piggybacked on every
@@ -174,8 +174,8 @@ export interface HeartbeatResponse {
 }
 
 // Multi-user Stage 3 -- RFC 8628-shaped
-// device flow. Shared between server/src/routes/device.ts (producer) and
-// worker/src/vps-client.ts (consumer) so both sides agree on the wire shape.
+// device flow. Shared between app/server/src/routes/device.ts (producer) and
+// app/worker/src/vps-client.ts (consumer) so both sides agree on the wire shape.
 export interface DeviceStartResponse {
   device_code: string;
   user_code: string;
@@ -215,10 +215,10 @@ export interface RefreshResponse {
 // screen can offer merging into that existing worker instead of silently
 // creating an indistinguishable duplicate. This is the common case after a
 // user deletes a worker's install folder and re-runs setup: worker/
-// config.json's machine_id (worker/src/process/config.ts) is generated once and lives
+// config.json's machine_id (app/worker/src/process/config.ts) is generated once and lives
 // ONLY in that folder, so wiping it makes the next enrolment look like a
 // brand-new machine even though it's the same box -- see
-// server/src/db/repo.ts's workerRepo.findPossibleDuplicate.
+// app/server/src/db/repo.ts's workerRepo.findPossibleDuplicate.
 // hostnameMatch/hardwareMatch let the UI say *why* this candidate was
 // flagged -- hostname alone is a weak signal (a generic default like
 // "DESKTOP-XXXXXXX" collides across genuinely different machines), so a
@@ -255,7 +255,7 @@ export type DeviceStatusResponse =
 // choice from the human: "add it anyway" (confirm_duplicate) or "merge it
 // into <duplicateOf>" (merge_into: duplicateOf.id) instead of silently
 // creating a duplicate. `merged` is only ever true on the merge path -- see
-// server/src/db/repo.ts's workerRepo.mergeEnrolment.
+// app/server/src/db/repo.ts's workerRepo.mergeEnrolment.
 export type DeviceApproveResponse =
   | { ok: true; machine: { hostname: string | null }; merged?: true }
   | { ok: false; needsConfirmation: true; duplicateOf: PossibleDuplicateWorker };

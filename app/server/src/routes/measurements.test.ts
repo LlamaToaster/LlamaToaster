@@ -707,7 +707,7 @@ describe("POST /api/runs/:id/probe-result (N2)", () => {
     expect(res.status).toBe(400);
   });
 
-  // failed_unsupported (worker/src/runtimeBench.ts's LlamaServerOutputError):
+  // failed_unsupported (app/worker/src/runtimeBench.ts's LlamaServerOutputError):
   // not a capacity/config failure -- llama-server rejected the model's own
   // output the same way at every placement the ladder tried. Passes straight
   // through to its own TerminalTestItemStatus value, parallel to failed_oom,
@@ -740,7 +740,7 @@ describe("POST /api/runs/:id/probe-result (N2)", () => {
     expect(item.status).toBe("failed_unsupported");
     expect(item.error).toBe(friendlyMessage);
     // Live-confirmed regression: countUnfinishedItems' own hardcoded terminal-
-    // status list (server/src/db/repo.ts) didn't originally include
+    // status list (app/server/src/db/repo.ts) didn't originally include
     // failed_unsupported, so finalizeTest was never called and the run stayed
     // "running" forever even though its only item had gone terminal -- the UI
     // kept showing a live elapsed timer for a run the worker had already

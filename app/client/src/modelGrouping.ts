@@ -7,7 +7,7 @@ import type { HfFileEntry, Model } from "./types";
 import { extraQuant } from "../../../shared/quantName.js";
 import { auxTags, type AuxTag } from "../../../shared/hfAuxFiles.js";
 
-// Mirrors server/src/hf.ts's QUANT_PATTERN -- used here only to strip a
+// Mirrors app/server/src/hf.ts's QUANT_PATTERN -- used here only to strip a
 // quant token off a *local* model's filename (an HF-backed model's grouping
 // key comes from its repo name instead, which never carries a quant suffix).
 // Group 1 is unsloth's "Dynamic" quant prefix (UD-Q4_K_XL, UD-IQ2_M, ...) --
@@ -28,8 +28,8 @@ const QUANT_PATTERN = /(?:^|[-_.])(UD[-_])?((?:IQ|Q|MXFP)[0-9]+(?:_[A-Z0-9]+)*|F
 // is the authoritative source (read from the file's own general.file_type
 // header -- see resolveQuant below), populated at download time and, for a
 // file dropped into model_dir by hand, adopted from the worker's GGUF read
-// (server/src/routes/queue.ts's registerHashVerifiedModelFiles). This regex
-// (mirrors server/src/hf.ts's parseQuant, used for the HF search file list)
+// (app/server/src/routes/queue.ts's registerHashVerifiedModelFiles). This regex
+// (mirrors app/server/src/hf.ts's parseQuant, used for the HF search file list)
 // is what a model's metadata.quant falls back to when the header was never
 // read (old worker) or came back unparseable.
 export function extractQuant(filename: string): string | null {
@@ -40,7 +40,7 @@ export function extractQuant(filename: string): string | null {
 
 // Resolves the quant code to use for grouping/sorting/display: the file's
 // own metadata.quant (read from its general.file_type GGUF header at
-// download time -- see worker/src/gguf.ts's quantLabelFromFileType) takes
+// download time -- see app/worker/src/gguf.ts's quantLabelFromFileType) takes
 // priority over filename parsing. A file whose name carries no quant token
 // (e.g. unsloth's MTP drafters, "mtp-gemma-4-E2B-it.gguf") isn't necessarily
 // unquantized, just unlabeled in its name. Falls back to extractQuant for

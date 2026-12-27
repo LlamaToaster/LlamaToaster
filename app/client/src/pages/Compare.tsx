@@ -17,7 +17,7 @@ interface ColumnDef {
 // Carries the same suspect-measurement metadata TestDetail.tsx flags
 // (see resultSuspectTitle there) alongside the plain number this page used
 // to store -- suspect_count/suspect_samples are only ever populated by the
-// llama-server/MTP path (worker/src/serverBench.ts) for a reading that was
+// llama-server/MTP path (app/worker/src/serverBench.ts) for a reading that was
 // computable but outside plausible bounds (most often the known
 // llama-server MTP timer bug). Kept as a small struct rather than reading
 // straight off ResultRow so a row missing from one run cleanly falls back
@@ -66,7 +66,7 @@ function suspectOnlyTitle(v: CellValue): string | undefined {
         `(raw flagged values: ${raw} tok/s) -- likely the known llama-server MTP timing bug`;
 }
 
-// Reads the app's actual dark-theme tokens (client/src/styles/index.css)
+// Reads the app's actual dark-theme tokens (app/client/src/styles/index.css)
 // rather than hardcoding hex values a second time, so this chart's colors
 // stay in sync if the theme ever changes.
 function cssVar(name: string, fallback: string): string {

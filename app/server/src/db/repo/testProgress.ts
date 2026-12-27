@@ -182,7 +182,7 @@ export const testProgressRepo = {
         );
         // Up to two rows for one idx (a pp row and a tg row from the same
         // benchmark process) -- distinguished by test_type, see
-        // worker/src/jobs/sweepItem.ts's runSweepItem/runSweepItemViaServer.
+        // app/worker/src/jobs/sweepItem.ts's runSweepItem/runSweepItemViaServer.
         for (const resultInput of input.results) {
           const row = buildResultRow(runId, run.model_id, idx, resultInput);
           if (resultExists.get(runId, idx, row.test_type, row.n_depth ?? 0, row.concurrency ?? 1)) continue;
@@ -358,7 +358,7 @@ export const testProgressRepo = {
   // that true itself).
   //
   // cancelReason distinguishes *why* items ended up 'cancelled': omitted
-  // (the default) means a genuine per-item user stop (worker/src/jobs/sweep.ts's
+  // (the default) means a genuine per-item user stop (app/worker/src/jobs/sweep.ts's
   // job.stopped branch, reported one item at a time through the normal
   // recordTestItemTerminal path) -- "stopped by user" is accurate there.
   // reconcileStaleTest passes an explicit reason instead, since its

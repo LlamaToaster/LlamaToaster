@@ -9,7 +9,7 @@ export interface HfPage {
 }
 
 // Display page size for the params-filtered results view -- matches HF's own
-// raw per-request page size (server/src/hf.ts's "top 15"), just applied to
+// raw per-request page size (app/server/src/hf.ts's "top 15"), just applied to
 // the filtered list instead of the raw one. See filteredHfResults/
 // visibleHfResults/goToNextHfPage in useHfSearch.ts.
 export const HF_PAGE_SIZE = 15;

@@ -66,7 +66,7 @@ function filtersToQuery(filters: AdminTestFilters): string {
 const seg = encodeURIComponent;
 
 // What the shared TestDetail page reads, pointed at the console's read-only,
-// cross-tenant mirrors (server/src/routes/admin.ts). Same payload shapes as the
+// cross-tenant mirrors (app/server/src/routes/admin.ts). Same payload shapes as the
 // main site's own routes -- the server builds them with the same handlers.
 //
 // `ownerUserId` is the test's owner: the curve is keyed by MODEL, not by test,

@@ -88,7 +88,7 @@ CREATE TABLE IF NOT EXISTS results (
   cache_type_k TEXT,
   cache_type_v TEXT,
   flash_attn TEXT,                -- store as string ('on'/'off'/'auto')
-  mtp TEXT DEFAULT 'off',         -- 'on'/'off' -- see worker/src/serverBench.ts
+  mtp TEXT DEFAULT 'off',         -- 'on'/'off' -- see app/worker/src/serverBench.ts
   n_gpu_layers_draft INTEGER DEFAULT 0,  -- -ngld for the MTP/draft companion model, 0 where not applicable
   n_cpu_moe INTEGER DEFAULT 0,    -- --n-cpu-moe, 0 where not applicable -- see shared/sweep.ts's SweepItem.n_cpu_moe
   avg_tps REAL,                   -- from llama-bench's own averaged output
@@ -100,7 +100,7 @@ CREATE TABLE IF NOT EXISTS results (
   ram_free_before_mib INTEGER,    -- free host RAM sampled right before the process spawned
   vram_free_before_mib INTEGER,   -- best-effort
   system_memory_total_mib INTEGER,   -- total system RAM (Apple Silicon: total unified memory)
-  gpu_memory_total_mib INTEGER,      -- total VRAM capacity (Metal: total unified memory) -- see worker/src/vram.ts
+  gpu_memory_total_mib INTEGER,      -- total VRAM capacity (Metal: total unified memory) -- see app/worker/src/vram.ts
   -- Accuracy/provenance metadata for the four GPU-memory figures above/below
   -- (gpu_memory_total_mib and the existing vram_free_before_mib/vram_avg_mib/
   -- vram_peak_mib) -- see shared/types.ts's GpuMemoryAccuracyLevel/
@@ -116,7 +116,7 @@ CREATE TABLE IF NOT EXISTS results (
   gpu_memory_model_peak_source TEXT,
   -- Whole-adapter and per-process VRAM usage avg/peak, plus whole-system RAM
   -- usage avg/peak -- see shared/types.ts's ResultRow doc comments and
-  -- worker/src/vram.ts's per-backend readers for what populates these.
+  -- app/worker/src/vram.ts's per-backend readers for what populates these.
   -- vram_avg_mib/vram_peak_mib above remain the best-available hybrid
   -- (process when readable, else whole adapter). NULL on every row inserted
   -- before this migration, which correctly reads as "unavailable".
@@ -138,7 +138,7 @@ CREATE TABLE IF NOT EXISTS results (
   gpu_memory_host_pinned_mib REAL,     -- llama.cpp's *_Host buffers; shared minus these is spill
   gpu_memory_cpu_mapped_mib REAL,      -- llama.cpp's CPU_Mapped model buffers, invisible to shared
   -- Read from llama.cpp's own runtime output, never inferred -- see
-  -- worker/src/bench.ts's parseOffloadLayers. n_gpu_layers above is already
+  -- app/worker/src/bench.ts's parseOffloadLayers. n_gpu_layers above is already
   -- the *requested* value; these are what actually happened. Always the
   -- *base* model's figures, even on an MTP row -- see gpu_layers_loaded_draft/
   -- total_model_layers_draft below for the draft companion's own.
@@ -187,7 +187,7 @@ CREATE TABLE IF NOT EXISTS run_items (
   cache_type_k TEXT,
   cache_type_v TEXT,
   flash_attn TEXT,
-  mtp TEXT DEFAULT 'off',    -- 'on'/'off' -- see worker/src/serverBench.ts
+  mtp TEXT DEFAULT 'off',    -- 'on'/'off' -- see app/worker/src/serverBench.ts
   n_gpu_layers_draft INTEGER DEFAULT 0,  -- -ngld for the MTP/draft companion model, 0 where not applicable
   n_cpu_moe INTEGER DEFAULT 0,    -- --n-cpu-moe, 0 where not applicable -- see shared/sweep.ts's SweepItem.n_cpu_moe
   status TEXT,              -- queued|loading|processing|generating|benchmarking|done|failed|failed_oom|failed_timeout
@@ -224,7 +224,7 @@ CREATE TABLE IF NOT EXISTS workers (
   hardware_json TEXT,
   installed_builds_json TEXT,
   model_files_json TEXT,
-  last_heartbeat_at INTEGER,                 -- liveness source of truth; status is DERIVED (see server/src/liveness.ts)
+  last_heartbeat_at INTEGER,                 -- liveness source of truth; status is DERIVED (see app/server/src/liveness.ts)
   active_job_id TEXT,                        -- what it is executing right now, or NULL
   -- Capability advertisement (probe-v1, quality-v1, curve-v1...)
   capabilities_json TEXT,
@@ -232,7 +232,7 @@ CREATE TABLE IF NOT EXISTS workers (
   sensors_json TEXT,
   -- N6 llama.cpp startup-banner ISA provenance
   cpu_isa TEXT,
-  -- worker/src/codeVersion.ts: git describe against worker-v* tags
+  -- app/worker/src/codeVersion.ts: git describe against worker-v* tags
   code_version TEXT,
   pause_requested INTEGER NOT NULL DEFAULT 0, -- set by POST /api/runs/:id/pause|resume
   created_at INTEGER NOT NULL,
@@ -343,7 +343,7 @@ CREATE TABLE IF NOT EXISTS identities (
 CREATE UNIQUE INDEX IF NOT EXISTS idx_identities_provider ON identities(provider, provider_user_id);
 CREATE INDEX IF NOT EXISTS idx_identities_user ON identities(user_id);
 
--- The token itself is never stored, only its hash -- see server/src/session.ts's
+-- The token itself is never stored, only its hash -- see app/server/src/session.ts's
 -- hashToken and repo.sessionRepo.create.
 CREATE TABLE IF NOT EXISTS sessions (
   id TEXT PRIMARY KEY,
@@ -399,7 +399,7 @@ CREATE TABLE IF NOT EXISTS model_header_reports (
 );
 
 -- The server's own read of a catalog file's GGUF header from Hugging Face
--- (server/src/hf-header.ts) -- the authoritative source for the shared
+-- (app/server/src/hf-header.ts) -- the authoritative source for the shared
 -- record's header fields. Keyed by sha256, so read once per file ever.
 -- status: 'ok' (fields_json set) | 'unavailable' (permanent: gated, missing,
 -- not LFS, sha mismatch, unparseable) | 'failed' (transient; retried with
@@ -434,7 +434,7 @@ CREATE TABLE IF NOT EXISTS meta (
   value TEXT
 );
 
--- Hugging Face GGUF index -- see server/src/hf-index.ts for the full
+-- Hugging Face GGUF index -- see app/server/src/hf-index.ts for the full
 -- indexing flow. One row per (sha256, repo_id, filename, revision)
 -- combination. Composite PRIMARY KEY (sha256, repo_id, filename) so the same
 -- content hash mirrored across repos (or renamed files) keeps distinct rows
@@ -457,7 +457,7 @@ CREATE INDEX IF NOT EXISTS idx_hf_gguf_index_repo ON hf_gguf_index(repo_id);
 CREATE INDEX IF NOT EXISTS idx_hf_gguf_index_last_seen ON hf_gguf_index(last_seen);
 
 -- Per-repo facts used to break a sha256 shared by more than one live repo in
--- hf_gguf_index -- see server/src/hf-index.ts's isBetterMatch. Populated
+-- hf_gguf_index -- see app/server/src/hf-index.ts's isBetterMatch. Populated
 -- lazily (resolveDuplicateFactInBackground), only for repos actually
 -- involved in a collision, never eagerly for every scanned repo. Both
 -- duplicated_from and created_at are immutable once known (a repo's
@@ -489,7 +489,7 @@ CREATE TABLE IF NOT EXISTS hf_repo_duplicate_fact (
 -- be backfilled.
 
 -- Worker-local persistent cache of model file hashes and their HF
--- mappings. See worker/src/local-cache.ts for the full scan/validate/
+-- mappings. See app/worker/src/local-cache.ts for the full scan/validate/
 -- hash/resolve flow. path is the PRIMARY KEY because it's worker-local:
 -- each worker maintains its own cache for its own model_dir. sha256 and
 -- hf_model_id are optional: a file that hasn't been hashed yet has neither,
@@ -603,8 +603,8 @@ CREATE TABLE IF NOT EXISTS probe_attempts (
   -- N2 batch dedup -- set when this rung was never actually loaded, but
   -- reused verbatim from an earlier sibling run under the same batch root
   -- that already measured this exact (candidate_ctx, ngl) point (see
-  -- server/src/routes/measurements.ts's GET .../probe-dedup and
-  -- worker/src/jobs/probe.ts). NULL for every genuinely
+  -- app/server/src/routes/measurements.ts's GET .../probe-dedup and
+  -- app/worker/src/jobs/probe.ts). NULL for every genuinely
   -- measured rung, which is every rung a worker predating this column ever
   -- reported.
   reused_from_run_id TEXT REFERENCES runs(id) ON DELETE SET NULL,

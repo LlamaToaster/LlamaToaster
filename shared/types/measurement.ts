@@ -1,7 +1,7 @@
 // How numbers were measured: accuracy levels, sensor sources and method versions.
 
 // How a GPU memory figure was obtained, and how much to trust it -- see
-// worker/src/vram.ts's per-backend readGpuMemory dispatcher, which is the
+// app/worker/src/vram.ts's per-backend readGpuMemory dispatcher, which is the
 // only thing that ever assigns these. "unavailable" is a real, valid state
 // (not an absence): whenever a GPU memory value is null, its accuracy is
 // always "unavailable" and its source always null, never the other way
@@ -98,7 +98,7 @@ export const WALL_CLOCK_CURVE_METHOD_VERSION = 5;
 // shared constant would have falsely invalidated them.
 export const SERVER_METHOD_VERSION = 3;
 
-// The MTP path (worker/src/serverBench.ts) since it sends one discarded
+// The MTP path (app/worker/src/serverBench.ts) since it sends one discarded
 // warm-up request before the timed repeats (2026-11-08). Until then repeat 1
 // hit a freshly started server and carried its one-time costs (pp 111 vs ~707
 // tok/s on the next repeats, observed live), so v3 MTP rows include a cold

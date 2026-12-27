@@ -4,9 +4,9 @@ import { dirname, join } from "node:path";
 import { fileURLToPath } from "node:url";
 
 // A worker install runs `npm install --prefix worker` against
-// worker/package.json alone -- the root manifest is never installed there.
+// app/worker/package.json alone -- the root manifest is never installed there.
 // So any package imported by worker or shared code that is missing from
-// worker/package.json works in a dev checkout (root node_modules) and then
+// app/worker/package.json works in a dev checkout (root node_modules) and then
 // crashes on every real worker. These checks catch that before it ships.
 
 const workerDir = dirname(fileURLToPath(import.meta.url));

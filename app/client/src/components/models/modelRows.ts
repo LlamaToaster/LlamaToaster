@@ -13,7 +13,7 @@ export function openGroupKey(group: ModelGroup, workerId: string): string {
 // Finds the ModelDirFile a worker actually reports for a given registered
 // model. Path match first (the common case), then a SHA-256 fallback for
 // hash-keyed models (id == the file's content hash, see deriveModelId/
-// registerModel in server/src/db/repo.ts) -- mirrors server/src/routes/
+// registerModel in app/server/src/db/repo.ts) -- mirrors app/server/src/routes/
 // models.ts's /api/models/locations ownership check, which is how a worker
 // ends up counted as an "owner" in the first place once the on-disk file has
 // been manually renamed/moved (same content, different path). Without this
@@ -30,7 +30,7 @@ export function findWorkerModelFile(m: Model, worker: Worker): ModelDirFile | un
 }
 
 // Maps a worker-reported local model state (or its absence) to a small icon
-// + tone for a compact quant badge -- same states worker/src's local-cache
+// + tone for a compact quant badge -- same states app/worker/src's local-cache
 // state machine defines (shared/types.ts's LocalModelState), just an icon
 // glyph instead of a StatusPill/dot, since a badge only has room for one.
 export function badgeState(state: string | undefined): { Icon: typeof IconCheck; className: string; label: string } {

@@ -2,7 +2,7 @@ import type { ModelDirFile, ModelMetadata } from "../../../shared/types.js";
 import type { GgufInfo } from "../../../shared/gguf.js";
 
 // Maps a verified model file's heartbeat-reported GGUF header fields onto the
-// ModelMetadata shape (see ModelDirFile / worker/src/gguf.ts). Only fields
+// ModelMetadata shape (see ModelDirFile / app/worker/src/gguf.ts). Only fields
 // with a real value are included, so calling it with a file whose header
 // couldn't be parsed produces an empty patch (a no-op for the caller).
 // Also used for the server's own parse of a Hugging Face copy (hf-header.ts).

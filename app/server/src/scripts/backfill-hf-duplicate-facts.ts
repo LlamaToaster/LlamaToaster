@@ -10,9 +10,9 @@
 // "mingxianderen/Qwen3.8-27B-GGUF" incident this fix addresses) would sit
 // wrong until something happens to re-request its hash.
 //
-// Usage: npx tsx server/src/scripts/backfill-hf-duplicate-facts.ts
+// Usage: npx tsx app/server/src/scripts/backfill-hf-duplicate-facts.ts
 //
-// Reads HF_TOKEN and DB_PATH from deploy/orchestrator.env, same as
+// Reads HF_TOKEN and DB_PATH from app/deploy/orchestrator.env, same as
 // backfill-hf-index.ts -- see that script's own comment for the precedence
 // rules (shell/CLI env wins over the file).
 import { existsSync, readFileSync } from "node:fs";

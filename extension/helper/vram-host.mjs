@@ -232,7 +232,7 @@ function send(obj) {
   process.stdout.write(Buffer.concat([h, b]));
 }
 
-// The worker's K/V row-list answer for its active llama.cpp build (worker/src/kvRows.ts,
+// The worker's K/V row-list answer for its active llama.cpp build (app/worker/src/kvRows.ts,
 // kv-rows.json in the worker's folder), when it has one: the extension's fit estimate
 // for pooled sparse attention follows it. Read on every request, the worker rewrites it.
 const KV_ROWS_FILE = join(dirname(fileURLToPath(import.meta.url)), "..", "kv-rows.json");

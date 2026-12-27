@@ -143,7 +143,7 @@ const COLUMN_MIGRATIONS: ColumnSpec[] = [
   { table: "run_items", column: "mtp", ddlType: "TEXT DEFAULT 'off'" },
   { table: "results", column: "mtp", ddlType: "TEXT DEFAULT 'off'" },
   // See shared/types.ts's ResultRow/IngestResultInput for what these mean --
-  // only ever populated by the llama-server/MTP path (worker/src/serverBench.ts).
+  // only ever populated by the llama-server/MTP path (app/worker/src/serverBench.ts).
   // suspect_samples is a JSON-encoded number[] (SQLite has no array type),
   // NULL when there were no suspect readings for that row.
   { table: "results", column: "sample_count", ddlType: "INTEGER" },
@@ -165,7 +165,7 @@ const COLUMN_MIGRATIONS: ColumnSpec[] = [
   { table: "results", column: "spec_drafted", ddlType: "INTEGER" },
   { table: "results", column: "spec_accepted", ddlType: "INTEGER" },
   // Cross-backend RAM/VRAM/offload metrics -- see shared/types.ts's
-  // ResultRow doc comments and worker/src/vram.ts's per-backend
+  // ResultRow doc comments and app/worker/src/vram.ts's per-backend
   // readGpuMemory for what populates these. NULL on every row inserted
   // before this migration, which correctly reads as "unavailable" (this
   // data genuinely didn't exist yet, not lost).
@@ -182,7 +182,7 @@ const COLUMN_MIGRATIONS: ColumnSpec[] = [
   { table: "results", column: "gpu_memory_model_peak_source", ddlType: "TEXT" },
   // Whole-adapter and per-process VRAM usage avg/peak, plus whole-system RAM
   // usage avg/peak -- see shared/types.ts's ResultRow doc comments and
-  // worker/src/vram.ts's per-backend readers (nvidia-smi compute-apps,
+  // app/worker/src/vram.ts's per-backend readers (nvidia-smi compute-apps,
   // Windows' GPU Process Memory counter, rocm-smi --showpids / amdgpu
   // fdinfo) for what populates these. NULL on every row inserted before this
   // migration, which correctly reads as "unavailable".
@@ -209,7 +209,7 @@ const COLUMN_MIGRATIONS: ColumnSpec[] = [
   { table: "results", column: "gpu_layers_loaded", ddlType: "INTEGER" },
   { table: "results", column: "total_model_layers", ddlType: "INTEGER" },
   // The MTP/draft companion model's own actual offload -- see
-  // shared/types.ts's ResultRow doc comment and worker/src/bench.ts's
+  // shared/types.ts's ResultRow doc comment and app/worker/src/bench.ts's
   // parseOffloadLayers.
   { table: "results", column: "gpu_layers_loaded_draft", ddlType: "INTEGER" },
   { table: "results", column: "total_model_layers_draft", ddlType: "INTEGER" },
@@ -231,7 +231,7 @@ const COLUMN_MIGRATIONS: ColumnSpec[] = [
   // SweepItem.n_gpu_layers_draft. DEFAULT 0 (not NULL) so a row/item
   // predating this column reads the same as "not applicable", matching
   // every other value on that row -- there's no way to recover what would
-  // have been requested, and 0 is what worker/src/serverBench/args.ts's buildArgs
+  // have been requested, and 0 is what app/worker/src/serverBench/args.ts's buildArgs
   // already treats as "don't offload the draft model".
   { table: "run_items", column: "n_gpu_layers_draft", ddlType: "INTEGER DEFAULT 0" },
   { table: "results", column: "n_gpu_layers_draft", ddlType: "INTEGER DEFAULT 0" },
@@ -304,11 +304,11 @@ const COLUMN_MIGRATIONS: ColumnSpec[] = [
   { table: "workers", column: "vram_json", ddlType: "TEXT" },
   // Cancel Download (distinct from Pause) -- set alongside cancel_requested
   // when the user wants a download's partial .part file deleted, not kept
-  // for resume (server/src/routes/workers.ts's cancel route,
-  // worker/src/process/downloads.ts's discard handling). Meaningless for any other job
+  // for resume (app/server/src/routes/workers.ts's cancel route,
+  // app/worker/src/process/downloads.ts's discard handling). Meaningless for any other job
   // type; only ever read/set for 'download_model' rows.
   { table: "worker_jobs", column: "discard_requested", ddlType: "INTEGER DEFAULT 0" },
-  // Soft-delete marker for the HF gguf index -- see server/src/hf-index.ts's
+  // Soft-delete marker for the HF gguf index -- see app/server/src/hf-index.ts's
   // module doc comment. Nullable: NULL means live, non-null means confirmed
   // gone from Hugging Face as of that timestamp.
   { table: "hf_gguf_index", column: "deleted_at", ddlType: "INTEGER" },
@@ -377,7 +377,7 @@ const COLUMN_MIGRATIONS: ColumnSpec[] = [
   { table: "workers", column: "capabilities_json", ddlType: "TEXT" },
   { table: "workers", column: "sensors_json", ddlType: "TEXT" },
   { table: "workers", column: "cpu_isa", ddlType: "TEXT" },
-  // Worker code version from the heartbeat (worker/src/codeVersion.ts).
+  // Worker code version from the heartbeat (app/worker/src/codeVersion.ts).
   { table: "workers", column: "code_version", ddlType: "TEXT" },
   // N2 probe ladder rework -- probe_attempts is a new table (schema.sql's own
   // CREATE TABLE IF NOT EXISTS), but a table created on disk by an
@@ -527,7 +527,7 @@ function applyColumnMigrations(database: Database.Database): void {
 // item<->result join for every already-completed run. Recover it from the
 // one ordering invariant that already held before idx existed: the worker
 // processes run_items strictly in idx order, one at a time (see
-// worker/src/jobs/sweep.ts's sweep loop), so a run's results rows -- ordered by
+// app/worker/src/jobs/sweep.ts's sweep loop), so a run's results rows -- ordered by
 // created_at -- line up 1:1 with that run's 'done' run_items ordered by idx.
 // Only touches rows still missing idx, so this is a no-op on every boot
 // after the first.
@@ -561,7 +561,7 @@ function backfillResultIdx(database: Database.Database): void {
 }
 
 // Multi-user Stage 1: guards against a retried
-// terminal item report (safeItemTerminal, worker/src/process/serverReports.ts) inserting a
+// terminal item report (safeItemTerminal, app/worker/src/process/serverReports.ts) inserting a
 // SECOND set of results rows for the same (run_id, idx, test_type) -- which
 // stops being theoretical once a worker talks to the server over the public
 // internet instead of a trusted tailnet.
@@ -578,7 +578,7 @@ function backfillResultIdx(database: Database.Database): void {
 // created, so this is idempotent and safe to run on every boot -- the same
 // posture as every other migration in this file. Every deletion is logged so
 // it is never silent. The operational pre-migration backup
-// (scripts/pre-multiuser-backup.sh) still gives an operator a chance to
+// (app/scripts/pre-multiuser-backup.sh) still gives an operator a chance to
 // inspect duplicates BEFORE this ever runs against the live DB.
 //
 // The key also carries n_depth and concurrency: one item may legitimately

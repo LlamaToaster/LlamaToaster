@@ -114,7 +114,7 @@ function postJson(body: unknown): RequestInit {
 
 // Query-string builders for the two reads whose parameters aren't trivial.
 // Exported (not inlined in `api` below) because the supervise console
-// (admin/src/api.ts) calls the same reads at its own /api/admin/... paths and
+// (app/admin/src/api.ts) calls the same reads at its own /api/admin/... paths and
 // must send byte-identical parameters -- one builder, so the two can't drift.
 export type ProfilesGoals = {
   goal?: string;
@@ -191,7 +191,7 @@ export const api = {
     request(`/api/models/${encodeURIComponent(id)}`, { method: "DELETE" }),
 
   // Reads n_layer/mtp_layers from whichever worker's cached model_files_json
-  // already has this file (see server/src/db/repo.ts's findModelFileMeta) --
+  // already has this file (see app/server/src/db/repo.ts's findModelFileMeta) --
   // no live worker round trip anymore, just a DB read of the last heartbeat.
   backfillModelLayerCount: (id: string): Promise<{ ok: true; n_layer: number | null }> =>
     request(`/api/models/${encodeURIComponent(id)}/backfill-layer-count`, { method: "POST" }),
@@ -211,7 +211,7 @@ export const api = {
   // Queues deletion of a model's file on one machine's model_dir -- never
   // touches the model registry row. Fire-and-forget under the pull model:
   // resolves once the job is queued, not once the worker actually deletes
-  // it (see server/src/routes/workers.ts). job_id lets the caller poll
+  // it (see app/server/src/routes/workers.ts). job_id lets the caller poll
   // getJobStatus and only refresh locations once the delete has actually
   // happened, same pattern refreshModels below uses.
   deleteModelFileFromWorker: (workerId: string, filename: string): Promise<{ ok: true; queued: true; job_id: string }> =>
@@ -227,13 +227,13 @@ export const api = {
 
   // Permanently removes a machine from the Workers page -- distinct from
   // Settings' session revoke, which only kicks it off and leaves the row
-  // (and card) in place. Test history is untouched (see server/src/db/
+  // (and card) in place. Test history is untouched (see app/server/src/db/
   // repo.ts's deleteWorker doc comment); reconnecting afterward re-enrols as
   // a brand-new machine.
   deleteWorker: (workerId: string): Promise<{ ok: true }> =>
     request(`/api/workers/${encodeURIComponent(workerId)}`, { method: "DELETE" }),
 
-  // Cosmetic rename, stored server-side (server/src/db/repo.ts's
+  // Cosmetic rename, stored server-side (app/server/src/db/repo.ts's
   // renameWorker) -- no worker-side effect at all.
   renameWorker: (workerId: string, displayName: string): Promise<{ worker: Worker }> =>
     request(`/api/workers/${encodeURIComponent(workerId)}`, {
@@ -245,7 +245,7 @@ export const api = {
   // Which llama.cpp releases a specific machine could install, and whether
   // a newer one than what it has exists -- the one piece of per-worker
   // "live" info that's a GitHub lookup, not something the worker itself
-  // reports (see server/src/routes/workers.ts).
+  // reports (see app/server/src/routes/workers.ts).
   getAvailableBuilds: (workerId: string): Promise<{ available: LlamaCppRelease[]; other_available: LlamaCppRelease[]; update_available: boolean }> =>
     request(`/api/workers/${encodeURIComponent(workerId)}/available-builds`),
 
@@ -298,7 +298,7 @@ export const api = {
   listModelFit: (workerId: string): Promise<{ results: ModelFitResult[]; pending_keys: string[]; installing: string | null }> =>
     request(`/api/workers/${encodeURIComponent(workerId)}/model-fit`),
 
-  // sort/direction map to HF's own search API params (server/src/hf.ts);
+  // sort/direction map to HF's own search API params (app/server/src/hf.ts);
   // cursor comes from a previous call's nextCursor -- HF paginates via a
   // forward-only cursor, not an offset/page number, so there's no way to
   // jump directly to an arbitrary page.
@@ -335,23 +335,23 @@ export const api = {
 
   // Pauses an in-flight (or still-queued) download -- the worker leaves its
   // .part file in place, so re-calling downloadHfFile for the same
-  // repo/file later resumes instead of restarting (see server/src/routes/
-  // workers.ts's pause route and worker/src/jobs/download.ts's executeDownloadModelJob).
+  // repo/file later resumes instead of restarting (see app/server/src/routes/
+  // workers.ts's pause route and app/worker/src/jobs/download.ts's executeDownloadModelJob).
   pauseDownload: (workerId: string, jobId: string): Promise<{ ok: true }> =>
     request(`/api/workers/${encodeURIComponent(workerId)}/downloads/${encodeURIComponent(jobId)}/pause`, {
       method: "POST",
     }),
 
   // Unlike pause, tells the worker to delete the partial .part file too --
-  // nothing is left to resume (see server/src/routes/workers.ts's cancel
-  // route and worker/src/process/downloads.ts's discard handling).
+  // nothing is left to resume (see app/server/src/routes/workers.ts's cancel
+  // route and app/worker/src/process/downloads.ts's discard handling).
   cancelDownload: (workerId: string, jobId: string): Promise<{ ok: true }> =>
     request(`/api/workers/${encodeURIComponent(workerId)}/downloads/${encodeURIComponent(jobId)}/cancel`, {
       method: "POST",
     }),
 
   // Tells apart "still queued behind the worker's concurrent-download cap"
-  // from "actually gone" -- see server/src/routes/workers.ts's GET route.
+  // from "actually gone" -- see app/server/src/routes/workers.ts's GET route.
   getDownloadStatus: (
     workerId: string,
     jobId: string
@@ -449,7 +449,7 @@ export const api = {
   },
 
   // The worker pushes its log on job completion; this just reads it back
-  // off disk (see server/src/routes/tests/readTests.ts's getTestLogHandler).
+  // off disk (see app/server/src/routes/tests/readTests.ts's getTestLogHandler).
   testLogUrl: (id: string): string => `/api/tests/${encodeURIComponent(id)}/log`,
 
   getAiStatus: (): Promise<{ configured: boolean; model?: string; quota?: { remainingHour: number; remainingDay: number } }> =>
@@ -486,7 +486,7 @@ export const api = {
 
   // Multi-user Stage 3 -- the "Add machine"/"/device"
   // screen's own poll and approve action. Never 404s/errors for an
-  // unknown/expired code (see server/src/routes/device.ts) -- it resolves to
+  // unknown/expired code (see app/server/src/routes/device.ts) -- it resolves to
   // {state: "not_found"}, so this always succeeds; only approveDevice can
   // reject (unknown code, already approved).
   getDeviceStatus: (userCode: string): Promise<DeviceStatusResponse> =>
@@ -503,7 +503,7 @@ export const api = {
 
   // Live (not persisted) Hugging Face check, keyed by model id -- powers the
   // Custom Test model picker's "Updated X ago" label and "possibly newer on HF"
-  // hint. See server/src/routes/models.ts's /api/models/hf-updates.
+  // hint. See app/server/src/routes/models.ts's /api/models/hf-updates.
   getModelHfUpdates: (): Promise<Record<string, string | null>> =>
     request<{ updates: Record<string, string | null> }>("/api/models/hf-updates").then((d) => d.updates),
 
@@ -515,8 +515,8 @@ export const api = {
   // matching HF metadata (repo_id, filename, revision) so the Models page
   // can display "this is bartowski/gemma-3-27b-it-GGUF/…". Hashes not in
   // the index are simply absent from the results -- the caller falls back
-  // to "unknown" state for those. See server/src/routes/models.ts's
-  // POST /api/models/hash-lookup and server/src/hf-index.ts.
+  // to "unknown" state for those. See app/server/src/routes/models.ts's
+  // POST /api/models/hash-lookup and app/server/src/hf-index.ts.
   lookupHashes: (hashes: string[]): Promise<{ results: HfGgufIndexEntry[] }> =>
     request<{ results: HfGgufIndexEntry[] }>("/api/models/hash-lookup", postJson({ hashes })),
 
@@ -524,7 +524,7 @@ export const api = {
   refreshModels: (workerId: string): Promise<{ ok: true; queued: true; job_id: string; message: string }> =>
     request("/api/models/refresh", postJson({ worker_id: workerId })),
 
-  // Generic job status (refresh_models, etc.) -- see server/src/routes/workers.ts's GET /api/workers/:id/jobs/:jobId
+  // Generic job status (refresh_models, etc.) -- see app/server/src/routes/workers.ts's GET /api/workers/:id/jobs/:jobId
   getJobStatus: (workerId: string, jobId: string): Promise<{ status: string; job_type: string }> =>
     request(`/api/workers/${encodeURIComponent(workerId)}/jobs/${encodeURIComponent(jobId)}`),
 };

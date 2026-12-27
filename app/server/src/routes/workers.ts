@@ -247,7 +247,7 @@ export async function workersRoutes(app: FastifyInstance): Promise<void> {
     }
   );
 
-  // Cached free-VRAM reading -- worker/src/process/machineState.ts's collectState() reports
+  // Cached free-VRAM reading -- app/worker/src/process/machineState.ts's collectState() reports
   // this on every idle heartbeat (see shared/types.ts's WorkerVramInfo doc
   // comment); there's no server->worker proxy to re-probe on demand anymore,
   // so this just serves the last-known value.
@@ -339,7 +339,7 @@ export async function workersRoutes(app: FastifyInstance): Promise<void> {
       queueEvents.emit(worker.id);
       // job_id lets the client target this specific download with the pause
       // route below -- multiple downloads for the same worker can be queued
-      // and running concurrently now (worker/src/process/downloads.ts's pool),
+      // and running concurrently now (app/worker/src/process/downloads.ts's pool),
       // so hf_repo/hf_file alone no longer uniquely identifies "the" download.
       return reply.code(202).send({ ok: true, queued: true, job_id: jobId });
     }
@@ -349,7 +349,7 @@ export async function workersRoutes(app: FastifyInstance): Promise<void> {
   // cancel_requested column a benchmark job's Stop button already uses
   // (requestCancel), delivered to the worker on its next heartbeat
   // (routes/queue.ts). The worker leaves the partial file's .part on disk
-  // rather than deleting it (worker/src/jobs/download.ts's executeDownloadModelJob),
+  // rather than deleting it (app/worker/src/jobs/download.ts's executeDownloadModelJob),
   // so "Resume" is just re-queuing the same download -- it picks the .part
   // file back up via an HTTP Range request automatically.
   app.post<{ Params: { id: string; jobId: string } }>(
@@ -368,7 +368,7 @@ export async function workersRoutes(app: FastifyInstance): Promise<void> {
   );
 
   // Cancel Download -- unlike pause above, tells the worker to delete the
-  // .part file too (worker/src/process/downloads.ts's discard handling), so there's
+  // .part file too (app/worker/src/process/downloads.ts's discard handling), so there's
   // nothing left to resume; the client removes the row outright rather than
   // offering Resume. A still-'pending' download (never claimed, so no
   // partial file exists at all) is cancelled directly here instead of

@@ -13,7 +13,7 @@ export interface ModelMetadata {
   // Anchors M2's target-context clamp and N1's sizing-ladder ceiling.
   // Undefined for models registered before this existed.
   // Transformer layer count (GGUF's <architecture>.block_count), read from
-  // the file header on download -- see worker/src/gguf.ts. Undefined for
+  // the file header on download -- see app/worker/src/gguf.ts. Undefined for
   // models registered before this existed, or for manually-registered
   // "local" models the app never had file bytes to parse.
   n_layer?: number;
@@ -25,7 +25,7 @@ export interface ModelMetadata {
   n_embd?: number;
   n_head?: number;
   sliding_window?: number;
-  // SWA geometry beyond the plain window size -- see worker/src/gguf.ts's
+  // SWA geometry beyond the plain window size -- see app/worker/src/gguf.ts's
   // GgufInfo.sliding_window_pattern/shared_kv_layers for what each means and
   // shared/kvCache.ts's swaGlobalLayersInSuffix/sharedKvLayers handling
   // for how they refine the SWA VRAM estimate beyond its Gemma-3-style
@@ -37,7 +37,7 @@ export interface ModelMetadata {
   // Total parameter count (raw element count across every tensor in the
   // GGUF, as Hugging Face itself computes it from the file's tensor shapes)
   // -- fetched from HF's model API at download time, see
-  // server/src/hf.ts's getHfGgufMeta. Deliberately NOT derived from repo/
+  // app/server/src/hf.ts's getHfGgufMeta. Deliberately NOT derived from repo/
   // filename naming: some families (e.g. Gemma 3n's "E2B"/"E4B") name
   // themselves after an "effective"/marketing parameter count that's much
   // smaller than the real total. Undefined for models registered before
@@ -49,7 +49,7 @@ export interface ModelMetadata {
   imported_claimed_sha256?: string;
   // Nextn/MTP (multi-token-prediction) layer count, GGUF's
   // <architecture>.nextn_predict_layers, read at the same time as n_layer --
-  // see worker/src/gguf.ts. >0 means this file has a usable MTP head:
+  // see app/worker/src/gguf.ts. >0 means this file has a usable MTP head:
   // either baked into a normal base model (Qwen/DeepSeek/GLM-style, this
   // file is directly benchmarkable with --spec-type draft-mtp and no
   // companion), or -- when mtp_role below is "draft" -- this *is* the
@@ -59,12 +59,12 @@ export interface ModelMetadata {
   // Set to "draft" when this model was registered from a path/filename
   // containing "mtp" (the real-world convention for standalone MTP/drafter
   // downloads, e.g. unsloth's "MTP/mtp-gemma-4-12B-it.gguf") -- see
-  // server/src/routes/workers.ts's download route. Such a model isn't
+  // app/server/src/routes/workers.ts's download route. Such a model isn't
   // directly benchmarkable on its own; the client excludes it from the main
   // model picker and offers it only as an MTP-model companion choice.
   mtp_role?: "draft";
   // Real per-tensor weight-byte breakdown, read from the GGUF file's own
-  // tensor_info section (worker/src/gguf.ts's readGgufInfo) -- see
+  // tensor_info section (app/worker/src/gguf.ts's readGgufInfo) -- see
   // shared/vramEstimate.ts's TensorLayerBreakdown for the shape and
   // placeWeightBytes for how it's consumed. Drives the accurate replacement
   // for the old flat file-size/layer-count VRAM estimate: undefined for a
@@ -114,7 +114,7 @@ export const MTP_FILENAME_PATTERN = /(^|\/)mtp[-_.]/i;
 // grouping, the Custom Test model picker, and the trigger route's run-eligibility
 // check -- with no backfill migration needed, since n_layer/mtp_layers/
 // filename are the only real inputs metadata.mtp_role was ever derived from
-// in the first place. See worker/src/gguf.ts and server/src/routes/
+// in the first place. See app/worker/src/gguf.ts and app/server/src/routes/
 // workers.ts's download route for where these fields come from.
 //
 // Unlike the content-based check below, the filename check does NOT require
@@ -160,7 +160,7 @@ export interface RegisterModelInput {
   created_by?: string;
 }
 
-// Walks model_dir recursively -- see worker/src/index.ts's listModelDirFiles.
+// Walks model_dir recursively -- see app/worker/src/index.ts's listModelDirFiles.
 // Promoted here (was worker-local) so the server can type the
 // WorkerStatePush.model_files it now receives directly from the worker's own
 // heartbeat/queue poll instead of fetching a worker's file list live.
@@ -176,18 +176,18 @@ export interface ModelDirFile {
   // Hugging Face match metadata, resolved via the hash-lookup API.
   // Absent when no match found or worker is old code.
   // deleted is true once the worker has confirmed (via periodic
-  // re-verification, see worker/src/model-scanner.ts) that this match's HF
+  // re-verification, see app/worker/src/model-scanner.ts) that this match's HF
   // source has since been removed -- absent/false for a live match or a
   // worker running old code.
   // superseded is true when this exact file was replaced by different
   // content at the same repo/filename (an HF re-upload), as opposed to the
   // path being removed entirely -- always implies deleted: true (see
-  // server/src/hf-index.ts's markSupersededEntries), but the client shows a
+  // app/server/src/hf-index.ts's markSupersededEntries), but the client shows a
   // distinct "newer version available" badge (and keeps the HF link, which
   // now shows the new content) instead of "no longer available". Absent for
   // a live match, a genuinely-deleted match, or a worker running old code.
   hf_match?: { repo_id: string; filename: string; revision: string; deleted?: boolean; superseded?: boolean } | null;
-  // Per-file GGUF header metadata (see worker/src/gguf.ts's readGgufInfo) --
+  // Per-file GGUF header metadata (see app/worker/src/gguf.ts's readGgufInfo) --
   // read once at download/reconciliation time and carried on the heartbeat so
   // the server can populate a model's catalog metadata for files that were
   // dropped into model_dir by hand (never downloaded through the app). Null
@@ -241,7 +241,7 @@ export interface HfFileEntry {
 }
 
 // Worker -> server callback reporting a model download's terminal outcome --
-// mirrors TestItemTerminalInput's role for /run (see worker/src/index.ts's
+// mirrors TestItemTerminalInput's role for /run (see app/worker/src/index.ts's
 // POST /models/download, which now acks fast and runs the actual transfer in
 // the background rather than blocking the whole HTTP round trip on it).
 // Retried with backoff by the worker (safeReportDownloadResult), so
@@ -267,13 +267,13 @@ export interface ModelDownloadCallbackInput {
   n_layer?: number | null;
   mtp_layers?: number | null;
   // Quant code read from the downloaded file's own general.file_type header
-  // (see worker/src/gguf.ts's quantLabelFromFileType), independent of
+  // (see app/worker/src/gguf.ts's quantLabelFromFileType), independent of
   // hf_file's naming -- some real files (e.g. unsloth's MTP drafters, named
   // like "mtp-gemma-4-E2B-it.gguf") carry no quant token in their filename
   // at all, so ModelMetadata.quant would otherwise stay unset for them.
   quant?: string | null;
   // Total parameter count read from the downloaded file's own tensor_info
-  // section (see worker/src/gguf.ts's readGgufInfo) -- per-FILE and
+  // section (see app/worker/src/gguf.ts's readGgufInfo) -- per-FILE and
   // authoritative, unlike HF's repo-level gguf.total which reports one
   // (often the first) file's count for an entire repo and is simply wrong
   // for a multi-model repo (e.g. Ex0bit's PRISM-DQ repos shipping
@@ -306,7 +306,7 @@ export interface ModelDownloadCallbackInput {
 // combination in the server's hf_gguf_index table. The composite primary key
 // is (sha256, repo_id, filename) so mirrored content across repos keeps
 // distinct rows; sha256 is the lookup target (the worker sends hashes, the
-// server returns metadata). See server/src/hf-index.ts for the full flow.
+// server returns metadata). See app/server/src/hf-index.ts for the full flow.
 export interface HfGgufIndexEntry {
   sha256: string;
   repo_id: string;
@@ -314,7 +314,7 @@ export interface HfGgufIndexEntry {
   revision: string;
   file_size: number;
   last_seen: number;
-  // Set when server/src/hf-index.ts confirmed this file/repo no longer
+  // Set when app/server/src/hf-index.ts confirmed this file/repo no longer
   // exists on Hugging Face. Rows are soft-deleted, never hard-removed, so a
   // match that's since been removed can still be reported as such (rather
   // than silently vanishing) -- see hf-index.ts's module doc comment.
@@ -332,7 +332,7 @@ export interface HfGgufIndexEntry {
 }
 
 // Worker-local persistent cache of model file hashes and their HF
-// mappings. See worker/src/local-cache.ts for the full scan/validate/
+// mappings. See app/worker/src/local-cache.ts for the full scan/validate/
 // hash/resolve flow. sha256 and hf_model_id are optional: a file that
 // hasn't been hashed yet has neither, and a hashed file with no HF
 // match has sha256 but no hf_model_id.
@@ -345,7 +345,7 @@ export interface LocalModelCacheEntry {
   last_verified: number;
 }
 
-// Local model state machine -- see worker/src/local-cache.ts for the full
+// Local model state machine -- see app/worker/src/local-cache.ts for the full
 // flow. Each state is a distinct UI signal on the Models page.
 export const LOCAL_MODEL_STATES = [
   "detected",   // File discovered locally, hash not yet computed

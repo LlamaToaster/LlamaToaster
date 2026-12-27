@@ -26,7 +26,7 @@ import { JOB_NEEDS_GPU_TO_ITSELF, type JobExecutor, jobInitialPhase } from "./ex
 import type { ServerReports } from "./serverReports.js";
 
 // Comfortably above the server's own ~25s long-poll window (LONG_POLL_MS,
-// server/src/routes/queue.ts) so this never aborts a poll that was about to
+// app/server/src/routes/queue.ts) so this never aborts a poll that was about to
 // return 204 on its own.
 const QUEUE_POLL_TIMEOUT_MS = 35_000;
 

@@ -27,7 +27,7 @@ export interface WorkerConfig {
   // every worker, checked as a Bearer token on every pull-queue call. Kept
   // working unchanged for an already-deployed worker whose config.json was
   // never migrated -- only consulted when session_token below is absent (see
-  // ensureAuthCredential in auth.ts and server/src/worker-auth.ts's dual-mode
+  // ensureAuthCredential in auth.ts and app/server/src/worker-auth.ts's dual-mode
   // authenticateWorker).
   worker_shared_token?: string;
   // Stage 3: this worker's own per-worker session, normally obtained once via
@@ -38,7 +38,7 @@ export interface WorkerConfig {
   // Rotates alongside session_token (see refreshWorkerSession) -- presented
   // only to POST /api/auth/refresh, never to any other route.
   refresh_token?: string;
-  // Ed25519 machine identity (worker/src/machine-key.ts), generated once on
+  // Ed25519 machine identity (app/worker/src/machine-key.ts), generated once on
   // first boot. The server learns the public half at enrolment; signing a
   // server nonce with the private half is what lets this machine re-enrol
   // without a human re-approving it. Never logged.
@@ -49,7 +49,7 @@ export interface WorkerConfig {
   llama_cpp_builds_dir?: string;
   log_dir?: string;
   // llama-server sibling of llama_bench_path, used only for MTP benchmarking
-  // (see worker/src/serverBench.ts). Auto-derived from llama_bench_path's
+  // (see app/worker/src/serverBench.ts). Auto-derived from llama_bench_path's
   // own directory if unset -- only needed here at all to support a manually
   // pinned llama_bench_path that predates the installed-build registry (see
   // deriveServerPath in activeBuild.ts); a build installed via the Workers page already

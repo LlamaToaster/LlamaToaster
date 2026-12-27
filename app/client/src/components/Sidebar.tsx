@@ -64,7 +64,7 @@ export function NavList({ authEnabled, onNavigate, large }: { authEnabled: boole
 
 interface SidebarProps {
   // Settings' own routes are only registered server-side when AUTH_ENABLED
-  // -- see server/src/index.ts -- so the link is hidden the rest of the time.
+  // -- see app/server/src/index.ts -- so the link is hidden the rest of the time.
   authEnabled: boolean;
   footer?: string | null;
 }

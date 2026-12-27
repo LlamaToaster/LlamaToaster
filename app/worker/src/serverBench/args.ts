@@ -89,7 +89,7 @@ export async function buildArgs(input: ServerBenchRunInput): Promise<string[]> {
     "--metrics",
     // Unconditional, not probed like bench.ts's supportsVerboseFlag: default
     // verbosity (3, "info") prints none of the "load_tensors: offloaded
-    // X/Y layers to GPU" detail worker/src/bench.ts's parseOffloadLayers
+    // X/Y layers to GPU" detail app/worker/src/bench.ts's parseOffloadLayers
     // needs. --help documents the scale as 0=generic, 1=error, 2=warning,
     // 3=info (default), 4=trace, 5=debug. Level 4 was used for a while
     // (confirmed live against b10405 that it surfaces the offload line plus
@@ -101,7 +101,7 @@ export async function buildArgs(input: ServerBenchRunInput): Promise<string[]> {
     // a byte-ratio guess. 5 trades a bounded amount of extra per-token noise
     // (see bench.ts's appendBoundedOutput, which now caps the live capture
     // regardless of level) for an exact count instead of an estimate. See
-    // logDiagnosticOutput in worker/src/benchOutput.ts for how the mirrored worker
+    // logDiagnosticOutput in app/worker/src/benchOutput.ts for how the mirrored worker
     // log stays uncluttered either way.
     "--verbosity",
     "5",

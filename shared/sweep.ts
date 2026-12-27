@@ -24,14 +24,14 @@ export interface SweepItem {
   // GPU layers offloaded for the MTP/draft companion model (llama-server's
   // -ngld/--n-gpu-layers-draft) -- only meaningful for an item whose mtp is
   // "on" *and* whose base model needs a separate --model-draft file (see
-  // worker/src/serverBench/args.ts's buildArgs, which only ever pushes -ngld
+  // app/worker/src/serverBench/args.ts's buildArgs, which only ever pushes -ngld
   // alongside an actual --model-draft). Ignored (but still present, since
   // every SweepItem is a full cross-product) on every other item.
   n_gpu_layers_draft: number;
   // llama.cpp's --n-cpu-moe N -- keeps the MoE (Mixture-of-Experts) weights
   // of the first N layers on CPU RAM instead of GPU VRAM, independent of
-  // both mtp above and the base model's own -ngl (see worker/src/bench.ts
-  // and worker/src/serverBench/args.ts's buildArgs, which push this on either
+  // both mtp above and the base model's own -ngl (see app/worker/src/bench.ts
+  // and app/worker/src/serverBench/args.ts's buildArgs, which push this on either
   // path regardless of MTP). 0 omits the flag entirely -- today's behavior.
   // An always-available manual knob: llama.cpp silently ignores it on a
   // dense model, so the CustomTest.tsx control is enabled for every model (there
@@ -42,8 +42,8 @@ export interface SweepItem {
 // Fixed field order matches the -p -n -t -ngl -b -ub -ctk -ctv -fa argument
 // order llama-bench itself would expand a CSV-args sweep in, with mtp last
 // since it has no llama-bench CLI equivalent at all -- an "on" item routes to
-// worker/src/serverBench.ts (llama-server) instead of llama-bench, see
-// worker/src/jobs/sweep.ts's per-item loop. n_gpu_layers_draft nests innermost of
+// app/worker/src/serverBench.ts (llama-server) instead of llama-bench, see
+// app/worker/src/jobs/sweep.ts's per-item loop. n_gpu_layers_draft nests innermost of
 // all, after mtp: it's only ever relevant to an "on" item, so grouping it
 // last means a sweep that leaves it at a single value (the common case when
 // MTP is off or unused) produces no duplicate items -- only a sweep that
@@ -75,7 +75,7 @@ export interface SweepItem {
 // on vs off at a fixed cache setting) previously still produced these as
 // real items: each one spawned a whole process just to die in a few seconds
 // with a context-creation error, and produced no usable pp/tg row -- see
-// worker/src/bench.ts and worker/src/serverBench.ts, which have no way to
+// app/worker/src/bench.ts and app/worker/src/serverBench.ts, which have no way to
 // know this in advance per-item. Skipped here instead, in the one place both
 // the server (item pre-creation) and worker (item execution) independently
 // call this on the same sweep JSON, so both stay in agreement on the smaller

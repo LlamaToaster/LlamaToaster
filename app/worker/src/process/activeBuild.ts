@@ -38,7 +38,7 @@ export interface MachineSetup {
 
 // Only used by configuredBuild -- a build activated via
 // the installed-build registry already carries its own server_path (see
-// worker/src/llama-builds.ts's findServerBinary), found the same way at
+// app/worker/src/llama-builds.ts's findServerBinary), found the same way at
 // install time. This covers a llama_bench_path pinned by hand, predating
 // that registry.
 function deriveServerPath(benchPath: string): string | null {

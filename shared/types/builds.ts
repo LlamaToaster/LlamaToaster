@@ -32,7 +32,7 @@ export interface InstalledBuild {
   installed_at: number;
   active: boolean;
   // Resolved local paths to the installed build's llama-bench/llama-server
-  // binaries -- see worker/src/llama-builds.ts's InstalledBuildInfo, which
+  // binaries -- see app/worker/src/llama-builds.ts's InstalledBuildInfo, which
   // has always had these; they just weren't previously serialized onto the
   // wire-facing shape. The pull-queue worker needs
   // them to resolve a QueueJob's `llama_cpp_build` tag to an actual binary to

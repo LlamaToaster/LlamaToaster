@@ -415,7 +415,7 @@ add_local_bin_to_path() {
 cd "$REPO_ROOT"
 if [ ! -e "$WORKER_REL/node_modules/.bin/tsx" ]; then
   echo "Installing worker dependencies (npm install --prefix $WORKER_REL)..."
-  # worker/package.json lists only what the worker imports -- not the root
+  # app/worker/package.json lists only what the worker imports -- not the root
   # manifest, which also pulls in the server, UI builds and test tooling.
   # --ignore-scripts: nothing in it needs an install step (better-sqlite3
   # ships prebuilt binaries in the package), and skipping them means no

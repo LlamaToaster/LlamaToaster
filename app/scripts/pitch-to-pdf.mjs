@@ -5,9 +5,9 @@
  * Zero npm dependencies.
  *
  * Usage:
- *   node scripts/pitch-to-pdf.mjs [--variant full|combined|notrust] <in.md> <out.pdf>
- *   node scripts/pitch-to-pdf.mjs --html-only <in.md> <out.html>
- *   node scripts/pitch-to-pdf.mjs --shots <in.md> <outDir> [slide numbers...]
+ *   node app/scripts/pitch-to-pdf.mjs [--variant full|combined|notrust] <in.md> <out.pdf>
+ *   node app/scripts/pitch-to-pdf.mjs --html-only <in.md> <out.html>
+ *   node app/scripts/pitch-to-pdf.mjs --shots <in.md> <outDir> [slide numbers...]
  *
  * Same design system as v2 (Bahnschrift display + Segoe UI body, one violet
  * accent, green reserved for "verified" semantics) but a 10-slide blueprint:

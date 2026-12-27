@@ -52,7 +52,7 @@ export function envIntOrDefault(raw: string | undefined, fallback: number): numb
 // could drain the operator's provider budget in an afternoon with nothing
 // else in place. maxToolRounds is already enforced as MAX_TOOL_ROUNDS above;
 // everything else is enforced in the route handler below via aiUsageRepo
-// (server/src/db/repo.ts), backed by the ai_usage table.
+// (app/server/src/db/repo.ts), backed by the ai_usage table.
 const AI_LIMITS = {
   perUserPerHour: 30,
   perUserPerDay: 150,
@@ -240,7 +240,7 @@ function aiConfig(): AiConfig | null {
 // with a bad first entry means every request eats the full fallback chain
 // otherwise.
 // X-Accel-Buffering: nginx would otherwise buffer the stream and deliver the
-// reply in one piece at the end (deploy/nginx.conf also turns
+// reply in one piece at the end (app/deploy/nginx.conf also turns
 // buffering off for this route).
 const SSE_HEADERS = { "content-type": "text/event-stream", "cache-control": "no-cache", "x-accel-buffering": "no" };
 
@@ -427,7 +427,7 @@ async function* iterSseEvents(body: ReadableStream<Uint8Array>): AsyncGenerator<
   }
 }
 
-// Moved server-side from client/src/components/ChatPanel.tsx -- the
+// Moved server-side from app/client/src/components/ChatPanel.tsx -- the
 // text itself is unchanged, only where it lives. The server is now the only
 // thing that can ever set the system message; a client-supplied one is
 // discarded outright (see the request handler below), which is what makes
@@ -467,7 +467,7 @@ const SERVER_SYSTEM_PROMPT =
 
 const MAX_CONTEXT_RESULT_ROWS = 150;
 
-// Mirrors client/src/utils.ts's formatFlashAttn exactly -- duplicated rather
+// Mirrors app/client/src/utils.ts's formatFlashAttn exactly -- duplicated rather
 // than shared since it's a single four-line pure function with no other
 // server-side use; not worth a shared/ module for.
 function formatFlashAttn(value: string): string {

@@ -63,7 +63,7 @@ export interface BenchRunInput {
   // One sweep combination -- see shared/sweep.ts's expandSweep. A whole
   // sweep is now one runBench call per item rather than one CSV-args call
   // for the entire sweep, so a crash on one combo can't take the rest down
-  // with it (see worker/src/jobs/sweep.ts's per-item loop).
+  // with it (see app/worker/src/jobs/sweep.ts's per-item loop).
   item: SweepItem;
   repeats: number;
   llamaBenchPath: string;
@@ -112,7 +112,7 @@ const PROGRESS_LINE_RE = /^benchmark\s+\d+\/\d+:/i;
 
 // Whether a given llama-bench build understands --progress (added upstream
 // well after some older installed builds were released -- see
-// worker/src/jobs/sweepItem.ts's marker-line parsing for what it unlocks). Probed
+// app/worker/src/jobs/sweepItem.ts's marker-line parsing for what it unlocks). Probed
 // once per path and cached for the worker process's lifetime: if a build
 // doesn't support it, passing it anyway would fail argument parsing and
 // break every run on that build, so this is checked rather than assumed.
@@ -238,7 +238,7 @@ export interface BenchResult {
   signal: NodeJS.Signals | null;
   // True when this worker's own bench_timeout_ms fired and killed the
   // process -- distinct from an OS-level OOM kill, which also shows up as a
-  // SIGKILL but with timedOut left false. See worker/src/jobs/sweepItem.ts's OOM
+  // SIGKILL but with timedOut left false. See app/worker/src/jobs/sweepItem.ts's OOM
   // classification.
   timedOut: boolean;
   results: IngestResultInput[];
@@ -251,7 +251,7 @@ export interface BenchResult {
   // llama-bench's own JSON output's exact device-name strings (e.g. "AMD
   // Radeon RX 6600 XT", "AMD Ryzen 5 5600X 6-Core Processor") -- confirmed
   // live these are always present in that JSON, no flags needed. Used by
-  // worker/src/jobs/sweepItem.ts's runSweepItem for the Tier-2 backend_device_name
+  // app/worker/src/jobs/sweepItem.ts's runSweepItem for the Tier-2 backend_device_name
   // upgrade (see shared/types.ts's Test.backend_device_name). Undefined on
   // the llama-server/MTP path, which has no JSON output at all, and
   // undefined here too if stdout failed to parse.
@@ -268,7 +268,7 @@ export interface BenchResult {
   // below) -- undefined for the exact same reasons offload above can be:
   // never populated on a build too old for the required verbosity flag, or
   // an item that failed before tensor loading finished. Ground truth for
-  // worker/src/jobs/sweepItem.ts's VRAM-discrepancy check and its always-on
+  // app/worker/src/jobs/sweepItem.ts's VRAM-discrepancy check and its always-on
   // claimed-vs-actual offload figures, preferred over the
   // external-VRAM-sample-based estimate whenever present. Split per model
   // (main vs MTP draft companion) so each model's own residency is

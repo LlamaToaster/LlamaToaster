@@ -304,7 +304,7 @@ export async function executeDownloadModelJob(
       // The file is on disk and hashed, but the server never learned about
       // it -- surface this as a real job failure instead of letting
       // workerMain report {ok: true} for a download the catalog never
-      // registered (see server/src/routes/workers.ts's registerModel call).
+      // registered (see app/server/src/routes/workers.ts's registerModel call).
       throw new Error(`downloaded ${progressKey} but the completion callback never got through`);
     }
   } catch (err) {

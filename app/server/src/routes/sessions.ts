@@ -24,7 +24,7 @@ function bearerToken(req: FastifyRequest): string | undefined {
   return auth?.startsWith("Bearer ") ? auth.slice("Bearer ".length) : undefined;
 }
 
-// Only registered when AUTH_ENABLED (server/src/index.ts, same gate as the
+// Only registered when AUTH_ENABLED (app/server/src/index.ts, same gate as the
 // auth middleware itself) -- every route here reads req.user/req.session,
 // which only the middleware ever populates; registering these with the
 // middleware off would crash on the first request. Wire responses use

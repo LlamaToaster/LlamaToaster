@@ -166,7 +166,7 @@ function requireArray(value: unknown, field: string): unknown[] {
   return value;
 }
 
-// Per-core topology (worker/src/cpuTopology.ts) -- bounded so a hostile
+// Per-core topology (app/worker/src/cpuTopology.ts) -- bounded so a hostile
 // payload can't drive unbounded allocation. Anything malformed drops the whole
 // field rather than failing the heartbeat: the thread step falls back to the
 // plain core count.
@@ -341,7 +341,7 @@ type HeaderFields = Pick<
 >;
 
 // Per-file GGUF header metadata (see ModelDirFile's doc comments and
-// worker/src/gguf.ts's readGgufInfo). Each field is included ONLY when the
+// app/worker/src/gguf.ts's readGgufInfo). Each field is included ONLY when the
 // worker actually reported a value -- "checked and got null" is deliberately
 // indistinguishable from "never reported" here, so the catalog-adoption code
 // (routes/queue.ts) can tell "a real value to store" from "nothing to store"
@@ -398,7 +398,7 @@ function parseModelFiles(value: unknown): ModelDirFile[] {
       const row = f as Record<string, unknown>;
 
       // sha256/state/hf_match carry the worker's hash-based identification of
-      // each file (see worker/src/model-scanner.ts's resolveHfMetadata). They
+      // each file (see app/worker/src/model-scanner.ts's resolveHfMetadata). They
       // used to be silently dropped here, so the server never learned HOW a
       // local file was identified -- hash-lookup results dead-ended at the
       // worker and the Models page could only ever match by filename.
@@ -430,7 +430,7 @@ function parseModelFiles(value: unknown): ModelDirFile[] {
       }
 
       // Per-file GGUF header metadata (see ModelDirFile's doc comments and
-      // worker/src/gguf.ts's readGgufInfo). Each field is included ONLY when
+      // app/worker/src/gguf.ts's readGgufInfo). Each field is included ONLY when
       // the worker actually reported a value -- "checked and got null" is
       // deliberately indistinguishable from "never reported" here, so the
       // catalog-adoption code (routes/queue.ts) can tell "a real value to
@@ -581,7 +581,7 @@ export function parseActiveJobReport(body: unknown): ActiveJobReport | undefined
   return parseActiveJobReportShape(raw, "active_job");
 }
 
-// Concurrently-running download_model jobs (worker/src/process/downloads.ts's
+// Concurrently-running download_model jobs (app/worker/src/process/downloads.ts's
 // download pool) -- reported alongside active_job on every heartbeat, not
 // exclusive with it: a worker can be "idle" (no serial job) while several of
 // these are in flight, since only the serial job slot drives

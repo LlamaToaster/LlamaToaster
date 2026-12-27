@@ -76,11 +76,11 @@ export interface InstalledBuildInfo {
   bench_path: string;
   // llama-server ships as a sibling binary in the same release archive as
   // llama-bench, but is only needed for MTP benchmarking (see
-  // worker/src/serverBench.ts) -- optional/fail-soft rather than required at
+  // app/worker/src/serverBench.ts) -- optional/fail-soft rather than required at
   // install time, since older archives or an unexpected platform layout
   // might lack it while llama-bench itself is still perfectly usable.
   // Unavailability is surfaced at run-trigger time instead (see
-  // server/src/routes/tests/triggerChecks.ts).
+  // app/server/src/routes/tests/triggerChecks.ts).
   server_path?: string;
   // llama-fit-params, when the archive ships it -- see findFitParamsBinary.
   fit_params_path?: string;

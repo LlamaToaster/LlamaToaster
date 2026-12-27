@@ -1,7 +1,7 @@
-// Bundles scripts/record-replay.ts with esbuild (as build.mjs does) and runs it.
+// Bundles app/scripts/record-replay.ts with esbuild (as build.mjs does) and runs it.
 //
-//   node scripts/record-replay.mjs           re-record src/replay/fixtures.json
-//   node scripts/record-replay.mjs --check   compare the header facts with the fixtures
+//   node app/scripts/record-replay.mjs           re-record src/replay/fixtures.json
+//   node app/scripts/record-replay.mjs --check   compare the header facts with the fixtures
 //
 // Needs the network: it asks Hugging Face for each repo's current commit and reads
 // the header bytes of its files (never the weights).

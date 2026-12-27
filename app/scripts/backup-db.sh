@@ -1,11 +1,11 @@
 #!/usr/bin/env bash
 # Recurring daily backup for the live LlamaToaster DB, using
-# sqlite3's WAL-aware .backup. This is the ongoing cron job; scripts/pre-multiuser-backup.sh
+# sqlite3's WAL-aware .backup. This is the ongoing cron job; app/scripts/pre-multiuser-backup.sh
 # is a separate one-shot pre-migration safety gate (FK/dupe checks specific
 # to the Stage 1 schema change) -- run this one on a schedule, not that one.
 #
 # sqlite3's own `.backup` command is what makes this safe against a live,
-# actively-written WAL-mode DB (server/src/db/migrate.ts sets
+# actively-written WAL-mode DB (app/server/src/db/migrate.ts sets
 # `journal_mode = WAL`): unlike a plain file copy, it's a proper online
 # backup API that takes a consistent snapshot without needing to stop the
 # server or interfering with concurrent writers.

@@ -51,7 +51,7 @@ export function persistDownloads(downloads: Record<string, DownloadState>): void
 // "model.Q4_K_M.gguf" across different repos -- or when the same repo/file
 // was sent to two different workers at once. Either case silently merged two
 // unrelated transfers into one dictionary slot. Matches the worker's own
-// `${hf_repo}/${hf_file}` progressKey (see worker/src/jobs/download.ts's
+// `${hf_repo}/${hf_file}` progressKey (see app/worker/src/jobs/download.ts's
 // executeDownloadModelJob), prefixed with the worker id.
 export function downloadKey(workerId: string, repoId: string, path: string): string {
   return `${workerId}::${repoId}/${path}`;

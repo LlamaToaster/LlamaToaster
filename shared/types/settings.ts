@@ -2,7 +2,7 @@
 
 // Operator-controlled toggles, set from the admin/supervise dashboard (see
 // routes/admin.ts's GET/POST /api/admin/settings) and stored in the `meta`
-// key-value table (server/src/db/schema.sql) rather than a dedicated table.
+// key-value table (app/server/src/db/schema.sql) rather than a dedicated table.
 // Absent key reads as the documented default on each field below (repo.ts's
 // appSettingsRepo.get()).
 // How a worker's own post-run VRAM-discrepancy detection (finalizeSweepItemResult's

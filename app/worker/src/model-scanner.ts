@@ -17,7 +17,7 @@ const tokenOf = (source: TokenSource): string => (typeof source === "function" ?
 // How often an already-matched entry gets re-verified against the server
 // (matches the server's own HF_INDEX_REFRESH_INTERVAL_MS staleness window).
 // Without this, a match found once was cached forever and never re-checked,
-// so a server-side soft-delete (see server/src/hf-index.ts) would never
+// so a server-side soft-delete (see app/server/src/hf-index.ts) would never
 // reach an already-matched worker.
 const HF_MATCH_RECHECK_INTERVAL_MS = 24 * 60 * 60 * 1000;
 
@@ -439,7 +439,7 @@ export async function resolveHfMetadata(
 /**
  * One-time per-file GGUF header read, backfilling n_layer/mtp_layers/
  * quant/param_count onto each cache entry (see
- * worker/src/gguf.ts's readGgufInfo). Gated on a staleness window so a
+ * app/worker/src/gguf.ts's readGgufInfo). Gated on a staleness window so a
  * header that came back empty (unreadable/corrupt file) isn't re-read on
  * every reconciliation, and so a real model's header gets a fresh look at
  * most once a day -- not because it's likely to change, but so a file

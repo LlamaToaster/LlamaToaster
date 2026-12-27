@@ -78,7 +78,7 @@ export function createLocalModels({
   }
 
   // A path llama-fit-params can size: the model file when this machine has it,
-  // else a sparse placeholder holding its real header (worker/src/headerFit.ts).
+  // else a sparse placeholder holding its real header (app/worker/src/headerFit.ts).
   async function modelPathOrHeader(model: Model, slot: string, opts: { exactOnly?: boolean } = {}): Promise<PreparedModel> {
     // A file that is known or suspected to be some other file doesn't count as
     // this model when its header can answer instead.

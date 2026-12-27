@@ -555,7 +555,7 @@ export const resultRepo = {
   // doc comment for why (backend can't vary between one run's own items,
   // so repeating an identical string on every row would be pure noise).
   // Mirrors worker_name's own existing JOIN in the CSV/MD export
-  // (server/src/routes/results.ts).
+  // (app/server/src/routes/results.ts).
   getResultsForTest(runId: string): ResultRow[] {
     const rows = getDb()
       .prepare(

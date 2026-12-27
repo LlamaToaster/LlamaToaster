@@ -107,12 +107,12 @@ export function estimateResidentGpuLayers(input: ResidentGpuLayersInput): number
 }
 
 // Preferred sibling of estimateResidentGpuLayers above, used whenever
-// worker/src/bench.ts's parseModelBufferSizes actually found llama.cpp's own
+// app/worker/src/bench.ts's parseModelBufferSizes actually found llama.cpp's own
 // per-backend "model buffer size" lines for this item (see that function's
 // doc comment). Strictly better than the vram-sample-based estimate: instead
 // of a flat file-size-per-layer average compared against an OS-level VRAM
 // sample (vulnerable to other processes, driver-counter timing, and the
-// unverified nvidia-smi pid-matching in worker/src/vram.ts), this divides
+// unverified nvidia-smi pid-matching in app/worker/src/vram.ts), this divides
 // llama.cpp's own reported GPU-vs-CPU buffer split proportionally across ALL
 // the model's layers, then caps at the claim -- ground truth about which
 // backend the allocator actually used, straight from the process that made the decision. Still an estimate
