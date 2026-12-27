@@ -39,6 +39,13 @@ function readBreadMarkStyle(raw: string | undefined): BreadMarkStyle {
 // meant to agree, but this is the value that actually ships as the
 // default, deliberately independent of the ladder module's internals.
 export const appSettingsRepo = {
+  // The closed-beta gate runs on every authenticated request; it needs this
+  // one flag, not the eight reads get() does.
+  registrationAllowlistOnly(): boolean {
+    const raw = (getDb().prepare(`SELECT value FROM meta WHERE key = 'registration_allowlist_only'`).get() as { value: string } | undefined)?.value;
+    return raw !== undefined ? raw === "1" : allowlistOnlyDefault();
+  },
+
   get(): AppSettings {
     const db = getDb();
     const read = (key: string): string | undefined =>

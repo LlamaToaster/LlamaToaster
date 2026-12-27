@@ -118,7 +118,7 @@ export function extractToken(req: FastifyRequest): string | undefined {
 // sessions and its machines at once instead of when their tokens run out.
 function passesAllowlist(identities: { provider: string; providerUserId: string }[]): boolean {
   return (
-    !repo.appSettingsRepo.get().registrationAllowlistOnly ||
+    !repo.appSettingsRepo.registrationAllowlistOnly() ||
     identities.some(
       (i) => isSuperadminIdentity(i.provider, i.providerUserId) || allowlistRepo.isApproved(i.provider, i.providerUserId)
     )
@@ -143,7 +143,23 @@ export function assertOwnerPassesAllowlist(userId: string): void {
 // skipped. Returns null (never throws) on any failure -- "not logged in" and
 // "session invalid" look identical to a caller of this function; only
 // authMiddleware itself turns a null into a 401.
-export function resolveAuthUser(req: FastifyRequest): { user: AuthUser; session: SessionRecord } | null {
+//
+// Memoized per request: the middleware, a rate-limit key generator, scope
+// helpers and the handler each ask, and the answer can't change in between
+// (a handler that revokes the session or edits the user returns what it
+// changed itself rather than resolving again).
+type ResolvedAuth = { user: AuthUser; session: SessionRecord } | null;
+const resolvedByRequest = new WeakMap<FastifyRequest, ResolvedAuth>();
+
+export function resolveAuthUser(req: FastifyRequest): ResolvedAuth {
+  const cached = resolvedByRequest.get(req);
+  if (cached !== undefined) return cached;
+  const resolved = resolveAuthUserUncached(req);
+  resolvedByRequest.set(req, resolved);
+  return resolved;
+}
+
+function resolveAuthUserUncached(req: FastifyRequest): ResolvedAuth {
   const token = extractToken(req);
   if (!token) return null;
 

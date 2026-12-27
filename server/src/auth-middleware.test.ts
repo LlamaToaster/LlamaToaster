@@ -1,4 +1,4 @@
-import { afterAll, beforeAll, describe, expect, it } from "vitest";
+import { afterAll, beforeAll, describe, expect, it, vi } from "vitest";
 import { mkdtempSync, existsSync, rmSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
@@ -37,6 +37,12 @@ beforeAll(async () => {
   app.get("/", async () => "<!doctype html>");
   app.get("/api/auth/status", async (req) => ({ user: resolveAuthUser(req)?.user ?? null }));
   app.get("/api/protected", async (req) => ({ user: (req as unknown as { user: unknown }).user }));
+  // As a handler, a rate-limit key and a scope helper each resolve the caller.
+  app.get("/api/resolve-thrice", async (req) => {
+    resolveAuthUser(req);
+    resolveAuthUser(req);
+    return { user: resolveAuthUser(req)?.user ?? null };
+  });
   app.post("/api/worker/queue", async () => ({ ok: true }));
   app.get<{ Params: { id: string } }>("/api/runs/:id/log", async () => ({ ok: true, via: "GET (user-authed)" }));
   app.post<{ Params: { id: string } }>("/api/runs/:id/log", async () => ({ ok: true, via: "POST (worker-authed)" }));
@@ -184,6 +190,27 @@ describe("resolveAuthUser", () => {
   it("returns null (never throws) for a request with no credentials", async () => {
     const fakeReq = { headers: {} } as Parameters<typeof resolveAuthUser>[0];
     expect(resolveAuthUser(fakeReq)).toBeNull();
+  });
+});
+
+describe("resolution cost per request", () => {
+  it("looks the session up once per request however often it is resolved, and reads one setting for the gate", async () => {
+    const user = repo.userRepo.upsertByIdentity("github", { providerUserId: "cost-user", login: "cost", avatarUrl: null });
+    const { token } = repo.sessionRepo.create(user.id, { label: "cost" });
+    const sessions = vi.spyOn(repo.sessionRepo, "getByTokenHash");
+    const settings = vi.spyOn(repo.appSettingsRepo, "get");
+    try {
+      const res = await fetch(`${baseUrl}/api/resolve-thrice`, { headers: { authorization: `Bearer ${token}` } });
+      expect(res.status).toBe(200);
+      expect(((await res.json()) as { user: { id: string } }).user.id).toBe(user.id);
+      // The middleware plus three handler calls: one lookup.
+      expect(sessions).toHaveBeenCalledTimes(1);
+      // The allowlist gate needs one flag, not every setting.
+      expect(settings).not.toHaveBeenCalled();
+    } finally {
+      sessions.mockRestore();
+      settings.mockRestore();
+    }
   });
 });
 
