@@ -942,6 +942,19 @@ describe("run lifecycle: repeated reports, requeues, pause, stop", () => {
     expect(repo.workerRepo.getPauseRequested(worker.id)).toBe(false);
   });
 
+  // Pause is a machine flag: left set after Stop, it kept the stall check off
+  // the whole machine and let the 7-day reaper stop the next run queued there.
+  it("stopping a paused run lifts the machine's pause", async () => {
+    const { worker, runId } = await startRun("life-pause-stop");
+    repo.queueRepo.claimNextJob(worker.id);
+    expect((await postJson(`/api/runs/${runId}/pause`, {})).status).toBe(200);
+    expect(repo.workerRepo.getPauseRequested(worker.id)).toBe(true);
+
+    expect((await postJson(`/api/runs/${runId}/stop`, {})).status).toBe(200);
+    expect(repo.workerRepo.getPauseRequested(worker.id)).toBe(false);
+    expect(repo.queueRepo.listLongPausedWorkers(Date.now() + 1).map((w) => w.worker_id)).not.toContain(worker.id);
+  });
+
   it("only a running test can be paused", async () => {
     const { worker, runId } = await startRun("life-pause-scheduled");
     expect((await postJson(`/api/runs/${runId}/pause`, {})).status).toBe(409);
