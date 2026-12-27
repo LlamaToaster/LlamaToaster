@@ -28,6 +28,7 @@ import { statsRoutes } from "./routes/stats.js";
 import { rocmSupportRoutes } from "./routes/rocm-support.js";
 import { installRoutes } from "./routes/install.js";
 import { subscribeRoutes } from "./routes/subscribe.js";
+import { logLegacyRunsPaths } from "./legacy-use.js";
 import { closeDb, getDb } from "./db/migrate.js";
 import { runMaintenanceSweep, REAP_INTERVAL_MS } from "./reaper.js";
 import { pruneRunLogs } from "./run-logs.js";
@@ -91,6 +92,10 @@ const app = Fastify({
   // A repeated query parameter keeps its first value -- see querystring.ts.
   routerOptions: { querystringParser: firstValueQuerystring },
 });
+
+// Before any route plugin, so the hook covers every route: logs who still
+// calls the legacy /api/runs/... aliases (see legacy-use.ts).
+logLegacyRunsPaths(app);
 
 // The main dashboard SPA lives under /app (with base: "/app/" in client/vite.config.ts),
 // leaving "/" free for the static marketing landing page (served directly by nginx in
