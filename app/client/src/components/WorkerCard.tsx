@@ -75,16 +75,16 @@ export interface SetupScenario {
   // Only the fresh-install scenario sets this: the GitHub URL of the exact
   // script the command runs. Piping a URL into a shell is a trust decision,
   // and the whole point of serving /install.ps1 as a redirect (see
-  // server/src/routes/install.ts) is that the bytes stay readable in the
+  // app/server/src/routes/install.ts) is that the bytes stay readable in the
   // public repo -- a link that says so is worth more than the near-zero
   // number of people who will click it.
   sourceUrl?: Record<SetupOS, string>;
 }
 
-const RAW_BOOTSTRAP = "https://github.com/LlamaToaster/LlamaToaster/blob/main/worker";
+const RAW_BOOTSTRAP = "https://github.com/LlamaToaster/LlamaToaster/blob/main/app/worker";
 
 // url is this server's own public origin (pass window.location.origin -- the
-// page showing this command IS served from PUBLIC_URL, see deploy/
+// page showing this command IS served from PUBLIC_URL, see app/deploy/
 // orchestrator.env.example), so the short install URL points back at
 // whichever deployment the reader is actually looking at, self-hosted
 // included. That origin is ALSO what the worker will be told to poll: the
@@ -97,13 +97,13 @@ const RAW_BOOTSTRAP = "https://github.com/LlamaToaster/LlamaToaster/blob/main/wo
 // setup-worker.sh's install_toaster_shim) -- no folder to find, no script
 // name to remember.
 //
-// Exported for client/src/components/AddMachinePanel.tsx's own
+// Exported for app/client/src/components/AddMachinePanel.tsx's own
 // install-command display -- single source of truth
 // so an existing worker's restart/reinstall reference panel and the "Add
 // machine" onboarding screen never drift apart. Kept in sync with
-// worker/bootstrap.ps1, worker/bootstrap.sh, worker/setup-worker.ps1,
-// worker/setup-worker.sh, server/src/routes/install.ts, and README.md's
-// "Running the worker (GPU box)" section.
+// app/worker/bootstrap.ps1, app/worker/bootstrap.sh, app/worker/setup-worker.ps1,
+// app/worker/setup-worker.sh, app/server/src/routes/install.ts, and app/README.md's
+// "Running a worker (GPU or CPU box)" section.
 export function buildSetupScenarios(url: string): SetupScenario[] {
   return [
     {
@@ -285,7 +285,7 @@ export function WorkerCard({ worker, onRefresh }: { worker: Worker; onRefresh: (
   // Which releases this machine could install -- a live GitHub lookup
   // (cached server-side), not something the worker reports about itself, so
   // it's its own small fetch rather than inline on the Worker object (see
-  // server/src/routes/workers.ts's GET /api/workers/:id/available-builds).
+  // app/server/src/routes/workers.ts's GET /api/workers/:id/available-builds).
   // Auto-updates two ways: a slow periodic poll keeps update_available fresh
   // while the page sits open, and a change in the worker's INSTALLED tag set
   // (its heartbeat already refreshes every ~5s via useWorkerStatuses) refires
