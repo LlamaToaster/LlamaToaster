@@ -5,7 +5,9 @@ const { spawnSync } = require('node:child_process');
 const path = require('node:path');
 const fs = require('node:fs');
 
-const repoRoot = path.join(__dirname, '..');
+// app/bin/ -> the repository root, where package.json and node_modules are.
+const repoRoot = path.join(__dirname, '..', '..');
+const appDir = path.join(repoRoot, 'app');
 
 // ── tsx resolution ──────────────────────────────────────────────────────────
 // Prefer the local node_modules/.bin symlink (works for a cloned checkout);
@@ -46,7 +48,8 @@ function ensureTsc() {
 
 function runServer() {
   const { cmd, args } = ensureTsc();
-  const result = spawnSync(cmd, [...args, 'server/src/index.ts'], {
+  // Same cwd as `npm run server`: the database and run logs live there.
+  const result = spawnSync(cmd, [...args, 'app/server/src/index.ts'], {
     cwd: repoRoot,
     stdio: 'inherit',
   });
@@ -55,8 +58,9 @@ function runServer() {
 
 function runWorker() {
   const { cmd, args } = ensureTsc();
+  // Same cwd as `npm run worker` (app/worker's start script does `cd ..`).
   const result = spawnSync(cmd, [...args, 'worker/src/index.ts'], {
-    cwd: repoRoot,
+    cwd: appDir,
     stdio: 'inherit',
   });
   process.exit(result.status ?? 1);
@@ -65,7 +69,7 @@ function runWorker() {
 function runSetup() {
   const isWindows = process.platform === 'win32';
   const scriptName = isWindows ? 'setup-worker.ps1' : 'setup-worker.sh';
-  const scriptPath = path.join(repoRoot, 'worker', scriptName);
+  const scriptPath = path.join(appDir, 'worker', scriptName);
 
   if (!fs.existsSync(scriptPath)) {
     console.error(`Setup script not found: ${scriptPath}`);
