@@ -1,6 +1,5 @@
 // llama-fit-params: llama.cpp's own --fit algorithm run against meta
-// allocations (no weights loaded). The optimization flow's fit map
-// (docs/plans/OPTIMIZATION_FLOW_REDESIGN.md §1.1, steps 1 / 1' / 4 / 5) is
+// allocations (no weights loaded). The optimization flow's fit map is
 // built entirely from its answers, so everything that turns one call into one
 // stored point lives here: the argument list, the line filter the worker
 // applies while the -v output streams (it is MBs per call), the parser, and
