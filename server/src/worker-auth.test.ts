@@ -29,6 +29,8 @@ function fakeRequest(opts: { authHeader?: string; body?: unknown }): FastifyRequ
   return {
     headers: opts.authHeader ? { authorization: opts.authHeader } : {},
     body: opts.body,
+    // A real request always carries its logger (legacy-use.ts writes to it).
+    log: { warn: () => undefined },
   } as unknown as FastifyRequest;
 }
 

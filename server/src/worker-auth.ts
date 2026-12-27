@@ -4,6 +4,7 @@ import { UnauthorizedError, BadRequestError } from "./errors.js";
 import { repo } from "./db/repo.js";
 import type { SessionRecord } from "./db/repo.js";
 import { assertOwnerPassesAllowlist } from "./auth-middleware.js";
+import { noteLegacyUse } from "./legacy-use.js";
 import type { Worker } from "../../shared/types.js";
 
 // The live worker session behind a bearer token, or null. Every route that
@@ -76,6 +77,7 @@ export async function authenticateWorker(req: FastifyRequest): Promise<Worker> {
 
   const worker = repo.workerRepo.getOrCreateByMachineId(machineId, hostname);
   assertSharedTokenMayActAs(worker.id);
+  noteLegacyUse(req.log, "shared-token", machineId, { machine_id: machineId, worker_id: worker.id });
   return worker;
 }
 
