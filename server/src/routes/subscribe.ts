@@ -11,6 +11,21 @@ const CONFIRM_TTL_MS = 24 * 60 * 60 * 1000;
 const SENT_MESSAGE = "Check your inbox to confirm your email address. Nothing there? Look in spam.";
 const EMAIL_RE = /^[^\s@]+@[^\s@]+\.[^\s@]{2,}$/;
 
+// Logs name a subscriber by domain only: enough to spot a provider that
+// bounces, without writing the list of addresses into the server's logs.
+function emailDomain(email: string): string {
+  return email.slice(email.lastIndexOf("@") + 1).toLowerCase();
+}
+
+function isLocalOrigin(origin: string): boolean {
+  try {
+    const host = new URL(origin).hostname;
+    return host === "localhost" || host === "127.0.0.1" || host === "[::1]" || host.endsWith(".localhost") || host.endsWith(".test");
+  } catch {
+    return false;
+  }
+}
+
 function publicOrigin(): string {
   return (process.env.PUBLIC_URL ?? "https://llamatoaster.com").replace(/\/+$/, "");
 }
@@ -146,15 +161,21 @@ export async function subscribeRoutes(app: FastifyInstance): Promise<void> {
           const result = await sendMail(confirmEmail(rawEmail, confirmUrl, unsubUrl));
           byAddress.add(rawEmail);
           if (!result.delivered) {
+            // The URL holds a live token: logged only when the site runs on
+            // a local address, where it is how a developer confirms without
+            // a mailer. Production never sets NODE_ENV, so that is no guide.
+            const local = isLocalOrigin(origin);
             req.log.warn(
-              { email: rawEmail, confirmUrl },
-              "mailer not configured (set SMTP_HOST or RESEND_API_KEY) -- confirmation URL logged only"
+              local ? { email_domain: emailDomain(rawEmail), confirmUrl } : { email_domain: emailDomain(rawEmail) },
+              local
+                ? "mailer not configured (set SMTP_HOST, BREVO_API_KEY or RESEND_API_KEY) -- confirmation URL logged only"
+                : "mailer not configured (set SMTP_HOST, BREVO_API_KEY or RESEND_API_KEY) -- confirmation email not sent"
             );
           }
         } catch (err) {
           subscriberRepo.markSendFailed(hashToken(confirmToken));
           req.log.error(
-            { email: rawEmail, error: err instanceof Error ? err.message : String(err) },
+            { email_domain: emailDomain(rawEmail), error: err instanceof Error ? err.message : String(err) },
             "failed to send subscription confirmation email"
           );
           return reply.code(503).send({
@@ -225,7 +246,7 @@ export async function subscribeRoutes(app: FastifyInstance): Promise<void> {
         await syncBrevoSubscribe(res.email);
       } catch (err) {
         req.log.warn(
-          { email: res.email, error: err instanceof Error ? err.message : String(err) },
+          { email_domain: emailDomain(res.email), error: err instanceof Error ? err.message : String(err) },
           "Brevo subscribe list sync failed (subscriber still confirmed in SQLite)"
         );
       }
@@ -249,7 +270,7 @@ export async function subscribeRoutes(app: FastifyInstance): Promise<void> {
           await syncBrevoUnsubscribe(unsub.email);
         } catch (err) {
           req.log.warn(
-            { email: unsub.email, error: err instanceof Error ? err.message : String(err) },
+            { email_domain: emailDomain(unsub.email), error: err instanceof Error ? err.message : String(err) },
             "Brevo unsubscribe sync failed (subscriber still unsubscribed in SQLite)"
           );
         }
