@@ -4,7 +4,8 @@
 // raw-arguments path, which is what keeps --tools (exec_shell_command, write_file),
 // --log-prompts-dir, --slot-save-path and friends out without a deny list.
 //
-// A setting left unset passes no flag, so the build's own default stands. All
+// A setting left unset passes no flag, so the build's own default stands; the
+// worker decides load_mode and lazy_mode then (app/worker/src/loadPlan.ts). All
 // flags below were read from `llama-server --help`, build 11609. Older builds lack
 // some; DaemonStatus.supported_settings says which, per binary.
 
@@ -128,8 +129,8 @@ export const LOAD_SETTINGS: readonly LoadSettingDef[] = [
   // CPU and memory
   { key: "threads", kind: "int", group: "cpu", flag: "--threads", label: "CPU threads", min: 1, max: 1024, slider: true, help: "Threads used for generation." },
   { key: "threads_batch", kind: "int", group: "cpu", flag: "--threads-batch", label: "Prompt threads", min: 1, max: 1024, advanced: true, help: "Threads for batch and prompt processing." },
-  { key: "load_mode", kind: "enum", group: "cpu", flag: "--load-mode", label: "Load mode", options: ["auto", "none", "mmap", "mlock", "mmap+mlock", "dio"], help: "How weights are loaded. mlock keeps them from being swapped. Tests on this app use mlock." },
-  { key: "lazy_mode", kind: "enum", group: "cpu", flag: "--lazy-mode", label: "Lazy tensors", options: ["auto", "on", "off"], advanced: true, help: "Read very large per-layer tensors from disk on demand." },
+  { key: "load_mode", kind: "enum", group: "cpu", flag: "--load-mode", label: "Load mode", options: ["auto", "none", "mmap", "mlock", "mmap+mlock", "dio"], help: "How weights are loaded. Default is mlock, as in this app's tests: it keeps them from being swapped. A model that needs more RAM than is free is mapped from its file instead." },
+  { key: "lazy_mode", kind: "enum", group: "cpu", flag: "--lazy-mode", label: "Lazy tensors", options: ["auto", "on", "off"], advanced: true, help: "Read a model's lookup table (n-gram, per-layer embeddings) from disk as needed. Default turns it on when the whole table does not fit in free RAM." },
   { key: "numa", kind: "enum", group: "cpu", flag: "--numa", label: "NUMA", options: ["distribute", "isolate", "numactl"], advanced: true, help: "Optimizations for NUMA systems." },
   { key: "prio", kind: "enum", group: "cpu", flag: "--prio", label: "Thread priority", options: ["-1", "0", "1", "2", "3"], advanced: true, help: "low (-1), normal (0), medium (1), high (2), realtime (3). Realtime can starve the rest of the machine, including its desktop." },
   { key: "prio_batch", kind: "enum", group: "cpu", flag: "--prio-batch", label: "Prompt thread priority", options: ["0", "1", "2", "3"], advanced: true, help: "normal (0), medium (1), high (2), realtime (3). Realtime can starve the rest of the machine, including its desktop." },

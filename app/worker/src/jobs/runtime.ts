@@ -3,6 +3,7 @@ import { expandSweep } from "../../../../shared/sweep.js";
 import type { BenchmarkJob, CurvePointSpec, KneeSpec } from "../../../../shared/types.js";
 import { JobControl } from "../jobControl.js";
 import { getInstalledBuild } from "../llama-builds.js";
+import { joinNotes, testLoadArgs } from "../loadPlan.js";
 import { DEFAULT_KNEE_SLOTS } from "../loadDriver.js";
 import { applyLocalHeader } from "../local-header.js";
 import { log, setRunLogFile } from "../log.js";
@@ -105,6 +106,15 @@ export async function executeRuntimeBenchmarkJob(
       const sampler = new MemorySampler();
       let server: Awaited<ReturnType<typeof spawnRuntimeServer>> | null = null;
       try {
+        const load = await testLoadArgs({
+          binaryPath: resolvedBuild.server_path,
+          modelPath,
+          item: runtimeItem,
+          ctx: nPrompt + nGen,
+          backend: payload.llama_cpp_backend,
+          hardware: worker.hardware,
+          before: baseline,
+        });
         server = await spawnRuntimeServer({
           llamaServerPath: resolvedBuild.server_path,
           modelPath,
@@ -112,6 +122,7 @@ export async function executeRuntimeBenchmarkJob(
           item: runtimeItem,
           slots: 1,
           mainGpu: payload.main_gpu,
+          extraArgs: load.args,
           log,
           onSpawn: (proc) => {
             job.attach(proc);
@@ -151,7 +162,7 @@ export async function executeRuntimeBenchmarkJob(
           stderr,
           code: 0,
           signal: null,
-          warning: execution.warning,
+          warning: joinNotes(execution.warning, load.note),
         });
         await finalizeSweepItemResult(
           worker,
@@ -225,6 +236,7 @@ export async function executeRuntimeBenchmarkJob(
 
   const sampler = new MemorySampler();
   const runtimeItem = { ...item, n_prompt: nPrompt, n_gen: nGen };
+  let loadNote: string | undefined;
 
   // A ref object, not a bare `let` -- TS's control-flow narrowing cannot see
   // the reassignment happening inside beforeSlotCount's closure, so a bare
@@ -247,6 +259,16 @@ export async function executeRuntimeBenchmarkJob(
         await serverRef.current?.stop();
         await job.waitWhilePaused();
         if (job.stopped) throw new Error("cancelled by user");
+        const load = await testLoadArgs({
+          binaryPath: resolvedBuild.server_path!,
+          modelPath,
+          item: runtimeItem,
+          ctx: (nPrompt + nGen) * slotCount,
+          backend: payload.llama_cpp_backend,
+          hardware: worker.hardware,
+          before: baseline,
+        });
+        loadNote ??= load.note;
         serverRef.current = await spawnRuntimeServer({
           llamaServerPath: resolvedBuild.server_path!,
           modelPath,
@@ -254,6 +276,7 @@ export async function executeRuntimeBenchmarkJob(
           item: runtimeItem,
           slots: slotCount,
           mainGpu: payload.main_gpu,
+          extraArgs: load.args,
           log,
           onSpawn: (proc) => {
             job.attach(proc);
@@ -269,7 +292,7 @@ export async function executeRuntimeBenchmarkJob(
     await serverRef.current?.stop();
     job.detach();
     const stats = sampler.stop();
-    const bench = toBenchResult({ results, stderr, code: 0, signal: null, warning: undefined });
+    const bench = toBenchResult({ results, stderr, code: 0, signal: null, warning: loadNote });
     await finalizeSweepItemResult(
       worker,
       job,

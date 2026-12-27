@@ -7,6 +7,7 @@ import { classifyFailure } from "../bench.js";
 import { formatItemParams } from "../benchOutput.js";
 import { JobControl } from "../jobControl.js";
 import { getInstalledBuild } from "../llama-builds.js";
+import { joinNotes, testLoadArgs } from "../loadPlan.js";
 import { applyLocalHeader } from "../local-header.js";
 import { log, setRunLogFile } from "../log.js";
 import { spawnRuntimeServer, executeFillCurve, toBenchResult, RuntimeServerStartupError } from "../runtimeBench.js";
@@ -68,6 +69,15 @@ export async function executeFillCurveJob(worker: WorkerServices, job: JobContro
       const sampler = new MemorySampler();
       let server: Awaited<ReturnType<typeof spawnRuntimeServer>> | null = null;
       try {
+        const load = await testLoadArgs({
+          binaryPath: resolvedBuild.server_path,
+          modelPath,
+          item: item,
+          ctx: spec.ctx,
+          backend: payload.llama_cpp_backend,
+          hardware: worker.hardware,
+          before: baseline,
+        });
         server = await spawnRuntimeServer({
           llamaServerPath: resolvedBuild.server_path,
           modelPath,
@@ -76,6 +86,7 @@ export async function executeFillCurveJob(worker: WorkerServices, job: JobContro
           slots: 1,
           mainGpu: payload.main_gpu,
           contextSizeOverride: spec.ctx,
+          extraArgs: load.args,
           log,
           onSpawn: (proc) => {
             job.attach(proc);
@@ -146,7 +157,7 @@ export async function executeFillCurveJob(worker: WorkerServices, job: JobContro
           stderr,
           code: 0,
           signal: null,
-          warning: execution.warning,
+          warning: joinNotes(execution.warning, load.note),
         });
         await finalizeSweepItemResult(
           worker,

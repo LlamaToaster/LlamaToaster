@@ -13,6 +13,12 @@ import { extractUsage, UsageTap } from "./usageTap.js";
 import { buildMemorySnapshot, type MemoryInputs } from "./memory.js";
 import { DaemonStore, MAX_SPILL_BASELINES, MAX_SPOOLED_USAGE } from "./store.js";
 import { DaemonManager, loadHash, type DaemonHost } from "./manager.js";
+import { modelFacts, type FreeMemory } from "../loadPlan.js";
+
+vi.mock("../loadPlan.js", async (original) => {
+  const real = await original<typeof import("../loadPlan.js")>();
+  return { ...real, modelFacts: vi.fn(real.modelFacts) };
+});
 
 const quietLog = { info: () => undefined, warn: () => undefined, error: () => undefined };
 
@@ -661,7 +667,7 @@ const spec = (over: Partial<DaemonLoadSpec> = {}): DaemonLoadSpec => ({
   ...over,
 });
 
-function managerHarness(opts: { failStart?: boolean; help?: string } = {}) {
+function managerHarness(opts: { failStart?: boolean; help?: string; free?: FreeMemory; backend?: DaemonHost["backend"] } = {}) {
   const dir = mkdtempSync(join(tmpdir(), "llamatoaster-daemon-mgr-"));
   cleanups.push(() => rmSync(dir, { recursive: true, force: true }));
   const procs: FakeProc[] = [];
@@ -669,9 +675,10 @@ function managerHarness(opts: { failStart?: boolean; help?: string } = {}) {
   // The next starts stay "loading" for as long as this is set.
   const control = { neverReady: false, failStart: opts.failStart ?? false };
   const host: DaemonHost = {
-    backend: "cpu",
+    backend: opts.backend ?? "cpu",
     hardware: () => ({}),
     activeServer: () => ({ tag: "b1", path: "/fake/llama-server" }),
+    ...(opts.free ? { freeMemory: async () => opts.free as FreeMemory } : {}),
     helpText: async () => opts.help ?? "--ctx-size\n--offline\n--no-webui\n--threads\n",
     resolveModelPath: async (m) => `/models/${m.hf_file}`,
     resolveModelDirFile: (f) => `/models/${f}`,
@@ -852,6 +859,63 @@ describe("manager", () => {
     expect(args).toContain("127.0.0.1");
     expect(args.join(" ")).not.toContain(String(env.LLAMA_API_KEY));
     expect(env.LLAMA_API_KEY).toMatch(/^[0-9a-f]{64}$/);
+  });
+
+  describe("how the weights are held in RAM", () => {
+    const HELP = "--ctx-size\n--load-mode MODE\n--lazy-mode MODE\n";
+    const GIB = 1024 ** 3;
+    // 10 GiB of layers and an 11 GiB table.
+    const withTable = () =>
+      vi.mocked(modelFacts).mockResolvedValueOnce({
+        n_layer: 10,
+        trained_ctx: 4096,
+        kv_layout: null,
+        tensor_layer_bytes: { dense: Array(10).fill(GIB), moe: Array(10).fill(0), embed: 0, output: 0, other: 0, row_tables: 11 * GIB, row_tables_lazy: true },
+      } as never);
+    const igpu = (gib: number): FreeMemory => ({ ramMib: gib * 1024, vramMib: null, shared: true });
+
+    it("locks them by default, and leaves a chosen load mode alone", async () => {
+      const a = managerHarness({ help: HELP });
+      await a.manager.load(spec());
+      expect(a.spawns[0].args.join(" ")).toContain("--load-mode mlock");
+      const b = managerHarness({ help: HELP });
+      await b.manager.load(spec({ settings: { load_mode: "mmap" } }));
+      expect(b.spawns[0].args.join(" ")).toContain("--load-mode mmap");
+      expect(b.spawns[0].args).not.toContain("mlock");
+    });
+
+    it("reads a table that does not fit from the file, and says so", async () => {
+      withTable();
+      const { manager, spawns } = managerHarness({ help: HELP, backend: "vulkan", free: igpu(16) });
+      await manager.load(spec());
+      expect(spawns[0].args.join(" ")).toContain("--load-mode mlock --lazy-mode on");
+      const s = await manager.status(false);
+      expect(s.message).toMatch(/lookup table/);
+      expect(s.load_hash).toBe(loadHash(spec(), "b1", true));
+      expect(s.load_hash).not.toBe(loadHash(spec(), "b1"));
+    });
+
+    it("keeps a table that fits, or that the settings already decide", async () => {
+      withTable();
+      const a = managerHarness({ help: HELP, backend: "vulkan", free: igpu(32) });
+      await a.manager.load(spec());
+      expect(a.spawns[0].args).not.toContain("--lazy-mode");
+      expect((await a.manager.status(false)).message).toBeNull();
+      withTable();
+      const b = managerHarness({ help: HELP, backend: "vulkan", free: igpu(16) });
+      await b.manager.load(spec({ settings: { lazy_mode: "off" } }));
+      expect(b.spawns[0].args.filter((x) => x === "--lazy-mode")).toHaveLength(1);
+      expect(b.spawns[0].args.join(" ")).toContain("--lazy-mode off");
+    });
+
+    it("does not lock a model too large for the RAM", async () => {
+      withTable();
+      const { manager, spawns } = managerHarness({ help: HELP, backend: "vulkan", free: igpu(8) });
+      await manager.load(spec());
+      expect(spawns[0].args).not.toContain("--load-mode");
+      expect(spawns[0].args.join(" ")).toContain("--lazy-mode on");
+      expect((await manager.status(false)).message).toMatch(/not locked/);
+    });
   });
 
   it("fails clearly when the process dies during load, and does not retry", async () => {

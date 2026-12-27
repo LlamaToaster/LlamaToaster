@@ -15,6 +15,7 @@ import { computeResidentLayers } from "../../benchOutput.js";
 import { fetchFillerBlocks } from "../../fillerPrompt.js";
 import type { JobControl } from "../../jobControl.js";
 import { generationRate } from "../../loadDriver.js";
+import { testLoadArgs } from "../../loadPlan.js";
 import { log } from "../../log.js";
 import { MemoryTrace } from "../../memoryTrace.js";
 import {
@@ -119,6 +120,19 @@ export async function runOneProbeLoad(worker: WorkerServices, job: JobControl, i
 
   let server: Awaited<ReturnType<typeof spawnRuntimeServer>> | null = null;
   try {
+    // Not on the attempt's row: whether it fits is the answer here, not how fast it was.
+    const load = baseline
+      ? await testLoadArgs({
+          binaryPath: input.serverPath,
+          modelPath: input.modelPath,
+          item,
+          ctx: candidateCtx,
+          backend: payload.llama_cpp_backend,
+          hardware: worker.hardware,
+          before: baseline,
+        })
+      : { args: [] };
+    if (load.note) log.info(`context test at ${candidateCtx}: ${load.note}`);
     server = await spawnRuntimeServer({
       llamaServerPath: input.serverPath,
       modelPath: input.modelPath,
@@ -129,7 +143,7 @@ export async function runOneProbeLoad(worker: WorkerServices, job: JobControl, i
       contextSizeOverride: candidateCtx,
       // Loaded with --load-mode mlock, like every run: shared/gpuSpill.ts takes
       // the resulting pinned host buffers out of its reading.
-      extraArgs: placed.ot ? ["-ot", placed.ot] : undefined,
+      extraArgs: [...(placed.ot ? ["-ot", placed.ot] : []), ...load.args],
       log,
       onSpawn: (proc) => {
         job.attach(proc);

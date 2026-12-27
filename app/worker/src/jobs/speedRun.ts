@@ -5,6 +5,7 @@ import { type BenchmarkJob, SPEED_RUN_METHOD_VERSION } from "../../../../shared/
 import { classifyFailure } from "../bench.js";
 import { JobControl } from "../jobControl.js";
 import { getInstalledBuild } from "../llama-builds.js";
+import { joinNotes, testLoadArgs } from "../loadPlan.js";
 import { applyLocalHeader } from "../local-header.js";
 import { log, setRunLogFile } from "../log.js";
 import { spawnRuntimeServer, executeCurvePoint, toBenchResult, RuntimeServerStartupError } from "../runtimeBench.js";
@@ -72,6 +73,15 @@ export async function executeSpeedRunJob(worker: WorkerServices, job: JobControl
       const sampler = new MemorySampler();
       let server: Awaited<ReturnType<typeof spawnRuntimeServer>> | null = null;
       try {
+        const load = await testLoadArgs({
+          binaryPath: serverPath,
+          modelPath,
+          item: item,
+          ctx: spec.target_ctx,
+          backend: payload.llama_cpp_backend,
+          hardware: worker.hardware,
+          before: baseline,
+        });
         server = await spawnRuntimeServer({
           llamaServerPath: serverPath,
           modelPath,
@@ -80,7 +90,7 @@ export async function executeSpeedRunJob(worker: WorkerServices, job: JobControl
           slots: 1,
           mainGpu: payload.main_gpu,
           contextSizeOverride: spec.target_ctx,
-          extraArgs: candidateExtraServerArgs(c),
+          extraArgs: [...(candidateExtraServerArgs(c) ?? []), ...load.args],
           log,
           onSpawn: (proc) => {
             job.attach(proc);
@@ -119,7 +129,7 @@ export async function executeSpeedRunJob(worker: WorkerServices, job: JobControl
           throw new Error(`the server answered every repeat but reported no usable timing: ${execution.warning ?? "no readings at all"}`);
         }
         const results = execution.results.map((r) => ({ ...r, method_version: SPEED_RUN_METHOD_VERSION }));
-        const bench = toBenchResult({ results, stderr, code: 0, signal: null, warning: execution.warning });
+        const bench = toBenchResult({ results, stderr, code: 0, signal: null, warning: joinNotes(execution.warning, load.note) });
         await finalizeSweepItemResult(
           worker,
           job,

@@ -20,7 +20,7 @@ import {
   usefulSeries,
   type FitSelection,
 } from "../../../../../shared/optimizeFlow.js";
-import { candidateKey, serverCommandLine, type SpeedCandidate } from "../../../../../shared/speedRun.js";
+import { candidateKey, serverCommandLine, weightLoadFlags, type SpeedCandidate } from "../../../../../shared/speedRun.js";
 
 const MARGIN_HINT: Record<FitMarginMib, string> = {
   512: "Headless Linux with nothing else on the GPU: usually fine.",
@@ -255,7 +255,7 @@ export function FitMapSection({
               <p className="text-[13px] leading-relaxed text-fg-2">{fitInsight({ series, selection: selection!, moe: ctx.moe, machine: ctx.machine })}</p>
               {selCandidate && (
                 <div className="flex flex-col gap-2.5">
-                  <CopyCommand command={serverCommandLine(ctx.modelFile, selPoint.ctx, selCandidate)} />
+                  <CopyCommand command={serverCommandLine(ctx.modelFile, selPoint.ctx, selCandidate, weightLoadFlags(ctx.build))} />
                   {onAddCandidate && (
                     <div className="flex flex-wrap items-center gap-2.5">
                       <Btn kind="primary" disabled={added} onClick={() => onAddCandidate(selCandidate)}>

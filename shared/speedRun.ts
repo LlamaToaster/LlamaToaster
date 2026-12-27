@@ -141,9 +141,20 @@ export function shellQuote(arg: string): string {
   return /^[A-Za-z0-9_./:=,+-]+$/.test(arg) ? arg : `'${arg.replace(/'/g, `'"'"'`)}'`;
 }
 
+// First build seen with --load-mode; older ones reject the flag.
+const LOAD_MODE_SINCE_BUILD = 11529;
+
+/** How the measured server held its weights: locked in RAM, and with its lookup
+ * table read from the file when the worker's note on any of the results says so. */
+export function weightLoadFlags(build: string | null, notes: readonly (string | null)[] = []): string[] {
+  const n = Number(/^b(\d+)/.exec(build ?? "")?.[1]);
+  if (!(n >= LOAD_MODE_SINCE_BUILD)) return [];
+  return ["--load-mode", "mlock", ...(notes.some((t) => t?.includes("--lazy-mode on")) ? ["--lazy-mode", "on"] : [])];
+}
+
 /** Copyable llama-server command line for a candidate. */
-export function serverCommandLine(modelFile: string, ctx: number, c: SpeedCandidate): string {
-  return ["llama-server", "-m", modelFile, "-c", String(ctx), ...candidateServerFlags(c), "--fit", "off"].map(shellQuote).join(" ");
+export function serverCommandLine(modelFile: string, ctx: number, c: SpeedCandidate, loadFlags: readonly string[] = []): string {
+  return ["llama-server", "-m", modelFile, "-c", String(ctx), ...candidateServerFlags(c), ...loadFlags, "--fit", "off"].map(shellQuote).join(" ");
 }
 
 export function candidateKey(c: Pick<SpeedCandidate, "ngl" | "ot" | "ctk" | "ctv" | "fa" | "threads" | "b" | "ub">): string {

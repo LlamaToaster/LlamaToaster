@@ -21,6 +21,8 @@ export interface ServerBenchRunInput {
   // See bench.ts's BenchRunInput.mainGpu -- same meaning, same
   // `-sm none -mg <index>` flags, applied in buildArgs below.
   mainGpu?: number;
+  /** Appended to the model-loading flags (loadPlan.ts). */
+  extraArgs?: string[];
   timeoutMs?: number;
   onSpawn?: (proc: ChildProcess) => void;
   // Called twice per repeat (once right before its /completion request goes
@@ -135,6 +137,7 @@ export async function buildArgs(input: ServerBenchRunInput): Promise<string[]> {
   // page cache an earlier load left behind. `--load-mode mlock` on current
   // builds, --mlock / --no-mmap on older ones.
   args.push(...(await modelLoadArgs(input.llamaServerPath)));
+  if (input.extraArgs?.length) args.push(...input.extraArgs);
   if (input.mtpModelPath) {
     args.push("--model-draft", input.mtpModelPath);
     // Confirmed live against the installed build's own --help: llama-server

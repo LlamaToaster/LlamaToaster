@@ -36,6 +36,7 @@ import {
   rawJsonSubdir,
 } from "../benchOutput.js";
 import { JobControl } from "../jobControl.js";
+import { joinNotes, testLoadArgs } from "../loadPlan.js";
 import { log } from "../log.js";
 import { MemorySampler, captureFreeMemoryBaseline, type SampleStats, type FreeMemoryBaseline } from "../sampler.js";
 import { runServerBench } from "../serverBench.js";
@@ -566,7 +567,16 @@ export async function runSweepItem(worker: WorkerServices, job: JobControl, inpu
   let loggedLiveOffload = false;
 
   try {
-    const bench = await runBench({
+    const load = await testLoadArgs({
+      binaryPath: input.llamaBenchPath,
+      modelPath: input.modelPath,
+      item,
+      ctx: item.n_prompt + item.n_gen + (item.n_depth ?? 0),
+      backend,
+      hardware: worker.hardware,
+      before: baseline,
+    });
+    const measured = await runBench({
       modelPath: input.modelPath,
       item,
       repeats: input.repeats,
@@ -574,7 +584,7 @@ export async function runSweepItem(worker: WorkerServices, job: JobControl, inpu
       backend,
       mainGpu: input.mainGpu,
       timeoutMs: input.timeoutMs,
-      extraArgs: input.extraArgs,
+      extraArgs: [...(input.extraArgs ?? []), ...load.args],
       onSpawn: (proc) => {
         job.attach(proc);
         sampler.start(proc.pid, backend, TICK_INTERVAL_MS);
@@ -681,6 +691,7 @@ export async function runSweepItem(worker: WorkerServices, job: JobControl, inpu
       },
       log,
     });
+    const bench = { ...measured, warning: joinNotes(measured.warning, load.note) };
     if (tickTimer) clearInterval(tickTimer);
     job.detach();
     const stats = sampler.stop();
@@ -797,7 +808,16 @@ export async function runSweepItemViaServer(worker: WorkerServices, job: JobCont
   const sampler = new MemorySampler();
   let sensorWindowOpen = false;
   try {
-    const bench = await runServerBench({
+    const load = await testLoadArgs({
+      binaryPath: input.llamaServerPath,
+      modelPath: input.modelPath,
+      item,
+      ctx: item.n_prompt + item.n_gen,
+      backend,
+      hardware: worker.hardware,
+      before: baseline,
+    });
+    const measured = await runServerBench({
       modelPath: input.modelPath,
       mtpModelPath: input.mtpModelPath,
       item,
@@ -805,6 +825,7 @@ export async function runSweepItemViaServer(worker: WorkerServices, job: JobCont
       llamaServerPath: input.llamaServerPath,
       port: input.port,
       mainGpu: input.mainGpu,
+      extraArgs: load.args,
       timeoutMs: input.timeoutMs,
       onSpawn: (proc) => {
         job.attach(proc);
@@ -835,6 +856,7 @@ export async function runSweepItemViaServer(worker: WorkerServices, job: JobCont
       },
       log,
     });
+    const bench = { ...measured, warning: joinNotes(measured.warning, load.note) };
     job.detach();
     const stats = sampler.stop();
     const outcome = bench.code === 0 && bench.results.length > 0 ? "ok" : "failed";

@@ -9,11 +9,12 @@ import { existsSync } from "node:fs";
 import { createServer } from "node:net";
 import { networkInterfaces, platform } from "node:os";
 import { resolve as resolvePath } from "node:path";
-import { buildLoadArgs, EMPTY_SAMPLING, LOAD_SETTINGS, SAMPLING_SETTINGS, unsupportedSettings, validateLoadSettings, ALIAS_PATTERN, type SamplingSettings } from "../../../../shared/daemonSettings.js";
+import { buildLoadArgs, EMPTY_SAMPLING, LOAD_SETTINGS, SAMPLING_SETTINGS, unsupportedSettings, validateLoadSettings, ALIAS_PATTERN, type SamplingSettings, type SettingValues } from "../../../../shared/daemonSettings.js";
 import type { DaemonActualLoad, DaemonConfig, DaemonInterface, DaemonLoadSpec, DaemonMemorySnapshot, DaemonPhase, DaemonStatus } from "../../../../shared/daemonTypes.js";
 import type { DaemonUsageRow } from "../../../../shared/daemonUsage.js";
 import type { Backend, Model } from "../../../../shared/types.js";
-import { helpHasFlag } from "../binary-probe.js";
+import { helpHasFlag, modelLoadArgsFromHelp } from "../binary-probe.js";
+import { type FreeMemory, LAZY_ARGS, lazyChangesLoad, modelFacts, planLoad } from "../loadPlan.js";
 import { DaemonGateway, type GatewayUpstream } from "./gateway.js";
 import { DaemonLog } from "./logParse.js";
 import { spillBaselineKey } from "../../../../shared/gpuSpill.js";
@@ -40,10 +41,21 @@ export interface DaemonHost {
   resolveModelPath(model: Model): Promise<string>;
   /** Absolute path of a file in model_dir. Throws outside it or when missing. */
   resolveModelDirFile(filename: string): string;
+  /** Free memory with nothing of ours loaded, to decide how the next model is held in RAM. */
+  freeMemory?(): Promise<FreeMemory>;
   log: { info(msg: string): void; warn(msg: string): void; error(msg: string): void };
   /** The phase changed: telemetry should not wait for its next tick. */
   onChange?: () => void;
   spawnServer?: (path: string, args: string[], env: NodeJS.ProcessEnv) => ChildProcess;
+}
+
+interface BuiltArgs {
+  args: string[];
+  files: string[];
+  /** A lookup table this load would otherwise have held in RAM is read from the file. */
+  lazyTable: boolean;
+  /** Running.note. */
+  note: string | null;
 }
 
 interface Running {
@@ -55,6 +67,8 @@ interface Running {
   buildTag: string;
   /** Every file this process has open, as resolved on disk. */
   files: string[];
+  /** Shown while the model is up: how its weights are held, when not as asked. */
+  note: string | null;
   log: DaemonLog;
   loadedAt: number;
   crashWatch: boolean;
@@ -93,9 +107,9 @@ function stableJson(value: unknown): string {
 }
 
 /** Usage rows from different placements must not be plotted as one curve. */
-export function loadHash(spec: DaemonLoadSpec, buildTag: string): string {
+export function loadHash(spec: DaemonLoadSpec, buildTag: string, lazyTable = false): string {
   return createHash("sha256")
-    .update(stableJson({ model: spec.model_id, build: buildTag, settings: spec.settings, mmproj: spec.mmproj_filename ?? null, draft: spec.draft_model?.id ?? null }))
+    .update(stableJson({ model: spec.model_id, build: buildTag, settings: spec.settings, lazy_table: lazyTable || undefined, mmproj: spec.mmproj_filename ?? null, draft: spec.draft_model?.id ?? null }))
     .digest("hex")
     .slice(0, 16);
 }
@@ -221,7 +235,7 @@ export class DaemonManager {
     await this.gateway.apply(config.gateway);
   }
 
-  private async buildArgs(spec: DaemonLoadSpec, serverPath: string, port: number): Promise<{ args: string[]; files: string[] }> {
+  private async buildArgs(spec: DaemonLoadSpec, serverPath: string, port: number): Promise<BuiltArgs> {
     const { values, errors } = validateLoadSettings(spec.settings);
     if (errors.length > 0) throw new Error(errors.join("; "));
     if (!ALIAS_PATTERN.test(spec.alias)) throw new Error("the API identifier has invalid characters");
@@ -260,7 +274,37 @@ export class DaemonManager {
       args.push("--model-draft", draft);
     }
     args.push(...buildLoadArgs(values));
-    return { args, files };
+    const load = await this.weightLoading(values, help, modelPath);
+    args.push(...load.args);
+    return { args, files, lazyTable: load.lazyTable, note: load.note };
+  }
+
+  /** How the weights are held in RAM where the settings leave it open: locked, as in a
+   * test, with a lookup table that does not fit read from the file. A model too large
+   * for RAM even so keeps the build's own default, a memory map, which can still run. */
+  private async weightLoading(values: SettingValues, help: string, modelPath: string): Promise<Omit<BuiltArgs, "files">> {
+    const lock = values.load_mode === undefined ? modelLoadArgsFromHelp(help) : [];
+    const free = await this.host.freeMemory?.().catch(() => null);
+    if (!free) return { args: lock, lazyTable: false, note: null };
+    const facts = await modelFacts(modelPath);
+    const layers = values.n_gpu_layers;
+    const plan = planLoad(
+      facts,
+      {
+        gpuLayers: this.host.backend === "cpu" ? 0 : typeof layers === "string" && /^\d+$/.test(layers) ? Number(layers) : null,
+        nCpuMoe: values.cpu_moe === true ? (facts.n_layer ?? 0) : typeof values.n_cpu_moe === "number" ? values.n_cpu_moe : 0,
+        ctx: typeof values.ctx_size === "number" && values.ctx_size > 0 ? values.ctx_size : null,
+        cacheTypeK: typeof values.cache_type_k === "string" ? values.cache_type_k : "f16",
+        cacheTypeV: typeof values.cache_type_v === "string" ? values.cache_type_v : "f16",
+      },
+      free
+    );
+    const lazy = plan.lazy && values.lazy_mode === undefined && helpHasFlag(help, LAZY_ARGS[0]);
+    const lazyTable = lazy && lazyChangesLoad(facts, free, this.host.backend);
+    const notes: string[] = [];
+    if (lazyTable) notes.push("The model's lookup table (n-gram or per-layer embeddings) does not fit in free RAM, so it is read from the file as needed.");
+    if (!plan.weightsFit && lock.length > 0) notes.push("The model needs more RAM than is free, so its weights are not locked there and may be read from the disk while it runs.");
+    return { args: [...(plan.weightsFit ? lock : []), ...(lazy ? LAZY_ARGS : [])], lazyTable, note: notes.join(" ") || null };
   }
 
   private supportedKeysFromHelp(help: string): string[] {
@@ -369,7 +413,7 @@ export class DaemonManager {
       throw new Error(this.message as string);
     }
     this.setPhase("loading", null);
-    let built: { args: string[]; files: string[] };
+    let built: BuiltArgs;
     const port = await findFreePort();
     try {
       built = await this.buildArgs(spec, server.path, port);
@@ -393,9 +437,10 @@ export class DaemonManager {
       proc,
       port,
       key,
-      loadHash: loadHash(spec, server.tag),
+      loadHash: loadHash(spec, server.tag, built.lazyTable),
       buildTag: server.tag,
       files: built.files,
+      note: built.note,
       log,
       loadedAt: Date.now(),
       crashWatch: false,
@@ -429,7 +474,7 @@ export class DaemonManager {
     running.nCtx = running.nCtx ?? running.log.report().nCtxSlot;
     running.nSlots = running.nSlots ?? running.log.report().nSlots;
     running.loadedAt = Date.now();
-    this.setPhase("ready", null);
+    this.setPhase("ready", running.note);
     this.host.log.info(`daemon: ${spec.alias} ready on the ${server.tag} build`);
   }
 
@@ -604,7 +649,7 @@ export class DaemonManager {
     const r = this.running;
     if (r && (this.phase === "ready" || this.phase === "sleeping")) {
       await this.refreshProps(r);
-      if (this.running === r) this.setPhase(r.sleeping ? "sleeping" : "ready", null);
+      if (this.running === r) this.setPhase(r.sleeping ? "sleeping" : "ready", r.sleeping ? null : r.note);
     }
     const report = r?.log.report() ?? null;
     const actual: DaemonActualLoad | null = r
