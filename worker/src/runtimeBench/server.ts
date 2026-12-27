@@ -186,7 +186,7 @@ async function spawnRuntimeServerOnce(input: SpawnRuntimeServerInput, extraArgs:
   };
 }
 
-async function waitForReady(
+export async function waitForReady(
   port: number,
   deadlineAt: number,
   exited: Promise<{ code: number | null; signal: NodeJS.Signals | null }>
@@ -198,7 +198,12 @@ async function waitForReady(
   while (Date.now() < deadlineAt) {
     if (dead) throw new Error("llama-server exited before it became ready");
     try {
-      const res = await fetch(`http://127.0.0.1:${port}/health`);
+      // Per-request limit, as serverBench/process.ts and daemon/manager.ts
+      // have: a server that accepts and never answers would otherwise hold
+      // this loop past the deadline until undici's 300 s header timeout.
+      const res = await fetch(`http://127.0.0.1:${port}/health`, {
+        signal: AbortSignal.timeout(Math.max(1, Math.min(2_000, deadlineAt - Date.now()))),
+      });
       if (res.ok) return;
     } catch {
       /* not listening yet */
