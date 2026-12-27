@@ -296,6 +296,37 @@ describe("admin routes, cross-tenant by design", () => {
     expect(blockedRes.status).toBe(404);
   });
 
+  it("GET /api/admin/subscribers/export quotes every cell and neutralizes formulas", async () => {
+    const { subscriberRepo } = await import("../db/betaRepo.js");
+    const { hashToken } = await import("../session.js");
+    // Addresses the signup form accepts: no whitespace, one @.
+    const emails = ['=HYPERLINK("https://x.example/?",1)@x.example', "a,b@x.example", "plain@x.example"];
+    for (const [i, email] of emails.entries()) {
+      const token = `export-test-token-${i}`;
+      subscriberRepo.upsertPending({
+        email,
+        source: "test",
+        confirmTokenHash: hashToken(token),
+        confirmExpiresAt: Date.now() + 60_000,
+        unsubscribeTokenHash: hashToken(`${token}-unsub`),
+      });
+      expect(subscriberRepo.confirmByTokenHash(hashToken(token)).ok).toBe(true);
+    }
+    const adminToken = await superadminSession();
+    const res = await fetch(`${baseUrl}/api/admin/subscribers/export`, {
+      headers: withHost(ADMIN_HOST, { authorization: `Bearer ${adminToken}` }),
+    });
+    expect(res.status).toBe(200);
+    const body = await res.text();
+    const lines = body.trimEnd().split("\n");
+    expect(lines[0]).toBe('"email"');
+    // Each row stays one quoted cell: the comma does not split it, and the
+    // formula starts with a quote mark a spreadsheet shows as text.
+    expect(lines).toContain('"\'=hyperlink(""https://x.example/?"",1)@x.example"');
+    expect(lines).toContain('"a,b@x.example"');
+    expect(lines).toContain('"plain@x.example"');
+  });
+
   it("GET /api/admin/users lists every account", async () => {
     const adminToken = await superadminSession();
     const res = await fetch(`${baseUrl}/api/admin/users`, { headers: withHost(ADMIN_HOST, { authorization: `Bearer ${adminToken}` }) });

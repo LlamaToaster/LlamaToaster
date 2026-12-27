@@ -1,6 +1,7 @@
 import type { FastifyInstance } from "fastify";
 import { getDb } from "../db/migrate.js";
 import { resolveAuthUser } from "../auth-middleware.js";
+import { csvCell, neutralizeFormula } from "../csv.js";
 
 export interface ResultExportRow {
   run_id: string;
@@ -115,17 +116,6 @@ export interface ResultExportRow {
   created_at: number;
 }
 
-// Neutralize CSV/formula injection: a field starting with =, +, -, @, tab, or
-// CR gets interpreted as a formula by Excel/Sheets when the export is opened
-// there. Applied to every string cell, not a list of "free text" columns: the
-// admin export spans every tenant, and a column that looks enumerated (cache
-// types, backend, ...) can hold whatever an old row or a modified worker wrote.
-// Leading whitespace and the full-width forms are
-// covered because spreadsheets trim or fold them. A plain number stays as is.
-function neutralizeFormula(value: string): string {
-  if (/^-?\d+(\.\d+)?$/.test(value)) return value;
-  return /^[\s\u0000-\u001f]*[=+\-@\uFF1D\uFF0B\uFF0D\uFF20]/.test(value) || /^[\t\r\n]/.test(value) ? `'${value}` : value;
-}
 
 // A Markdown table cell: a pipe or a newline in a filename would otherwise
 // start a new column or row.
@@ -299,7 +289,7 @@ export function formatResultsExport(
         fmtNullable(r.repeats_complete),
         fmtNullable(r.stats_mismatch),
       ]
-        .map((v) => `"${(typeof v === "string" ? neutralizeFormula(v) : String(v)).replace(/"/g, '""')}"`)
+        .map(csvCell)
         .join(",")
     );
     const csv = [header, ...lines].join("\n");
