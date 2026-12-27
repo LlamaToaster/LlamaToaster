@@ -8,7 +8,9 @@ import { readHelpText } from "../binary-probe.js";
 import { DaemonManager } from "../daemon/manager.js";
 import { pickGpu } from "../daemon/memory.js";
 import { DaemonStore } from "../daemon/store.js";
+import { freeMemoryFor } from "../loadPlan.js";
 import { log } from "../log.js";
+import { captureFreeMemoryBaseline } from "../sampler.js";
 import { HttpError, postDaemonTelemetry } from "../vps-client.js";
 import type { WorkerServices } from "../jobs/services.js";
 import type { MachineSetup } from "./activeBuild.js";
@@ -55,6 +57,7 @@ export function createModelDaemon({
         if (!existsSync(target)) throw new Error(`file not found in model_dir: ${filename}`);
         return target;
       },
+      freeMemory: async () => freeMemoryFor(currentHardware(), machine.backend, await captureFreeMemoryBaseline(machine.backend)),
       log,
       onChange: () => wakeDaemonTelemetry?.(),
     },

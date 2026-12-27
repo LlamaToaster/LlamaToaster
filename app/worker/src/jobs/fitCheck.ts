@@ -6,12 +6,17 @@ import { modelLoadArgs, supportsFlag, readListDevices } from "../binary-probe.js
 import { makeFitCaller } from "../fitMap.js";
 import { JobControl } from "../jobControl.js";
 import { getInstalledBuild } from "../llama-builds.js";
+import { fitWithTableByRow, LAZY_ARGS, modelFacts } from "../loadPlan.js";
 import { log } from "../log.js";
 import { readSystemRamMib } from "../sampler.js";
 import { postFitChecks, postModelFit } from "../vps-client.js";
 import { type WorkerServices, sleep, type PreparedModel } from "./services.js";
 
 const DAEMON_FIT_REFUSAL = "A model is loaded on this machine, so free memory would read low. Unload it on the Serve page, then check again.";
+
+function sharesRam({ hardware }: WorkerServices): boolean {
+  return hardware.unified_memory === true || hardware.platform === "darwin" || hardware.gpu.some((g) => g.vram_dynamic === true);
+}
 
 // One llama-fit-params call per model at one
 // context (FA on, f16 KV), for the model list's verdicts. Each answer is
@@ -43,6 +48,7 @@ export async function executeFitCheckJob(worker: WorkerServices, job: JobControl
   }
   const deviceArgs = payload.main_gpu != null ? ["-sm", "none", "-mg", String(payload.main_gpu)] : [];
   const loadArgs = await modelLoadArgs(fitPath);
+  const canReadByRow = await supportsFlag(fitPath, LAZY_ARGS[0]).catch(() => false);
   const call = makeFitCaller(fitPath, {
     onSpawn: (proc) => job.attach(proc),
     onExit: () => job.detach(),
@@ -58,7 +64,8 @@ export async function executeFitCheckJob(worker: WorkerServices, job: JobControl
         ...buildFitArgs({ modelPath: prepared.path, ctx: payload.ctx, fa: "on", marginMib: payload.margin_mib, deviceArgs }),
         ...loadArgs,
       ]);
-      const parsed = parseFitOutput(res.stdout, res.log);
+      let parsed = parseFitOutput(res.stdout, res.log);
+      if (canReadByRow) parsed = fitWithTableByRow(parsed, await modelFacts(prepared.path), payload.ram_budget_mib ?? null, sharesRam(worker));
       const point = fitPointFromOutput(parsed, {
         ctx: payload.ctx,
         fa: "on",
@@ -108,6 +115,7 @@ async function sizeTrainedContext(
   memory: FitMemory,
   askedCtx: number,
   size: (ctx: number | null) => Promise<{ stdout: string; log: string }>,
+  parse: (r: { stdout: string; log: string }) => ReturnType<typeof parseFitOutput>,
   marginMib: number,
   cpuOnly: boolean
 ): Promise<FitCeiling | null> {
@@ -123,13 +131,13 @@ async function sizeTrainedContext(
     fitPointFromOutput(parsed, { ctx, fa: "on", ctk: "f16", ctv: "f16", marginMib, cpuOnly });
   if (hostScale) {
     const res = await size(nCtxTrain);
-    const point = pointAt(parseFitOutput(res.stdout, res.log), nCtxTrain);
+    const point = pointAt(parse(res), nCtxTrain);
     if (point.verdict === "error") return null;
     const level = fitLevel(point, memory);
     return { trained_ctx: nCtxTrain, fits_at_trained: level != null && level !== "no_fit", max_full_ctx: null };
   }
   const res = await size(null);
-  const parsed = parseFitOutput(res.stdout, res.log);
+  const parsed = parse(res);
   const fitted = parsed.ctx != null && parsed.ctx > 0 ? Math.min(parsed.ctx, nCtxTrain) : nCtxTrain;
   // When fit only shrinks the context it logs "entire model can be fit by
   // reducing context" and prints "-c N -ngl -1" with no per-device layer line,
@@ -173,10 +181,7 @@ async function executeModelFitJob(worker: WorkerServices, job: JobControl, paylo
     const r = await readSystemRamMib();
     return { ram_available_mib: r.availableMib, ram_total_mib: r.totalMib };
   };
-  const unified =
-    worker.hardware.unified_memory === true ||
-    worker.hardware.platform === "darwin" ||
-    worker.hardware.gpu.some((g) => g.vram_dynamic === true);
+  const unified = sharesRam(worker);
   if (!fitPath || !(await supportsFlag(fitPath, "--fit-target").catch(() => false))) {
     const error = `llama.cpp build ${payload.llama_cpp_build} has no llama-fit-params with --fit-target on this machine`;
     const memory = { devices: [], ...(await ram()), unified };
@@ -196,6 +201,7 @@ async function executeModelFitJob(worker: WorkerServices, job: JobControl, paylo
   }));
   const loadArgs = await modelLoadArgs(fitPath);
   const deviceArgs = payload.main_gpu != null ? ["-sm", "none", "-mg", String(payload.main_gpu)] : [];
+  const canReadByRow = await supportsFlag(fitPath, LAZY_ARGS[0]).catch(() => false);
   const call = makeFitCaller(fitPath, {
     onSpawn: (proc) => job.attach(proc),
     onExit: () => job.detach(),
@@ -213,13 +219,18 @@ async function executeModelFitJob(worker: WorkerServices, job: JobControl, paylo
       const modelPath = prepared.path;
       const size = (ctx: number | null) =>
         call([...buildFitArgs({ modelPath, ctx, fa: "on", marginMib: payload.margin_mib, deviceArgs }), ...loadArgs]);
+      const facts = canReadByRow ? await modelFacts(modelPath) : null;
+      const parse = (r: { stdout: string; log: string }) => {
+        const p = parseFitOutput(r.stdout, r.log);
+        return facts ? fitWithTableByRow(p, facts, memory.ram_available_mib, unified) : p;
+      };
       let ctx = payload.ctx;
       let res = await size(ctx);
-      let parsed = parseFitOutput(res.stdout, res.log);
+      let parsed = parse(res);
       if (parsed.nCtxTrain != null && parsed.nCtxTrain > 0 && parsed.nCtxTrain < ctx) {
         ctx = parsed.nCtxTrain;
         res = await size(ctx);
-        parsed = parseFitOutput(res.stdout, res.log);
+        parsed = parse(res);
       }
       const point = fitPointFromOutput(parsed, {
         ctx,
@@ -235,7 +246,7 @@ async function executeModelFitJob(worker: WorkerServices, job: JobControl, paylo
           : null;
       const ceiling = error
         ? null
-        : await sizeTrainedContext(point, parsed.nCtxTrain, memory, ctx, (c) => size(c), payload.margin_mib, devices.length === 0).catch(
+        : await sizeTrainedContext(point, parsed.nCtxTrain, memory, ctx, (c) => size(c), parse, payload.margin_mib, devices.length === 0).catch(
             (err) => {
               log.warn(`will it fit: ${label} maximum-context check failed: ${err instanceof Error ? err.message : String(err)}`);
               return null;

@@ -13,6 +13,7 @@ import {
   estimateSpeedRunSeconds,
   MAX_SPEED_CANDIDATES,
   serverCommandLine,
+  weightLoadFlags,
   speedWorkload,
   type SpeedCandidate,
   type SpeedReading,
@@ -376,7 +377,7 @@ export function ConfirmSection({
                 </div>
               </div>
               <div className="mt-4">
-                <CopyCommand command={serverCommandLine(ctx.modelFile, ctx.targetCtx, best.row.candidate)} />
+                <CopyCommand command={serverCommandLine(ctx.modelFile, ctx.targetCtx, best.row.candidate, weightLoadFlags(ctx.build, [best.row.outcome.error]))} />
               </div>
               <p className="mt-3 text-sm text-fg-2">
                 <strong className="font-semibold text-fg">Why this one:</strong> {best.why}

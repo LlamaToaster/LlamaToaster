@@ -6,8 +6,10 @@ import { METHOD_VERSION, type MeasureQualityJobPayload, type QualityResultInput 
 import { modelLoadArgs } from "../binary-probe.js";
 import { JobControl } from "../jobControl.js";
 import { getInstalledBuild } from "../llama-builds.js";
+import { testLoadArgs } from "../loadPlan.js";
 import { applyLocalHeader } from "../local-header.js";
 import { log, setRunLogFile } from "../log.js";
+import { captureFreeMemoryBaseline } from "../sampler.js";
 import { postQualityResult } from "../vps-client.js";
 import type { WorkerServices } from "./services.js";
 
@@ -49,6 +51,16 @@ export async function executeMeasureQualityJob(worker: WorkerServices, job: JobC
     // Same probe pattern as the bench/server paths -- reads the model into
     // RAM and keeps it locked for the run's duration instead of left swappable.
     args.push(...(await modelLoadArgs(perplexityPath)));
+    const load = await testLoadArgs({
+      binaryPath: perplexityPath,
+      modelPath,
+      item: { n_gpu_layers: -1, n_cpu_moe: 0, cache_type_k: payload.kvPair[0], cache_type_v: payload.kvPair[1] },
+      ctx: payload.ctxTokens,
+      backend: payload.llama_cpp_backend,
+      hardware: worker.hardware,
+      before: () => captureFreeMemoryBaseline(payload.llama_cpp_backend),
+    });
+    args.push(...load.args);
     log.info(`${label}: llama-perplexity ${args.join(" ")}`);
     const output = await runPerplexity(job, perplexityPath, args);
     const ppl = parsePerplexity(output);

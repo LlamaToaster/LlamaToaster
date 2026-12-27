@@ -8,6 +8,7 @@ import {
   compareToBaseline,
   dedupeCandidates,
   serverCommandLine,
+  weightLoadFlags,
   shellQuote,
   speedWorkload,
   threadSweepBenchArgs,
@@ -51,7 +52,19 @@ describe("args", () => {
     expect(cmd).toContain(`-ot '${OT}'`);
     expect(cmd.startsWith("llama-server -m model.gguf -c 32768 -ngl 41 -fa on -ctk q8_0 -ctv q8_0")).toBe(true);
     expect(cmd.endsWith("--fit off")).toBe(true);
+    expect(serverCommandLine("model.gguf", 32768, fitCand, weightLoadFlags("b13412"))).toContain("--load-mode mlock --fit off");
     expect(shellQuote("it's")).toBe(`'it'"'"'s'`);
+  });
+});
+
+describe("weightLoadFlags", () => {
+  it("holds the weights as the measured server did", () => {
+    expect(weightLoadFlags("b13412")).toEqual(["--load-mode", "mlock"]);
+    expect(weightLoadFlags("b13412-vulkan", [null, "rows were read from the file (--lazy-mode on)"])).toEqual(["--load-mode", "mlock", "--lazy-mode", "on"]);
+  });
+  it("adds nothing for a build without the flag, or an unknown one", () => {
+    expect(weightLoadFlags("b9058")).toEqual([]);
+    expect(weightLoadFlags(null)).toEqual([]);
   });
 });
 

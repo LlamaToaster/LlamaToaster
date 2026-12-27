@@ -22,6 +22,7 @@ import {
   SPEED_MIN_REPEATS,
   batchCandidates,
   serverCommandLine,
+  weightLoadFlags,
   type SpeedCandidate,
   type ThreadArgs,
 } from "../../../../../shared/speedRun.js";
@@ -636,7 +637,7 @@ export function BatchStep({ ctx, run, base }: { ctx: FlowContext; run: FlowRun |
             {ctx.modelLabel} on {ctx.worker.displayName}: {final.label}.
           </p>
           <div className="mt-3">
-            <CopyCommand command={serverCommandLine(ctx.modelFile, ctx.targetCtx, final)} />
+            <CopyCommand command={serverCommandLine(ctx.modelFile, ctx.targetCtx, final, weightLoadFlags(ctx.build, view.rows.map((r) => r.outcome.error)))} />
           </div>
           <div className="mt-3 flex flex-wrap gap-4 text-sm">
             <Link to="/serve" className="text-accent hover:text-accent-hover">

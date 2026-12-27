@@ -74,7 +74,8 @@ export function helpHasFlag(text: string, flag: string): boolean {
 }
 
 // Every run holds the model's weights the same way: read into an owned buffer
-// and locked in RAM, so nothing pages out mid-test. Not mmap+mlock, which pins the
+// and locked in RAM, so nothing pages out mid-test. A lookup table too large for
+// RAM is the exception (loadPlan.ts). Not mmap+mlock, which pins the
 // whole file and so keeps the weights already on the GPU in RAM a second time:
 // measured 4.2-5.1 GB over llama.cpp's own total on gemma-4-12b.
 //

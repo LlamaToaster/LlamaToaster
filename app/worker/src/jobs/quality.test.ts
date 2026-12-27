@@ -23,7 +23,7 @@ const posted: QualityResultInput[] = [];
 vi.mock("../vps-client.js", () => ({
   postQualityResult: async (_u: string, _t: string, _r: string, report: QualityResultInput) => void posted.push(report),
 }));
-vi.mock("../binary-probe.js", () => ({ modelLoadArgs: async () => [] }));
+vi.mock("../binary-probe.js", () => ({ modelLoadArgs: async () => [], supportsFlag: async () => false }));
 let benchPath = "";
 vi.mock("../llama-builds.js", () => ({ getInstalledBuild: () => ({ tag: "b1", bench_path: benchPath }) }));
 vi.mock("../local-header.js", async () => (await import("./testWorker.js")).fakeLocalHeader);
