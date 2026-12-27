@@ -60,7 +60,12 @@ jobs:
       - name: Lint
         run: npm run lint
 
-      - run: npm test
+      # Coverage on Linux only: the report is the same on both, and the
+      # floor for shared/ is in vitest.config.ts.
+      - if: runner.os == 'Linux'
+        run: npm run test:coverage
+      - if: runner.os != 'Linux'
+        run: npm test
 
       # Both SPAs are built from source at deploy time, so a broken build is
       # a broken release even when every test passes.

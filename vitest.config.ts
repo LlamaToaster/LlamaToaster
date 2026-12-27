@@ -23,6 +23,21 @@ const exclude = [
 // or `--project client`.
 export default defineConfig({
   test: {
+    // `npm run test:coverage` (CI runs it on Linux). A report for the whole
+    // tree, and a floor for shared/: the fit logic the app and the extension
+    // both ship. The floor sits a little under where shared/ was when it was
+    // set (2026-12-27: 94.8% lines, 83.9% branches), so it catches a drop
+    // rather than every new line.
+    coverage: {
+      provider: "v8",
+      include: ["server/src/**/*.ts", "worker/src/**/*.ts", "shared/**/*.ts", "client/src/**/*.{ts,tsx}"],
+      exclude: ["**/*.test.*", "**/test-*.ts", "**/*.d.ts"],
+      reporter: ["text-summary", "json-summary"],
+      reportsDirectory: "coverage",
+      thresholds: {
+        "shared/**": { lines: 92, statements: 90, functions: 92, branches: 80 },
+      },
+    },
     projects: [
       {
         test: {
