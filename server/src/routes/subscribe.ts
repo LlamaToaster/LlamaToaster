@@ -1,5 +1,5 @@
 import { randomBytes } from "node:crypto";
-import type { FastifyInstance } from "fastify";
+import type { FastifyInstance, FastifyReply, FastifyRequest } from "fastify";
 import { subscriberRepo } from "../db/betaRepo.js";
 import { hashToken } from "../session.js";
 import { confirmEmail } from "../confirmEmail.js";
@@ -17,7 +17,22 @@ function publicOrigin(): string {
 
 // Standalone confirmation/unsubscribe landing view, styled in LlamaToaster's
 // Toast dark palette with zero external assets (strict CSP compatible).
-function renderStatusPage(title: string, heading: string, body: string, ctaHref = "/", ctaLabel = "Back to llamatoaster.com"): string {
+// With `button`, the page carries a form that POSTs the token instead of the
+// home link: the state change happens only when a person presses it.
+function renderStatusPage(
+  title: string,
+  heading: string,
+  body: string,
+  ctaHref = "/",
+  ctaLabel = "Back to llamatoaster.com",
+  button?: { action: string; token: string; label: string }
+): string {
+  const cta = button
+    ? `<form method="post" action="${escapeHtml(button.action)}">
+      <input type="hidden" name="token" value="${escapeHtml(button.token)}">
+      <button type="submit">${escapeHtml(button.label)}</button>
+    </form>`
+    : `<a href="${escapeHtml(ctaHref)}">${escapeHtml(ctaLabel)}</a>`;
   return `<!DOCTYPE html>
 <html lang="en">
 <head>
@@ -32,22 +47,38 @@ function renderStatusPage(title: string, heading: string, body: string, ctaHref 
     border-radius: 12px; padding: 28px 26px; }
   h1 { margin: 0 0 10px; font-size: 22px; line-height: 1.25; color: #f2ece3; }
   p { margin: 0 0 18px; color: #c7bdb0; }
-  a { display: inline-block; padding: 10px 16px; border-radius: 8px; background: #e89b3c;
-    color: #13100c; font-weight: 600; text-decoration: none; font-size: 14px; }
-  a:hover { opacity: .92; }
+  a, button { display: inline-block; padding: 10px 16px; border: 0; border-radius: 8px; background: #e89b3c;
+    color: #13100c; font: 600 14px/1.6 system-ui, -apple-system, sans-serif; text-decoration: none; cursor: pointer; }
+  a:hover, button:hover { opacity: .92; }
+  form { margin: 0; }
 </style>
 </head>
 <body>
   <main>
     <h1>${escapeHtml(heading)}</h1>
     <p>${escapeHtml(body)}</p>
-    <a href="${escapeHtml(ctaHref)}">${escapeHtml(ctaLabel)}</a>
+    ${cta}
   </main>
 </body>
 </html>`;
 }
 
+// The token of a confirm/unsubscribe POST: the page's form sends it in the
+// body, an RFC 8058 one-click POST in the List-Unsubscribe URL's query.
+function postedToken(req: FastifyRequest<{ Querystring: { token?: string } }>): string {
+  const body = req.body as { token?: unknown } | undefined;
+  const raw = typeof body?.token === "string" ? body.token : req.query.token;
+  return typeof raw === "string" ? raw.trim() : "";
+}
+
 export async function subscribeRoutes(app: FastifyInstance): Promise<void> {
+  // Form posts: the confirm/unsubscribe buttons and RFC 8058 one-click
+  // unsubscribe (a mail client sends "List-Unsubscribe=One-Click"). Registered
+  // inside this plugin only, so no other route takes a form body.
+  app.addContentTypeParser("application/x-www-form-urlencoded", { parseAs: "string", bodyLimit: 4096 }, (_req, body, done) => {
+    done(null, Object.fromEntries(new URLSearchParams(body as string)));
+  });
+
   const byNetwork = new DailyCounter();
   const byAddress = new DailyCounter();
   const total = new DailyCounter();
@@ -137,11 +168,39 @@ export async function subscribeRoutes(app: FastifyInstance): Promise<void> {
     }
   );
 
+  // Opening the emailed link changes nothing: mail security scanners open
+  // every link in a message, and would confirm an address nobody confirmed.
+  // The page's button POSTs the token.
   app.get<{ Querystring: { token?: string } }>(
     "/api/subscribe/confirm",
     { config: { rateLimit: { max: 20, timeWindow: "1 minute" } } },
     async (req, reply) => {
       const token = typeof req.query.token === "string" ? req.query.token.trim() : "";
+      if (!token) return missingConfirmToken(reply);
+      return reply
+        .type("text/html; charset=utf-8")
+        .send(
+          renderStatusPage("Confirm your email", "Confirm your email", "Press the button to confirm your email address for LlamaToaster release updates.", "/", "", {
+            action: "/api/subscribe/confirm",
+            token,
+            label: "Confirm my email",
+          })
+        );
+    }
+  );
+
+  const missingConfirmToken = (reply: FastifyReply) => {
+    reply.code(400);
+    return reply
+      .type("text/html; charset=utf-8")
+      .send(renderStatusPage("Invalid link", "Missing confirmation link", "This confirmation link is incomplete. Please submit your email again on the home page.", "/#family"));
+  };
+
+  app.post<{ Querystring: { token?: string } }>(
+    "/api/subscribe/confirm",
+    { config: { rateLimit: { max: 20, timeWindow: "1 minute" } } },
+    async (req, reply) => {
+      const token = postedToken(req);
       if (!token) {
         reply.code(400);
         return reply
@@ -182,12 +241,7 @@ export async function subscribeRoutes(app: FastifyInstance): Promise<void> {
     }
   );
 
-  const handleUnsubscribe = async (
-    req: import("fastify").FastifyRequest,
-    tokenRaw: unknown,
-    reply: import("fastify").FastifyReply
-  ) => {
-    const token = typeof tokenRaw === "string" ? tokenRaw.trim() : "";
+  const handleUnsubscribe = async (req: FastifyRequest, token: string, reply: FastifyReply) => {
     if (token) {
       const unsub = subscriberRepo.unsubscribeByTokenHash(hashToken(token));
       if (unsub.ok) {
@@ -212,16 +266,29 @@ export async function subscribeRoutes(app: FastifyInstance): Promise<void> {
       );
   };
 
+  // As with confirm, opening the link only shows a button, so a scanner
+  // cannot unsubscribe a reader.
   app.get<{ Querystring: { token?: string } }>(
     "/api/subscribe/unsubscribe",
     { config: { rateLimit: { max: 20, timeWindow: "1 minute" } } },
-    async (req, reply) => handleUnsubscribe(req, req.query.token, reply)
+    async (req, reply) => {
+      const token = typeof req.query.token === "string" ? req.query.token.trim() : "";
+      return reply
+        .type("text/html; charset=utf-8")
+        .send(
+          renderStatusPage("Unsubscribe", "Unsubscribe from LlamaToaster emails?", "Press the button and we won’t send you any more update emails.", "/", "", {
+            action: "/api/subscribe/unsubscribe",
+            token,
+            label: "Unsubscribe",
+          })
+        );
+    }
   );
 
-  // RFC 8058 one-click unsubscribe POST (mail clients send this directly).
+  // The page's button, and the RFC 8058 one-click POST mail clients send.
   app.post<{ Querystring: { token?: string } }>(
     "/api/subscribe/unsubscribe",
     { config: { rateLimit: { max: 20, timeWindow: "1 minute" } } },
-    async (req, reply) => handleUnsubscribe(req, req.query.token, reply)
+    async (req, reply) => handleUnsubscribe(req, postedToken(req), reply)
   );
 }

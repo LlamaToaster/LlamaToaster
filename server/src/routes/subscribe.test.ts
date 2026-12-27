@@ -21,6 +21,16 @@ const brevoEvents: Array<{ action: "subscribe" | "unsubscribe"; email: string }>
 let brevoShouldThrow = false;
 let mailShouldThrow = false;
 
+const FORM = { "content-type": "application/x-www-form-urlencoded" };
+
+// What a person's browser does: open the emailed link, then press the page's button.
+async function pressButton(path: string): Promise<Response> {
+  const page = await (await fetch(`${baseUrl}${path}`)).text();
+  const action = page.match(/<form method="post" action="([^"]+)"/)![1]!.replace(/&amp;/g, "&");
+  const token = page.match(/name="token" value="([^"]+)"/)![1]!;
+  return fetch(`${baseUrl}${action}`, { method: "POST", headers: FORM, body: new URLSearchParams({ token }).toString() });
+}
+
 beforeAll(async () => {
   ({ subscriberRepo } = await import("../db/betaRepo.js"));
   ({ setMailSenderForTest, setBrevoSyncForTest } = await import("../mailer.js"));
@@ -110,7 +120,7 @@ describe("double opt-in email subscription", () => {
     expect(subscriberRepo.counts()).toEqual({ confirmed: 0, pending: 1, unsubscribed: 0 });
     expect(brevoEvents).toEqual([]); // never synced before double opt-in confirm
 
-    const confirmed = await fetch(`${baseUrl}${confirmMatch![1]}`);
+    const confirmed = await pressButton(confirmMatch![1]!);
     expect(confirmed.status).toBe(200);
     expect(await confirmed.text()).toContain("alice@example.com");
     expect(subscriberRepo.counts()).toEqual({ confirmed: 1, pending: 0, unsubscribed: 0 });
@@ -127,7 +137,7 @@ describe("double opt-in email subscription", () => {
     expect(sent).toHaveLength(1);
 
     // Unsubscribe works, updates counts, and syncs unsubscribe to Brevo.
-    const unsub = await fetch(`${baseUrl}${unsubMatch![1]}`);
+    const unsub = await pressButton(unsubMatch![1]!);
     expect(unsub.status).toBe(200);
     expect(subscriberRepo.counts()).toEqual({ confirmed: 0, pending: 0, unsubscribed: 1 });
     expect(brevoEvents).toEqual([
@@ -168,11 +178,11 @@ describe("double opt-in email subscription", () => {
     const confirmPath = sent[0]!.text.match(/https:\/\/llamatoaster\.com(\/api\/subscribe\/confirm\?token=[^\s]+)/)![1]!;
     const unsubPath = sent[0]!.text.match(/https:\/\/llamatoaster\.com(\/api\/subscribe\/unsubscribe\?token=[^\s]+)/)![1]!;
 
-    const confirmed = await fetch(`${baseUrl}${confirmPath}`);
+    const confirmed = await pressButton(confirmPath);
     expect(confirmed.status).toBe(200);
     expect(subscriberRepo.listConfirmedEmails()).toContain("bob@example.com");
 
-    const unsub = await fetch(`${baseUrl}${unsubPath}`);
+    const unsub = await pressButton(unsubPath);
     expect(unsub.status).toBe(200);
     expect(subscriberRepo.listConfirmedEmails()).not.toContain("bob@example.com");
   });
@@ -237,5 +247,56 @@ describe("signup limits", () => {
     counter.add("a", 1_000);
     expect(counter.add("a", 2_000)).toBe(2);
     expect(counter.get("a", 1_000 + 24 * 60 * 60 * 1000)).toBe(0);
+  });
+});
+
+describe("confirm and unsubscribe links survive mail scanners", () => {
+  let ip = 0;
+
+  async function signup(email: string): Promise<{ confirmPath: string; unsubPath: string }> {
+    ip += 1; // each signup from its own network, clear of the per-network limit
+    const res = await fetch(`${baseUrl}/api/subscribe`, {
+      method: "POST",
+      headers: { ...HEADERS, "x-forwarded-for": `198.51.100.${ip}` },
+      body: JSON.stringify({ email }),
+    });
+    expect(res.status).toBe(200);
+    const text = sent.at(-1)!.text;
+    return {
+      confirmPath: text.match(/https:\/\/llamatoaster\.com(\/api\/subscribe\/confirm\?token=[^\s]+)/)![1]!,
+      unsubPath: text.match(/https:\/\/llamatoaster\.com(\/api\/subscribe\/unsubscribe\?token=[^\s]+)/)![1]!,
+    };
+  }
+
+  it("opening the confirm link changes nothing; the page's button confirms", async () => {
+    const { confirmPath } = await signup("scan-confirm@example.com");
+    const opened = await fetch(`${baseUrl}${confirmPath}`);
+    expect(opened.status).toBe(200);
+    expect(subscriberRepo.listConfirmedEmails()).not.toContain("scan-confirm@example.com");
+    // A second scanner visit still leaves the link usable.
+    await fetch(`${baseUrl}${confirmPath}`);
+
+    const pressed = await pressButton(confirmPath);
+    expect(pressed.status).toBe(200);
+    expect(await pressed.text()).toContain("scan-confirm@example.com");
+    expect(subscriberRepo.listConfirmedEmails()).toContain("scan-confirm@example.com");
+  });
+
+  it("opening the unsubscribe link changes nothing; the page's button unsubscribes", async () => {
+    const { confirmPath, unsubPath } = await signup("scan-unsub@example.com");
+    await pressButton(confirmPath);
+    await fetch(`${baseUrl}${unsubPath}`);
+    expect(subscriberRepo.listConfirmedEmails()).toContain("scan-unsub@example.com");
+
+    expect((await pressButton(unsubPath)).status).toBe(200);
+    expect(subscriberRepo.listConfirmedEmails()).not.toContain("scan-unsub@example.com");
+  });
+
+  it("takes the RFC 8058 one-click POST a mail client sends", async () => {
+    const { confirmPath, unsubPath } = await signup("one-click@example.com");
+    await pressButton(confirmPath);
+    const res = await fetch(`${baseUrl}${unsubPath}`, { method: "POST", headers: FORM, body: "List-Unsubscribe=One-Click" });
+    expect(res.status).toBe(200);
+    expect(subscriberRepo.listConfirmedEmails()).not.toContain("one-click@example.com");
   });
 });
