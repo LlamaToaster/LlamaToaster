@@ -7,7 +7,7 @@
 // longer a special-cased local/remote pair under the old tailnet model --
 // it's just one more machine enrolled under the operator's own account, the
 // same as any user's GPU box. That means it needs a REAL config.json
-// produced by actually running worker/bootstrap.sh on this VPS and
+// produced by actually running app/worker/bootstrap.sh on this VPS and
 // approving the resulting device-flow code from the operator's own logged-in
 // session (see /device, or "Reconnect" on the machine's card once enrolled)
 // -- not a bespoke deploy-time file baked into this repo checkout. There is
@@ -30,7 +30,7 @@ const WORKER_CONFIG_PATH = process.env.LLAMATOASTER_VPS_WORKER_CONFIG || "/home/
 if (!fs.existsSync(WORKER_CONFIG_PATH)) {
   console.error(
     `[ecosystem.worker.config.cjs] ${WORKER_CONFIG_PATH} does not exist -- ` +
-      "run worker/bootstrap.sh on this VPS and approve its device-flow code first, " +
+      "run app/worker/bootstrap.sh on this VPS and approve its device-flow code first, " +
       "then set LLAMATOASTER_VPS_WORKER_CONFIG (or edit WORKER_CONFIG_PATH above) to where it wrote config.json."
   );
 }

@@ -361,7 +361,7 @@ elif [ -d "$DIR/.git" ] && command -v git >/dev/null 2>&1; then
   # Re-run against an existing checkout -- hard-update tracked files to latest
   # $BRANCH (same treatment bootstrap.ps1 gives). reset --hard only rewrites
   # TRACKED files; everything this setup treats as user data lives outside
-  # git's view (.gitignore'd worker/config.json, *.db, logs/,
+  # git's view (.gitignore'd app/worker/config.json, *.db, logs/,
   # mtp-offsets.json, or plain untracked dirs like models/, data/, node_modules),
   # so none of it can be touched here.
   echo "$DIR is already a git checkout -- updating to $TARGET..."

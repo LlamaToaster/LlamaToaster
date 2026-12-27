@@ -74,7 +74,7 @@ body:
     attributes:
       label: Relevant log output
       description: >
-        Server console, or the worker's own log (worker/logs/worker-YYYY-MM-DD.log,
+        Server console, or the worker's own log (app/worker/logs/worker-YYYY-MM-DD.log,
         or the per-test log downloadable from a failed test). Redact anything
         you don't want public.
       render: shell

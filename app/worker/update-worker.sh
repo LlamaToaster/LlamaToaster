@@ -11,7 +11,7 @@
 #   - a folder with no .git (installed from the tarball fallback on a machine
 #     that had no git at the time): turned into a checkout in place, same
 #     sparse worker/+shared/ layout bootstrap.sh uses. Untracked files --
-#     worker/config.json, llama/, models/ -- are never touched by git here.
+#     app/worker/config.json, llama/, models/ -- are never touched by git here.
 #   - no git on this machine at all: stops and says how to get it.
 #
 # Usage: ./app/worker/update-worker.sh [--tag worker-vYYYY.MM.DD | --branch main]

@@ -44,7 +44,7 @@
 #                             the SAME machine (same history/display_name),
 #                             unlike --force below. Requires config.json to
 #                             already exist.
-#   --force                   overwrite an existing worker/config.json from
+#   --force                   overwrite an existing app/worker/config.json from
 #                             scratch, INCLUDING machine_id -- the server
 #                             will treat this as a brand-new machine with no
 #                             history. Use --reconnect instead unless that's
@@ -56,7 +56,7 @@
 #                             Tailscale's own WireGuard tunnel is the
 #                             encryption, not TLS.
 #
-# Safe by default: refuses to overwrite an existing worker/config.json unless
+# Safe by default: refuses to overwrite an existing app/worker/config.json unless
 # --force (or --reconnect, which only ever touches the session fields) is
 # passed -- no git in this repo checkout, so an overwritten config.json has
 # no recovery path. Idempotent otherwise: if config.json already exists and
@@ -429,7 +429,7 @@ fi
 install_toaster_shim "$REPO_ROOT"
 
 # Lets the LlamaToaster Chrome extension read this machine's VRAM through the
-# worker (Chrome starts worker/chrome-host/vram-host.sh on demand). Never fatal.
+# worker (Chrome starts app/worker/chrome-host/vram-host.sh on demand). Never fatal.
 sh "$SCRIPT_DIR/chrome-host/register.sh" || echo "Warning: Chrome VRAM host not registered." >&2
 
 if [ "$RECONNECT" -eq 1 ]; then
