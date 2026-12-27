@@ -47,6 +47,9 @@ export function Models() {
       setWorkers(list);
       if (list.length === 1) setDownloadWorker(list[0].id);
     })();
+    // Once on mount. The catalog's loaders are new functions every render
+    // but read nothing from it, so listing them would only refetch each render.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
 
   const search = useHfSearch(initialPrefs);

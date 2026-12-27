@@ -249,6 +249,10 @@ export function useDownloads({
     void poll();
     const id = setInterval(poll, 2000);
     return () => clearInterval(id);
+    // Restarted whenever `downloading` changes, which is all finalizeDownload
+    // reads; listing the function (new every render) would restart the poll
+    // on every render instead.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [downloading]);
 
   async function handleDownload(repoId: string, file: HfFileEntry) {

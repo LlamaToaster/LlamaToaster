@@ -52,7 +52,7 @@ export function CurvesPanel({ modelId, workerId, build, targetCtx, onMeasureMiss
     return () => {
       cancelled = true;
     };
-  }, [modelId, workerId, build, engine]);
+  }, [api, modelId, workerId, build, engine]);
 
   const uncovered = useMemo(
     () => (curve?.ladder ?? []).filter((cell) => cell.available && !cell.measured).map((cell) => cell.effectiveCtx),
@@ -224,7 +224,7 @@ export function KneeChart({ testId }: { testId: string }) {
     return () => {
       cancelled = true;
     };
-  }, [testId]);
+  }, [api, testId]);
 
   if (!knee || knee.samples.length === 0) return null;
   const max = Math.max(...knee.samples.map((s) => s.ttftP95Ms ?? 0), knee.thresholdMs ?? 0, 1);

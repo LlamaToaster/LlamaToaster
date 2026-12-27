@@ -115,7 +115,7 @@ export function TestDetail() {
       cancelled = true;
       if (timerRef.current) window.clearTimeout(timerRef.current);
     };
-  }, [id]);
+  }, [view, id]);
 
   // N2 batching -- re-fetched on the same cadence as the run poll above
   // (while it's still non-terminal) so a sibling scenario added to this
@@ -123,8 +123,9 @@ export function TestDetail() {
   // in flight -- item 6) shows up here without a manual reload. Scoped to
   // kind "probe" only: no other run kind ever has more than one non-terminal
   // sibling under its root, so this would just be a wasted request for them.
+  const runKind = run?.kind;
   useEffect(() => {
-    if (!run || run.kind !== "probe") {
+    if (runKind !== "probe") {
       setBatchMembers([]);
       return;
     }
@@ -140,7 +141,7 @@ export function TestDetail() {
     return () => {
       cancelled = true;
     };
-  }, [id, run?.kind, pollTick]);
+  }, [view, id, runKind, pollTick]);
 
   useEffect(() => {
     if (!run?.worker_id) return;
@@ -154,7 +155,7 @@ export function TestDetail() {
     return () => {
       cancelled = true;
     };
-  }, [run?.worker_id]);
+  }, [view, run?.worker_id]);
 
   useEffect(() => {
     if (!run?.config.mtp_model_id) return;
@@ -168,7 +169,7 @@ export function TestDetail() {
     return () => {
       cancelled = true;
     };
-  }, [run?.config.mtp_model_id]);
+  }, [view, run?.config.mtp_model_id]);
 
   async function handlePauseToggle() {
     if (!run) return;
@@ -219,12 +220,17 @@ export function TestDetail() {
   // runSweepItem) sharing the same idx -- group rather than overwrite.
   // Hoisted above chartConfig so both the chart and the merged table below
   // group on the same idx keys.
-  const resultByIdx = new Map<number, ResultRow[]>();
-  for (const r of results) {
-    const existing = resultByIdx.get(r.idx);
-    if (existing) existing.push(r);
-    else resultByIdx.set(r.idx, [r]);
-  }
+  // Memoized: visibleItems below sorts by it, and a fresh Map every render
+  // re-sorted the table on every poll tick.
+  const resultByIdx = useMemo(() => {
+    const byIdx = new Map<number, ResultRow[]>();
+    for (const r of results) {
+      const existing = byIdx.get(r.idx);
+      if (existing) existing.push(r);
+      else byIdx.set(r.idx, [r]);
+    }
+    return byIdx;
+  }, [results]);
   const chartConfig = resultsChartConfig(resultByIdx);
 
   const itemsCompleted = items.filter((it) => TERMINAL_ITEM_STATUSES.has(it.status)).length;

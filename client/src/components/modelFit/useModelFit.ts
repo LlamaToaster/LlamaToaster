@@ -73,13 +73,14 @@ export function useModelFit(workerIds: string[]) {
   const idsKey = workerIds.join("|");
   useEffect(() => {
     mounted.current = true;
+    const pending = timers.current; // the same object for the hook's life
     for (const id of idsKey ? idsKey.split("|") : []) {
       const known = machinesRef.current[id];
       if (!known || machineBusy(known)) void refresh(id);
     }
     return () => {
       mounted.current = false;
-      for (const t of Object.values(timers.current)) clearTimeout(t);
+      for (const t of Object.values(pending)) clearTimeout(t);
     };
   }, [idsKey, refresh]);
 

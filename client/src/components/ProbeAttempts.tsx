@@ -286,7 +286,7 @@ export function ProbeAttempts({ testId, refreshKey }: ProbeAttemptsProps) {
     return () => {
       cancelled = true;
     };
-  }, [testId, refreshKey]);
+  }, [api, testId, refreshKey]);
 
   if (error) return <p className="text-sm text-danger">Could not load this probe's loads: {error}</p>;
   if (!attempts) return <p className="text-sm text-muted">Loading probe loads…</p>;
