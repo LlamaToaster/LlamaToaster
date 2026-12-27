@@ -107,7 +107,7 @@ export function BreadMarks() {
         scales: SCALES.map(({ scale, title }) => ({
           scale,
           title,
-          rows: fitGrades(scale).map((g, i) => ({
+          rows: fitGrades(scale, true).map((g, i) => ({
             grade: g,
             label: fitGradeLegendLabel(scale, g),
             quant: QUANTS[i],

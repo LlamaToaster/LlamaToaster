@@ -144,6 +144,12 @@ export function memoryScale(mem: MemoryPicture): FitScale {
   return "gpu";
 }
 
+/** The GPU works in RAM without a memory map (all but Metal), so llama.cpp loads
+ * a lookup table there whole, unless told --lazy-mode on. */
+export function loadsTablesWhole(mem: MemoryPicture): boolean {
+  return mem.kind === "unified" && !mem.faKvF16;
+}
+
 export function evaluateFit(facts: ModelFacts, mem: MemoryPicture, s: Settings, budget: DeviceBudget = deviceBudget(mem, s, null)): FitAnswer {
   const ctx = facts.trainedCtx && s.ctx > facts.trainedCtx ? facts.trainedCtx : s.ctx;
   const ctxCapped = ctx !== s.ctx;
@@ -160,9 +166,7 @@ export function evaluateFit(facts: ModelFacts, mem: MemoryPicture, s: Settings, 
   };
 
   const breakdown = withSeparateTable(facts);
-  // llama.cpp cannot use a memory map on an integrated GPU (Metal can), so it
-  // loads a lookup table whole there.
-  const noMmap = mem.kind === "unified" && !mem.faKvF16;
+  const noMmap = loadsTablesWhole(mem);
 
   const at = (c: number, lazyOn = false) => {
     const sim = simulateFit({
@@ -203,12 +207,12 @@ export function evaluateFit(facts: ModelFacts, mem: MemoryPicture, s: Settings, 
   if (!first) return { level: null, grade: null, scale, mark: "⚠️", verdict: "The check could not finish", headline: "The check could not finish", details: [], table: null, ctx, ctxCapped, sim: null };
   const { sim, level } = first;
 
-  const grade = fitGrade({ level, point: sim, scale });
+  const grade = fitGrade({ level, point: sim, scale, tableOnDisk: needsLazy });
 
   const table = fitTable(facts, mem, budget, sim, ctx, freeMib);
   const advice = needsLazy ? LAZY_NEEDED : grade ? pinAdvice(facts, breakdown, mem, sim, memory.ram_available_mib) : null;
   if (advice) table.notes = [...(table.notes ?? []), advice];
-  const verdict = grade != null ? verdictLabel(scale, grade) + (needsLazy ? " with --lazy-mode on" : "") : "The check could not finish";
+  const verdict = grade != null ? verdictLabel(scale, grade, sim.row_tables_kind) : "The check could not finish";
 
   return {
     level,
@@ -217,7 +221,7 @@ export function evaluateFit(facts: ModelFacts, mem: MemoryPicture, s: Settings, 
     mark: level ? FIT_MARKS[level] : "⚠️",
     verdict,
     // The one-line hover text keeps the layer count of a partial offload (the table has it otherwise).
-    headline: verdict + ((scale === "gpu" || scale === "unified") && (grade === 1 || grade === 2) && sim.layers_gpu < sim.layers_total ? ` · ${sim.layers_gpu} of ${sim.layers_total} layers` : "") + mtpNote(facts) + (sim.row_tables_external ? ` · ${NEEDS_TABLE}` : ""),
+    headline: verdict + (needsLazy ? " · add --lazy-mode on" : "") + ((scale === "gpu" || scale === "unified") && (grade === 1 || grade === 2) && sim.layers_gpu < sim.layers_total ? ` · ${sim.layers_gpu} of ${sim.layers_total} layers` : "") + mtpNote(facts) + (sim.row_tables_external ? ` · ${NEEDS_TABLE}` : ""),
     details: tableLines(table),
     table,
     ctx,
@@ -245,7 +249,7 @@ const LAZY_AUTO_MIN_MIB = 4096;
  * tokens/s that way, and kept 17.9 with its weights locked. Until RAM holds the
  * whole model file and the table's cache there is something to push out.
  * mlock reads without a memory map, so a table of 4 GiB or less is loaded whole
- * unless --lazy-mode on applies to it.
+ * unless --lazy-mode on applies to it. A larger one is read by row either way.
  */
 export function pinAdvice(facts: Pick<ModelFacts, "totalBytes">, b: TensorLayerBreakdown, mem: MemoryPicture, sim: FitSimPoint, ramAvailableMib: number | null): [string, string] | null {
   if (!sim.row_tables_on_ssd || mem.kind === "unified" || ramAvailableMib == null) return null;
@@ -255,12 +259,13 @@ export function pinAdvice(facts: Pick<ModelFacts, "totalBytes">, b: TensorLayerB
   const tableMib = sim.row_tables_file_mib;
   const small = tableMib != null && tableMib <= LAZY_AUTO_MIN_MIB;
   if (small && !b.row_tables_lazy && sim.host_used_mib - (sim.row_tables_mib ?? 0) + tableMib > ramAvailableMib) return null;
-  return ["Tip", `--load-mode mlock${small && b.row_tables_lazy ? " --lazy-mode on" : ""} keeps the weights in RAM as the table's cache grows`];
+  return ["Tip", `--load-mode mlock${b.row_tables_lazy ? " --lazy-mode on" : ""} keeps the weights in RAM as the table's cache grows`];
 }
 
 /** The verdict for a bread grade. */
-export function verdictLabel(scale: FitScale, grade: FitGrade): string {
+export function verdictLabel(scale: FitScale, grade: FitGrade, table?: "ple" | "engram"): string {
   if (grade === 0) return "Not enough memory";
+  if (grade === 1 && scale !== "gpu") return `Fits, but not the whole ${table === "ple" ? "per-layer embeddings" : "n-gram"} table`;
   if (scale === "ddr" || scale === "cpu") return "Fits in memory";
   if (grade === 4) return "Full GPU offload";
   if (grade === 3) return "Full GPU offload · experts in RAM";

@@ -47,15 +47,16 @@ A GPU with its own VRAM is graded 0 to 4:
 | 1 | Partial offload: under half the layers on the GPU |
 | 0 | Not enough memory (a burnt slice with a cross) |
 
-Fast unified memory (Apple silicon, Strix Halo, GB10) has three grades, because the GPU can take most of the one pool: a split never leaves less than half the layers on it, and "experts in RAM" is not a separate case. Its marks are their own, so you can tell the machine class at a glance.
+Fast unified memory (Apple silicon, Strix Halo, GB10) has three grades (four where the GPU loads n-gram tables whole), because the GPU can take most of the one pool: a split never leaves less than half the layers on it, and "experts in RAM" is not a separate case. Its marks are their own, so you can tell the machine class at a glance.
 
 | Mark | Meaning |
 |---|---|
 | Golden toast over slice 2 | All layers on the GPU |
 | Slice 2 alone | Partial offload: some layers on the CPU |
+| Pale slice 1 alone | Fits, but not the whole n-gram table (models with n-gram tables only; not on a Mac): run it with `--lazy-mode on` |
 | Burnt slice with a cross | Not enough memory |
 
-An integrated GPU on ordinary DDR (Intel, Radeon 780M, Snapdragon X) barely helps decoding, so placement is not graded: one golden slice means it fits, a cross means it does not. With no GPU, one slice 3 means it fits in RAM, a cross means it does not. A model that has not been checked yet gets a faint outline with a question mark. The popup has a **What the marks mean** legend that shows the scale of the machine in use.
+An integrated GPU on ordinary DDR (Intel, Radeon 780M, Snapdragon X) barely helps decoding, so placement is not graded: one golden slice means it fits, a pale slice that it fits without the whole n-gram table (`--lazy-mode on`), a cross means it does not. With no GPU, one slice 3 means it fits in RAM, a cross means it does not. A model that has not been checked yet gets a faint outline with a question mark. The popup has a **What the marks mean** legend that shows the scale of the machine in use.
 
 ![Quant chips with their marks](store/media/screenshot-2-marks.png)
 

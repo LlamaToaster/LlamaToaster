@@ -10,7 +10,7 @@ import { drawWhatIf, whatIfModel, wireWhatIfTrack, type WhatIfModel } from "./wh
 import { CTX_SLIDER_MAX, thinTicks, ctxFromSlider, ctxLabel, getGpu, getSettings, setSettings, sliderFromCtx, ticksHtml, type GpuInfo, type MarginMode, type Settings } from "./settings";
 import { gradeSvg } from "../../shared/breadMarks";
 import { fitGradeLegendLabel, fitGrades } from "../../shared/fitGrade";
-import { memoryScale } from "./fit";
+import { loadsTablesWhole, memoryScale } from "./fit";
 import { THEME_KEY, applyTheme, readTheme, saveTheme, type Theme } from "./theme";
 import { browserFor, flagsPageUrl } from "./flags";
 import { getVramStore, rememberVram, savedVram, setManualVram, setVramMode, vramKey, vramMode, type VramSource, type VramStore } from "./vramMemory";
@@ -127,7 +127,7 @@ function renderLegend(mem: MemoryPicture) {
   const scale = memoryScale(mem);
   const dark = readTheme() === "dark";
   // Built from constants in shared/breadMarks.ts and shared/fitGrade.ts.
-  setHtml($("fitLegend"), fitGrades(scale)
+  setHtml($("fitLegend"), fitGrades(scale, loadsTablesWhole(mem))
     .map((g) => `<span class="mark">${gradeSvg(scale, g, { px: 14, dark })}</span><span>${fitGradeLegendLabel(scale, g)}</span>`)
     .join(""));
 }

@@ -11,7 +11,7 @@ import { modelParts, NOT_MODEL_TAGS, tableCandidates } from "../src/fileMap";
 import type { NotModelKind } from "../src/headerKind";
 import { HeaderError, readModelFacts, shownError, type ModelFacts } from "../src/hfHeader";
 import { transformerLayers } from "../src/layers";
-import { evaluateFit, memoryScale, deviceBudget } from "../src/fit";
+import { evaluateFit, loadsTablesWhole, memoryScale, deviceBudget } from "../src/fit";
 import { detectGpu, looksUnified, memoryPicture, type MemoryPicture } from "../src/hardware";
 import { ctxRoller } from "../src/ctxTween";
 import { keepRow } from "../src/keepRow";
@@ -620,7 +620,7 @@ function render() {
   renderKeep("vram");
   showCtx(prefs.ctx);
   renderRepos();
-  setHtml($("legend"), fitGrades(scale)
+  setHtml($("legend"), fitGrades(scale, loadsTablesWhole(mem))
     .map((g) => `<span class="mark">${gradeSvg(scale, g, { px: 14, dark: readTheme() === "dark" })}</span><span>${fitGradeLegendLabel(scale, g)}</span>`)
     .join(""));
 }
