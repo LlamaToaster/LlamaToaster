@@ -179,6 +179,34 @@ function writeCmd(socket: net.Socket | tls.TLSSocket, line: string): Promise<voi
   });
 }
 
+// Connect and TLS-handshake limit; a server that accepts TCP but never
+// answers would otherwise hold the request open forever.
+function smtpTimeoutMs(): number {
+  const raw = Number(process.env.SMTP_TIMEOUT_MS);
+  return Number.isFinite(raw) && raw > 0 ? raw : 15_000;
+}
+
+// Waits for `event` on a socket, rejecting on error or after timeoutMs
+// (the socket is destroyed then).
+function waitForSocket(socket: net.Socket | tls.TLSSocket, event: "connect" | "secureConnect", timeoutMs: number, step: string): Promise<void> {
+  return new Promise<void>((resolve, reject) => {
+    const done = (err?: Error) => {
+      clearTimeout(timer);
+      socket.off("error", onErr);
+      socket.off(event, onReady);
+      if (err) {
+        socket.destroy();
+        reject(err);
+      } else resolve();
+    };
+    const onErr = (err: Error) => done(err);
+    const onReady = () => done();
+    const timer = setTimeout(() => done(new Error(`SMTP ${step} timed out after ${timeoutMs} ms`)), timeoutMs);
+    socket.once("error", onErr);
+    socket.once(event, onReady);
+  });
+}
+
 async function sendViaSmtp(from: string, msg: MailMessage): Promise<void> {
   const host = process.env.SMTP_HOST!;
   const port = Number(process.env.SMTP_PORT ?? 587);
@@ -187,19 +215,15 @@ async function sendViaSmtp(from: string, msg: MailMessage): Promise<void> {
   const pass = process.env.SMTP_PASS ?? "";
   const ehloHost = process.env.SMTP_EHLO_HOST ?? "llamatoaster.com";
 
+  const timeoutMs = smtpTimeoutMs();
+
   let socket: net.Socket | tls.TLSSocket = implicitTls
     ? tls.connect({ host, port, servername: host })
     : net.connect({ host, port });
+  // True once the connection is TLS: credentials are never sent before.
+  let secure = implicitTls;
 
-  await new Promise<void>((resolve, reject) => {
-    const onErr = (err: Error) => reject(err);
-    const onReady = () => {
-      socket.off("error", onErr);
-      resolve();
-    };
-    socket.once("error", onErr);
-    socket.once(implicitTls ? "secureConnect" : "connect", onReady);
-  });
+  await waitForSocket(socket, implicitTls ? "secureConnect" : "connect", timeoutMs, "connect");
 
   let reader = createLineReader(socket);
   try {
@@ -213,10 +237,8 @@ async function sendViaSmtp(from: string, msg: MailMessage): Promise<void> {
       expectCode(await reader.readResponse(), [220], "STARTTLS");
       reader.detach();
       socket = tls.connect({ socket, servername: host });
-      await new Promise<void>((resolve, reject) => {
-        socket.once("error", reject);
-        socket.once("secureConnect", () => resolve());
-      });
+      await waitForSocket(socket, "secureConnect", timeoutMs, "STARTTLS handshake");
+      secure = true;
       reader = createLineReader(socket);
       await writeCmd(socket, `EHLO ${ehloHost}`);
       ehlo = await reader.readResponse();
@@ -224,6 +246,9 @@ async function sendViaSmtp(from: string, msg: MailMessage): Promise<void> {
     }
 
     if (user || pass) {
+      // A server that does not offer STARTTLS (or a man in the middle that
+      // stripped the line) would otherwise get the password in clear text.
+      if (!secure) throw new Error("SMTP server did not offer STARTTLS; refusing to send credentials over a plain connection");
       if (/\bAUTH\b[^\n]*\bPLAIN\b/i.test(ehlo.text)) {
         const creds = Buffer.from(`\u0000${user}\u0000${pass}`, "utf8").toString("base64");
         await writeCmd(socket, `AUTH PLAIN ${creds}`);
