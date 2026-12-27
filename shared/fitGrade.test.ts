@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { fitGrade, fitGrades, fitGradeLabel, fitScale, isFastUnified, type FitGradeInput } from "./fitGrade";
+import { fitGrade, fitGrades, fitGradeLabel, fitGradeLegendLabel, fitScale, isFastUnified, type FitGradeInput } from "./fitGrade";
 import { isBreadMarkStyle, DEFAULT_BREAD_MARK_STYLE, sliceOffsets, stackShades, gradeSvg } from "./breadMarks";
 
 const point = (gpu: number, total: number, overflow = 0) => ({ layers_gpu: gpu, layers_total: total, overflow_layers: overflow });
@@ -46,6 +46,16 @@ describe("fitGrade, the other scales", () => {
     expect(fitGrades("unified")).toEqual([4, 2, 0]);
     expect(fitGrades("ddr")).toEqual([2, 0]);
     expect(fitGrades("cpu")).toEqual([2, 0]);
+  });
+  it("a table that does not fit whole is a grade of its own, where the GPU shares RAM", () => {
+    const g = (scale: "gpu" | "unified" | "ddr" | "cpu", level: "fits" | "no_fit" = "fits") => fitGrade({ level, scale, point: point(10, 10), tableOnDisk: true });
+    expect([g("unified"), g("ddr"), g("cpu"), g("gpu")]).toEqual([1, 1, 2, 4]);
+    expect(g("ddr", "no_fit")).toBe(0);
+    expect(fitGrades("unified", true)).toEqual([4, 2, 1, 0]);
+    expect(fitGrades("ddr", true)).toEqual([2, 1, 0]);
+    expect(fitGrades("cpu", true)).toEqual([2, 0]);
+    expect(fitGradeLegendLabel("ddr", 1)).toBe("Fits, but not the whole n-gram table (models with n-gram tables only)");
+    expect(fitGradeLegendLabel("gpu", 1)).toBe("Partial offload: under half the layers on the GPU");
   });
   it("words each grade for its scale", () => {
     expect(fitGradeLabel("gpu", 4)).toBe("All layers on the GPU");

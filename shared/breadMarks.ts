@@ -117,6 +117,8 @@ export function stackShades(scale: FitScale, grade: FitGrade): Shade[] {
   //   unified  golden over slice 2 (all on the GPU), slice 2 alone (partial)
   //   ddr      one golden slice
   //   cpu      one slice 3
+  // The pale slice 1 on unified and ddr: fits, but not the whole n-gram table.
+  if (grade === 1 && (scale === "unified" || scale === "ddr")) return [1];
   if (scale === "unified") return grade >= 4 ? [2, 4] : [2];
   if (scale === "ddr") return [4];
   if (scale === "cpu") return [3];

@@ -15,6 +15,9 @@
 //              the GPU barely helps decoding there, so placement is not worth
 //              grading. 2 fits, 0 not enough memory.
 //   cpu     -- no GPU: 2 fits in RAM, 0 not enough memory.
+//   unified and ddr also have 1: the model fits, but not with its whole lookup
+//   table (n-gram table) in memory, which llama.cpp would load there unless told
+//   --lazy-mode on. Only where the GPU cannot use a memory map, so not on Metal.
 //   (ddr and cpu grade alike; they are two scales so each draws its own mark.)
 
 import type { FitLevel, FitMemory } from "./fitLevel.js";
@@ -49,11 +52,14 @@ export interface FitGradeInput {
   /** Placement at the context asked (null when the check failed). */
   point: { layers_gpu: number | null; layers_total: number | null; overflow_layers: number } | null;
   scale: FitScale;
+  /** Fits only with the lookup table's rows read from the disk. */
+  tableOnDisk?: boolean;
 }
 
 export function fitGrade(i: FitGradeInput): FitGrade | null {
   if (i.level == null) return null;
   if (i.level === "no_fit") return 0;
+  if (i.tableOnDisk && (i.scale === "ddr" || i.scale === "unified")) return 1;
   if (i.scale === "ddr" || i.scale === "cpu") return 2;
   if (i.level === "fits") return 4;
   if (i.scale === "unified") return 2;
@@ -65,6 +71,7 @@ export function fitGrade(i: FitGradeInput): FitGrade | null {
 
 export function fitGradeLabel(scale: FitScale, grade: FitGrade): string {
   if (grade === 0) return "Not enough memory";
+  if (grade === 1 && (scale === "ddr" || scale === "unified")) return "Fits, but not the whole n-gram table";
   if (scale === "ddr") return "Fits in memory";
   if (scale === "cpu") return "Fits in RAM";
   switch (grade) {
@@ -82,13 +89,17 @@ export function fitGradeLabel(scale: FitScale, grade: FitGrade): string {
 /** A legend row lists every grade, so it says which ones only some models can get. */
 export function fitGradeLegendLabel(scale: FitScale, grade: FitGrade): string {
   const label = fitGradeLabel(scale, grade);
-  return scale === "gpu" && grade === 3 ? `${label} (MoE models only)` : label;
+  if (scale === "gpu" && grade === 3) return `${label} (MoE models only)`;
+  return scale !== "gpu" && grade === 1 ? `${label} (models with n-gram tables only)` : label;
 }
 
-/** Every grade of a scale, best first, for a legend. */
-export function fitGrades(scale: FitScale): FitGrade[] {
-  if (scale === "ddr" || scale === "cpu") return [2, 0];
-  return scale === "unified" ? [4, 2, 0] : [4, 3, 2, 1, 0];
+/** Every grade of a scale, best first, for a legend. `wholeTables`: the GPU
+ * shares RAM and loads lookup tables whole, so a table can be what does not fit. */
+export function fitGrades(scale: FitScale, wholeTables = false): FitGrade[] {
+  if (scale === "gpu") return [4, 3, 2, 1, 0];
+  if (scale === "cpu") return [2, 0];
+  const table: FitGrade[] = wholeTables ? [1] : [];
+  return scale === "unified" ? [4, 2, ...table, 0] : [2, ...table, 0];
 }
 
 /** "48k" style context, for tooltips. */

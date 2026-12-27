@@ -86,9 +86,11 @@ describe("MTP head and engram", () => {
       expect(note(a.table!, "Engram")).toBe("10.7 GiB · loaded into RAM whole");
     });
 
-    it("says --lazy-mode on when only that makes it fit", () => {
+    it("has a level of its own when only --lazy-mode on makes it fit", () => {
       const a = evaluateFit(qwen, igpu(20), at16k);
-      expect(a.verdict).toBe("Fits in memory with --lazy-mode on");
+      expect(a.grade).toBe(1);
+      expect(a.verdict).toBe("Fits, but not the whole n-gram table");
+      expect(a.headline).toMatch(/^Fits, but not the whole n-gram table · add --lazy-mode on/);
       expect(note(a.table!, "Add")).toMatch(/^--lazy-mode on/);
       expect(a.table!.cols).toEqual(["Memory", "SSD"]);
     });
@@ -96,7 +98,14 @@ describe("MTP head and engram", () => {
     it("says it for a separate table whose size is not known", () => {
       const { row_tables: _, ...rest } = qwen.breakdown;
       const a = evaluateFit({ ...qwen, breakdown: { ...rest, row_tables_external: true }, tables: [] }, igpu(64), at16k);
-      expect(a.verdict).toBe("Fits in memory with --lazy-mode on");
+      expect(a.verdict).toBe("Fits, but not the whole n-gram table");
+    });
+
+    it("grades fast unified memory the same way, and names Gemma's table", () => {
+      const a = evaluateFit(qwen, { ...igpu(20), fastUnified: true }, at16k);
+      expect([a.scale, a.grade]).toEqual(["unified", 1]);
+      const gemma = { ...qwen, breakdown: { ...qwen.breakdown, row_tables_kind: "ple" as const } };
+      expect(evaluateFit(gemma, igpu(20), at16k).verdict).toBe("Fits, but not the whole per-layer embeddings table");
     });
 
     it("does not say it where llama.cpp ignores the flag, or when nothing helps", () => {
@@ -107,7 +116,8 @@ describe("MTP head and engram", () => {
 
     it("keeps the memory map on Apple silicon", () => {
       const a = evaluateFit(qwen, { ...igpu(20), fastUnified: true, faKvF16: true }, at16k);
-      expect(a.verdict).not.toMatch(/lazy-mode/);
+      expect(a.grade).toBeGreaterThan(1);
+      expect(a.headline).not.toMatch(/lazy-mode/);
       expect(a.table!.cols).toEqual(["Memory", "SSD"]);
     });
   });
@@ -149,14 +159,14 @@ describe("MTP head and engram", () => {
 
     it("is given while RAM can't hold the whole model file and the table's cache", () => {
       const whole = { ...qwen, totalBytes: facts.totalBytes + 10_987 * MB };
-      expect(tip(whole, 11)).toMatch(/^--load-mode mlock keeps/);
+      expect(tip(whole, 11)).toMatch(/^--load-mode mlock --lazy-mode on keeps/);
       expect(tip(whole, 32)).toBeUndefined();
       // Nothing in RAM to push out with every layer on the GPU.
       expect(tip(whole, 11, 24)).toBeUndefined();
       expect(tip(facts, 11)).toBeUndefined();
     });
 
-    it("adds --lazy-mode on for a table mlock would load whole", () => {
+    it("adds --lazy-mode on for a small table too, which mlock would load whole", () => {
       expect(tip(small, 11)).toMatch(/^--load-mode mlock --lazy-mode on keeps/);
     });
 
