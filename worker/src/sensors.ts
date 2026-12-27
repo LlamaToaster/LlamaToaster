@@ -133,7 +133,7 @@ function sensorsFromRocmCard(card: Record<string, string>): SensorSample | null 
     const k = key.toLowerCase();
     const value = String(rawValue);
     if (tempC == null && k.includes("temperature")) {
-      tempC = toFiniteNumber(value.replace(/[^0-9.\-]/g, ""));
+      tempC = toFiniteNumber(value.replace(/[^0-9.-]/g, ""));
     }
     if (clockMhz == null && k.includes("sclk")) {
       const mhz = /(\d+)\s*mhz/i.exec(value);
@@ -301,7 +301,7 @@ export function sampleFromLhmReadings(readings: LhmReading[]): SensorSample | nu
 // rocm text parsing does.
 function parseUnitValue(raw: string | undefined): number | null {
   if (!raw) return null;
-  return toFiniteNumber(raw.replace(/[^0-9.\-]/g, ""));
+  return toFiniteNumber(raw.replace(/[^0-9.-]/g, ""));
 }
 
 // WMI fallback: typed columns instead of icon strings. Get-CimInstance filters

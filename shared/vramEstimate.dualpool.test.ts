@@ -183,6 +183,7 @@ describe("computeDualPoolFit", () => {
     const slidingWindow = 512;
     const noShared = computeDualPoolFit(dualInput({ ngl: 5, ctxTokens, slidingWindow }));
     const shared = computeDualPoolFit(dualInput({ ngl: 5, ctxTokens, slidingWindow, sharedKvLayers: 3 }));
+    // oxlint-disable-next-line erasing-op -- spells out that no full-context layer is on the GPU
     const expectedGpuBytes = 2048 * (0 * ctxTokens + 2 * slidingWindow);
     const expectedCpuBytes = 2048 * (1 * ctxTokens + 3 * slidingWindow);
     expect(shared.gpu.kvMib).toBeCloseTo(expectedGpuBytes / BYTES_PER_MIB, 6);

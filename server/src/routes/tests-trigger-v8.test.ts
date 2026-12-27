@@ -412,8 +412,8 @@ describe("capability gates", () => {
 
     const job = repo.queueRepo.claimNextJob(worker.id);
     expect(job?.type).toBe("run_probe");
-    expect((job?.payload as { mode?: string; granularity?: string }).mode).toBe("keep_context");
-    expect((job?.payload as { mode?: string; granularity?: string }).granularity).toBe("fine");
+    expect((job!.payload as { mode?: string; granularity?: string }).mode).toBe("keep_context");
+    expect((job!.payload as { mode?: string; granularity?: string }).granularity).toBe("fine");
   });
 
   // A probe (and a quality measurement, same job-type family) rides its own

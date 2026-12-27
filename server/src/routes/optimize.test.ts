@@ -150,7 +150,7 @@ describe("heartbeat carries the new hardware fields", () => {
   it("keeps cpu_topology (sanitized) and fit_params_path", async () => {
     const w = await heartbeat("opt-hw");
     expect(w.hardware?.cpu_topology?.cores[0].logical).toEqual([0, 1]);
-    expect((w.hardware?.cpu_topology as unknown as Record<string, unknown>).bogus).toBeUndefined();
+    expect((w.hardware!.cpu_topology as unknown as Record<string, unknown>).bogus).toBeUndefined();
     expect(w.installedBuilds?.[0].fit_params_path).toBe("/x/llama-fit-params");
   });
 });

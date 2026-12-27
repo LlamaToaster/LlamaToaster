@@ -220,7 +220,7 @@ describe("POST /api/runs/trigger", () => {
     expect(res.status).toBe(201);
     const claimed = repo.queueRepo.claimNextJob(worker.id);
     expect(claimed?.type).toBe("benchmark");
-    expect((claimed?.payload as { llama_cpp_build: string }).llama_cpp_build).toBe("b2");
+    expect((claimed!.payload as { llama_cpp_build: string }).llama_cpp_build).toBe("b2");
   });
 });
 

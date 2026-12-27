@@ -55,6 +55,12 @@ jobs:
       - name: Typecheck (server, worker, shared)
         run: npm run typecheck
 
+      # oxlint, not ESLint: typescript-eslint does not support TypeScript 7.
+      # Config in .oxlintrc.json; warnings (react-hooks/exhaustive-deps for
+      # now) are shown but do not fail the job.
+      - name: Lint
+        run: npm run lint
+
       - run: npm test
 
       # Both SPAs are built from source at deploy time, so a broken build is

@@ -1004,11 +1004,6 @@ function writeTempHtml(mdText, renderers) {
   return tmpHtml;
 }
 
-function argValue(args, key) {
-  const i = args.indexOf(key);
-  return i !== -1 && args.length > i + 1 ? args[i + 1] : null;
-}
-
 function main() {
   const args = process.argv.slice(2);
   const vIdx = args.indexOf("--variant");

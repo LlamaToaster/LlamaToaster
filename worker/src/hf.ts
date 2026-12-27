@@ -33,7 +33,7 @@ function getWorkerHfToken(): string | undefined {
 }
 
 export function getWorkerHfHeaders(extra?: Record<string, string>): Record<string, string> {
-  const headers: Record<string, string> = { ...(extra ?? {}) };
+  const headers: Record<string, string> = { ...extra };
   const token = getWorkerHfToken();
   if (token && !headers.authorization && !headers.Authorization) {
     headers.authorization = `Bearer ${token}`;
