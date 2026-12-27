@@ -141,6 +141,7 @@ export async function fetchHfHeader(
   // layer count (or exceeded the read cap) won't improve on retry.
   if (readError) return { status: "failed", reason: readError };
   if (info.n_layer === null) return { status: "unavailable", reason: info.debugReason ?? "header unparseable" };
+  if (info.unsupported) return { status: "unavailable", reason: info.unsupported };
   return { status: "ok", fields: ggufMetadataPatch(info) };
 }
 

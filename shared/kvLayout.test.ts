@@ -230,6 +230,11 @@ describe("placeWeightPools", () => {
     // ngl == nLayer: output layer still on the CPU, so no GPU copy.
     expect(placeWeightPools(b, 2, 2).gpuBytes).toBe(200 * MiB);
   });
+  it("counts a lookup table for one micro-batch's pages, or whole when asked", () => {
+    const b = { ...blocks, embed: 50 * MiB, output: 50 * MiB, row_tables: 8000 * MiB, row_tables_token_rows: 16, row_tables_row_bytes: 0 };
+    expect(placeWeightPools(b, 2, 3).cpuBytes).toBe(52 * MiB + 32 * MiB);
+    expect(placeWeightPools(b, 2, 3, 0, true).cpuBytes).toBe(52 * MiB + 8000 * MiB);
+  });
 });
 
 describe("buildKvLayout -- llama.cpp's own per-layer and no-cache keys", () => {

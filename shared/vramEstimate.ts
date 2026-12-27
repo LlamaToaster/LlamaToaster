@@ -17,6 +17,8 @@ export {
   hasTiedOutput,
   placeWeightBytes,
   placeWeightPools,
+  rowTablesMinBytes,
+  rowTableTokenRows,
   type TensorLayerBreakdown,
   type WeightPlacementBytes,
 } from "./weightPlacement.js";

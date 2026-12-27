@@ -69,11 +69,11 @@ describe("modelVerdict -- VRAM and RAM pools", () => {
   it("a table read from the SSD is named, with what stays out of RAM", () => {
     const fit: FitAnswer = {
       layers_gpu: 3, layers_total: 3, overflow_layers: 0, dev_used_mib: 5000, host_used_mib: 500, source: "estimate",
-      row_tables_on_ssd: true, row_tables_file_mib: 10987, row_tables_cache_mib: 384, row_tables_kind: "engram",
+      row_tables_on_ssd: true, row_tables_mib: 33, row_tables_file_mib: 10987, row_tables_cache_mib: 384, row_tables_kind: "engram",
     };
     const v = modelVerdict(model, worker({ vramMib: 3000, ramMib: 16000 }), 8192, fit)!;
     expect(v.text).toMatch(/\(estimate\) · Engram 10\.7 GB on SSD$/);
-    expect(v.title).toMatch(/read from the SSD by row, not loaded into RAM, about 0\.4 GB of it in the OS file cache at 8k/);
+    expect(v.title).toMatch(/read from the SSD by row, not loaded into RAM whole: 33 MB of it is counted in the RAM figure, about 0\.4 GB of it in the OS file cache at 8k/);
     const none = modelVerdict(model, worker({ vramMib: 3000, ramMib: 16000 }), 8192, { ...fit, row_tables_on_ssd: undefined })!;
     expect(none.text).not.toMatch(/SSD/);
   });
