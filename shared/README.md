@@ -7,3 +7,5 @@ Change them in the app repo. The **Sync shared** workflow checks the app's `main
 ```bash
 npm run sync-shared -- ../LlamaToaster
 ```
+
+CI enforces this: a pull request that changes `shared/*.ts` fails the Build workflow's `shared-is-a-copy` job unless it is the sync PR itself.

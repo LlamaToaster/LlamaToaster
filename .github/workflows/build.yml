@@ -23,3 +23,25 @@ jobs:
       # Also checks the store package: every file the manifest and pages refer to.
       - run: npm run package
       - run: npm run package:firefox
+
+  # shared/*.ts is a copy of the app's fit logic. It changes only through the
+  # "Sync shared" PR (branch sync/shared): an edit made here would be
+  # overwritten by the next sync. Change it in LlamaToaster/LlamaToaster, then sync.
+  shared-is-a-copy:
+    if: >-
+      github.event_name == 'pull_request' &&
+      !(github.head_ref == 'sync/shared' && github.event.pull_request.head.repo.full_name == github.repository)
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          # The PR's merge commit and its first parent, the base branch.
+          fetch-depth: 2
+      - name: shared/ is not edited here
+        run: |
+          changed="$(git diff --name-only HEAD^1 HEAD -- 'shared/*.ts')"
+          if [ -n "$changed" ]; then
+            echo "::error::shared/ is a copy of LlamaToaster/LlamaToaster's shared/ and is overwritten by every sync. Make this change in the app repo, then run the Sync shared workflow (or: npm run sync-shared -- ../LlamaToaster)."
+            echo "$changed"
+            exit 1
+          fi
