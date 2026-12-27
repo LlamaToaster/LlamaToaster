@@ -7,7 +7,7 @@ param([switch]$Uninstall)
 $ErrorActionPreference = 'Stop'
 $name = 'com.llamatoaster.vram'
 # Every LlamaToaster extension ID allowed to call the host: the unpacked build
-# (fixed by the "key" in manifest.json of the LlamaToaster/extension repo) and the
+# (fixed by the "key" in extension/manifest.json in the LlamaToaster repository) and the
 # Chrome Web Store build, which has no key and so its own ID. Without the store ID
 # Chrome refuses the host and the popup shows an estimated 0 GB in use.
 $extensionIds = @('odghfahbjacleniojhemnojbiabfebon', 'lmgiomdgkifkclhigbnagcafibbegjmg')

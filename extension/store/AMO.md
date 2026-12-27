@@ -77,7 +77,7 @@ LlamaToaster is an independent project, not affiliated with Hugging Face.
 | Experimental | No |
 | Requires payment, non-free services or additional hardware | No |
 | Category | Other. None of the rest fits, and Mozilla advises against adding a second one for reach |
-| Support website | `https://github.com/LlamaToaster/extension/issues` |
+| Support website | `https://github.com/LlamaToaster/LlamaToaster/issues` |
 | Support email | Optional and public. Leave it empty or use a project address, not a personal one |
 | Homepage (Edit Product Page, later) | `https://llamatoaster.com` |
 | License | MIT |
@@ -91,11 +91,11 @@ No login is needed to test.
 2. Open https://huggingface.co/Qwen/Qwen2.5-0.5B-Instruct-GGUF and click the toaster above the list of quants on the right.
 3. After some seconds each quant shows a bread-slice mark. Hover one for the verdict.
 
-SOURCE: TypeScript bundled with esbuild, not minified. Node.js 22 or newer: "npm ci", then "npm run package:firefox". The result is store/build/llamatoaster-firefox-<version>.zip. See README.md, "Rebuilding the Firefox package". The same code is public at https://github.com/LlamaToaster/extension.
+SOURCE: TypeScript bundled with esbuild, not minified. The zip holds two folders: extension/ (the add-on) and shared/ (fit logic the build imports). Node.js 22 or newer: "cd extension", "npm ci", then "npm run package:firefox". The result is extension/store/build/llamatoaster-firefox-<version>.zip. See extension/README.md, "Rebuilding the Firefox package". The same code is public at https://github.com/LlamaToaster/LlamaToaster/tree/main/extension.
 
 DATA: "none" is declared. The add-on has no server. Its only requests go to huggingface.co and its file hosts (*.hf.co), for the model page the user has open: the repository's file list, and the first megabytes of its .gguf files. If the user is signed in and has set their hardware on Hugging Face, the memory sizes are read from the open page's own data; no request is made for that and nothing is sent.
 
-NATIVE MESSAGING is optional. The host com.llamatoaster.vram is an open-source, offline, read-only program (folder helper/ of the source) that the user installs with a command shown in the popup. The add-on never downloads or starts an installer. It sends the host only which readings it wants, and gets memory figures and the names of the apps using the most memory, shown in the popup and never sent anywhere.
+NATIVE MESSAGING is optional. The host com.llamatoaster.vram is an open-source, offline, read-only program (folder extension/helper/ of the source) that the user installs with a command shown in the popup. The add-on never downloads or starts an installer. It sends the host only which readings it wants, and gets memory figures and the names of the apps using the most memory, shown in the popup and never sent anywhere.
 
 VALIDATOR WARNINGS
 - system.memory, system.cpu and sidePanel are Chrome's: the same code runs in both browsers. They are not used in Firefox (src/platform.ts, and readRam/readCpu in src/hardware.ts, which fall back when they are missing).

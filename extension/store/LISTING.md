@@ -70,7 +70,7 @@ Open source (MIT): github.com/LlamaToaster/LlamaToaster/tree/main/extension
 ```
 
 **Official URL / Homepage URL:** `https://llamatoaster.com` (or the GitHub repository if you prefer)
-**Support URL:** `https://github.com/LlamaToaster/extension/issues`
+**Support URL:** `https://github.com/LlamaToaster/LlamaToaster/issues`
 **Privacy policy URL:** needs a public address. Simplest: push `store/PRIVACY_POLICY.md` to GitHub and use
 `https://github.com/LlamaToaster/LlamaToaster/blob/main/extension/store/PRIVACY_POLICY.md`
 (or publish the same text on llamatoaster.com).
@@ -103,7 +103,7 @@ Show, on Hugging Face GGUF model pages, whether each quantized model fits the me
 | `storage` | Saves the user's settings (mode, context size, memory to keep free) and caches the model file facts read from GGUF headers so a page opened again shows its marks immediately. |
 | `system.memory` | Reads the computer's total and available RAM, which is compared with the memory a model needs. |
 | `system.cpu` | Reads the CPU model name and thread count, shown in the popup. |
-| `nativeMessaging` | Optional. Lets the extension talk to the standalone local helper (`com.llamatoaster.vram`, in `helper/` of this repository), which reads the GPU's real VRAM total and usage, the Metal limit on a Mac, the installed RAM's type and speed, and which apps hold the most memory (shown in the popup, never stored). Browsers do not expose VRAM to extensions. The helper only answers this extension's ID, is read-only and offline, and the extension works without it. |
+| `nativeMessaging` | Optional. Lets the extension talk to the standalone local helper (`com.llamatoaster.vram`, in `extension/helper/` of the LlamaToaster repository), which reads the GPU's real VRAM total and usage, the Metal limit on a Mac, the installed RAM's type and speed, and which apps hold the most memory (shown in the popup, never stored). Browsers do not expose VRAM to extensions. The helper only answers this extension's ID, is read-only and offline, and the extension works without it. |
 | `sidePanel` | Lets the user dock the popup as Chrome's side panel (the "Side panel" button). |
 | Host permissions `https://huggingface.co/*`, `https://*.huggingface.co/*`, `https://*.hf.co/*` | Reads a model repository's file list and the first part of each `.gguf` file (the header) with HTTP range requests. File downloads are redirected to Hugging Face's own file hosts (`*.hf.co`). |
 | Content script on `https://huggingface.co/*` | Replaces the "Hardware compatibility" heading with the toaster and adds the fit mark to each quant chip. |
@@ -119,7 +119,7 @@ Show, on Hugging Face GGUF model pages, whether each quantized model fits the me
 ```
 No login is needed. Install, open https://huggingface.co/unsloth/gemma-3-12b-it-GGUF and click the toaster icon next to "Will it fit?" in the GGUF section (it takes up to about a minute because each of the ~26 files' headers is read). Each quant chip then gets a bread-slice mark; hover or use the toolbar popup to change the context size. Mark "Auto" in the popup to check pages as they open.
 
-The "nativeMessaging" permission is optional: it is used only to reach a standalone, offline local helper (`helper/` in the extension repository) that the user can optionally install via a terminal command in the popup. Without it everything still works and the popup shows VRAM as estimated. The source code is at https://github.com/LlamaToaster/extension.
+The "nativeMessaging" permission is optional: it is used only to reach a standalone, offline local helper (`extension/helper/` in the LlamaToaster repository) that the user can optionally install via a terminal command in the popup. Without it everything still works and the popup shows VRAM as estimated. The source code is at https://github.com/LlamaToaster/LlamaToaster/tree/main/extension.
 ```
 
 ## 5. Extension IDs
