@@ -46,6 +46,7 @@ Run a worker against a local server: see "Running a worker" in the README.
 ```bash
 npm test                              # vitest — server/worker/shared tests
 npx tsc --noEmit                      # typecheck server/worker/shared
+npm run lint                          # oxlint, all packages (.oxlintrc.json)
 npm run typecheck --prefix client     # typecheck client
 npm run typecheck --prefix admin      # typecheck admin
 ```

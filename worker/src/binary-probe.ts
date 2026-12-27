@@ -134,7 +134,7 @@ export function parseCpuIsaBanner(output: string): string | null {
     if (!match) continue;
     const [, name, value] = match;
     // n_threads and friends are not ISA features.
-    if (/^n_/.test(name)) continue;
+    if (name.startsWith("n_")) continue;
     if (value !== "0") features.push(name);
   }
   return features.length > 0 ? features.join(" ") : null;

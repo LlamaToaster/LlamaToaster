@@ -68,7 +68,7 @@ function makeRun(
     llama_cpp_build: opts.llama_cpp_build ?? "b1",
     llama_cpp_backend: "cpu",
     model_id: "m1",
-    config: { model_id: "m1", sweep, ...(opts.config ?? {}) } as never,
+    config: { model_id: "m1", sweep, ...opts.config } as never,
     status: (opts.status as never) ?? "running",
     started_at: Date.now(),
   } as never);

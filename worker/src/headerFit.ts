@@ -144,7 +144,7 @@ export async function fetchGgufHeader(
   let held: Buffer = Buffer.alloc(0);
   let fetched = 0;
   for (;;) {
-    const res = await fetchFn(url, { headers: { ...(opts.headers ?? {}), range: `bytes=${held.length}-${want - 1}` } });
+    const res = await fetchFn(url, { headers: { ...opts.headers, range: `bytes=${held.length}-${want - 1}` } });
     if (res.status === 401 || res.status === 403) throw new HeaderFitError(`${res.status} from ${url} (gated or private repo)`, "gated");
     if (res.status === 404) throw new HeaderFitError(`404 from ${url}`, "not_found");
     if (res.status !== 206 && res.status !== 200) throw new HeaderFitError(`${res.status} from ${url}`, "http");
