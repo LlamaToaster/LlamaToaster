@@ -556,6 +556,7 @@ export function WorkerCard({ worker, onRefresh }: { worker: Worker; onRefresh: (
             <StatusPill label="sensors unreported" tone="muted" />
           )}
           {worker.cpuIsa && <StatusPill label={worker.cpuIsa} tone="muted" />}
+          <StatusPill label={worker.codeVersion ?? "version unknown"} tone="muted" />
           <WorkerStatusPill inaccessible={inaccessible} />
           {!inaccessible && (
             <button

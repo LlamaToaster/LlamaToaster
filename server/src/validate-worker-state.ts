@@ -521,7 +521,7 @@ export function parseWorkerState(body: unknown): WorkerStatePush {
 
 // M6/N6 -- sensor availability and ISA provenance are optional additions to
 // the state push (older workers simply don't send them).
-function parseSensorsAndIsa(b: Record<string, unknown>): Pick<WorkerStatePush, "sensors" | "cpu_isa"> {
+function parseSensorsAndIsa(b: Record<string, unknown>): Pick<WorkerStatePush, "sensors" | "cpu_isa" | "code_version"> {
   let sensors: WorkerStatePush["sensors"];
   const raw = b.sensors;
   if (raw !== undefined && raw !== null) {
@@ -543,7 +543,11 @@ function parseSensorsAndIsa(b: Record<string, unknown>): Pick<WorkerStatePush, "
       source: (sourceRaw as SensorMeasurementSource | null) ?? null,
     };
   }
-  return { sensors, cpu_isa: optionalString(b.cpu_isa, "cpu_isa", 128) ?? null };
+  return {
+    sensors,
+    cpu_isa: optionalString(b.cpu_isa, "cpu_isa", 128) ?? null,
+    code_version: optionalString(b.code_version, "code_version", 128) ?? null,
+  };
 }
 
 const ACTIVE_JOB_PHASES = ["downloading", "extracting", "loading", "benchmarking", "finalizing"] as const;

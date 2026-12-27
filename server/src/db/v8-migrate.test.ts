@@ -149,7 +149,7 @@ describe("v8 schema evolution", () => {
     );
     expect(columnsOf(db, "run_items")).toEqual(expect.arrayContaining(["n_depth", "concurrency"]));
     expect(columnsOf(db, "workers")).toEqual(
-      expect.arrayContaining(["capabilities_json", "sensors_json", "cpu_isa"])
+      expect.arrayContaining(["capabilities_json", "sensors_json", "cpu_isa", "code_version"])
     );
 
     // Historical rows survive untouched, and every new column reads NULL (or

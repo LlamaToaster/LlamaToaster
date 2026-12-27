@@ -38,6 +38,7 @@ interface WorkerRow {
   capabilities_json: string | null;
   sensors_json: string | null;
   cpu_isa: string | null;
+  code_version: string | null;
   pause_requested: number;
   created_at: number;
   updated_at: number;
@@ -224,6 +225,7 @@ function mapWorker(row: WorkerRow): Worker {
     capabilities: safeParseJson<string[]>(row.capabilities_json, ["benchmark"]),
     sensors: safeParseJson<Worker["sensors"]>(row.sensors_json, null),
     cpuIsa: row.cpu_isa,
+    codeVersion: row.code_version ?? null,
     vram: safeParseJson(row.vram_json, null),
     status: deriveWorkerStatus(row),
     lastHeartbeatAt: row.last_heartbeat_at,
@@ -407,6 +409,7 @@ export const workerRepo = {
            hardware_json = ?, installed_builds_json = ?, model_files_json = ?,
            vram_json = COALESCE(?, vram_json),
            capabilities_json = ?, sensors_json = COALESCE(?, sensors_json), cpu_isa = COALESCE(?, cpu_isa),
+           code_version = ?,
            last_heartbeat_at = ?, active_job_id = ?, updated_at = ?
          WHERE id = ?`
       )
@@ -422,6 +425,9 @@ export const workerRepo = {
         JSON.stringify(state.capabilities ?? []),
         state.sensors !== undefined ? JSON.stringify(state.sensors) : null,
         state.cpu_isa ?? null,
+        // Plain overwrite, unlike the COALESCEs above: a worker rolled back to
+        // a version that doesn't report must not keep showing the newer one.
+        state.code_version ?? null,
         Date.now(),
         activeJobId,
         Date.now(),
