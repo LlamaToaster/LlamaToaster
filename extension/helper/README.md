@@ -20,7 +20,7 @@ irm https://llamatoaster.com/helper.ps1 | iex
 curl -fsSL https://llamatoaster.com/helper.sh | sh
 ```
 
-Both short URLs are 302 redirects to `https://raw.githubusercontent.com/LlamaToaster/extension/main/helper/install.ps1` and `install.sh` — you can inspect or use the raw GitHub URLs directly. Re-running the same command updates the helper in place.
+Both short URLs are 302 redirects to `https://raw.githubusercontent.com/LlamaToaster/LlamaToaster/main/extension/helper/install.ps1` and `install.sh` — you can inspect or use the raw GitHub URLs directly. Re-running the same command updates the helper in place.
 
 ## Uninstall
 
@@ -38,4 +38,4 @@ curl -fsSL https://llamatoaster.com/helper.sh | sh -s -- --uninstall
 
 ## Sync with LlamaToaster worker
 
-This folder is the source of truth. The [LlamaToaster](https://github.com/LlamaToaster/LlamaToaster) app repo syncs `vram-host.*` and `register.*` into `worker/chrome-host/` via its **Sync chrome-host** workflow, so installing a LlamaToaster worker automatically registers the same up-to-date helper.
+This folder is the source of truth. `vram-host.*` and `register.*` are copied into `app/worker/chrome-host/` (`npm run sync-chrome-host` at the repository root; a test fails while they differ), so installing a LlamaToaster worker registers the same helper.

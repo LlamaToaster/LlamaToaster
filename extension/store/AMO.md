@@ -67,7 +67,7 @@ Without it, all of your memory counts as free. The helper is a small open-source
 
 Nothing to us: there is no server, no analytics and no tracking. On a model page it asks huggingface.co for the list of the model's files and the first few megabytes of each, with your Hugging Face cookies, so gated models you can open work too. It runs only on huggingface.co.
 
-Open source (MIT): [github.com/LlamaToaster/extension](https://github.com/LlamaToaster/extension)
+Open source (MIT): [github.com/LlamaToaster/LlamaToaster/tree/main/extension](https://github.com/LlamaToaster/LlamaToaster/tree/main/extension)
 
 LlamaToaster is an independent project, not affiliated with Hugging Face.
 ```

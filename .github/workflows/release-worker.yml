@@ -57,14 +57,14 @@ jobs:
           cache: npm
           cache-dependency-path: |
             package-lock.json
-            client/package-lock.json
-            admin/package-lock.json
+            app/client/package-lock.json
+            app/admin/package-lock.json
 
       # Same installs as test.yml; see the reasons there.
       - run: npm ci --ignore-scripts
-      - run: npm ci --omit=dev --ignore-scripts --prefix worker
-      - run: npm ci --ignore-scripts --prefix client
-      - run: npm ci --ignore-scripts --prefix admin
+      - run: npm ci --omit=dev --ignore-scripts --prefix app/worker
+      - run: npm ci --ignore-scripts --prefix app/client
+      - run: npm ci --ignore-scripts --prefix app/admin
 
       - run: npm run typecheck
       - run: npm run lint

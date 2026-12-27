@@ -4,7 +4,7 @@
 // "drafter.gguf" -- so the name only picks the wording (DSpark drafts are
 // written with DFlash's architecture).
 
-import { rowTableKind } from "../shared/gguf";
+import { rowTableKind } from "../../shared/gguf";
 
 export type NotModelKind = "table" | "mtp" | "dflash" | "dspark" | "eagle3" | "draft" | "adapter" | "cvector" | "mmproj" | "imatrix" | "part";
 

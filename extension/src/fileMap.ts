@@ -1,6 +1,6 @@
 // Which GGUF file each of Hugging Face's quant chips stands for.
 
-import { auxKind, auxTags, HF_AUX_KINDS, type AuxTag } from "../shared/hfAuxFiles";
+import { auxKind, auxTags, HF_AUX_KINDS, type AuxTag } from "../../shared/hfAuxFiles";
 import type { NotModelKind } from "./headerKind";
 
 function stem(path: string): string {

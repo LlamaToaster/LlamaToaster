@@ -2,7 +2,7 @@
   "$schema": "./node_modules/oxlint/configuration_schema.json",
   "plugins": ["typescript", "unicorn", "oxc", "react"],
   "categories": { "correctness": "error" },
-  "ignorePatterns": ["**/dist/**", ".claude/**", "data/**", "**/node_modules/**"],
+  "ignorePatterns": ["**/dist/**", "**/dist-*/**", ".claude/**", "data/**", "**/node_modules/**", "extension/**"],
   "rules": {
     "react-hooks/rules-of-hooks": "error",
     "react-hooks/exhaustive-deps": "error",

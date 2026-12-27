@@ -76,7 +76,7 @@ short_description: Will this local AI model fit your PC?
 ---
 
 The LlamaToaster fit check as a web page: paste a Hugging Face GGUF repository, say what your machine has, and see which quants fit.
-The same code as the [Chrome extension](https://github.com/LlamaToaster/extension); everything runs in your browser.
+The same code as the [Chrome extension](https://github.com/LlamaToaster/LlamaToaster/tree/main/extension); everything runs in your browser.
 `
 );
 

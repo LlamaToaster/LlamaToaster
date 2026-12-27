@@ -1,8 +1,8 @@
 import type { HelperGpu } from "./helper";
 import { isFirefox } from "./platform";
-import { isFastUnified } from "../shared/fitGrade";
-import { estimateMetalWorkingSetMib, macosMajor } from "../shared/metalBudget";
-import { pooledAttentionFor, type PooledAttention } from "../shared/pooledAttention";
+import { isFastUnified } from "../../shared/fitGrade";
+import { estimateMetalWorkingSetMib, macosMajor } from "../../shared/metalBudget";
+import { pooledAttentionFor, type PooledAttention } from "../../shared/pooledAttention";
 // What a browser can learn about the machine's memory.
 //
 // RAM: chrome.system.memory gives the real total and available figures. Firefox

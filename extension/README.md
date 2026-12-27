@@ -10,13 +10,15 @@
 
 # LlamaToaster browser extension
 
-A browser extension for [LlamaToaster](https://github.com/LlamaToaster/LlamaToaster) that answers **"will this local model run on my machine?"** on Hugging Face model pages, before you download anything: how many layers fit in VRAM, what goes to RAM, and what context you can afford. It uses the LlamaToaster web app's own fit logic and marks, so the extension and the Models page give the same answer for the same file.
+Part of [LlamaToaster](../README.md). To measure real speed on your machine, see the [web app & worker](../app/README.md).
+
+A browser extension that answers **"will this local model run on my machine?"** on Hugging Face model pages, before you download anything: how many layers fit in VRAM, what goes to RAM, and what context you can afford. It uses the LlamaToaster web app's own fit logic and marks (the repository's [`shared/`](../shared)), so the extension and the Models page give the same answer for the same file.
 
 https://github.com/user-attachments/assets/7f0d5680-284f-4be6-88f5-9a000e5706ce
 
 Works in Chromium browsers (Chrome, Edge, Brave) and in [Firefox](#firefox) 140 or newer on a computer. It runs only on `https://huggingface.co/*`, has no server and sends nothing anywhere: see the [privacy policy](store/PRIVACY_POLICY.md).
 
-No extension, or another browser? The same check runs as a web page on the [LlamaToaster Fit Calculator](https://huggingface.co/spaces/evgen105/LlamaToaster-FitCalculator) Space: search for a model or paste a Hugging Face GGUF repository, and set whatever about your machine the browser can't read. Its source is [`web/`](web).
+**Try it before installing:** the [demo](https://huggingface.co/spaces/evgen105/LlamaToaster-FitCalculator) on Hugging Face Spaces runs the same check as a web page, in any browser: search for a model or paste a Hugging Face GGUF repository, and set whatever about your machine the browser can't read. Its source is [`web/`](web).
 
 ## What you get
 
@@ -79,7 +81,7 @@ Click the toolbar button. The **Side panel** button docks the same page in Chrom
 
 1. It lists the repo's files and matches each chip to its `.gguf`. For a split model, that is shard 1 plus every other part. When a repo keeps the last part once for all its quants, as an n-gram table in a folder of its own (`ngram/`), that table is a separate file to get: the quant's note names it (or says how many there are, and their sizes), and its own chip gets an "N-GRAM" badge instead of a mark.
 2. It reads only the GGUF header (metadata and tensor list) with HTTP range requests, **2 MB per request**, and stops where the header ends. That is about 6 MB for a typical file and never touches the weights. Headers are cached in `chrome.storage.local`, so a page you open again shows its marks straight away.
-3. It runs the same code as the app (`shared/` here is a copy of the app's, see [shared/README.md](shared/README.md)): `shared/gguf.ts` parses the header, `shared/fitSimulate.ts` places the model the way `llama-fit-params` does (output layer and blocks onto the GPU, MoE experts moved to the CPU first), `shared/fitLevel.ts` picks the level and `shared/fitGrade.ts` the bread grade.
+3. It runs the same code as the app, the repository's [`shared/`](../shared): `shared/gguf.ts` parses the header, `shared/fitSimulate.ts` places the model the way `llama-fit-params` does (output layer and blocks onto the GPU, MoE experts moved to the CPU first), `shared/fitLevel.ts` picks the level and `shared/fitGrade.ts` the bread grade.
 
 The KV cache is sized as **f16**, and the context is capped at the model's own maximum (the header's `context_length`). Requests carry your Hugging Face cookies, so gated repositories you can open are readable too.
 
@@ -102,7 +104,7 @@ Marks stay off until both sizes are known. It is not on addons.mozilla.org yet: 
 
 ## Measured VRAM through the local helper
 
-Chrome reads VRAM internally, and with the "WebGPU Developer Features" flag it gives the card's total (see above) but not what other apps use. The optional standalone helper in [`helper/`](helper) registers a read-only Chrome native-messaging host (`com.llamatoaster.vram`) on your machine: completely offline, no account, no background service, no admin rights. The browser starts it on demand over `stdio` whenever the extension asks and stops it when idle. (If you also use the LlamaToaster worker, its installer and updater register the same synced helper automatically.)
+Chrome reads VRAM internally, and with the "WebGPU Developer Features" flag it gives the card's total (see above) but not what other apps use. The optional standalone helper in [`helper/`](helper) registers a read-only Chrome native-messaging host (`com.llamatoaster.vram`) on your machine: completely offline, no account, no background service, no admin rights. The browser starts it on demand over `stdio` whenever the extension asks and stops it when idle. (If you also use the LlamaToaster worker, its installer and updater register the same helper automatically: `app/worker/chrome-host/` is a copy that `npm run sync-chrome-host` refreshes and a test keeps identical.)
 
 **Windows (PowerShell):**
 
@@ -133,6 +135,7 @@ Install it from the [Chrome Web Store](https://chromewebstore.google.com/detail/
 To build it yourself instead, load it unpacked:
 
 ```bash
+cd extension
 npm install
 npm run build      # -> dist/
 ```
@@ -143,6 +146,8 @@ The unpacked build carries a `key` in `manifest.json`, which fixes its ID so the
 
 ## Develop
 
+From `extension/`:
+
 ```bash
 npm run watch        # rebuild on change
 npm run typecheck
@@ -151,20 +156,26 @@ npm run package      # Web Store zip -> store/build/llamatoaster-<version>.zip
 npm run build:firefox    # -> dist-firefox/
 npm run package:firefox  # addons.mozilla.org zip -> store/build/llamatoaster-firefox-<version>.zip
 npm run package:source   # its source, for the reviewers -> store/build/llamatoaster-<version>-source.zip
-npm run sync-shared -- ../LlamaToaster   # refresh shared/ from a local app checkout
 npm run build:web    # the Space's page -> dist-web/ (serve:web to try it locally)
 ```
 
-- `shared/` is a copy of the app's, never edited here. The **Sync shared** workflow opens a pull request when the app's `main` differs.
-- **Build** (CI) runs typecheck, tests, `npm run package` and `npm run package:firefox` on every push and pull request.
+- The fit logic is in the repository's `shared/`, edited in one place for the app and the extension. A change there runs both test suites (the app's from the repository root, this one from here).
+- The **Extension** workflow runs typecheck, tests, `npm run package`, `npm run package:firefox` and `npm run build:web` on every push and pull request.
 - `manifest.json` is Chrome's; `build.mjs --firefox` makes Firefox's from it. Differences at run time go through `src/platform.ts`.
 - `npm run package` builds the store package: no `key`, no source maps, forward-slash paths, and a check that every file the manifest and pages refer to is in the zip.
+
+### Release
+
+Bump `version` in `manifest.json` on `main`, then tag it `extension-v<version>` and push the tag. The **Release extension** workflow checks that the two match, builds, and attaches the Chrome, Firefox and source zips to a GitHub release; with an `HF_TOKEN` secret it also updates the demo Space. Submitting to the stores stays a manual step: [`store/LISTING.md`](store/LISTING.md), [`store/AMO.md`](store/AMO.md).
 
 ### Rebuilding the Firefox package (for add-on reviewers)
 
 The code is TypeScript, bundled with esbuild and not minified. Any OS with Node.js 22 or newer ([nodejs.org](https://nodejs.org)) and its npm will do; nothing else has to be installed.
 
+The source zip holds `extension/` and `shared/` as they sit in the repository (the build imports the fit logic from `../shared`). From the unpacked zip:
+
 ```bash
+cd extension
 npm ci
 npm run package:firefox
 ```

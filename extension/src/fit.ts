@@ -3,13 +3,13 @@
 // three-level rule (shared/fitLevel.ts), and the bread grade drawn from it
 // (shared/fitGrade.ts, shared/breadMarks.ts) -- the Models page's marks.
 
-import { blockCaches, simulateFit, type FitSimPoint } from "../shared/fitSimulate";
-import { fitLevel, type FitLevel, type FitMemory } from "../shared/fitLevel";
-import { KV_TYPE_UNITS, type FitPoint } from "../shared/fitParams";
-import { FIT_MARKS } from "../shared/fitLevel";
-import { fitGrade, type FitGrade, type FitScale } from "../shared/fitGrade";
+import { blockCaches, simulateFit, type FitSimPoint } from "../../shared/fitSimulate";
+import { fitLevel, type FitLevel, type FitMemory } from "../../shared/fitLevel";
+import { KV_TYPE_UNITS, type FitPoint } from "../../shared/fitParams";
+import { FIT_MARKS } from "../../shared/fitLevel";
+import { fitGrade, type FitGrade, type FitScale } from "../../shared/fitGrade";
 import type { ModelFacts } from "./hfHeader";
-import type { TensorLayerBreakdown } from "../shared/vramEstimate";
+import type { TensorLayerBreakdown } from "../../shared/vramEstimate";
 import { mtpNote, transformerLayers } from "./layers";
 import type { MemoryPicture } from "./hardware";
 import type { Settings } from "./settings";

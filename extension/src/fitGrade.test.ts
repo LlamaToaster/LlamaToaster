@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
-import { fitGrade, fitGrades, fitScale, type FitGradeInput } from "../shared/fitGrade";
-import { stackShades } from "../shared/breadMarks";
+import { fitGrade, fitGrades, fitScale, type FitGradeInput } from "../../shared/fitGrade";
+import { stackShades } from "../../shared/breadMarks";
 
 const point = (gpu: number, total: number, overflow = 0) => ({ layers_gpu: gpu, layers_total: total, overflow_layers: overflow });
 const grade = (level: FitGradeInput["level"], scale: FitGradeInput["scale"], p = point(10, 10)) => fitGrade({ level, scale, point: p });

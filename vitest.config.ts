@@ -8,8 +8,10 @@ const exclude = [
   // more) and unrelated in-progress work in another worktree shows up as
   // a failure here.
   "**/.claude/**",
-  "client/dist/**",
-  "admin/dist/**",
+  "app/client/dist/**",
+  "app/admin/dist/**",
+  // The extension has its own vitest (extension/package.json), run from there.
+  "extension/**",
 ];
 
 // Two projects rather than one suite, because the two halves of this repo
@@ -30,7 +32,7 @@ export default defineConfig({
     // rather than every new line.
     coverage: {
       provider: "v8",
-      include: ["server/src/**/*.ts", "worker/src/**/*.ts", "shared/**/*.ts", "client/src/**/*.{ts,tsx}"],
+      include: ["app/server/src/**/*.ts", "app/worker/src/**/*.ts", "shared/**/*.ts", "app/client/src/**/*.{ts,tsx}"],
       exclude: ["**/*.test.*", "**/test-*.ts", "**/*.d.ts"],
       reporter: ["text-summary", "json-summary"],
       reportsDirectory: "coverage",
@@ -49,13 +51,13 @@ export default defineConfig({
           // Explicit roots rather than a bare default, so a stray test file
           // added outside these three packages fails loudly (unmatched) rather
           // than silently inheriting the wrong environment.
-          include: ["server/**/*.test.ts", "worker/**/*.test.ts", "shared/**/*.test.ts"],
+          include: ["app/server/**/*.test.ts", "app/worker/**/*.test.ts", "shared/**/*.test.ts"],
           exclude,
         },
       },
-      // Loads client/vitest.config.ts, whose root is client/ so React, jsdom
-      // and @testing-library resolve from client/node_modules.
-      "./client",
+      // Loads app/client/vitest.config.ts, whose root is app/client/ so React,
+      // jsdom and @testing-library resolve from app/client/node_modules.
+      "./app/client",
     ],
   },
 });

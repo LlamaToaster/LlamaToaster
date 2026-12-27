@@ -13,10 +13,10 @@ first one.
 
 | | what it is | where it runs |
 | --- | --- | --- |
-| `server/` | Fastify API + SQLite (better-sqlite3). Also serves `client/dist` and `admin/dist` as static files. | one box, publicly reachable (or tailnet-reachable) |
-| `worker/` | long-polls the server for jobs, spawns `llama-bench` / `llama-server`, reports results | every benchmark box: your GPU rig, a cloud instance, the server's own machine |
-| `client/` | React + Vite + Tailwind SPA — the dashboard every signed-in user sees. The Models page and the test page keep only their own state and layout; their parts are in `client/src/components/models/` and `client/src/components/testDetail/` | built to static files, served by `server/` |
-| `admin/` | React + Vite + Tailwind SPA — superadmin-only, read-only, cross-tenant | built to static files, served by `server/` on a **separate hostname** |
+| `app/server/` | Fastify API + SQLite (better-sqlite3). Also serves `app/client/dist` and `app/admin/dist` as static files. | one box, publicly reachable (or tailnet-reachable) |
+| `app/worker/` | long-polls the server for jobs, spawns `llama-bench` / `llama-server`, reports results | every benchmark box: your GPU rig, a cloud instance, the server's own machine |
+| `app/client/` | React + Vite + Tailwind SPA — the dashboard every signed-in user sees. The Models page and the test page keep only their own state and layout; their parts are in `app/client/src/components/models/` and `app/client/src/components/testDetail/` | built to static files, served by `app/server/` |
+| `app/admin/` | React + Vite + Tailwind SPA — superadmin-only, read-only, cross-tenant | built to static files, served by `app/server/` on a **separate hostname** |
 | `shared/` | TypeScript types and pure logic (sweep expansion, config hashing, scoring, VRAM estimation) imported by all of the above. Types are imported from `shared/types.ts`; their definitions live by topic in `shared/types/` | — |
 
 There is no Docker, no message broker, and no second Node process for the
@@ -50,15 +50,15 @@ Consequences the code has to handle, and does:
 
 - **Leases, not assignments.** `worker_jobs.lease_expires_at` is set on claim
   and extended by every heartbeat. A worker that dies mid-job stops
-  heartbeating, its lease expires, and [`server/src/reaper.ts`](../server/src/reaper.ts)
+  heartbeating, its lease expires, and [`app/server/src/reaper.ts`](../app/server/src/reaper.ts)
   requeues the job (up to `MAX_ATTEMPTS`) or fails it. Without the reaper,
   cancelled and lease-expired jobs would stay permanently unclaimable.
 - **Liveness is derived, never stored.** A worker is "online" if its last
   heartbeat is recent enough — there is no `is_online` column to go stale.
-- **The queue handler is event-driven** ([`queue-events.ts`](../server/src/queue-events.ts)),
+- **The queue handler is event-driven** ([`queue-events.ts`](../app/server/src/queue-events.ts)),
   not a polling loop: enqueueing a job wakes the long-poll already waiting.
 - **Worker-reported state is validated** before it is trusted
-  ([`validate-worker-state.ts`](../server/src/validate-worker-state.ts)).
+  ([`validate-worker-state.ts`](../app/server/src/validate-worker-state.ts)).
 
 Job types include `benchmark`, `install_build`, `download_model`,
 `delete_model_file`, `run_probe`, `measure_quality`, `fit_map`, `daemon_load` and
@@ -90,14 +90,14 @@ context), each its own run tied together by a `flow_id`:
 
 The pure logic lives in `shared/fitParams.ts`, `kvSupport.ts`, `moePlacement.ts`,
 `threadPlan.ts`, `speedRun.ts` and `optimizeFlow.ts`; the worker side in
-`worker/src/fitMap.ts` and `cpuTopology.ts`.
+`app/worker/src/fitMap.ts` and `cpuTopology.ts`.
 
 ## Inside the worker
 
-`worker/src/index.ts` starts the process, step by step; its parts (config, sign-in,
-heartbeat, reports, downloads and the job loop) are in `worker/src/process/`. Each part
+`app/worker/src/index.ts` starts the process, step by step; its parts (config, sign-in,
+heartbeat, reports, downloads and the job loop) are in `app/worker/src/process/`. Each part
 is made by a function that takes what it needs, so importing one starts nothing.
-What a job does lives in `worker/src/jobs/`, one module per kind of job. A job gets
+What a job does lives in `app/worker/src/jobs/`, one module per kind of job. A job gets
 two things: `WorkerServices` (`jobs/services.ts`), all it may use of the process, and
 its own `JobControl` (`jobControl.ts`), which carries stop and pause and ends with the
 job. Tests pass a fake of the first (`jobs/testWorker.ts`), so they need no GPU and no
@@ -117,7 +117,7 @@ inference path, so this keeps the pull-only rule and prompts never reach it:
 
 - **Commands are queue jobs** (`daemon_load`, `daemon_unload`), so they order
   against tests and can be cancelled. A load job ends when the model is ready; the
-  process then belongs to `worker/src/daemon/manager.ts`, outside the job loop.
+  process then belongs to `app/worker/src/daemon/manager.ts`, outside the job loop.
 - **State and usage travel on their own call**, `POST /api/worker/daemon/telemetry`,
   not the heartbeat. It carries the phase, memory while someone has the page open,
   and usage rows. Its response delivers config when the worker is behind. Config is
@@ -125,12 +125,12 @@ inference path, so this keeps the pull-only rule and prompts never reach it:
 - **The gateway exists because llama-server alone cannot do this job.** Per-request
   timings appear only in responses, it answers any model name with whatever is
   loaded, and its default CORS is `*`, with `/slots` and `/props` on the same port. The
-  gateway (`worker/src/daemon/gateway.ts`) allowlists routes, checks keys, applies
+  gateway (`app/worker/src/daemon/gateway.ts`) allowlists routes, checks keys, applies
   sampling defaults and reads timings as responses pass through. It also refuses media
   given by URL: llama-server fetches those itself, even with `--offline`, which would let
   any request make the machine call its own network.
 - **Tests win.** A benchmark beside a loaded model would be silently wrong, so
-  `JOB_NEEDS_GPU_TO_ITSELF` in `worker/src/process/executeJob.ts`, an exhaustive `Record` over job
+  `JOB_NEEDS_GPU_TO_ITSELF` in `app/worker/src/process/executeJob.ts`, an exhaustive `Record` over job
   types, unloads the model before those jobs. It returns when the long poll finds the
   queue empty, so a batch does not reload between tests, or when the server cannot be
   reached, since agents then depend on this machine alone. A reload never holds up the
@@ -144,9 +144,9 @@ inference path, so this keeps the pull-only rule and prompts never reach it:
 
 ## Data model
 
-SQLite; schema in [`server/src/db/schema.sql`](../server/src/db/schema.sql),
-migrations in [`migrate.ts`](../server/src/db/migrate.ts). All access goes
-through [`repo.ts`](../server/src/db/repo.ts), whose queries live by topic in `server/src/db/repo/` — no route builds SQL itself.
+SQLite; schema in [`app/server/src/db/schema.sql`](../app/server/src/db/schema.sql),
+migrations in [`migrate.ts`](../app/server/src/db/migrate.ts). All access goes
+through [`repo.ts`](../app/server/src/db/repo.ts), whose queries live by topic in `app/server/src/db/repo/` — no route builds SQL itself.
 
 **Benchmarking**
 
@@ -189,7 +189,7 @@ through [`repo.ts`](../server/src/db/repo.ts), whose queries live by topic in `s
   (provider, provider_user_id) → user. GitHub is the first provider, not a
   baked-in assumption.
 - `sessions` never stores the session token — only its SHA-256
-  ([`session.ts`](../server/src/session.ts)). A leaked database read yields no
+  ([`session.ts`](../app/server/src/session.ts)). A leaked database read yields no
   usable session cookie.
 - `workers` — an enrolled machine, with a `machine_id` and a hardware
   fingerprint used for duplicate detection at enrolment time.
@@ -197,7 +197,7 @@ through [`repo.ts`](../server/src/db/repo.ts), whose queries live by topic in `s
 
 ## Auth, tenancy, and the admin surface
 
-`AUTH_ENABLED` is the switch (`server/src/auth-config.ts`; the server refuses
+`AUTH_ENABLED` is the switch (`app/server/src/auth-config.ts`; the server refuses
 to start without a login on a public address). Off, the app is exactly what it originally
 was: single-user, no login, every machine and test visible to whoever opens
 the dashboard. Set, everything below applies.

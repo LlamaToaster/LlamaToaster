@@ -3,8 +3,8 @@
 // client/src/modelGrouping.ts groupHfFilesByTier), called straight from the
 // browser: the Hub API answers with CORS, Link header included.
 
-import { auxTags } from "../shared/hfAuxFiles";
-import { extraQuant } from "../shared/quantName";
+import { auxTags } from "../../shared/hfAuxFiles";
+import { extraQuant } from "../../shared/quantName";
 import { TABLE_TAG, tableFiles, type ChipTag } from "../src/fileMap";
 import { rateLimitError } from "../src/rateLimit";
 

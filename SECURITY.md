@@ -28,8 +28,8 @@ fixed ahead of everything else in progress.
 
 ## Scope
 
-In scope — bugs in code that ships in this repo (`server/`, `worker/`,
-`client/`, `admin/`, `shared/`):
+In scope — bugs in code that ships in this repo (`app/server/`, `app/worker/`,
+`app/client/`, `app/admin/`, `shared/`):
 
 - **Auth / multi-tenancy** (`AUTH_ENABLED=true`): anything that lets one
   account read or modify another account's machines, runs, or results;
@@ -38,7 +38,7 @@ In scope — bugs in code that ships in this repo (`server/`, `worker/`,
   crafted API response, or a malicious job payload cause the worker to
   execute unintended code or write outside its working directories —
   beyond the inherent risk of running `llama-bench`/`llama-server` itself.
-- **The Serve endpoint** (`worker/src/daemon/`): anything that bypasses its API keys,
+- **The Serve endpoint** (`app/worker/src/daemon/`): anything that bypasses its API keys,
   reaches llama-server's own routes through it, lets another website use a local
   endpoint from a browser, turns a Serve setting into an arbitrary llama-server flag,
   or sends prompt or completion text off the machine.

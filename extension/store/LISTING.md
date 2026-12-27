@@ -66,13 +66,13 @@ A knob in the popup sets the mode. Manual: nothing is read until you click the t
 ▶ PRIVATE BY DESIGN
 No account, no analytics, no tracking, no servers of ours. Everything runs in your browser and your settings stay on your device. The extension only runs on huggingface.co.
 
-Open source (MIT): github.com/LlamaToaster/extension
+Open source (MIT): github.com/LlamaToaster/LlamaToaster/tree/main/extension
 ```
 
 **Official URL / Homepage URL:** `https://llamatoaster.com` (or the GitHub repository if you prefer)
 **Support URL:** `https://github.com/LlamaToaster/extension/issues`
 **Privacy policy URL:** needs a public address. Simplest: push `store/PRIVACY_POLICY.md` to GitHub and use
-`https://github.com/LlamaToaster/extension/blob/main/store/PRIVACY_POLICY.md`
+`https://github.com/LlamaToaster/LlamaToaster/blob/main/extension/store/PRIVACY_POLICY.md`
 (or publish the same text on llamatoaster.com).
 
 ## 2. Images (Store listing tab)

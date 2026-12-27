@@ -2,7 +2,7 @@
   "name": "llamatoaster",
   "version": "2.0.0",
   "private": true,
-  "description": "LLM Benchmark Web App (Lean MVP) — VPS orchestrator + worker",
+  "description": "LlamaToaster: web app, server and worker (app/), browser extension (extension/), shared fit logic (shared/)",
   "license": "MIT",
   "repository": {
     "type": "git",
@@ -13,11 +13,11 @@
   },
   "type": "module",
   "bin": {
-    "llamatoaster": "bin/llamatoaster.cjs"
+    "llamatoaster": "app/bin/llamatoaster.cjs"
   },
   "scripts": {
-    "server": "tsx server/src/index.ts",
-    "worker": "npm --prefix worker start",
+    "server": "tsx app/server/src/index.ts",
+    "worker": "npm --prefix app/worker start",
     "test": "vitest run",
     "test:coverage": "vitest run --coverage",
     "test:watch": "vitest",
@@ -25,16 +25,16 @@
     "test:client": "vitest run --project client",
     "typecheck": "tsc --noEmit",
     "lint": "oxlint",
-    "build": "npm run build --prefix client",
-    "build:admin": "npm run build --prefix admin",
-    "dev:client": "npm run dev --prefix client",
-    "dev:admin": "npm run dev --prefix admin",
-    "install:client": "npm install --prefix client",
-    "install:admin": "npm install --prefix admin",
-    "install:worker": "npm install --prefix worker --omit=dev --ignore-scripts",
-    "sync-chrome-host": "node scripts/sync-chrome-host.mjs",
-    "allowlist": "tsx scripts/allowlist.ts",
-    "postinstall": "npm run install:worker && npm install --prefix client && npm install --prefix admin"
+    "build": "npm run build --prefix app/client",
+    "build:admin": "npm run build --prefix app/admin",
+    "dev:client": "npm run dev --prefix app/client",
+    "dev:admin": "npm run dev --prefix app/admin",
+    "install:client": "npm install --prefix app/client",
+    "install:admin": "npm install --prefix app/admin",
+    "install:worker": "npm install --prefix app/worker --omit=dev --ignore-scripts",
+    "sync-chrome-host": "node app/scripts/sync-chrome-host.mjs",
+    "allowlist": "tsx app/scripts/allowlist.ts",
+    "postinstall": "npm run install:worker && npm install --prefix app/client && npm install --prefix app/admin"
   },
   "dependencies": {
     "@fastify/cookie": "^11.1.6",

@@ -8,8 +8,8 @@
 // sizes are summed over all of them. Only header bytes are downloaded, never
 // weights: the read stops at the end of the tensor list.
 
-import { buildTensorLayerBreakdown, parseGgufInfo, rowTablesReadLazily, type TensorSize } from "../shared/gguf";
-import type { KvLayout, TensorLayerBreakdown } from "../shared/vramEstimate";
+import { buildTensorLayerBreakdown, parseGgufInfo, rowTablesReadLazily, type TensorSize } from "../../shared/gguf";
+import type { KvLayout, TensorLayerBreakdown } from "../../shared/vramEstimate";
 import { shardNames } from "./fileMap";
 import { notModelKind, onlyLookupTables, type NotModelKind } from "./headerKind";
 import { rateLimitError } from "./rateLimit";

@@ -6,8 +6,8 @@
 //   npm run build:firefox   the Firefox build, into dist-firefox/ (load its manifest.json
 //                           with about:debugging -> This Firefox -> "Load Temporary Add-on")
 //
-// The fit logic is the app's own: shared/ holds copies of the LlamaToaster app's
-// shared/*.ts (scripts/sync-shared.mjs), so the extension and the web UI give
+// The fit logic is the app's own: the repository's shared/ (../shared), the
+// files the app builds from too, so the extension, the web UI and the app give
 // the same answer for the same header and memory.
 
 import * as esbuild from "esbuild";

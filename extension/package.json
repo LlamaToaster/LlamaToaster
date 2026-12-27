@@ -10,7 +10,6 @@
     "package:source": "node package-source.mjs",
     "watch": "node build.mjs --watch",
     "typecheck": "tsc -p tsconfig.json",
-    "sync-shared": "node scripts/sync-shared.mjs",
     "test": "vitest run",
     "record-replay": "node scripts/record-replay.mjs",
     "build:web": "node web/build.mjs",
@@ -29,6 +28,6 @@
   },
   "repository": {
     "type": "git",
-    "url": "git+https://github.com/LlamaToaster/extension.git"
+    "url": "git+https://github.com/LlamaToaster/LlamaToaster.git"
   }
 }

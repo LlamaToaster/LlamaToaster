@@ -5,7 +5,7 @@
 #
 # Install or update:
 #   curl -fsSL https://llamatoaster.com/helper.sh | sh
-# (302 redirect to https://raw.githubusercontent.com/LlamaToaster/extension/main/helper/install.sh)
+# (302 redirect to https://raw.githubusercontent.com/LlamaToaster/LlamaToaster/main/extension/helper/install.sh)
 #
 # Uninstall:
 #   curl -fsSL https://llamatoaster.com/helper.sh | sh -s -- --uninstall
@@ -27,7 +27,7 @@ else
   INSTALL_DIR="${XDG_DATA_HOME:-$HOME/.local/share}/llamatoaster-helper"
 fi
 
-BASE_URL="https://raw.githubusercontent.com/LlamaToaster/extension/$BRANCH/helper"
+BASE_URL="https://raw.githubusercontent.com/LlamaToaster/LlamaToaster/$BRANCH/extension/helper"
 
 if [ "$UNINSTALL" = 1 ]; then
   if [ -f "$INSTALL_DIR/register.sh" ]; then

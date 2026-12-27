@@ -19,8 +19,8 @@ import { transformerLayers } from "./layers";
 import { tipTable, tipText } from "./tooltip";
 import { CTX_SLIDER_MAX, thinTicks, ctxFromSlider, ctxLabel, getGpu, getSettings, setSettings, sliderFromCtx, ticksHtml, type GpuInfo, type Settings } from "./settings";
 import { mapChipFiles, mapChipsBySize, modelParts, NOT_MODEL_TAGS, tableCandidates, type ChipTag } from "./fileMap";
-import { HF_AUX_LABELS, hfAuxRole } from "../shared/hfAuxFiles";
-import { gradeSvg } from "../shared/breadMarks";
+import { HF_AUX_LABELS, hfAuxRole } from "../../shared/hfAuxFiles";
+import { gradeSvg } from "../../shared/breadMarks";
 import { escapeHtml, setHtml } from "./trustedHtml";
 import { isRateLimitMessage } from "./rateLimit";
 

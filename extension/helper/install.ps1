@@ -4,7 +4,7 @@
 #
 # Install or update (PowerShell):
 #   irm https://llamatoaster.com/helper.ps1 | iex
-# (302 redirect to https://raw.githubusercontent.com/LlamaToaster/extension/main/helper/install.ps1)
+# (302 redirect to https://raw.githubusercontent.com/LlamaToaster/LlamaToaster/main/extension/helper/install.ps1)
 #
 # Uninstall (PowerShell):
 #   iex "& { $(irm https://llamatoaster.com/helper.ps1) } -Uninstall"
@@ -17,7 +17,7 @@ param(
 $ErrorActionPreference = "Stop"
 
 $InstallDir = Join-Path $env:LOCALAPPDATA "LlamaToaster\helper"
-$BaseUrl = "https://raw.githubusercontent.com/LlamaToaster/extension/$Branch/helper"
+$BaseUrl = "https://raw.githubusercontent.com/LlamaToaster/LlamaToaster/$Branch/extension/helper"
 
 if ($Uninstall) {
     $reg = Join-Path $InstallDir "register.ps1"

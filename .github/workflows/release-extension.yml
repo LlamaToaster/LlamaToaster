@@ -1,0 +1,83 @@
+name: Release extension
+
+# An extension-vX.Y.Z tag releases the browser extension. The version must be
+# the one in extension/manifest.json. This checks it, builds and tests, and
+# publishes a GitHub release with the Chrome and Firefox packages and the
+# source zip addons.mozilla.org asks for. With an HF_TOKEN secret set it also
+# updates the demo Space; without it, upload extension/dist-web by hand.
+# Submitting to the stores stays a manual step (extension/store/).
+#
+# To release: bump "version" in extension/manifest.json on main, then
+#   git tag -a extension-v0.3.4 -m "extension-v0.3.4" origin/main
+#   git push origin extension-v0.3.4
+
+on:
+  push:
+    tags: ["extension-v*"]
+
+permissions:
+  contents: read
+
+concurrency:
+  group: release-${{ github.ref }}
+  cancel-in-progress: false
+
+jobs:
+  release:
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+    defaults:
+      run:
+        working-directory: extension
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          fetch-depth: 0
+
+      - name: Tag matches manifest.json, commit is on main
+        run: |
+          version="$(node -p "require('./manifest.json').version")"
+          if [ "$GITHUB_REF_NAME" != "extension-v$version" ]; then
+            echo "::error::$GITHUB_REF_NAME does not match manifest.json's version $version (expected extension-v$version)"
+            exit 1
+          fi
+          git merge-base --is-ancestor "$GITHUB_SHA" origin/main \
+            || { echo "::error::$GITHUB_REF_NAME points at a commit that is not on main"; exit 1; }
+          echo "VERSION=$version" >> "$GITHUB_ENV"
+
+      - uses: actions/setup-node@v7
+        with:
+          node-version: 22
+          cache: npm
+          cache-dependency-path: extension/package-lock.json
+      - run: npm ci
+      - run: npm run typecheck
+      - run: npm test
+      - run: npm run package
+      - run: npm run package:firefox
+      - run: npm run package:source
+      - run: npm run build:web
+
+      - name: Publish the release
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          previous="$(git tag --list 'extension-v*' --sort=-v:refname | grep -vx "$GITHUB_REF_NAME" | head -n 1 || true)"
+          args=(--title "$GITHUB_REF_NAME" --generate-notes --verify-tag --latest=false)
+          [ -n "$previous" ] && args+=(--notes-start-tag "$previous")
+          gh release create "$GITHUB_REF_NAME" "${args[@]}" \
+            "store/build/llamatoaster-$VERSION.zip" \
+            "store/build/llamatoaster-firefox-$VERSION.zip" \
+            "store/build/llamatoaster-$VERSION-source.zip"
+
+      - name: Update the demo Space
+        env:
+          HF_TOKEN: ${{ secrets.HF_TOKEN }}
+        run: |
+          if [ -z "$HF_TOKEN" ]; then
+            echo "::notice::No HF_TOKEN secret: upload extension/dist-web to the Space by hand."
+            exit 0
+          fi
+          pip install --quiet huggingface_hub
+          python -c "from huggingface_hub import HfApi; HfApi().upload_folder(repo_id='evgen105/LlamaToaster-FitCalculator', repo_type='space', folder_path='dist-web', commit_message='$GITHUB_REF_NAME')"
