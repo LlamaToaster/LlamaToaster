@@ -16,6 +16,14 @@ function stopOneRun(authedUserId: string | undefined, run: Test): Test {
   const jobs = repo.queueRepo.getNonTerminalJobsForTest(run.id);
   repo.queueRepo.cancelPendingJobsForTest(run.id); // never-claimed jobs -- nothing to signal, cancel outright
 
+  // Pause is a machine flag only a running run sets, so stopping the running
+  // run ends its pause. Left set, it kept the stall check off the machine and
+  // let the 7-day reaper stop the next run queued there. The worker applies
+  // the stop before the cleared pause from the same heartbeat.
+  if (run.status === "running" && run.worker_id && repo.workerRepo.getPauseRequested(run.worker_id)) {
+    repo.workerRepo.setPauseRequested(run.worker_id, false);
+  }
+
   const worker = run.worker_id ? repo.workerRepo.getWorker(run.worker_id) : undefined;
   const anyClaimed = jobs.some((j) => j.status === "claimed");
 
