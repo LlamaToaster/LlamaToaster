@@ -232,7 +232,7 @@ export function Benchmark() {
   const kind = worker ? machineKind(worker) : null;
   const machine = kind ? machineClassOf(kind) : "dgpu";
   const moe = useMemo(() => (model ? detectMoe(model.metadata.tensor_layer_bytes ?? null) : null), [model]);
-  const fitPoints = flow.fit?.points ?? [];
+  const fitPoints = useMemo(() => flow.fit?.points ?? [], [flow.fit?.points]);
   const layersTotal = fitPoints.find((p) => p.layers_total != null)?.layers_total ?? (typeof model?.metadata.n_layer === "number" ? model.metadata.n_layer + 1 : null);
   const activeBuild = worker?.installedBuilds.find((b) => b.active) ?? null;
   const caps = new Set(worker?.capabilities ?? []);

@@ -188,6 +188,8 @@ function RealLoadResult({
 }) {
   const [rows, setRows] = useState<ProbeAttemptDto[]>([]);
   const spec = (run.test.config as { probe?: ProbeTriggerSpec }).probe ?? null;
+  // Re-read as the probe advances: its first item's detail line changes.
+  const firstDetail = run.items[0]?.detail;
   useEffect(() => {
     let cancelled = false;
     api
@@ -197,7 +199,7 @@ function RealLoadResult({
     return () => {
       cancelled = true;
     };
-  }, [run.test.id, run.items[0]?.detail, run.test.status]);
+  }, [run.test.id, firstDetail, run.test.status]);
 
   const outcome: ProbeOutcome | null = useMemo(() => {
     const history = toLadderAttempts(rows);

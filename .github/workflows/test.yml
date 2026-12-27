@@ -56,8 +56,7 @@ jobs:
         run: npm run typecheck
 
       # oxlint, not ESLint: typescript-eslint does not support TypeScript 7.
-      # Config in .oxlintrc.json; warnings (react-hooks/exhaustive-deps for
-      # now) are shown but do not fail the job.
+      # Config in .oxlintrc.json.
       - name: Lint
         run: npm run lint
 

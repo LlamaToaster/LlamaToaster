@@ -109,10 +109,10 @@ export function ProbeFrontier({ testId, refreshKey }: { testId: string; refreshK
     return () => {
       cancelled = true;
     };
-  }, [testId, refreshKey]);
+  }, [api, testId, refreshKey]);
 
   const outcome = useMemo(() => outcomeFrom(rows ?? [], "frontier"), [rows]);
-  const curve = outcome?.curve ?? [];
+  const curve = useMemo(() => outcome?.curve ?? [], [outcome]);
   const hasFit = curve.some((s) => s.fit != null);
   const freeMib = useMemo(() => (rows ?? []).find((r) => r.list_devices_free_mib != null)?.list_devices_free_mib ?? null, [rows]);
   // The full loads at a point, newest last -- figures shown are the first's.

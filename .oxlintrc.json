@@ -5,7 +5,7 @@
   "ignorePatterns": ["**/dist/**", ".claude/**", "data/**", "**/node_modules/**"],
   "rules": {
     "react-hooks/rules-of-hooks": "error",
-    "react-hooks/exhaustive-deps": "warn",
+    "react-hooks/exhaustive-deps": "error",
     "react/set-state-in-effect": "off",
     "react/refs": "off",
     "react/purity": "off",

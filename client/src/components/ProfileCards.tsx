@@ -258,7 +258,7 @@ export function ProfileCards({ testId, refreshKey, modelId, workerId }: ProfileC
     return () => {
       cancelled = true;
     };
-  }, [testId, refreshKey, override]);
+  }, [viewApi, testId, refreshKey, override]);
 
   if (error) return <p className="mt-2 text-sm text-danger">Could not score this run: {error}</p>;
   if (!data) return <p className="mt-2 text-sm text-muted">Scoring…</p>;

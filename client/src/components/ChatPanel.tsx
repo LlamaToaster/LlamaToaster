@@ -26,6 +26,8 @@ const DEFAULT_WIDTH = 384; // matches the old fixed w-96
 const MIN_WIDTH = 320;
 const MAX_WIDTH = 720;
 const BOTTOM_THRESHOLD_PX = 24;
+// One empty list, so "no dialogue yet" doesn't re-run the scroll effect every render.
+const NO_MESSAGES: Dialogue["messages"] = [];
 
 const EXAMPLE_PROMPTS = [
   "Which of my models runs fastest, and with what settings?",
@@ -75,7 +77,7 @@ export function ChatPanel({ narrow = false }: { narrow?: boolean } = {}) {
 
   const configured = Boolean(model);
   const activeDialogue = dialogues.find((d) => d.id === activeId) ?? null;
-  const messages = activeDialogue?.messages ?? [];
+  const messages = activeDialogue?.messages ?? NO_MESSAGES;
 
   async function checkStatus() {
     setCheckingStatus(true);
