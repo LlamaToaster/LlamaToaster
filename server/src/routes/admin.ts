@@ -4,6 +4,7 @@ import { accessRequestRepo, allowlistRepo, subscriberRepo } from "../db/betaRepo
 import { resolveAuthUser, allUsersScope } from "../auth-middleware.js";
 import type { AuthenticatedRequest, UserScope } from "../auth-middleware.js";
 import { NotFoundError, ForbiddenError } from "../errors.js";
+import { csvCell } from "../csv.js";
 import { loadExportRows, formatResultsExport } from "./results.js";
 import { getTestByIdHandler, getTestLogHandler, getBatchMembersHandler } from "./tests.js";
 import { getProfilesHandler } from "./profiles.js";
@@ -269,7 +270,8 @@ export async function adminRoutes(app: FastifyInstance): Promise<void> {
 
   app.get("/api/admin/subscribers/export", async (_req, reply) => {
     const emails = subscriberRepo.listConfirmedEmails();
-    const body = ["email", ...emails].join("\n") + "\n";
+    // Addresses come from a public form: quoted and formula-neutralized like the results export.
+    const body = ["email", ...emails].map(csvCell).join("\n") + "\n";
     reply.header("content-type", "text/csv; charset=utf-8");
     reply.header("content-disposition", 'attachment; filename="llamatoaster-subscribers-confirmed.csv"');
     return body;
