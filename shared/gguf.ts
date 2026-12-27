@@ -190,6 +190,12 @@ export interface GgufInfo {
   // "unknown" to guess at (bad magic? unreadable file? architecture key
   // never found? found but no matching block_count key?).
   debugReason?: string;
+  // Hash heads of the model's engram: how many of its rows one token reads
+  // (<architecture>.ple.head_vocab_sizes). null when it has none.
+  engram_heads?: number | null;
+  // Why llama.cpp refuses this file, when its header alone shows it: a GGUF of
+  // a known architecture written for another engine.
+  unsupported?: string;
   // general.architecture, null when absent. Local-only: the worker needs it to
   // rebuild a split model's breakdown (worker/src/gguf.ts).
   architecture?: string | null;
@@ -292,6 +298,8 @@ export async function parseGgufInfo(source: GgufByteSource, chunkBytes = READ_CH
     const ssmKeys = new Map<string, number>();
     let nVocab: number | undefined;
     let nVocabOut: number | undefined;
+    const engramHeads = new Map<string, number>();
+    let shardCount = 1;
 
     // Deliberately walks every KV pair rather than stopping at the first
     // "tokenizer."-prefixed key: a llama.cpp-produced GGUF always puts
@@ -357,6 +365,10 @@ export async function parseGgufInfo(source: GgufByteSource, chunkBytes = READ_CH
         valueLengthSwa.set(key, await reader.numeric(valueType));
       } else if (key.endsWith(".vocab_size_out") && valueType !== GGUF_TYPE.ARRAY && valueType !== GGUF_TYPE.STRING) {
         nVocabOut = await reader.numeric(valueType);
+      } else if (key.endsWith(".ple.head_vocab_sizes") && valueType === GGUF_TYPE.ARRAY) {
+        engramHeads.set(key, (await reader.arrayLength(valueType)) ?? 0);
+      } else if (key === "split.count" && valueType !== GGUF_TYPE.ARRAY && valueType !== GGUF_TYPE.STRING) {
+        shardCount = await reader.numeric(valueType);
       } else if (key === "tokenizer.ggml.tokens") {
         nVocab = await reader.arrayLength(valueType);
       } else if (
@@ -427,6 +439,8 @@ export async function parseGgufInfo(source: GgufByteSource, chunkBytes = READ_CH
     if (n_layer !== null && n_layer !== 0 && !isPlausibleLayerCount(n_layer)) {
       return emptyGgufInfo(`implausible ${architecture}.block_count ${n_layer} (max ${MAX_GGUF_LAYERS})`);
     }
+
+    const engram_heads = engramHeads.get(`${architecture}.ple.head_vocab_sizes`) || null;
 
     // Real per-file parameter count from the tensor_info section that
     // directly follows the KV metadata. Best-effort and deliberately
@@ -502,7 +516,12 @@ export async function parseGgufInfo(source: GgufByteSource, chunkBytes = READ_CH
         }
         tensor_sizes = tensorOffsets.map((t) => ({ name: t.name, size: sizes.get(t.name) ?? 0, rows: t.rows, type: t.type }));
         if (n_layer != null && n_layer > 0 && tensorOffsets.length > 0) {
-          tensor_layer_bytes = buildTensorLayerBreakdown(tensor_sizes, n_layer, mtpLayerCounts.get(`${architecture}.nextn_predict_layers`) ?? 0, rowTablesReadLazily(architecture));
+          tensor_layer_bytes = buildTensorLayerBreakdown(tensor_sizes, n_layer, mtpLayerCounts.get(`${architecture}.nextn_predict_layers`) ?? 0, rowTablesReadLazily(architecture), engram_heads);
+          // One shard of several says nothing about the others' tensors.
+          if (shardCount > 1 && tensor_layer_bytes.row_tables_external) {
+            const { row_tables_external: _e, row_tables_token_rows: _r, row_tables_kind: _k, row_tables_lazy: _l, ...own } = tensor_layer_bytes;
+            tensor_layer_bytes = own;
+          }
         }
       }
     } catch (sizeErr) {
@@ -592,6 +611,12 @@ export async function parseGgufInfo(source: GgufByteSource, chunkBytes = READ_CH
       tensor_layer_bytes,
       tensor_sizes,
       architecture,
+      engram_heads,
+      // llama.cpp's DeepSeek-V4.1 hashes tokens with the ple.* keys; the GGUFs
+      // made for forks before it (ds4, Maya, GSQ-RCO 1017) name them otherwise
+      // or leave them out, and lack more keys it requires. b13412 refused all
+      // 13 such files tried.
+      ...(architecture === "deepseek41" && n_layer !== null && !engram_heads ? { unsupported: "a DeepSeek-V4.1 GGUF written for another engine: no deepseek41.ple.head_vocab_sizes" } : {}),
       debugReason:
         n_layer === null
           ? foreignKeys

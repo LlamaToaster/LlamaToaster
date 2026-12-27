@@ -41,7 +41,7 @@
 // on the card and loaded at 4287 (2005 MiB of its experts never got there).
 
 import type { KvLayout, TensorLayerBreakdown } from "./vramEstimate.js";
-import { hasTiedOutput } from "./vramEstimate.js";
+import { hasTiedOutput, rowTablesMinBytes, rowTableTokenRows } from "./vramEstimate.js";
 
 const MIB = 1048576;
 const UBATCH = 512;
@@ -89,16 +89,12 @@ const FA_KV_F16_SCRATCH_MIB = 62;
 const EXPERT_COPY_SCRATCH_MIB = 120;
 // Host compute buffer beside the mask-sized term, MiB.
 const HOST_COMPUTE_MIB = 16;
-// Resident RAM of a lazily read lookup table (TensorLayerBreakdown.row_tables
-// with row_tables_lazy) per context token: llama.cpp maps it and reads the
-// rows each token needs. A table read whole (Gemma-3n) counts in full.
-// Qwen4-35B-A3B's 10 987 MiB engram, 16k context filled to 15 928 tokens
-// (Vulkan and ROCm, mmap / mmap-lazy / mlock / dio): 323-369 MiB resident,
-// 21-24 KiB a token. mmap+mlock without --lazy-mode locks the whole table;
-// this estimate does not know the load mode.
-const ROW_TABLE_BYTES_PER_TOKEN = 24 * 1024;
-// --lazy-mode auto skips tensors up to this size (llama-model-loader.cpp).
-const LAZY_AUTO_MIN_BYTES = 4 * 1024 * 1024 * 1024;
+// File cache a memory-mapped lookup table (TensorLayerBreakdown.row_tables)
+// gathers as the context fills, per row read: 1.5 KiB, not a whole page, as
+// rows repeat and share pages. Qwen4-35B-A3B's 10 987 MiB engram (16 rows a
+// token), 15 928 tokens: 323-369 MiB resident, 21-24 KiB a token. The text
+// moves it a lot (Hy4's 64 rows: 0.9 KiB a row on code, 2.5 on prose).
+const ROW_TABLE_CACHE_BYTES_PER_ROW = 1536;
 
 export interface FitSimInput {
   breakdown: TensorLayerBreakdown;
@@ -141,6 +137,13 @@ export interface FitSimInput {
    * gathered on the CPU, so a CPU layer's cache is not copied in. Absent: the
    * mask path as measured on Vulkan / ROCm. */
   pooledAttention?: "kv_rows" | "cuda_mask";
+  /** The backend cannot use a memory map (integrated GPUs on Vulkan, CUDA and
+   * ROCm; not Metal): llama.cpp then loads a lookup table into RAM whole,
+   * whatever its size, unless told --lazy-mode on. */
+  noMmap?: boolean;
+  /** --lazy-mode on: rows are read from the file even without a memory map.
+   * Only architectures with row_tables_lazy follow it. */
+  lazyOn?: boolean;
 }
 
 export interface FitSimPoint {
@@ -154,18 +157,20 @@ export interface FitSimPoint {
   host_used_mib: number;
   kv_mib: number;
   compute_mib: number;
-  /** RAM the per-row lookup table takes (part of host_used_mib): what the
-   * context touches when it is read lazily, all of it otherwise. Absent when
-   * the model has none. */
+  /** RAM the per-row lookup table takes (part of host_used_mib): the pages of
+   * one micro-batch when its rows are read from the file (rowTablesMinBytes),
+   * all of it otherwise. Absent when the model has none. */
   row_tables_mib?: number;
-  /** The table is read from the SSD through mmap (row_tables_mib is 0 then). */
+  /** The table's rows are read from the file on the SSD. */
   row_tables_on_ssd?: boolean;
   /** OS file cache the context's rows take: reclaimable, not counted in RAM. */
   row_tables_cache_mib?: number;
-  /** Size of the table on disk. */
+  /** Size of the table on disk; absent when it is in a file not given here. */
   row_tables_file_mib?: number;
   /** What the table is, from its shape (TensorLayerBreakdown.row_tables_kind). */
   row_tables_kind?: "ple" | "engram";
+  /** The model's files lack its table (TensorLayerBreakdown.row_tables_external). */
+  row_tables_external?: boolean;
   /** Size of the MTP head, and whether it is loaded (FitSimInput.mtp; in
    * dev_used_mib / host_used_mib then). Absent when the model has none. */
   mtp_mib?: number;
@@ -281,16 +286,16 @@ function buildModel(input: FitSimInput): SimModel | null {
     : input.breakdown;
   const b = pinLargeTensors(withMtp, input.maxTensorMib, input.noTernaryOnGpu);
   const rowTables = b.row_tables ?? 0;
-  // llama.cpp reads a TENSOR_READ_LAZY table through mmap only when it is
-  // larger than 4 GiB (--lazy-mode auto, the default); a smaller one, or one
-  // of an architecture without the flag, is loaded into RAM whole.
-  // A table read through mmap stays on the SSD: it takes no RAM of its own.
-  // The rows the context touched sit in the OS file cache, which the system
-  // can drop at any time, so they are reported (row_tables_cache_mib) but not
-  // counted against RAM.
-  const rowTablesOnSsd = !!b.row_tables_lazy && rowTables > LAZY_AUTO_MIN_BYTES;
-  const rowTableMib = rowTablesOnSsd ? 0 : rowTables / MIB;
-  const rowTableCacheMib = rowTablesOnSsd ? Math.min(rowTables, ctx * ROW_TABLE_BYTES_PER_TOKEN) / MIB : 0;
+  // The weights are memory-mapped, so of a lookup table only the rows read
+  // reach RAM, whatever its size: the pages of one micro-batch are counted, and
+  // the rows read before sit in the OS file cache, which the system can drop at
+  // any time (row_tables_cache_mib, not counted). Without a memory map the
+  // whole table is loaded. (--load-mode mlock and none load it whole too, up to
+  // 4 GiB; the load mode is not known here.)
+  const hasRowTables = rowTables > 0 || !!b.row_tables_external;
+  const rowTablesWhole = rowTables > 0 && !!input.noMmap && !(input.lazyOn && b.row_tables_lazy);
+  const rowTableMib = (rowTablesWhole ? rowTables : rowTablesMinBytes(b)) / MIB;
+  const rowTableCacheMib = Math.min(rowTables || Infinity, ctx * rowTableTokenRows(b) * ROW_TABLE_CACHE_BYTES_PER_ROW) / MIB;
   const bK = input.bytesK ?? 2;
   const bV = input.bytesV ?? 2;
   const caches = blockCaches(layout, n, ctx, bK, bV);
@@ -467,7 +472,13 @@ function buildModel(input: FitSimInput): SimModel | null {
       host_used_mib: Math.round(hostWeights / MIB + rowTableMib + (totalCacheMib - ev.cacheMib) + (layout.no_cache ? 0 : maskMib) + HOST_COMPUTE_MIB),
       kv_mib: Math.round(totalCacheMib),
       compute_mib: Math.round(ev.compute),
-      ...(rowTables > 0 ? { row_tables_mib: Math.round(rowTableMib), row_tables_file_mib: Math.round(rowTables / MIB), ...(rowTablesOnSsd ? { row_tables_on_ssd: true, row_tables_cache_mib: Math.round(rowTableCacheMib) } : {}), ...(b.row_tables_kind ? { row_tables_kind: b.row_tables_kind } : {}) } : {}),
+      ...(hasRowTables ? {
+        row_tables_mib: Math.round(rowTableMib),
+        ...(rowTables > 0 ? { row_tables_file_mib: Math.round(rowTables / MIB) } : {}),
+        ...(rowTablesWhole ? {} : { row_tables_on_ssd: true, row_tables_cache_mib: Math.round(rowTableCacheMib) }),
+        ...(b.row_tables_kind ? { row_tables_kind: b.row_tables_kind } : {}),
+        ...(b.row_tables_external ? { row_tables_external: true } : {}),
+      } : {}),
       ...(mtpBytes > 0 ? { mtp_mib: Math.round(mtpBytes / MIB), mtp_loaded: !!input.mtp } : {}),
       ...(ev.kept > 0 ? { kept_in_ram_mib: Math.round(ev.kept / MIB) } : {}),
     };

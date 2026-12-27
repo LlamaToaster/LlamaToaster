@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { mapChipFiles, mapChipsBySize, modelParts, tableFiles } from "./fileMap";
+import { mapChipFiles, mapChipsBySize, modelParts, tableCandidates, tableFiles } from "./fileMap";
 
 const f = (path: string, size = 1000) => ({ path, size });
 
@@ -36,7 +36,7 @@ describe("mapChipFiles", () => {
     expect([...drafts.values()].map((t) => t.label)).toEqual(["DSPARK", "DSPARK"]);
   });
 
-  it("a part 2 the repo keeps once as an n-gram table stands in for every quant's missing part", () => {
+  it("a part 2 the repo keeps once as an n-gram table is not one of the quant's own files", () => {
     // ISTA-DASLab/Qwen4-35B-A3B-GSQ-RCO-GGUF
     const GB = 1e9;
     const files = [f("Q-GSQ-RCO-IQ3_S-00001-of-00002.gguf", 16.6 * GB), f("Q-GSQ-RCO-Q4_K_S-00001-of-00002.gguf", 20.9 * GB), f("mmproj-Q-BF16.gguf", 0.9 * GB), f("ngram/Q-ngram-Q8_0.gguf", 21.8 * GB), f("ngram/Q-ngram-BF16.gguf", 41 * GB)];
@@ -45,8 +45,8 @@ describe("mapChipFiles", () => {
     expect([...models.keys()].sort()).toEqual(["IQ3_S", "Q4_K_S"]);
     expect([...drafts].map(([label, tag]) => [label, tag.label]).sort()).toEqual([["BF16", "N-GRAM"], ["Q8_0", "N-GRAM"]]);
     expect(mapChipsBySize(chips, files)).toEqual(["Q-GSQ-RCO-IQ3_S-00001-of-00002.gguf", "Q-GSQ-RCO-Q4_K_S-00001-of-00002.gguf", null, null]);
-    // The BF16 table: the checkpoint's own precision.
-    expect(modelParts("Q-GSQ-RCO-Q4_K_S-00001-of-00002.gguf", files)).toEqual(["Q-GSQ-RCO-Q4_K_S-00001-of-00002.gguf", "ngram/Q-ngram-BF16.gguf"]);
+    // The table is a separate file to get, whichever of them (hfHeader.ts tables).
+    expect(modelParts("Q-GSQ-RCO-Q4_K_S-00001-of-00002.gguf", files)).toEqual(["Q-GSQ-RCO-Q4_K_S-00001-of-00002.gguf"]);
   });
 
   it("whole splits, a gap with no table and an ngram model stay as they are", () => {
@@ -76,5 +76,23 @@ describe("mapChipFiles", () => {
   it("EAGLE3 drafts get our badge; a model named -MTP- stays a model", () => {
     expect(mapChipFiles(["F16"], [f("Qwen3-8B-speculator.eagle3-F16.gguf")]).drafts.get("F16")?.label).toBe("EAGLE3");
     expect(mapChipFiles(["Q4_K_M"], [f("Qwen3.6-27B-MTP-Q4_K_M.gguf")]).models.get("Q4_K_M")).toBe("Qwen3.6-27B-MTP-Q4_K_M.gguf");
+  });
+});
+
+describe("tableCandidates", () => {
+  it("finds the files that may be a separate table, a split one with all its parts' size", () => {
+    const files = [
+      f("DeepSeek-V4.1-Flash-IQ1_M-00001-of-00002.gguf", 10),
+      f("DeepSeek-V4.1-Flash-IQ1_M-00002-of-00002.gguf", 20),
+      f("engram/DeepSeek-V4.1-Flash-engram-IQ4_NL.gguf", 100),
+      f("DeepSeek-V4.1-Flash-ngram-BF16-00001-of-00002.gguf", 200),
+      f("DeepSeek-V4.1-Flash-ngram-BF16-00002-of-00002.gguf", 150),
+      f("simple-Q4_K_M.gguf", 5),
+      f("engram/README.md", 1),
+    ];
+    expect(tableCandidates(files)).toEqual([
+      { path: "engram/DeepSeek-V4.1-Flash-engram-IQ4_NL.gguf", bytes: 100 },
+      { path: "DeepSeek-V4.1-Flash-ngram-BF16-00001-of-00002.gguf", bytes: 350 },
+    ]);
   });
 });

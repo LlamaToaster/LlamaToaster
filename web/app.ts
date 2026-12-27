@@ -7,7 +7,7 @@
 // way the extension can (chrome.system.*), so RAM and VRAM are typed in; the
 // GPU name is detected from WebGL and looked up in the same table.
 
-import { modelParts, NOT_MODEL_TAGS } from "../src/fileMap";
+import { modelParts, NOT_MODEL_TAGS, tableCandidates } from "../src/fileMap";
 import type { NotModelKind } from "../src/headerKind";
 import { HeaderError, readModelFacts, shownError, type ModelFacts } from "../src/hfHeader";
 import { transformerLayers } from "../src/layers";
@@ -301,7 +301,7 @@ async function toggleRepo(repo: string) {
 /** The header facts of one quant, or why there are none. */
 async function readChip(repo: string, chip: HfQuantChip, listing: { path: string; size: number | null }[], long = false): Promise<ChipFit> {
   try {
-    return { facts: await readModelFacts(repo, chip.file, { parts: modelParts(chip.file, listing), long }) };
+    return { facts: await readModelFacts(repo, chip.file, { parts: modelParts(chip.file, listing), tables: tableCandidates(listing), long }) };
   } catch (err) {
     if (err instanceof HeaderError && err.kind) return { kind: err.kind };
     return { error: shownError(err), long: err instanceof HeaderError && err.reason === "too_large" };

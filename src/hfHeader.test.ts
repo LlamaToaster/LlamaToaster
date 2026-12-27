@@ -105,6 +105,45 @@ describe("readModelFacts", () => {
     });
   });
 
+  describe("a DeepSeek-V4.1 model", () => {
+    const u32 = (n: number) => [...new Uint8Array(new Uint32Array([n]).buffer)];
+    const u64 = (n: number) => [...new Uint8Array(new BigUint64Array([BigInt(n)]).buffer)];
+    const str = (s: string) => [...u64(s.length), ...new TextEncoder().encode(s)];
+    const num = (key: string, n: number) => [...str(`deepseek41.${key}`), ...u32(4), ...u32(n)];
+    const model = (heads: boolean) => {
+      const kv = [
+        [...str("general.architecture"), ...u32(8), ...str("deepseek41")],
+        num("block_count", 1), num("embedding_length", 8), num("attention.head_count", 1), num("attention.head_count_kv", 1), num("context_length", 4096),
+        ...(heads ? [[...str("deepseek41.ple.head_vocab_sizes"), ...u32(9), ...u32(10), ...u64(48), ...Array.from({ length: 48 }, () => u64(16000057)).flat()]] : []),
+      ];
+      const tensors = ["token_embd.weight", "blk.0.attn_q.weight", "output_norm.weight"].map((n, i) => [...str(n), ...u32(2), ...u64(8), ...u64(8), ...u32(0), ...u64(i * 256)]);
+      return new Uint8Array([...u32(0x46554747), ...u32(3), ...u64(tensors.length), ...u64(kv.length), ...kv.flat(), ...tensors.flat()]);
+    };
+    const serve = (files: Record<string, Uint8Array<ArrayBuffer>>) => vi.stubGlobal("fetch", async (url: string) => {
+      const body = files[url.split("/").pop()!];
+      return new Response(body, { status: 206, headers: { "content-range": `bytes 0-${body.length - 1}/${body.length + 4096}` } });
+    });
+
+    it("whose table is in another file lists the repo's tables, told by their headers", async () => {
+      serve({ "m.gguf": model(true), "m-engram-Q8.gguf": gguf([t("per_layer_token_embd.weight", 256, 768_000_000, 1)]), "m-engram-IQ4.gguf": gguf([t("per_layer_token_embd.weight", 256, 768_000_000)]), "ple-7B.gguf": gguf([t("blk.0.attn_q.weight", 8, 8)]) });
+      const facts = await readModelFacts("a/tables", "m.gguf", { tables: [{ path: "m-engram-Q8.gguf", bytes: 768e6 * 272 }, { path: "m-engram-IQ4.gguf", bytes: 768e6 * 144 }, { path: "ple-7B.gguf", bytes: 5 }] });
+      expect(facts.breakdown).toMatchObject({ row_tables_external: true, row_tables_token_rows: 48 });
+      expect(facts.tables).toEqual([{ path: "m-engram-IQ4.gguf", bytes: 768e6 * 144, rowBytes: 144 }, { path: "m-engram-Q8.gguf", bytes: 768e6 * 272, rowBytes: 272 }]);
+    });
+
+    it("split in two, with the shared table as part 2, is read from part 1 alone", async () => {
+      serve({ "m-00001-of-00002.gguf": model(true) });
+      const facts = await readModelFacts("a/split", "m-00001-of-00002.gguf", { parts: ["m-00001-of-00002.gguf"] });
+      expect(facts.breakdown.row_tables_external).toBe(true);
+      expect(facts.tables).toEqual([]);
+    });
+
+    it("written for another engine is not supported", async () => {
+      serve({ "m.gguf": model(false), "n-00001-of-00002.gguf": model(false) });
+      await expect(readModelFacts("a/fork", "m.gguf")).rejects.toMatchObject({ reason: "unsupported" });
+    });
+  });
+
   it("reads a file with hundreds of thousands of tensors", async () => {
     const body = gguf([t("engram.0.tables", 64, 40000000), ...Array.from({ length: 150_000 }, (_, i) => t(`h${i}`, 1))]);
     vi.stubGlobal("fetch", async () => new Response(body, { status: 206, headers: { "content-range": `bytes 0-${body.length - 1}/${body.length}` } }));

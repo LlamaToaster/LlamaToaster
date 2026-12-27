@@ -48,48 +48,124 @@ function expectColumnsAddUp(t: FitTable) {
 }
 
 describe("MTP head and engram", () => {
-  const withExtras: ModelFacts = {
-    ...facts,
-    architecture: "qwen4exp",
-    mtpLayers: 1,
-    breakdown: { ...facts.breakdown, mtp: 460 * MB, row_tables: 10_987 * MB, row_tables_lazy: true },
-  };
+  // Qwen4: 16 rows of 72 bytes a token.
+  const engram = { row_tables: 10_987 * MB, row_tables_lazy: true, row_tables_kind: "engram" as const, row_tables_token_rows: 16, row_tables_row_bytes: 72 };
+  const qwen: ModelFacts = { ...facts, architecture: "qwen4exp", mtpLayers: 1, breakdown: { ...facts.breakdown, mtp: 460 * MB, ...engram } };
+  const at16k = { ...settings, ctx: 16384 };
+  const note = (t: FitTable, key: string) => t.notes?.find(([k]) => k === key)?.[1];
 
-  it("lists the MTP head as not loaded and the engram's file size and resident part", () => {
-    const t = evaluateFit(withExtras, vram(8), { ...settings, ctx: 16384 }).table!;
-    expect(t.notes).toEqual([
+  it("lists the MTP head as not loaded, the engram's file size and what RAM must hold of it", () => {
+    const t = evaluateFit(qwen, vram(8), at16k).table!;
+    const line = "10.7 GiB on SSD · read by row: 33 MiB of RAM at least, ~384 MiB OS file cache at this context";
+    expect(t.notes!.slice(0, 2)).toEqual([
       ["MTP head", "0.4 GiB · not loaded (only with MTP drafting on)"],
-      ["Engram", "10.7 GiB on SSD · read by row, ~0.4 GiB OS file cache at this context"],
+      ["Engram", line],
     ]);
-    const engram = t.memory.find((r) => r.label === "Engram")!;
-    expect(engram.cells[0]).toBeNull();
-    expect(engram.cells[1]).toBeNull();
     expect(t.cols).toEqual(["VRAM", "RAM", "Total", "SSD"]);
-    expect(engram.cells[3]).toBe(10_987);
+    const row = t.memory.find((r) => r.label === "Engram")!;
+    // Under 0.05 GiB: a dash.
+    expect(row.cells).toEqual([null, null, null, 10_987]);
     expect(t.used.cells[3]).toBe(10_987);
     expectColumnsAddUp(t);
-    expect(tableLines(t)).toContain("Engram: 10.7 GiB on SSD · read by row, ~0.4 GiB OS file cache at this context");
+    expect(tableLines(t)).toContain(`Engram: ${line}`);
   });
 
-  it("says a table read whole is loaded into RAM whole, and names Gemma's per-layer embeddings", () => {
-    const gemma: ModelFacts = { ...facts, architecture: "gemma3n", breakdown: { ...facts.breakdown, row_tables: 2048 * MB } };
-    const t = evaluateFit(gemma, vram(8), { ...settings, ctx: 16384 }).table!;
-    expect(t.notes).toEqual([["Per-layer embd", "2.0 GiB · loaded into RAM whole"]]);
-    expect(t.memory.find((r) => r.label === "Per-layer embd")!.cells[1]).toBe(2048);
-    expectColumnsAddUp(t);
+  it("counts Gemma-3n's per-layer embeddings by row too", () => {
+    const gemma: ModelFacts = { ...facts, architecture: "gemma3n", breakdown: { ...facts.breakdown, row_tables: 1440 * MB, row_tables_kind: "ple", row_tables_token_rows: 1, row_tables_row_bytes: 5760 } };
+    expect(note(evaluateFit(gemma, vram(8), at16k).table!, "Per-layer embd")).toMatch(/^1\.4 GiB on SSD · read by row: 5 MiB of RAM at least/);
   });
 
-  it("loads a table the header does not mark lazy into RAM whole", () => {
-    const lfm: ModelFacts = { ...facts, architecture: "lfm3", breakdown: { ...facts.breakdown, row_tables: 10_987 * MB, row_tables_kind: "engram" } };
-    const t = evaluateFit(lfm, vram(8), { ...settings, ctx: 16384 }).table!;
-    expect(t.memory.find((r) => r.label === "Engram")!.cells[1]).toBe(10_987);
-    expect(t.cols).not.toContain("SSD");
-    expectColumnsAddUp(t);
+  describe("on an integrated GPU (no memory map)", () => {
+    const igpu = (ramGb: number): MemoryPicture => ({ ...vram(0), kind: "unified", deviceTotalMib: ramGb * GB, deviceFreeMib: ramGb * GB, ramTotalMib: ramGb * GB, ramAvailableMib: ramGb * GB });
+
+    it("loads the table into RAM whole when it fits", () => {
+      const a = evaluateFit(qwen, igpu(64), at16k);
+      expect(a.verdict).toBe("Fits in memory");
+      expect(a.table!.cols).toEqual(["Memory"]);
+      expect(a.table!.memory.find((r) => r.label === "Engram")!.cells[0]).toBe(10_987);
+      expect(note(a.table!, "Engram")).toBe("10.7 GiB · loaded into RAM whole");
+    });
+
+    it("says --lazy-mode on when only that makes it fit", () => {
+      const a = evaluateFit(qwen, igpu(20), at16k);
+      expect(a.verdict).toBe("Fits in memory with --lazy-mode on");
+      expect(note(a.table!, "Add")).toMatch(/^--lazy-mode on/);
+      expect(a.table!.cols).toEqual(["Memory", "SSD"]);
+    });
+
+    it("says it for a separate table whose size is not known", () => {
+      const { row_tables: _, ...rest } = qwen.breakdown;
+      const a = evaluateFit({ ...qwen, breakdown: { ...rest, row_tables_external: true }, tables: [] }, igpu(64), at16k);
+      expect(a.verdict).toBe("Fits in memory with --lazy-mode on");
+    });
+
+    it("does not say it where llama.cpp ignores the flag, or when nothing helps", () => {
+      const eager = { ...qwen, breakdown: { ...qwen.breakdown, row_tables_lazy: undefined } };
+      expect(evaluateFit(eager, igpu(20), at16k).verdict).toBe("Not enough memory");
+      expect(evaluateFit(qwen, igpu(8), at16k).verdict).toBe("Not enough memory");
+    });
+
+    it("keeps the memory map on Apple silicon", () => {
+      const a = evaluateFit(qwen, { ...igpu(20), fastUnified: true, faKvF16: true }, at16k);
+      expect(a.verdict).not.toMatch(/lazy-mode/);
+      expect(a.table!.cols).toEqual(["Memory", "SSD"]);
+    });
   });
 
-  it("loads a lazy table of 4 GiB or less whole (--lazy-mode auto)", () => {
-    const small: ModelFacts = { ...facts, architecture: "qwen4exp", breakdown: { ...facts.breakdown, row_tables: 3072 * MB, row_tables_lazy: true } };
-    expect(evaluateFit(small, vram(8), { ...settings, ctx: 16384 }).table!.memory.find((r) => r.label === "Engram")!.cells[1]).toBe(3072);
+  describe("a table in a file of its own", () => {
+    const away = (tables: ModelFacts["tables"]): ModelFacts => ({
+      ...facts,
+      architecture: "deepseek41",
+      breakdown: { ...facts.breakdown, row_tables_external: true, row_tables_lazy: true, row_tables_kind: "engram", row_tables_token_rows: 48 },
+      tables,
+    });
+    const one = { path: "engram/m-engram-IQ4_NL.gguf", bytes: 105_472 * MB, rowBytes: 144 };
+
+    it("names the one table of the repo and counts it on the SSD", () => {
+      const a = evaluateFit(away([one]), vram(8), at16k);
+      expect(a.headline).toMatch(/ · Needs a separate n-gram table$/);
+      expect(note(a.table!, "Warning")).toBe("Needs a separate n-gram table: m-engram-IQ4_NL.gguf, 103.0 GiB");
+      expect(note(a.table!, "Engram")).toMatch(/^103\.0 GiB on SSD · read by row: 99 MiB/);
+      expect(a.table!.used.cells[3]).toBe(105_472);
+    });
+
+    it("gives the number and the range of several, and no one size", () => {
+      const a = evaluateFit(away([one, { path: "engram/m-engram-BF16.gguf", bytes: 375_000 * MB, rowBytes: 512 }]), vram(8), at16k);
+      expect(note(a.table!, "Warning")).toBe("Needs a separate n-gram table: 2 in this repo, 103.0–366.2 GiB");
+      expect(note(a.table!, "Engram")).toMatch(/^On SSD · read by row: 108 MiB/);
+      expect(a.table!.cols).not.toContain("SSD");
+    });
+
+    it("says when the repo has none", () => {
+      const a = evaluateFit(away([]), vram(8), at16k);
+      expect(note(a.table!, "Warning")).toBe("Needs a separate n-gram table: not in this repo");
+      expect(note(a.table!, "Engram")).toMatch(/^On SSD · read by row: 96 MiB/);
+    });
+  });
+
+  describe("the advice to lock the weights in RAM", () => {
+    const tip = (f: ModelFacts, ramGb: number, deviceGb = 8) => note(evaluateFit(f, { ...vram(deviceGb), ramTotalMib: ramGb * GB }, { ...at16k, ramMarginMib: 0 }).table!, "Tip");
+    const small = { ...qwen, totalBytes: facts.totalBytes + 2746 * MB, breakdown: { ...qwen.breakdown, row_tables: 2746 * MB } };
+
+    it("is given while RAM can't hold the whole model file and the table's cache", () => {
+      const whole = { ...qwen, totalBytes: facts.totalBytes + 10_987 * MB };
+      expect(tip(whole, 11)).toMatch(/^--load-mode mlock keeps/);
+      expect(tip(whole, 32)).toBeUndefined();
+      // Nothing in RAM to push out with every layer on the GPU.
+      expect(tip(whole, 11, 24)).toBeUndefined();
+      expect(tip(facts, 11)).toBeUndefined();
+    });
+
+    it("adds --lazy-mode on for a table mlock would load whole", () => {
+      expect(tip(small, 11)).toMatch(/^--load-mode mlock --lazy-mode on keeps/);
+    });
+
+    it("counts the whole table where --lazy-mode on does nothing", () => {
+      const eager = (tableMib: number) => ({ ...small, totalBytes: facts.totalBytes + tableMib * MB, breakdown: { ...small.breakdown, row_tables_lazy: undefined, row_tables: tableMib * MB } });
+      const ram = evaluateFit(facts, vram(8), at16k).sim!.host_used_mib / GB + 2;
+      expect(tip(eager(500), ram)).toMatch(/^--load-mode mlock keeps/);
+      expect(tip(eager(4000), ram)).toBeUndefined();
+    });
   });
 
   it("adds no notes for a model with neither", () => {

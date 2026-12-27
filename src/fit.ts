@@ -9,6 +9,7 @@ import { KV_TYPE_UNITS, type FitPoint } from "../shared/fitParams";
 import { FIT_MARKS } from "../shared/fitLevel";
 import { fitGrade, type FitGrade, type FitScale } from "../shared/fitGrade";
 import type { ModelFacts } from "./hfHeader";
+import type { TensorLayerBreakdown } from "../shared/vramEstimate";
 import { mtpNote, transformerLayers } from "./layers";
 import type { MemoryPicture } from "./hardware";
 import type { Settings } from "./settings";
@@ -158,9 +159,14 @@ export function evaluateFit(facts: ModelFacts, mem: MemoryPicture, s: Settings, 
     unified: mem.kind === "unified",
   };
 
-  const at = (c: number) => {
+  const breakdown = withSeparateTable(facts);
+  // llama.cpp cannot use a memory map on an integrated GPU (Metal can), so it
+  // loads a lookup table whole there.
+  const noMmap = mem.kind === "unified" && !mem.faKvF16;
+
+  const at = (c: number, lazyOn = false) => {
     const sim = simulateFit({
-      breakdown: facts.breakdown,
+      breakdown,
       layout: facts.layout,
       nLayer: facts.nLayer,
       ctx: c,
@@ -172,6 +178,8 @@ export function evaluateFit(facts: ModelFacts, mem: MemoryPicture, s: Settings, 
       noScaledOnGpu: mem.noScaledOnGpu,
       faKvF16: mem.faKvF16,
       pooledAttention: mem.pooledAttention,
+      noMmap,
+      lazyOn,
     });
     if (!sim) return null;
     // fit says "doesn't fit" when even no layers on the GPU leave too little
@@ -186,14 +194,21 @@ export function evaluateFit(facts: ModelFacts, mem: MemoryPicture, s: Settings, 
     return { sim, level: fitLevel(point, memory) };
   };
 
-  const first = at(ctx);
+  let first = at(ctx);
+  // Too big with the whole table in RAM, but not with its rows read from the file.
+  const lazy = noMmap && first?.level === "no_fit" ? at(ctx, true) : null;
+  if (lazy != null && lazy.level !== "no_fit") first = lazy;
+  // Also a separate table of unknown size: nothing says it would fit whole.
+  const needsLazy = noMmap && first?.level !== "no_fit" && !!first?.sim.row_tables_on_ssd;
   if (!first) return { level: null, grade: null, scale, mark: "⚠️", verdict: "The check could not finish", headline: "The check could not finish", details: [], table: null, ctx, ctxCapped, sim: null };
   const { sim, level } = first;
 
   const grade = fitGrade({ level, point: sim, scale });
 
   const table = fitTable(facts, mem, budget, sim, ctx, freeMib);
-  const verdict = grade != null ? verdictLabel(scale, grade) : "The check could not finish";
+  const advice = needsLazy ? LAZY_NEEDED : grade ? pinAdvice(facts, breakdown, mem, sim, memory.ram_available_mib) : null;
+  if (advice) table.notes = [...(table.notes ?? []), advice];
+  const verdict = grade != null ? verdictLabel(scale, grade) + (needsLazy ? " with --lazy-mode on" : "") : "The check could not finish";
 
   return {
     level,
@@ -202,13 +217,45 @@ export function evaluateFit(facts: ModelFacts, mem: MemoryPicture, s: Settings, 
     mark: level ? FIT_MARKS[level] : "⚠️",
     verdict,
     // The one-line hover text keeps the layer count of a partial offload (the table has it otherwise).
-    headline: verdict + ((scale === "gpu" || scale === "unified") && (grade === 1 || grade === 2) && sim.layers_gpu < sim.layers_total ? ` · ${sim.layers_gpu} of ${sim.layers_total} layers` : "") + mtpNote(facts),
+    headline: verdict + ((scale === "gpu" || scale === "unified") && (grade === 1 || grade === 2) && sim.layers_gpu < sim.layers_total ? ` · ${sim.layers_gpu} of ${sim.layers_total} layers` : "") + mtpNote(facts) + (sim.row_tables_external ? ` · ${NEEDS_TABLE}` : ""),
     details: tableLines(table),
     table,
     ctx,
     ctxCapped,
     sim,
   };
+}
+
+const NEEDS_TABLE = "Needs a separate n-gram table";
+
+/** The weights with the smallest of the repo's separate tables beside them. */
+function withSeparateTable(facts: ModelFacts): TensorLayerBreakdown {
+  const table = facts.breakdown.row_tables_external ? facts.tables?.[0] : undefined;
+  if (!table) return facts.breakdown;
+  return { ...facts.breakdown, row_tables: table.bytes, row_tables_row_bytes: Math.max(...facts.tables!.map((t) => t.rowBytes)) };
+}
+
+const LAZY_NEEDED: [string, string] = ["Add", "--lazy-mode on: without it an integrated GPU loads the whole table into RAM"];
+// llama.cpp's --lazy-mode auto reads only tables over this by row (llama-model-loader.cpp).
+const LAZY_AUTO_MIN_MIB = 4096;
+
+/**
+ * --load-mode mlock, for a model that fits but whose table's growing cache may
+ * push weights out of RAM: Qwen4 with its experts in RAM fell from 17.8 to 10.5
+ * tokens/s that way, and kept 17.9 with its weights locked. Until RAM holds the
+ * whole model file and the table's cache there is something to push out.
+ * mlock reads without a memory map, so a table of 4 GiB or less is loaded whole
+ * unless --lazy-mode on applies to it.
+ */
+export function pinAdvice(facts: Pick<ModelFacts, "totalBytes">, b: TensorLayerBreakdown, mem: MemoryPicture, sim: FitSimPoint, ramAvailableMib: number | null): [string, string] | null {
+  if (!sim.row_tables_on_ssd || mem.kind === "unified" || ramAvailableMib == null) return null;
+  if (mem.kind === "vram" && sim.layers_gpu === sim.layers_total && sim.overflow_layers === 0) return null;
+  const inFile = b.row_tables_external ? 0 : (b.row_tables ?? 0);
+  if (ramAvailableMib >= (facts.totalBytes - inFile) / MIB + (sim.row_tables_cache_mib ?? 0)) return null;
+  const tableMib = sim.row_tables_file_mib;
+  const small = tableMib != null && tableMib <= LAZY_AUTO_MIN_MIB;
+  if (small && !b.row_tables_lazy && sim.host_used_mib - (sim.row_tables_mib ?? 0) + tableMib > ramAvailableMib) return null;
+  return ["Tip", `--load-mode mlock${small && b.row_tables_lazy ? " --lazy-mode on" : ""} keeps the weights in RAM as the table's cache grows`];
 }
 
 /** The verdict for a bread grade. */
@@ -254,7 +301,8 @@ export function fitTable(facts: ModelFacts, mem: MemoryPicture, budget: DeviceBu
   // Under 0.05 GB shows as "—".
   const cell = (mib: number) => (mib >= 0.05 * 1024 ? mib : null);
   // An engram read by row lives on the SSD: its own column, beside the memory.
-  const ssdMib = sim.row_tables_on_ssd ? sim.row_tables_file_mib ?? 0 : 0;
+  // With several separate tables to pick from there is no one size to show.
+  const ssdMib = sim.row_tables_on_ssd && (facts.tables?.length ?? 1) <= 1 ? sim.row_tables_file_mib ?? 0 : 0;
   const withSsd = (t: FitTable): FitTable => {
     if (!ssdMib) return t;
     const add = (r: FitRow, v: number | null): FitRow => ({ ...r, cells: [...r.cells, v] });
@@ -317,12 +365,29 @@ export function rowTableName(architecture: string | null, kind?: "ple" | "engram
 
 /** The facts under Model and Context: the MTP head's size and whether it is
  * loaded, the engram's size on disk and how much of it is read. */
-export function tableNotes(facts: Pick<ModelFacts, "architecture">, sim: FitSimPoint): [string, string][] {
+export function tableNotes(facts: Pick<ModelFacts, "architecture" | "tables">, sim: FitSimPoint): [string, string][] {
   const notes: [string, string][] = [];
   const gb = (mib: number) => `${(mib / 1024).toFixed(1)} GiB`;
+  const small = (mib: number) => (mib < 1024 ? `${Math.max(1, Math.round(mib))} MiB` : gb(mib));
   if (sim.mtp_mib) notes.push(["MTP head", sim.mtp_loaded ? `${gb(sim.mtp_mib)} · loaded` : `${gb(sim.mtp_mib)} · not loaded (only with MTP drafting on)`]);
-  if (sim.row_tables_file_mib) {
-    notes.push([rowTableName(facts.architecture, sim.row_tables_kind), sim.row_tables_on_ssd ? `${gb(sim.row_tables_file_mib)} on SSD · read by row, ~${gb(sim.row_tables_cache_mib ?? 0)} OS file cache at this context` : `${gb(sim.row_tables_file_mib)} · loaded into RAM whole`]);
+  const tables = facts.tables ?? [];
+  if (sim.row_tables_external) {
+    const gbs = tables.map((t) => t.bytes / MIB / 1024);
+    const what = tables.length === 0
+      ? "not in this repo"
+      : tables.length === 1
+        ? `${tables[0].path.split("/").pop()}, ${gb(tables[0].bytes / MIB)}`
+        : `${tables.length} in this repo, ${gbs[0].toFixed(1)}–${gbs.at(-1)!.toFixed(1)} GiB`;
+    notes.push(["Warning", `${NEEDS_TABLE}: ${what}`]);
+  }
+  if (sim.row_tables_mib != null) {
+    const size = sim.row_tables_file_mib && tables.length <= 1 ? gb(sim.row_tables_file_mib) : null;
+    notes.push([
+      rowTableName(facts.architecture, sim.row_tables_kind),
+      sim.row_tables_on_ssd
+        ? `${size ? `${size} on SSD` : "On SSD"} · read by row: ${small(sim.row_tables_mib)} of RAM at least, ~${small(sim.row_tables_cache_mib ?? 0)} OS file cache at this context`
+        : `${size ?? `${gb(sim.row_tables_file_mib ?? 0)} or more`} · loaded into RAM whole`,
+    ]);
   }
   return notes;
 }

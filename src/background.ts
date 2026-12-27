@@ -42,7 +42,8 @@ void applyDock();
 // head and the engram (per_layer_token_embd) apart from the weights it places. 4: the
 // breakdown records weights stored with a weight scale. 5: drafts, LoRAs and parts of a model
 // are told by the header (headerKind.ts); an older entry may hold one as a model.
-const FACTS_VERSION = 5;
+// 6: rows a token reads from the n-gram table, separate tables, and DeepSeek-V4.1 files llama.cpp refuses.
+const FACTS_VERSION = 6;
 const MAX_CACHED = 400;
 
 interface CachedFacts {
@@ -90,7 +91,7 @@ async function listRepo(repo: string): Promise<{ sha: string | null; files: Repo
 
 type Req =
   | { type: "list"; id: number; repo: string }
-  | { type: "facts"; id: number; repo: string; file: string; parts?: string[]; sha: string | null; force?: boolean; cacheOnly?: boolean; long?: boolean }
+  | { type: "facts"; id: number; repo: string; file: string; parts?: string[]; tables?: { path: string; bytes: number }[]; sha: string | null; force?: boolean; cacheOnly?: boolean; long?: boolean }
   | { type: "hasCached"; id: number; repo: string }
   | { type: "ram"; id: number };
 
@@ -151,6 +152,7 @@ chrome.runtime.onConnect.addListener((port) => {
         const facts = await readModelFacts(req.repo, req.file, {
           revision: req.sha ?? "main",
           parts: req.parts,
+          tables: req.tables,
           long: req.long,
           onProgress: (p) => send({ id: req.id, progress: p }),
         }).catch((err) => {
