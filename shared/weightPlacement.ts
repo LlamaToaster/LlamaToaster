@@ -83,6 +83,15 @@ export interface TensorLayerBreakdown {
   // What the row tables are, from their shape: "ple" (one row per token,
   // Gemma's per-layer embeddings) or "engram" (n-gram hash buckets).
   row_tables_kind?: "ple" | "engram";
+  // Rows llama.cpp reads from the tables for one token: 1 for per-layer
+  // embeddings, one per hash head for an engram (<arch>.ple.head_vocab_sizes).
+  // Absent when the header does not say.
+  row_tables_token_rows?: number;
+  // Bytes of one row (of the longest, with several tables).
+  row_tables_row_bytes?: number;
+  // The model reads an engram its own files do not hold: llama.cpp needs the
+  // table's GGUF beside it and refuses to load without one.
+  row_tables_external?: boolean;
   // Per block (dense / routed experts) and for the output layer: bytes of
   // matmul weights stored with their own weight-scale tensor ("X.weight" +
   // "X.scale"; every NVFP4 weight has one), scale included. llama.cpp's
@@ -96,6 +105,31 @@ export interface TensorLayerBreakdown {
   scaled_dense?: number[];
   scaled_moe?: number[];
   scaled_output?: number;
+}
+
+// llama.cpp reads the table rows of one micro-batch (-ub, 512 by default)
+// together. A row is far shorter than a memory page, so each one costs a page
+// (4 KiB; 16 KiB on Apple silicon, not modelled), or one more when it crosses
+// a page's end.
+const ROW_TABLE_UBATCH = 512;
+const PAGE_BYTES = 4096;
+// The most hash heads llama.cpp accepts (LLAMA_MAX_PLE_HEADS): the ceiling for
+// a table whose header does not give their number.
+const MAX_ENGRAM_HEADS = 64;
+
+/** Rows of the lookup tables one token reads. */
+export function rowTableTokenRows(b: TensorLayerBreakdown): number {
+  return b.row_tables_token_rows ?? (b.row_tables_kind === "ple" ? 1 : MAX_ENGRAM_HEADS);
+}
+
+/** RAM a memory-mapped lookup table cannot do without: the pages one
+ * micro-batch reads. The rest of the table can leave RAM at any time. Counted
+ * in memory (llama.cpp b13412, one micro-batch of random tokens): Qwen4 32 MiB,
+ * DeepSeek-V4.1 99 MiB, both as computed here. */
+export function rowTablesMinBytes(b: TensorLayerBreakdown): number {
+  if (!b.row_tables && !b.row_tables_external) return 0;
+  const batch = rowTableTokenRows(b) * ROW_TABLE_UBATCH * (PAGE_BYTES + (b.row_tables_row_bytes ?? 0));
+  return b.row_tables ? Math.min(b.row_tables, batch) : batch;
 }
 
 export interface WeightPlacementBytes {
@@ -179,17 +213,21 @@ export function hasTiedOutput(b: TensorLayerBreakdown): boolean {
 //     (already how placeWeightBytes handles `output`).
 // placeWeightBytes (used by the worker's probes) still puts the embedding on
 // the GPU at ngl >= nLayer, which overstates VRAM by one embedding for untied
-// models; this is the corrected split for fit verdicts.
+// models; this is the corrected split for fit verdicts. A lookup table counts
+// for what it cannot do without (rowTablesMinBytes), or whole with
+// `wholeRowTables`: integrated GPUs load without a memory map.
 export function placeWeightPools(
   breakdown: TensorLayerBreakdown,
   nLayer: number,
   ngl: number,
-  nCpuMoe = 0
+  nCpuMoe = 0,
+  wholeRowTables = false
 ): WeightPlacementBytes {
   const base = placeWeightBytes(breakdown, nLayer, ngl, nCpuMoe);
   const clamped = Math.max(0, Math.min(Math.round(ngl), nLayer + 1));
   let gpuBytes = base.gpuBytes;
   let cpuBytes = base.cpuBytes;
+  if (!wholeRowTables) cpuBytes += rowTablesMinBytes(breakdown) - (breakdown.row_tables ?? 0);
   if (Math.min(clamped, nLayer) >= nLayer) {
     gpuBytes -= breakdown.embed;
     cpuBytes += breakdown.embed;

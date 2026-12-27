@@ -78,7 +78,7 @@ const LARGE_TENSOR_BYTES = 1024 * 1024 * 1024;
 // no kernels for them.
 const TERNARY_TYPES = new Set([34, 35]);
 
-export function buildTensorLayerBreakdown(tensors: TensorSize[], nLayer: number, mtpLayers = 0, lazyRowTables = false): TensorLayerBreakdown {
+export function buildTensorLayerBreakdown(tensors: TensorSize[], nLayer: number, mtpLayers = 0, lazyRowTables = false, engramHeads: number | null = null): TensorLayerBreakdown {
   // An encoder-only model (t5encoder) names its blocks enc.blk.N. Without this
   // they all count as "other" weights: umt5-xxl's 5.7 GiB stayed in RAM here
   // while llama.cpp b13171 put it on the GPU.
@@ -92,6 +92,7 @@ export function buildTensorLayerBreakdown(tensors: TensorSize[], nLayer: number,
   let other = 0;
   let mtp = 0;
   let rowTables = 0;
+  let rowBytes = 0;
   const kinds = new Set<string>();
   const vocab = tensors.find((t) => t.name === "token_embd.weight")?.rows;
   // The last mtpLayers blocks are the MTP head (n_layer counts them,
@@ -141,6 +142,7 @@ export function buildTensorLayerBreakdown(tensors: TensorSize[], nLayer: number,
     const kind = rowTableKind(t.name, t.rows, vocab);
     if (kind) {
       rowTables += t.size;
+      if (t.rows) rowBytes = Math.max(rowBytes, Math.ceil(t.size / t.rows));
       kinds.add(kind);
       continue;
     }
@@ -188,6 +190,13 @@ export function buildTensorLayerBreakdown(tensors: TensorSize[], nLayer: number,
     }
   }
 
+  // An engram's row count per token comes from the header; a per-layer
+  // embedding table has one row per token.
+  const tokenRows = kinds.has("engram") || kinds.has("unknown") ? engramHeads : kinds.has("ple") ? 1 : null;
+  // Heads without any table: it lies in a file of its own. A stub (rowTableKind)
+  // is the model's own tensor, so nothing is missing then.
+  const external = !!engramHeads && rowTables === 0 && ![...names].some((n) => n.startsWith("per_layer_token_embd."));
+
   return {
     dense, moe, embed, output, other,
     max_dense: maxDense, max_moe: maxMoe, max_embed: maxEmbed, max_output: maxOutput,
@@ -199,6 +208,9 @@ export function buildTensorLayerBreakdown(tensors: TensorSize[], nLayer: number,
     ...(ternary.length > 0 ? { ternary_tensors: ternary } : {}),
     ...(rowTables > 0 ? { row_tables: rowTables } : {}),
     ...(rowTables > 0 && lazyRowTables ? { row_tables_lazy: true } : {}),
+    ...(rowTables > 0 && rowBytes > 0 ? { row_tables_row_bytes: rowBytes } : {}),
+    ...(rowTables > 0 && tokenRows ? { row_tables_token_rows: tokenRows } : {}),
+    ...(external ? { row_tables_external: true, row_tables_token_rows: engramHeads!, row_tables_kind: "engram" as const, ...(lazyRowTables ? { row_tables_lazy: true } : {}) } : {}),
     // Only on files that have such weights, so every other row stays as it was.
     ...(anyScaled ? { scaled_dense: scaledDense, scaled_moe: scaledMoe, scaled_output: scaledOutput } : {}),
     ...(kinds.has("engram") ? { row_tables_kind: "engram" as const } : kinds.has("ple") ? { row_tables_kind: "ple" as const } : {}),
