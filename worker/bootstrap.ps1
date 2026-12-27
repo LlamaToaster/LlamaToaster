@@ -37,7 +37,7 @@
 # to remove it (`toaster uninstall`).
 #
 # Safe to re-run: if $Dir is already a git checkout, it's updated in place
-# (git fetch + reset --hard to latest $Branch) instead of re-cloning;
+# (git fetch + reset --hard to the latest release) instead of re-cloning;
 # setup-worker.ps1 underneath is itself idempotent (skips writing config.json
 # if one already exists). So the same command works for first setup, picking
 # up code updates, and every plain restart after. If $Dir exists with
@@ -49,11 +49,13 @@
 # All setup-worker.ps1 overrides are forwarded -- see that script's own
 # header for what each one does: -WorkerName -Backend -Url -Reconnect
 # -Force -AllowInsecureUrl. Plus one bootstrap-only option:
-#   -Branch <name>   git branch/ref to fetch, default "main"
+#   -Tag <name>      worker-v* release to install, default the newest one
+#   -Branch <name>   install a branch's tip instead of a release (development)
 
 param(
     [string]$Dir,
-    [string]$Branch = "main",
+    [string]$Branch = "",
+    [string]$Tag = "",
     [string]$WorkerName = "Local",
     [string]$Backend,
     # Defaults to the public instance so `irm .../install.ps1 | iex` -- which
@@ -183,15 +185,72 @@ function Set-SparseCheckout {
     param([string]$RepoDir)
     $initExit = Invoke-GitCommand @('-C', $RepoDir, 'sparse-checkout', 'init', '--cone')
     if ($initExit -eq 0) {
-        Invoke-GitCommand @('-C', $RepoDir, 'sparse-checkout', 'set', 'worker', 'shared') | Out-Null
+        Invoke-GitCommand @('-C', $RepoDir, 'sparse-checkout', 'set', 'worker', 'app/worker', 'shared') | Out-Null
     }
+}
+
+# Newest worker-v* tag (worker-vYYYY.MM.DD, optional .N), or $null. Asks git
+# when there is one, else GitHub's API -- the zip path has no git. Sorted as
+# numbers field by field, so .10 comes after .9.
+function Get-LatestWorkerTag {
+    $names = @()
+    if (Get-Command git -ErrorAction SilentlyContinue) {
+        $prevEap = $ErrorActionPreference
+        $ErrorActionPreference = 'Continue'
+        $names = @(& git ls-remote --tags --refs $RepoUrl 'worker-v*' 2>$null)
+        $ErrorActionPreference = $prevEap
+    } else {
+        try {
+            $names = @((Invoke-RestMethod "https://api.github.com/repos/$RepoOwnerSlash/git/matching-refs/tags/worker-v").ref)
+        } catch { $names = @() }
+    }
+    $tags = @($names | ForEach-Object { if ("$_" -match 'refs/tags/(worker-v[0-9][0-9.]*)\s*$') { $Matches[1] } })
+    if ($tags.Count -eq 0) { return $null }
+    return ($tags | Sort-Object -Property @{ Expression = {
+        (($_ -replace '^worker-v', '') -split '\.' | ForEach-Object { '{0:D8}' -f [int]$_ }) -join '.'
+    } } | Select-Object -Last 1)
+}
+
+# app\worker once the repository moved the worker there, worker\ before.
+# Same rule as update-worker.ps1 and the toaster command.
+function Get-WorkerDir {
+    param([string]$Root)
+    $new = Join-Path $Root "app\worker"
+    if (Test-Path (Join-Path $new "package.json")) { return $new }
+    return (Join-Path $Root "worker")
+}
+
+# Same as update-worker.ps1's: after the code moved from $Old to $New,
+# carries over what git left behind (config.json, llama-builds\, logs\...).
+# Kept in both files because this one runs on its own, piped from irm.
+function Move-WorkerState {
+    param([string]$Old, [string]$New)
+    if (-not (Test-Path $Old) -or $Old -eq $New) { return }
+    Write-Host "The worker's code moved to $New -- moving its local files across..."
+    Remove-Item -Recurse -Force (Join-Path $Old "node_modules") -ErrorAction SilentlyContinue
+    foreach ($entry in @(Get-ChildItem -Force -LiteralPath $Old)) {
+        $target = Join-Path $New $entry.Name
+        if (-not (Test-Path -LiteralPath $target)) {
+            Move-Item -LiteralPath $entry.FullName -Destination $target
+        } elseif ($entry.PSIsContainer -and (Test-Path -LiteralPath $target -PathType Container)) {
+            foreach ($child in @(Get-ChildItem -Force -LiteralPath $entry.FullName)) {
+                $childTarget = Join-Path $target $child.Name
+                if (-not (Test-Path -LiteralPath $childTarget)) { Move-Item -LiteralPath $child.FullName -Destination $childTarget }
+            }
+            if (@(Get-ChildItem -Force -LiteralPath $entry.FullName).Count -eq 0) { Remove-Item -LiteralPath $entry.FullName }
+        }
+    }
+    $left = @(Get-ChildItem -Force -LiteralPath $Old)
+    if ($left.Count -eq 0) { Remove-Item -LiteralPath $Old }
+    else { Write-Host "Left in $Old (already present in $New): $(($left.Name) -join ', ')" -ForegroundColor Yellow }
 }
 
 # Same pruning, for the no-git zip path where sparse-checkout doesn't apply --
 # just remove the folders a worker doesn't need after extraction.
 function Remove-NonEssentialFolders {
     param([string]$RootDir)
-    foreach ($name in @('admin', 'client', 'server', 'docs', 'deploy', 'scripts', 'assets', 'bin', '.github')) {
+    foreach ($name in @('admin', 'client', 'server', 'docs', 'deploy', 'scripts', 'assets', 'bin', '.github',
+                        'extension', 'app\admin', 'app\client', 'app\server', 'app\deploy')) {
         $p = Join-Path $RootDir $name
         if (Test-Path $p) { Remove-Item $p -Recurse -Force -ErrorAction SilentlyContinue }
     }
@@ -205,13 +264,14 @@ function Remove-NonEssentialFolders {
 # sees a non-empty clone target, and the merge only touches files the repo
 # actually ships.
 function Sync-LlamaToasterCode {
-    param([string]$TargetDir, [string]$RefBranch)
+    param([string]$TargetDir, [string]$RefName, [string]$ZipUrl)
 
     $scratch = Join-Path $env:TEMP "llamatoaster-sync-$([guid]::NewGuid())"
     New-Item -ItemType Directory -Force -Path $scratch | Out-Null
 
     if (Get-Command git -ErrorAction SilentlyContinue) {
-        $cloneExit = Invoke-GitCommand @('clone', '--depth', '1', '--branch', $RefBranch, $RepoUrl, $scratch)
+        # --branch takes a tag as well as a branch.
+        $cloneExit = Invoke-GitCommand @('clone', '--depth', '1', '--branch', $RefName, $RepoUrl, $scratch)
         if ($cloneExit -ne 0) {
             Remove-Item $scratch -Recurse -Force -ErrorAction SilentlyContinue
             Write-Error "git clone failed (exit $cloneExit) -- see the git output above for the actual reason."
@@ -220,9 +280,9 @@ function Sync-LlamaToasterCode {
         Set-SparseCheckout -RepoDir $scratch
     } else {
         Write-Host "git not found -- downloading a zip of the repo instead."
-        $zipPath = Join-Path $env:TEMP "llamatoaster-$RefBranch-$([guid]::NewGuid()).zip"
+        $zipPath = Join-Path $env:TEMP "llamatoaster-$RefName-$([guid]::NewGuid()).zip"
         $extractDir = Join-Path $env:TEMP "llamatoaster-extract-$([guid]::NewGuid())"
-        Invoke-WebRequest -Uri "https://github.com/$RepoOwnerSlash/archive/refs/heads/$RefBranch.zip" -OutFile $zipPath
+        Invoke-WebRequest -Uri $ZipUrl -OutFile $zipPath
         Expand-Archive -Path $zipPath -DestinationPath $extractDir -Force
         # GitHub's archive zip has one top-level folder (e.g. LlamaToaster-main/)
         # wrapping everything -- copy its contents, not the wrapper, into scratch.
@@ -238,18 +298,40 @@ function Sync-LlamaToasterCode {
     Remove-Item $scratch -Recurse -Force
 }
 
+if ($Branch -and $Tag) {
+    Write-Error "Give -Tag or -Branch, not both."
+    exit 1
+}
+# Releases by default; main only while no release exists yet.
+if (-not $Branch -and -not $Tag) {
+    $Tag = Get-LatestWorkerTag
+    if (-not $Tag) { $Branch = "main" }
+}
+if ($Tag) {
+    $Target = "release $Tag"
+    $RefName = $Tag
+    $FetchRef = "refs/tags/${Tag}:refs/tags/${Tag}"
+    $ZipUrl = "https://github.com/$RepoOwnerSlash/archive/refs/tags/$Tag.zip"
+} else {
+    $Target = "branch $Branch"
+    $RefName = $Branch
+    $FetchRef = $Branch
+    $ZipUrl = "https://github.com/$RepoOwnerSlash/archive/refs/heads/$Branch.zip"
+}
+
 $GitDir = Join-Path $Dir ".git"
 $dirHasContent = (Test-Path $Dir) -and ((Get-ChildItem -Path $Dir -Force -ErrorAction SilentlyContinue | Select-Object -First 1) -ne $null)
 
 if (Test-Path $GitDir) {
-    Write-Host "$Dir is already a git checkout -- updating to latest $Branch..."
+    Write-Host "$Dir is already a git checkout -- updating to $Target..."
     # Converts a pre-existing full checkout (installed before pruning
     # existed) to sparse right here, so the fetch/reset below -- and every
     # one after, including from `toaster update` -- keeps the working tree
     # trimmed instead of only ever pruning brand-new installs.
     Set-SparseCheckout -RepoDir $Dir
+    $oldWorkerDir = Get-WorkerDir -Root $Dir
     Push-Location $Dir
-    $fetchExit = Invoke-GitCommand @('fetch', 'origin', $Branch)
+    $fetchExit = Invoke-GitCommand @('fetch', '--force', 'origin', $FetchRef)
     $resetExit = 0
     if ($fetchExit -eq 0) {
         $resetExit = Invoke-GitCommand @('reset', '--hard', 'FETCH_HEAD')
@@ -259,7 +341,8 @@ if (Test-Path $GitDir) {
         Write-Error "Failed to update the existing checkout at $Dir (git fetch/reset). Fix it manually or delete $Dir and re-run."
         exit 1
     }
-    Write-Host "Updated $Dir to latest $Branch."
+    Move-WorkerState -Old $oldWorkerDir -New (Get-WorkerDir -Root $Dir)
+    Write-Host "Updated $Dir to $Target."
 } elseif ($dirHasContent) {
     Write-Host ""
     Write-Host "$Dir already exists and has files in it, but isn't a git checkout." -ForegroundColor Yellow
@@ -268,11 +351,22 @@ if (Test-Path $GitDir) {
         Write-Host "Aborted."
         exit 1
     }
-    Sync-LlamaToasterCode -TargetDir $Dir -RefBranch $Branch
-    Write-Host "Synced $Dir to latest $Branch."
+    $oldWorkerDir = Get-WorkerDir -Root $Dir
+    Sync-LlamaToasterCode -TargetDir $Dir -RefName $RefName -ZipUrl $ZipUrl
+    # A copy has no deletions: the old worker\ code stays next to the new
+    # app\worker\. Its local files move across; the stale code is left.
+    $newWorkerDir = Get-WorkerDir -Root $Dir
+    if ($newWorkerDir -ne $oldWorkerDir -and (Test-Path (Join-Path $oldWorkerDir "config.json")) -and -not (Test-Path (Join-Path $newWorkerDir "config.json"))) {
+        foreach ($name in @('config.json', 'config.vps.json', 'llama-builds', 'logs', 'header-cache', 'kv-rows.json', 'mtp-offsets.json')) {
+            $from = Join-Path $oldWorkerDir $name
+            if ((Test-Path $from) -and -not (Test-Path (Join-Path $newWorkerDir $name))) { Move-Item $from (Join-Path $newWorkerDir $name) }
+        }
+        Get-ChildItem -Path $oldWorkerDir -Filter 'daemon-state.json*' -ErrorAction SilentlyContinue | Move-Item -Destination $newWorkerDir
+    }
+    Write-Host "Synced $Dir to $Target."
 } else {
-    Write-Host "$Dir has no LlamaToaster checkout yet -- downloading it (branch: $Branch)..."
-    Sync-LlamaToasterCode -TargetDir $Dir -RefBranch $Branch
+    Write-Host "$Dir has no LlamaToaster checkout yet -- downloading it ($Target)..."
+    Sync-LlamaToasterCode -TargetDir $Dir -RefName $RefName -ZipUrl $ZipUrl
     Write-Host "Downloaded to $Dir"
 }
 
@@ -310,11 +404,14 @@ function Ensure-NodeJs {
 
 Ensure-NodeJs
 
+$WorkerDir = Get-WorkerDir -Root $Dir
+$WorkerRel = $WorkerDir.Substring($Dir.TrimEnd('\', '/').Length).TrimStart('\', '/')
 Push-Location $Dir
-Write-Host "Installing worker dependencies (npm install --prefix worker)..."
-# Only worker\package.json's runtime deps -- see setup-worker.ps1. The root
-# manifest (server, UI builds, test tooling) is never installed on a worker.
-npm install --prefix worker --omit=dev --ignore-scripts
+Write-Host "Installing worker dependencies (npm install --prefix $WorkerRel)..."
+# Only the worker's own package.json runtime deps -- see setup-worker.ps1.
+# The root manifest (server, UI builds, test tooling) is never installed on
+# a worker.
+npm install --prefix $WorkerRel --omit=dev --ignore-scripts
 $installExit = $LASTEXITCODE
 Pop-Location
 if ($installExit -ne 0) {
@@ -329,4 +426,4 @@ if ($Force) { $setupArgs.Force = $true }
 if ($Reconnect) { $setupArgs.Reconnect = $true }
 if ($AllowInsecureUrl) { $setupArgs.AllowInsecureUrl = $true }
 
-& (Join-Path $Dir "worker\setup-worker.ps1") @setupArgs
+& (Join-Path $WorkerDir "setup-worker.ps1") @setupArgs

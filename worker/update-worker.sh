@@ -6,31 +6,98 @@
 # looks, from the outside, like an update that did nothing.
 #
 # Handles three shapes of install:
-#   - a git checkout (the normal case): fetch + reset --hard to latest branch
+#   - a git checkout (the normal case): fetch + reset --hard to the latest
+#     worker-v* release tag (or to --tag / --branch when given)
 #   - a folder with no .git (installed from the tarball fallback on a machine
 #     that had no git at the time): turned into a checkout in place, same
 #     sparse worker/+shared/ layout bootstrap.sh uses. Untracked files --
 #     worker/config.json, llama/, models/ -- are never touched by git here.
 #   - no git on this machine at all: stops and says how to get it.
 #
-# Usage: ./worker/update-worker.sh [--branch main]
+# Usage: ./worker/update-worker.sh [--tag worker-vYYYY.MM.DD | --branch main]
+#
+# With neither option it takes the newest worker-v* tag on GitHub, and the
+# tip of main only while no such tag exists yet. --branch is for development.
+#
+# The code may live in worker/ (today) or app/worker/ (after the repository
+# takes in the browser extension). Whichever the fetched code has is used,
+# and on the switch the files git doesn't track -- config.json, llama-builds/,
+# logs/, and the rest -- are moved across with it (migrate_worker_state).
 #
 # Everything lives inside main(), called on the last line: `git reset --hard`
 # below can rewrite THIS file mid-run, and bash reads scripts incrementally --
 # a function body is parsed in full before any of it executes, so the old
 # copy runs to completion no matter what lands on disk.
 
+# Newest worker-v* tag on remote $2 of checkout $1, or nothing. Tags are worker-vYYYY.MM.DD
+# with an optional .N for a second release on the same day; sorted field by
+# field so .10 comes after .9. Plain POSIX sort, so macOS works too.
+latest_worker_tag() {
+  git -C "$1" ls-remote --tags --refs "$2" 'worker-v*' 2>/dev/null \
+    | sed -n 's#.*refs/tags/\(worker-v[0-9][0-9.]*\)$#\1#p' \
+    | sort -t. -k1,1 -k2,2n -k3,3n -k4,4n \
+    | tail -n 1
+}
+
+# The folder the worker's code is in: app/worker/ once the repository has
+# moved it there, worker/ before.
+worker_dir_of() {
+  if [ -f "$1/app/worker/package.json" ]; then echo "$1/app/worker"; else echo "$1/worker"; fi
+}
+
+# After the code moved from $1 (worker/) to $2 (app/worker/), carries over
+# everything git left behind in $1 -- it only ever removes tracked files.
+# An entry already present in $2 is kept as is (for a folder, its missing
+# children are moved in); node_modules is dropped, the install below makes a
+# fresh one. Whatever could not be moved is named, never deleted.
+migrate_worker_state() {
+  local old="$1" new="$2" entry name child
+  [ -d "$old" ] || return 0
+  [ "$old" != "$new" ] || return 0
+  echo "The worker's code moved to ${new#"$3"/} -- moving its local files across..."
+  rm -rf "$old/node_modules"
+  for entry in "$old"/* "$old"/.[!.]* "$old"/..?*; do
+    [ -e "$entry" ] || [ -L "$entry" ] || continue
+    name="$(basename "$entry")"
+    if [ ! -e "$new/$name" ] && [ ! -L "$new/$name" ]; then
+      mv "$entry" "$new/$name"
+    elif [ -d "$entry" ] && [ -d "$new/$name" ]; then
+      for child in "$entry"/* "$entry"/.[!.]* "$entry"/..?*; do
+        [ -e "$child" ] || [ -L "$child" ] || continue
+        [ -e "$new/$name/$(basename "$child")" ] || mv "$child" "$new/$name/"
+      done
+      rmdir "$entry" 2>/dev/null || true
+    fi
+  done
+  if rmdir "$old" 2>/dev/null; then
+    echo "Moved. $old is gone."
+  else
+    echo "Moved what could be moved. Left in $old (already present in $new):" >&2
+    ls -A "$old" >&2 || true
+  fi
+}
+
 main() {
-  local branch="main"
+  local branch="" tag=""
   while [ $# -gt 0 ]; do
     case "$1" in
       --branch) branch="$2"; shift 2 ;;
+      --tag) tag="$2"; shift 2 ;;
       *) echo "Unknown option: $1" >&2; exit 2 ;;
     esac
   done
 
-  local repo_root
-  repo_root="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
+  # The checkout's root. This script sits in worker/ or, once the repository
+  # moved the worker, app/worker/ -- two levels up only when that is really
+  # the new layout (root package.json beside app/), so an old install in a
+  # folder named "app" stays one level up. Same rule as setup-worker.sh.
+  local script_dir repo_root
+  script_dir="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
+  repo_root="$(dirname "$script_dir")"
+  case "$script_dir" in
+    */app/worker)
+      if [ -f "${script_dir%/app/worker}/package.json" ]; then repo_root="${script_dir%/app/worker}"; fi ;;
+  esac
   local repo_url="https://github.com/LlamaToaster/LlamaToaster.git"
   # Private Node.js downloaded by bootstrap.sh, if this machine needed one.
   if [ -x "$repo_root/.node/bin/node" ]; then
@@ -100,13 +167,35 @@ main() {
     # Same trimmed layout as a fresh git install. Best-effort, like
     # bootstrap.sh: an old git without cone mode just gets the full tree.
     if git -C "$repo_root" sparse-checkout init --cone >/dev/null 2>&1; then
-      git -C "$repo_root" sparse-checkout set worker shared >/dev/null 2>&1 || true
+      git -C "$repo_root" sparse-checkout set worker app/worker shared >/dev/null 2>&1 || true
     fi
   fi
+  # An install made before app/worker/ existed has worker + shared in its
+  # sparse set; add app/worker so the code is checked out wherever it lives.
+  # Only touches checkouts that are already sparse.
+  if [ "$(git -C "$repo_root" config --get core.sparseCheckout 2>/dev/null)" = "true" ]; then
+    git -C "$repo_root" sparse-checkout set worker app/worker shared >/dev/null 2>&1 || true
+  fi
 
-  echo "Fetching latest $branch..."
-  run_git "download the latest code" fetch --quiet origin "$branch"
-  run_git "switch this install to the latest code" reset --hard --quiet FETCH_HEAD
+  local old_worker_dir
+  old_worker_dir="$(worker_dir_of "$repo_root")"
+
+  if [ -n "$branch" ] && [ -n "$tag" ]; then
+    fail "Give --tag or --branch, not both."
+  fi
+  if [ -z "$branch" ] && [ -z "$tag" ]; then
+    tag="$(latest_worker_tag "$repo_root" origin)" || true
+    [ -n "$tag" ] || branch="main"
+  fi
+  if [ -n "$tag" ]; then
+    echo "Fetching release $tag..."
+    # Into a local tag as well, so the worker can report it (codeVersion.ts).
+    run_git "download release $tag" fetch --quiet --force origin "refs/tags/$tag:refs/tags/$tag"
+  else
+    echo "Fetching latest $branch..."
+    run_git "download the latest code" fetch --quiet origin "$branch"
+  fi
+  run_git "switch this install to the new code" reset --hard --quiet FETCH_HEAD
   local after
   after="$(git -C "$repo_root" rev-parse --short HEAD)"
 
@@ -119,21 +208,27 @@ main() {
     git -C "$repo_root" log --oneline --no-decorate "$before..$after"
   fi
 
+  local worker_dir
+  worker_dir="$(worker_dir_of "$repo_root")"
+  migrate_worker_state "$old_worker_dir" "$worker_dir" "$repo_root"
+  local worker_rel="${worker_dir#"$repo_root"/}"
+
   echo ""
-  echo "Installing worker dependencies (npm install --prefix worker)..."
-  # Only worker/package.json's runtime deps -- see setup-worker.sh.
-  (cd "$repo_root" && npm install --prefix worker --omit=dev --ignore-scripts) \
+  echo "Installing worker dependencies (npm install --prefix $worker_rel)..."
+  # Only the worker's own package.json runtime deps -- see setup-worker.sh.
+  (cd "$repo_root" && npm install --prefix "$worker_rel" --omit=dev --ignore-scripts) \
     || fail "npm install failed. The code is updated but its dependencies may not be."
 
   # Registers (or re-points) the Chrome extension's VRAM host -- how a worker
-  # installed before the host existed picks it up. Never fatal.
-  sh "$repo_root/worker/chrome-host/register.sh" || echo "Warning: Chrome VRAM host not registered." >&2
+  # installed before the host existed, or whose code just moved, picks it up.
+  # Never fatal.
+  sh "$worker_dir/chrome-host/register.sh" || echo "Warning: Chrome VRAM host not registered." >&2
 
   # Installs from before worker/package.json existed have the whole repo's
   # dependency tree in the root node_modules, which nothing on a worker uses
   # any more. Only removed on a worker-only checkout (no server/ folder) -- a
   # dev checkout needs it -- and only after the running-worker check above.
-  if [ ! -d "$repo_root/server" ] && [ -d "$repo_root/node_modules" ]; then
+  if [ ! -d "$repo_root/server" ] && [ ! -d "$repo_root/app/server" ] && [ -d "$repo_root/node_modules" ]; then
     echo "Removing the old full-repo node_modules (no longer used by the worker)..."
     rm -rf "$repo_root/node_modules" || true
   fi

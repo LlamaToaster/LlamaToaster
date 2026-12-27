@@ -367,7 +367,8 @@ three platforms:
 | Command | What it does |
 | --- | --- |
 | `toaster` | Start the worker (`toaster restart` is the same thing) |
-| `toaster update` | Pull the latest code + dependencies, then start — stops with the real error (and doesn't start old code) if any step fails |
+| `toaster update` | Move to the latest release + dependencies, then start — stops with the real error (and doesn't start old code) if any step fails |
+| `toaster update --tag worker-v2026.12.20` | The same, to a given release (Windows: `-Tag`), e.g. to go back |
 | `toaster reconnect` | Re-approve this machine after its session was revoked |
 | `toaster logs` | Open (Windows) or list (macOS/Linux) the worker log folder |
 | `toaster where` | Print the install folder |
@@ -409,7 +410,9 @@ file from scratch, including a fresh `machine_id` -- only use that if you
 actually want this to enrol as a brand-new machine.
 
 `toaster update` — or re-running the install command, which does the same
-thing — pulls the latest code any time: an existing install is updated in
+thing — moves to the latest release any time (the newest `worker-v*` tag;
+the tip of `main` only while no release exists, and `--branch`/`-Branch`
+for development): an existing install is updated in
 place (git fetch + hard reset where it is a
 git checkout, a fresh-tarball sync over same-named files otherwise), leaving
 every user-local file alone -- config.json, models, .db files, logs,
