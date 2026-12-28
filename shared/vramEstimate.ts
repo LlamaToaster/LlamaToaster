@@ -50,15 +50,9 @@ export {
 export { maxAffordableContext, residentWeightsMibFromPeak, type MaxCtxEstimate, type MaxCtxInput } from "./maxContext.js";
 export {
   computeDualPoolFit,
-  MIN_FEASIBLE_CTX,
   RAM_ESTIMATE_FIXED_OVERHEAD_MIB,
-  suggestPlacementConfigs,
   type DualPoolFit,
   type DualPoolInput,
   type PoolFit,
   type PoolReading,
-  type SuggestedConfig,
-  type SuggestedConfigLabel,
-  type SuggestInput,
-  type SuggestionResult,
 } from "./poolFit.js";

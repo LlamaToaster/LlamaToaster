@@ -23,7 +23,6 @@ import {
   type KneeResponse,
   type ComparisonResponse,
   type ImportResponse,
-  type VerifiedLimitDto,
   type ProbeAttemptDto,
   type AdminStats,
   type RocmSupportSnapshot,
@@ -393,16 +392,6 @@ export const api = {
     return request(`/api/models/${encodeURIComponent(modelId)}/rates${query ? `?${query}` : ""}`);
   },
 
-  // N2 -- verified ceilings for a model+machine, readable without an
-  // existing sweep run (see GET /api/tests/:id/profiles's own verified_limits
-  // for the other read path, reachable only once a run exists).
-  getVerifiedLimits: (
-    modelId: string,
-    workerId: string
-  ): Promise<{ model_id: string; worker_id: string; limits: VerifiedLimitDto[] }> => {
-    const params = new URLSearchParams({ worker: workerId });
-    return request(`/api/models/${encodeURIComponent(modelId)}/verified-limits?${params.toString()}`);
-  },
 
   // N2 -- every rung of a probe's ladder, not just the ceiling it verified.
   // Optimization flow.
