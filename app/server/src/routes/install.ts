@@ -20,7 +20,7 @@ import type { FastifyInstance } from "fastify";
 // parameter to https://llamatoaster.com, and a self-hoster passes their own
 // explicitly, exactly as before (see app/worker/bootstrap.ps1's header).
 //
-// Kept in sync with app/client/src/components/WorkerCard.tsx's
+// Kept in sync with app/client/src/components/workerCard/setup.tsx's
 // buildSetupScenarios (the single source of truth for the copy-paste
 // commands shown in the UI) and README.md.
 // One repository since the extension moved in (extension/); the old

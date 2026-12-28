@@ -102,13 +102,13 @@ describe("the bootstrap scripts default their server URL", () => {
 });
 
 // The install box on the Machines page links to the same scripts for reading
-// (WorkerCard.tsx's RAW_BOOTSTRAP). A stale folder there is a 404 nobody sees
+// (workerCard/setup.tsx's RAW_BOOTSTRAP). A stale folder there is a 404 nobody sees
 // in a test run, as happened when worker/ moved into app/.
 describe("the Machines page's script source links", () => {
   const repoRoot = join(import.meta.dirname, "..", "..", "..", "..");
 
   it("point at scripts in this checkout", () => {
-    const card = readFileSync(join(repoRoot, "app", "client", "src", "components", "WorkerCard.tsx"), "utf8");
+    const card = readFileSync(join(repoRoot, "app", "client", "src", "components", "workerCard", "setup.tsx"), "utf8");
     const base = card.match(
       /const RAW_BOOTSTRAP = "https:\/\/github\.com\/LlamaToaster\/LlamaToaster\/blob\/main\/([^"]+)";/
     )?.[1];
