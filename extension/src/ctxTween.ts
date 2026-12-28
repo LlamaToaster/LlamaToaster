@@ -1,7 +1,7 @@
 // The context value over the slider rolls to a new number instead of jumping:
 // it follows the target on a log scale (a doubling takes as long anywhere on
 // the scale), so a click from 4k to 1M runs up through the sizes between, and
-// a drag no longer flickers through every value under the handle.
+// a drag doesn't flicker through every value under the handle.
 
 /** How fast the shown value catches up: it closes 1 - 1/e of the gap every TAU ms. */
 const TAU = 55;
