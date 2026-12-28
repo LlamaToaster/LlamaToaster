@@ -444,17 +444,13 @@ export async function workersRoutes(app: FastifyInstance): Promise<void> {
   // does the actual model-catalog registration.
   app.post<{ Body: ModelDownloadCallbackInput }>(
     "/api/models/download-callback",
-    // Same rationale as /api/runs/:id/items/:idx's logLevel below -- this
+    // Same rationale as /api/tests/:id/items/:idx's logLevel -- this
     // isn't a user-facing request, no need for Fastify's automatic pair.
     { logLevel: "silent" },
     async (request, reply) => {
       // Worker credential, not a browser session -- see auth-middleware.ts's
       // WORKER_AUTHENTICATED_ROUTES entry for this route, same pattern as
-      // every /api/worker/* route in routes/queue.ts. The body has no
-      // machine_id, so this only resolves via a real per-worker session
-      // (not the WORKER_SHARED_TOKEN+machine_id fallback) -- fine,
-      // since every worker that can reach this point already authenticated
-      // the same way for its heartbeat/queue-poll calls.
+      // every /api/worker/* route in routes/queue.ts.
       const caller = await authenticateWorker(request);
       const validationError = validateModelDownloadCallback(request.body);
       if (validationError) {

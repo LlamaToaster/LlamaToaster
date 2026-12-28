@@ -10,6 +10,7 @@ process.env.DB_PATH = join(tmpDir, "test.db");
 let app: FastifyInstance;
 let baseUrl: string;
 let repo: (typeof import("../db/repo.js"))["repo"];
+let createTestWorker: (typeof import("../test-workers.js"))["createTestWorker"];
 let getDb: (typeof import("../db/migrate.js"))["getDb"];
 
 const sweep = {
@@ -94,6 +95,7 @@ function result(testType: "pp" | "tg", tps: number, over: Record<string, unknown
 
 beforeAll(async () => {
   ({ repo } = await import("../db/repo.js"));
+  ({ createTestWorker } = await import("../test-workers.js"));
   ({ getDb } = await import("../db/migrate.js"));
   const { profilesRoutes } = await import("./profiles.js");
   app = Fastify({ logger: false });
@@ -159,14 +161,14 @@ function makeScoredRun(
   });
 }
 
-describe("GET /api/runs/:id/profiles (M3)", () => {
+describe("GET /api/tests/:id/profiles (M3)", () => {
   it("scores stored results and names hidden cards instead of silently dropping them", async () => {
     makeScoredRun("run-basic", [
       { ngl: 99, pp: 1400, tg: 41, vramPeak: 7000 },
       { ngl: 50, pp: 1200, tg: 39, vramPeak: 4200 },
       { ngl: 8, pp: 900, tg: 30, vramPeak: 2100 },
     ]);
-    const res = await fetch(`${baseUrl}/api/runs/run-basic/profiles`);
+    const res = await fetch(`${baseUrl}/api/tests/run-basic/profiles`);
     expect(res.status).toBe(200);
     const body = (await res.json()) as {
       scoring: {
@@ -186,9 +188,9 @@ describe("GET /api/runs/:id/profiles (M3)", () => {
   });
 
   it("re-scores on a query override without touching stored data (M2's instant re-score)", async () => {
-    const before = await (await fetch(`${baseUrl}/api/runs/run-basic/profiles`)).json();
+    const before = await (await fetch(`${baseUrl}/api/tests/run-basic/profiles`)).json();
     const res = await fetch(
-      `${baseUrl}/api/runs/run-basic/profiles?goal=max_context&target_ctx=8192&workload=chat&speed_floor_frac=0.5`
+      `${baseUrl}/api/tests/run-basic/profiles?goal=max_context&target_ctx=8192&workload=chat&speed_floor_frac=0.5`
     );
     const body = (await res.json()) as {
       scoring: { profiles: { id: string; basis: string }[]; weights: { wPP: number; wTG: number } };
@@ -201,12 +203,12 @@ describe("GET /api/runs/:id/profiles (M3)", () => {
     expect(body.scoring.profiles.map((p) => p.id)).toContain("max_context");
     expect(body.scoring.profiles.find((p) => p.id === "max_context")!.basis).toContain("not measured at your target");
     // The stored run is untouched: the default read still answers as before.
-    const after = await (await fetch(`${baseUrl}/api/runs/run-basic/profiles`)).json();
+    const after = await (await fetch(`${baseUrl}/api/tests/run-basic/profiles`)).json();
     expect(after).toEqual(before);
   });
 
   it("clamps a target past the model's maximum context, and says it clamped", async () => {
-    const res = await fetch(`${baseUrl}/api/runs/run-basic/profiles?goal=max_context&target_ctx=131072`);
+    const res = await fetch(`${baseUrl}/api/tests/run-basic/profiles?goal=max_context&target_ctx=131072`);
     const body = (await res.json()) as { goals: { target_ctx: number }; target_ctx_clamped: boolean };
     expect(body.goals.target_ctx).toBe(32_768);
     expect(body.target_ctx_clamped).toBe(true);
@@ -224,7 +226,7 @@ describe("GET /api/runs/:id/profiles (M3)", () => {
       source: "local",
       metadata: { trained_ctx: 32_768, n_layer: 48, n_head_kv: 4, head_dim_k: 128, head_dim_v: 128 },
     });
-    const worker = repo.workerRepo.getOrCreateByMachineId("a6-machine", "a6-box");
+    const worker = createTestWorker("a6-machine", "a6-box");
     getDb()
       .prepare(`UPDATE workers SET model_files_json = ? WHERE id = ?`)
       .run(
@@ -243,7 +245,7 @@ describe("GET /api/runs/:id/profiles (M3)", () => {
       status: "running",
       started_at: Date.now(),
     });
-    const res = await fetch(`${baseUrl}/api/runs/run-a6/profiles?goal=max_context&target_ctx=16384`);
+    const res = await fetch(`${baseUrl}/api/tests/run-a6/profiles?goal=max_context&target_ctx=16384`);
     const body = (await res.json()) as { goals: { target_ctx: number }; target_ctx_clamped: boolean };
     expect(body.target_ctx_clamped).toBe(true);
     expect(body.goals.target_ctx).toBe(8192);
@@ -266,7 +268,7 @@ describe("GET /api/runs/:id/profiles (M3)", () => {
         },
       }
     );
-    const body = (await (await fetch(`${baseUrl}/api/runs/run-goals/profiles`)).json()) as {
+    const body = (await (await fetch(`${baseUrl}/api/tests/run-goals/profiles`)).json()) as {
       goals: { goal: string; target_ctx: number };
       goals_overridden: boolean;
       scoring: { profiles: { id: string }[] };
@@ -296,7 +298,7 @@ describe("GET /api/runs/:id/profiles (M3)", () => {
       status: "done",
       results: [result("pp", 9999), result("tg", 999)] as never,
     });
-    const body = (await (await fetch(`${baseUrl}/api/runs/run-cmp/profiles`)).json()) as {
+    const body = (await (await fetch(`${baseUrl}/api/tests/run-cmp/profiles`)).json()) as {
       scoring: { scoredCount: number; candidateCount: number };
     };
     // Its own rows are excluded from its own scoring universe, so nothing is
@@ -310,7 +312,7 @@ describe("GET /api/runs/:id/profiles (M3)", () => {
   // worked-example geometry (48 layers, n_head_kv 4, head dim 128/128) so the
   // interpolated estimate can be checked against the plan's own numbers.
   it("interpolates weightsMib from a prior run's peak at the same placement, when this chain's own reading is unusable", async () => {
-    const worker = repo.workerRepo.getOrCreateByMachineId("profiles-interp-worker", "profiles-interp-worker");
+    const worker = createTestWorker("profiles-interp-worker", "profiles-interp-worker");
 
     // Baseline run: a real VRAM reading at ngl=99/f16/f16. vram_peak_mib is
     // picked so residentWeightsMibFromPeak backs out to the worked example's
@@ -361,7 +363,7 @@ describe("GET /api/runs/:id/profiles (M3)", () => {
       ] as never,
     });
 
-    const body = (await (await fetch(`${baseUrl}/api/runs/run-interp-target/profiles`)).json()) as {
+    const body = (await (await fetch(`${baseUrl}/api/tests/run-interp-target/profiles`)).json()) as {
       scoring: { profiles: { id: string; config: { maxCtx: { tokens: number; confidence: string } | null } }[] };
     };
     const maxContext = body.scoring.profiles.find((p) => p.id === "max_context");
@@ -374,7 +376,7 @@ describe("GET /api/runs/:id/profiles (M3)", () => {
   });
 
   it("offers a conservative floor candidate (full trained_ctx) when neither this chain nor a prior run has usable VRAM data", async () => {
-    const worker = repo.workerRepo.getOrCreateByMachineId("profiles-no-data-worker", "profiles-no-data-worker");
+    const worker = createTestWorker("profiles-no-data-worker", "profiles-no-data-worker");
     repo.createTest(undefined, {
       id: "run-no-vram-data",
       kind: "sweep",
@@ -396,7 +398,7 @@ describe("GET /api/runs/:id/profiles (M3)", () => {
       ] as never,
     });
 
-    const body = (await (await fetch(`${baseUrl}/api/runs/run-no-vram-data/profiles`)).json()) as {
+    const body = (await (await fetch(`${baseUrl}/api/tests/run-no-vram-data/profiles`)).json()) as {
       scoring: {
         profiles: {
           id: string;
@@ -412,7 +414,7 @@ describe("GET /api/runs/:id/profiles (M3)", () => {
   });
 
   it("surfaces N4 quality measurements for this model, matched per card by KV pair", async () => {
-    const worker = repo.workerRepo.getOrCreateByMachineId("profiles-quality-worker", "profiles-quality-worker");
+    const worker = createTestWorker("profiles-quality-worker", "profiles-quality-worker");
     repo.qualityRepo.upsert({
       root_run_id: "run-basic",
       model_id: "m1",
@@ -426,7 +428,7 @@ describe("GET /api/runs/:id/profiles (M3)", () => {
       dataset_hash: `sha256:${"a".repeat(64)}`,
     });
 
-    const body = (await (await fetch(`${baseUrl}/api/runs/run-basic/profiles`)).json()) as {
+    const body = (await (await fetch(`${baseUrl}/api/tests/run-basic/profiles`)).json()) as {
       quality_results: { model_id: string; cache_type_k: string; ppl: number | null }[];
     };
     expect(body.quality_results.length).toBeGreaterThan(0);
@@ -437,7 +439,7 @@ describe("GET /api/runs/:id/profiles (M3)", () => {
   });
 
   it("404s for an unknown run", async () => {
-    const res = await fetch(`${baseUrl}/api/runs/nope/profiles`);
+    const res = await fetch(`${baseUrl}/api/tests/nope/profiles`);
     expect(res.status).toBe(404);
   });
 });
@@ -466,7 +468,7 @@ describe("DELETE /api/verified-limits/:id", () => {
   });
 
   it("a different authenticated user cannot delete another user's claimed worker's verified limit", async () => {
-    const worker = repo.workerRepo.getOrCreateByMachineId("limits-del-intruder", "limits-del-intruder");
+    const worker = createTestWorker("limits-del-intruder", "limits-del-intruder");
     const { userId } = await sessionFor("limits-del-real-owner");
     claimWorker(worker.id, userId);
     const { token: intruderToken } = await sessionFor("limits-del-intruder-user");
@@ -489,7 +491,7 @@ describe("DELETE /api/verified-limits/:id", () => {
   });
 
   it("the owner can delete their own machine's verified limit", async () => {
-    const worker = repo.workerRepo.getOrCreateByMachineId("limits-del-owner-ok", "limits-del-owner-ok");
+    const worker = createTestWorker("limits-del-owner-ok", "limits-del-owner-ok");
     const { userId, token } = await sessionFor("limits-del-owner");
     claimWorker(worker.id, userId);
     const limit = repo.limitsRepo.upsert({
@@ -511,7 +513,7 @@ describe("DELETE /api/verified-limits/:id", () => {
   });
 
   it("an unauthenticated caller (single-tenant mode) can delete any machine's verified limit regardless of ownership", async () => {
-    const worker = repo.workerRepo.getOrCreateByMachineId("limits-del-single-tenant", "limits-del-single-tenant");
+    const worker = createTestWorker("limits-del-single-tenant", "limits-del-single-tenant");
     const { userId } = await sessionFor("limits-del-single-tenant-owner");
     claimWorker(worker.id, userId);
     const limit = repo.limitsRepo.upsert({

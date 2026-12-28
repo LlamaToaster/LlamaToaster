@@ -6,11 +6,12 @@ import Fastify, { type FastifyInstance } from "fastify";
 
 const tmpDir = mkdtempSync(join(tmpdir(), "llamatoaster-queue-route-test-"));
 process.env.DB_PATH = join(tmpDir, "test.db");
-process.env.WORKER_SHARED_TOKEN = "route-test-secret";
 
 let app: FastifyInstance;
 let baseUrl: string;
 let repo: (typeof import("../db/repo.js"))["repo"];
+let createTestWorker: (typeof import("../test-workers.js"))["createTestWorker"];
+let workerToken: (typeof import("../test-workers.js"))["workerToken"];
 let queueEvents: (typeof import("../queue-events.js"))["queueEvents"];
 
 function hardwareState(machineId: string, status: "idle" | "busy") {
@@ -40,16 +41,32 @@ async function indexed(sha256: string, repoId: string, filename: string) {
   });
 }
 
-async function postJson(path: string, body: unknown, token = "route-test-secret") {
+// A session of a machine that is the only one its owner has -- each such
+// machine counts as its own reporter and catalog budget.
+function soleMachineToken(machineId: string): string {
+  const owner = repo.userRepo.upsertByIdentity("github", {
+    providerUserId: machineId,
+    login: machineId,
+    avatarUrl: null,
+  });
+  return workerToken(machineId, owner.id);
+}
+
+// Sent with a session of the machine the body names, unless a token is given.
+async function postJson(path: string, body: { machine_id: string; [field: string]: unknown }, token?: string) {
   return fetch(`${baseUrl}${path}`, {
     method: "POST",
-    headers: { "content-type": "application/json", authorization: `Bearer ${token}` },
+    headers: {
+      "content-type": "application/json",
+      authorization: `Bearer ${token ?? workerToken(body.machine_id)}`,
+    },
     body: JSON.stringify(body),
   });
 }
 
 beforeAll(async () => {
   ({ repo } = await import("../db/repo.js"));
+  ({ createTestWorker, workerToken } = await import("../test-workers.js"));
   ({ queueEvents } = await import("../queue-events.js"));
   const { queueRoutes } = await import("./queue.js");
 
@@ -87,7 +104,7 @@ describe("POST /api/worker/queue", () => {
     // First poll (idle, nothing queued yet) would normally hang -- avoid it
     // by creating the worker row directly, matching what a prior heartbeat
     // would have done, then enqueueing before ever calling /queue.
-    const worker = repo.workerRepo.getOrCreateByMachineId("q-immediate", "q-immediate");
+    const worker = createTestWorker("q-immediate", "q-immediate");
     const jobId = repo.queueRepo.enqueueJob(worker.id, {
       type: "install_build",
       payload: { tag: "b1", asset_name: "a.zip", download_url: "http://x" },
@@ -106,7 +123,7 @@ describe("POST /api/worker/queue", () => {
   });
 
   it("wakes the long-poll via queueEvents as soon as a job is enqueued, without waiting for the backstop", async () => {
-    const worker = repo.workerRepo.getOrCreateByMachineId("q-wake", "q-wake");
+    const worker = createTestWorker("q-wake", "q-wake");
 
     const pollPromise = postJson("/api/worker/queue", hardwareState("q-wake", "idle"));
 
@@ -129,7 +146,7 @@ describe("POST /api/worker/queue", () => {
   // The claim runs from a timer and from another request's
   // emit, so a database error there crashed the server or failed that request.
   it("ends a waiting poll with no job when claiming throws, without throwing into the emitter", async () => {
-    const worker = repo.workerRepo.getOrCreateByMachineId("q-claim-error", "q-claim-error");
+    const worker = createTestWorker("q-claim-error", "q-claim-error");
     const pollPromise = postJson("/api/worker/queue", hardwareState("q-claim-error", "idle"));
     await new Promise((r) => setTimeout(r, 100));
 
@@ -152,11 +169,11 @@ describe("POST /api/worker/queue", () => {
   // on Node 22 has already fired by then, so a job enqueued after the worker
   // hung up was claimed onto the dead socket.
   it("doesn't claim a job for a worker that disconnected mid-wait", async () => {
-    const worker = repo.workerRepo.getOrCreateByMachineId("q-gone", "q-gone");
+    const worker = createTestWorker("q-gone", "q-gone");
     const controller = new AbortController();
     const poll = fetch(`${baseUrl}/api/worker/queue`, {
       method: "POST",
-      headers: { "content-type": "application/json", authorization: "Bearer route-test-secret" },
+      headers: { "content-type": "application/json", authorization: `Bearer ${workerToken("q-gone")}` },
       body: JSON.stringify(hardwareState("q-gone", "idle")),
       signal: controller.signal,
     }).catch(() => null);
@@ -183,10 +200,10 @@ describe("POST /api/worker/queue", () => {
     await own.register(queueRoutes);
     await own.listen({ port: 0, host: "127.0.0.1" });
     const port = (own.server.address() as { port: number }).port;
-    repo.workerRepo.getOrCreateByMachineId("q-shutdown", "q-shutdown");
+    createTestWorker("q-shutdown", "q-shutdown");
     const poll = fetch(`http://127.0.0.1:${port}/api/worker/queue`, {
       method: "POST",
-      headers: { "content-type": "application/json", authorization: "Bearer route-test-secret" },
+      headers: { "content-type": "application/json", authorization: `Bearer ${workerToken("q-shutdown")}` },
       body: JSON.stringify(hardwareState("q-shutdown", "idle")),
     });
     await new Promise((r) => setTimeout(r, 200));
@@ -199,7 +216,7 @@ describe("POST /api/worker/queue", () => {
 
   it("unclaimJob returns a never-delivered job to pending without spending an attempt", async () => {
     const { getDb } = await import("../db/migrate.js");
-    const worker = repo.workerRepo.getOrCreateByMachineId("q-unclaim", "q-unclaim");
+    const worker = createTestWorker("q-unclaim", "q-unclaim");
     const jobId = repo.queueRepo.enqueueJob(worker.id, { type: "benchmark", payload: { run_id: "r-unclaim" } });
     expect(repo.queueRepo.claimNextJob(worker.id)?.job_id).toBe(jobId);
 
@@ -237,7 +254,7 @@ describe("POST /api/worker/heartbeat", () => {
     const beat = (extra: Record<string, unknown>) =>
       postJson("/api/worker/heartbeat", { ...hardwareState("hb-version", "idle"), ...extra });
     expect((await beat({ code_version: "worker-v2026.12.27-2-gabc1234" })).status).toBe(200);
-    const id = repo.workerRepo.getOrCreateByMachineId("hb-version", "hb-version").id;
+    const id = createTestWorker("hb-version", "hb-version").id;
     expect(repo.workerRepo.getWorker(id)!.codeVersion).toBe("worker-v2026.12.27-2-gabc1234");
     // A worker rolled back to code that predates the field.
     expect((await beat({})).status).toBe(200);
@@ -248,7 +265,7 @@ describe("POST /api/worker/heartbeat", () => {
   });
 
   it("reflects workers.pause_requested in control.pause", async () => {
-    const worker = repo.workerRepo.getOrCreateByMachineId("hb-pause", "hb-pause");
+    const worker = createTestWorker("hb-pause", "hb-pause");
     repo.workerRepo.setPauseRequested(worker.id, true);
 
     const res = await postJson("/api/worker/heartbeat", hardwareState("hb-pause", "idle"));
@@ -266,7 +283,7 @@ describe("POST /api/worker/heartbeat", () => {
   });
 
   it("extends the lease and surfaces cancel_requested for a real claimed job", async () => {
-    const worker = repo.workerRepo.getOrCreateByMachineId("hb-real-job", "hb-real-job");
+    const worker = createTestWorker("hb-real-job", "hb-real-job");
     const jobId = repo.queueRepo.enqueueJob(worker.id, { type: "benchmark", payload: { run_id: "r-hb" } });
     const claimed = repo.queueRepo.claimNextJob(worker.id);
     expect(claimed?.job_id).toBe(jobId);
@@ -552,19 +569,23 @@ describe("POST /api/worker/heartbeat", () => {
     const sha = "6".repeat(64);
     await indexed(sha, "org/hdr", "hdr.gguf");
     const beat = (machine: string, extra: Record<string, unknown>) =>
-      postJson("/api/worker/heartbeat", {
-        ...hardwareState(machine, "idle"),
-        model_files: [
-          {
-            path: "hdr.gguf",
-            size_bytes: 1,
-            sha256: sha,
-            state: "verified",
-            hf_match: { repo_id: "org/hdr", filename: "hdr.gguf", revision: "main", deleted: false },
-            ...extra,
-          },
-        ],
-      });
+      postJson(
+        "/api/worker/heartbeat",
+        {
+          ...hardwareState(machine, "idle"),
+          model_files: [
+            {
+              path: "hdr.gguf",
+              size_bytes: 1,
+              sha256: sha,
+              state: "verified",
+              hf_match: { repo_id: "org/hdr", filename: "hdr.gguf", revision: "main", deleted: false },
+              ...extra,
+            },
+          ],
+        },
+        soleMachineToken(machine)
+      );
 
     // Earliest report sets it (no HF read yet).
     await beat("hb-hdr-first", { n_layer: 32, quant: "Q4_K_M" });
@@ -592,7 +613,7 @@ describe("POST /api/worker/heartbeat", () => {
     repo.registerModel({ id: sha, filename: "x.gguf", size_bytes: 1, source: "local", metadata: { n_layer: 1 } });
     repo.recordHeaderReport(sha, "worker:someone-else", { n_layer: 1 });
     repo.recordHeaderReport(sha, user.id, { n_layer: 40 });
-    const w = repo.workerRepo.getOrCreateByMachineId("hdr-owner-machine", "hdr-owner-machine");
+    const w = createTestWorker("hdr-owner-machine", "hdr-owner-machine");
     const { getDb } = await import("../db/migrate.js");
     getDb()
       .prepare(`UPDATE workers SET user_id = ?, model_files_json = ? WHERE id = ?`)
@@ -614,14 +635,19 @@ describe("POST /api/worker/heartbeat", () => {
         hf_match: { repo_id: "org/cap", filename: `cap-${i}.gguf`, revision: "main", deleted: false },
       });
     }
-    await postJson("/api/worker/heartbeat", { ...hardwareState("hb-row-cap", "idle"), model_files: files });
+    const capToken = soleMachineToken("hb-row-cap");
+    await postJson("/api/worker/heartbeat", { ...hardwareState("hb-row-cap", "idle"), model_files: files }, capToken);
     const registered = () => files.filter((f) => repo.getModel(f.sha256)).length;
     expect(registered()).toBe(100);
     // Same worker, same window: still capped.
-    await postJson("/api/worker/heartbeat", { ...hardwareState("hb-row-cap", "idle"), model_files: files });
+    await postJson("/api/worker/heartbeat", { ...hardwareState("hb-row-cap", "idle"), model_files: files }, capToken);
     expect(registered()).toBe(100);
-    // An ownerless worker is its own budget scope -- another one fills the gap.
-    await postJson("/api/worker/heartbeat", { ...hardwareState("hb-row-cap-2", "idle"), model_files: files });
+    // Another owner's machine has its own budget -- it fills the gap.
+    await postJson(
+      "/api/worker/heartbeat",
+      { ...hardwareState("hb-row-cap-2", "idle"), model_files: files },
+      soleMachineToken("hb-row-cap-2")
+    );
     expect(registered()).toBe(105);
   });
 
@@ -632,8 +658,8 @@ describe("POST /api/worker/heartbeat", () => {
       login: "cap-owner",
       avatarUrl: null,
     });
-    const w1 = repo.workerRepo.getOrCreateByMachineId("hb-user-cap-1", "hb-user-cap-1");
-    const w2 = repo.workerRepo.getOrCreateByMachineId("hb-user-cap-2", "hb-user-cap-2");
+    const w1 = createTestWorker("hb-user-cap-1", "hb-user-cap-1");
+    const w2 = createTestWorker("hb-user-cap-2", "hb-user-cap-2");
     getDb().prepare(`UPDATE workers SET user_id = ? WHERE id IN (?, ?)`).run(user.id, w1.id, w2.id);
 
     const files: { path: string; size_bytes: number; sha256: string; state: string; hf_match: object }[] = [];
@@ -684,8 +710,8 @@ describe("repo.getModelForWorker", () => {
       source: "local",
       metadata: { n_layer: 2, trained_ctx: 512 },
     });
-    const own = repo.workerRepo.getOrCreateByMachineId("mfw-own", "mfw-own");
-    const gone = repo.workerRepo.getOrCreateByMachineId("mfw-gone", "mfw-gone");
+    const own = createTestWorker("mfw-own", "mfw-own");
+    const gone = createTestWorker("mfw-gone", "mfw-gone");
     getDb()
       .prepare(`UPDATE workers SET model_files_json = ? WHERE id = ?`)
       .run(JSON.stringify([{ path: "p.gguf", size_bytes: 1, sha256: sha, n_layer: 16, trained_ctx: 131072 }]), own.id);
@@ -703,7 +729,7 @@ describe("repo.getModelForWorker", () => {
 
 describe("POST /api/worker/jobs/:jobId/complete", () => {
   it("marks a claimed job completed on success", async () => {
-    const worker = repo.workerRepo.getOrCreateByMachineId("complete-1", "complete-1");
+    const worker = createTestWorker("complete-1", "complete-1");
     const jobId = repo.queueRepo.enqueueJob(worker.id, { type: "install_build", payload: { tag: "b1" } });
     repo.queueRepo.claimNextJob(worker.id);
 
@@ -717,25 +743,24 @@ describe("POST /api/worker/jobs/:jobId/complete", () => {
   });
 
   it("rejects a job that belongs to a different worker", async () => {
-    const owner = repo.workerRepo.getOrCreateByMachineId("complete-owner", "complete-owner");
-    const intruder = repo.workerRepo.getOrCreateByMachineId("complete-intruder", "complete-intruder");
+    const owner = createTestWorker("complete-owner", "complete-owner");
+    const intruder = createTestWorker("complete-intruder", "complete-intruder");
     void intruder;
     const jobId = repo.queueRepo.enqueueJob(owner.id, { type: "install_build", payload: { tag: "b1" } });
     repo.queueRepo.claimNextJob(owner.id);
 
     const res = await fetch(`${baseUrl}/api/worker/jobs/${jobId}/complete`, {
       method: "POST",
-      headers: { "content-type": "application/json", authorization: "Bearer route-test-secret" },
-      // machine_id in the body picks up (or creates) "complete-intruder", but
-      // the job belongs to "complete-owner" -- authenticateWorker resolves
-      // identity from THIS request's own machine_id, not from the job.
+      // The session is complete-intruder's, but the job belongs to
+      // complete-owner.
+      headers: { "content-type": "application/json", authorization: `Bearer ${workerToken("complete-intruder")}` },
       body: JSON.stringify({ ...hardwareState("complete-intruder", "idle"), ok: true }),
     });
     expect(res.status).toBe(404);
   });
 
   it("failing a benchmark job fails its run (not 'cancelled') and cancels any still-pending sibling job", async () => {
-    const worker = repo.workerRepo.getOrCreateByMachineId("complete-fail", "complete-fail");
+    const worker = createTestWorker("complete-fail", "complete-fail");
     const runId = "run-complete-fail";
     repo.createTest(undefined, {
       id: runId,

@@ -197,5 +197,4 @@ export async function curveRoutes(app: FastifyInstance): Promise<void> {
   );
 
   app.get("/api/tests/:id/knee", getKneeHandler(sessionScope));
-  app.get("/api/runs/:id/knee", getKneeHandler(sessionScope));
 }

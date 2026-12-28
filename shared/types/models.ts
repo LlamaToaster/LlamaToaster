@@ -249,12 +249,9 @@ export interface HfFileEntry {
 // must be safe to apply twice.
 export interface ModelDownloadCallbackInput {
   worker: string;
-  // Needed for worker-auth.ts's shared-token (WORKER_SHARED_TOKEN) fallback
-  // path, which resolves worker identity from the body's machine_id, as every
-  // other worker->server call does (WorkerStatePush.machine_id). A
-  // session-token worker never hits that fallback, since authenticateWorker
-  // tries the session first. Optional so an old worker binary doesn't fail
-  // request validation.
+  // Sent by workers, unused by the server: the worker's session says which
+  // machine is calling. Kept so a worker still talks to a server from before
+  // the shared-token fallback was removed (it read this field).
   machine_id?: string;
   hf_repo: string;
   hf_file: string;

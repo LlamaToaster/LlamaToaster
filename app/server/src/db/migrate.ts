@@ -241,10 +241,10 @@ const COLUMN_MIGRATIONS: ColumnSpec[] = [
   // the export reads directly, so those rows remain fully readable.
   { table: "runs", column: "worker_id", ddlType: "TEXT REFERENCES workers(id) ON DELETE SET NULL" },
   // Device-flow machine enrolment. NULL until approved (user_id) / not
-  // currently mid-enrolment (the other four) -- a worker created via the
-  // shared secret has all five NULL and is indistinguishable from any other
-  // not-yet-enrolled machine, which is exactly what lets it enrol through
-  // the device flow later with no separate migration path.
+  // currently mid-enrolment (the other four) -- a machine recorded before
+  // device enrolment existed has all five NULL, like any not-yet-enrolled
+  // machine, so it enrols through the device flow with no separate
+  // migration path.
   { table: "workers", column: "user_id", ddlType: "TEXT REFERENCES users(id) ON DELETE CASCADE" },
   // When the current pause started (NULL when not paused) -- the reaper ends
   // a pause left for PAUSE_TIMEOUT_MS, and the UI shows "paused since".

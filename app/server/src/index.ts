@@ -28,7 +28,6 @@ import { statsRoutes } from "./routes/stats.js";
 import { rocmSupportRoutes } from "./routes/rocm-support.js";
 import { installRoutes } from "./routes/install.js";
 import { subscribeRoutes } from "./routes/subscribe.js";
-import { logLegacyRunsPaths } from "./legacy-use.js";
 import { closeDb, getDb } from "./db/migrate.js";
 import { runMaintenanceSweep, REAP_INTERVAL_MS } from "./reaper.js";
 import { pruneRunLogs } from "./run-logs.js";
@@ -91,10 +90,6 @@ const app = Fastify({
   // A repeated query parameter keeps its first value -- see querystring.ts.
   routerOptions: { querystringParser: firstValueQuerystring },
 });
-
-// Before any route plugin, so the hook covers every route: logs who still
-// calls the legacy /api/runs/... aliases (see legacy-use.ts).
-logLegacyRunsPaths(app);
 
 // The main dashboard SPA lives under /app (with base: "/app/" in app/client/vite.config.ts),
 // leaving "/" free for the static marketing landing page (served directly by nginx in
@@ -187,17 +182,20 @@ app.register(subscribeRoutes);
 // /auth/:provider* routes are harmless without it (nothing requires being
 // logged in yet, so completing a login just creates an unused session).
 app.register(authRoutes);
-// Same reasoning as authRoutes above -- POST /api/device/start|token are
-// device-initiated and harmless without AUTH_ENABLED (a single-tenant
-// deployment's workers never call these at all, they use the
-// WORKER_SHARED_TOKEN path instead; see routes/device.ts's own header comment).
+// Device-flow enrolment: POST /api/device/start|token|challenge are
+// device-initiated, and GET /api/device/status + POST /api/device/approve are
+// where the dashboard approves a code. All registered whatever AUTH_ENABLED
+// says -- with logins on, the auth middleware below requires a signed-in user
+// for the approval half; without logins, whoever uses the dashboard approves
+// (see routes/device.ts).
 app.register(deviceRoutes);
+app.register(deviceApprovalRoutes);
 // The admin console's routes, also registered
 // unconditionally -- adminRoutes is entirely self-gated (its own onRequest
 // hook checks ADMIN_HOSTNAME + isSuperadmin via resolveAuthUser directly,
 // never assuming the AUTH_ENABLED-gated authMiddleware below has run) and
 // 404s everything if ADMIN_PUBLIC_URL isn't configured, same "harmless
-// without AUTH_ENABLED" posture as authRoutes/deviceRoutes above.
+// without AUTH_ENABLED" posture as authRoutes above.
 app.register(adminRoutes);
 
 // Registered only when AUTH_ENABLED=true, so a single-tenant server (no user
@@ -207,11 +205,9 @@ app.register(adminRoutes);
 if (authConfig.enabled) {
   app.addHook("preHandler", authMiddleware);
   // sessionRoutes (GET/DELETE /api/sessions, POST /api/sessions/revoke-all)
-  // and deviceApprovalRoutes (GET /api/device/status, POST /api/device/approve)
-  // all read req.user, which only authMiddleware ever populates -- registering
+  // read req.user, which only authMiddleware ever populates -- registering
   // them with auth off would crash on the first request.
   app.register(sessionRoutes);
-  app.register(deviceApprovalRoutes);
   app.log.info("AUTH_ENABLED=true -- user auth middleware active");
   if (repo.appSettingsRepo.get().registrationAllowlistOnly) {
     if (!process.env.SUPERADMIN_IDENTITIES?.trim() && allowlistRepo.list().length === 0) {
@@ -232,23 +228,16 @@ if (authConfig.enabled) {
   });
 }
 
-// GET /api/runs/:id and the tick leg of POST /api/runs/:id/items/:idx are
+// GET /api/tests/:id and the tick leg of POST /api/tests/:id/items/:idx are
 // polled every ~1-2s by every open Tests/TestDetail tab and by the worker
 // itself while a run is active -- both routes set logLevel: "silent" (see
 // routes/tests.ts) so they no longer emit Fastify's default per-request log
 // pair. This hook counts them instead and flushes one summary line per
 // minute, so the *volume* of polling traffic is still visible without
 // drowning out every other log line during a run.
-// Each route is registered under both its current path and the legacy
-// /api/runs/... one it replaces (see routes/tests.ts) -- both patterns are
-// listed here so polling volume is suppressed/counted the same either way
-// during the rollout. Drop the /api/runs/... entries once every worker and
-// browser tab is confirmed off the legacy path.
 const POLLING_ROUTES = [
   { method: "GET", url: "/api/tests/:id" },
-  { method: "GET", url: "/api/runs/:id" },
   { method: "POST", url: "/api/tests/:id/items/:idx" },
-  { method: "POST", url: "/api/runs/:id/items/:idx" },
 ] as const;
 
 const pollingCounts = new Map<string, number>();

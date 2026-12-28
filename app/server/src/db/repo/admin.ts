@@ -1,6 +1,7 @@
 // Cross-user reads for the admin site.
 
 import { getDb } from "../migrate.js";
+import { LOCAL_OWNER_ID } from "./users.js";
 // Only the pure filename parser is used from here -- adminRepo.stats()'s
 // quant card needs it and it must match what the client's model picker shows
 // (app/client/src/modelGrouping.ts's extractQuant mirrors this same pattern).
@@ -64,7 +65,8 @@ export const adminRepo = {
     const db = getDb();
     const scalar = (sql: string): number => (db.prepare(sql).get() as { n: number }).n;
 
-    const users = scalar(`SELECT COUNT(*) AS n FROM users`);
+    // The local owner of machines approved without logins is not an account.
+    const users = (db.prepare(`SELECT COUNT(*) AS n FROM users WHERE id != ?`).get(LOCAL_OWNER_ID) as { n: number }).n;
     // "Ever connected" per the AdminStats doc comment -- a worker row
     // created by enrolment but never heartbeated (abandoned before
     // approval, or approved but never actually started) must not inflate
@@ -174,11 +176,13 @@ export const adminRepo = {
   // Global user list -- id/display name/superadmin-relevant identity info
   // is intentionally NOT included (isSuperadmin is env-derived, not a DB
   // fact about a user row, see superadmin.ts); just enough to identify an
-  // account in the admin UI.
+  // account in the admin UI. Leaves out the local owner, as stats() does.
   listUsers(): AdminUserSummary[] {
     const rows = getDb()
-      .prepare(`SELECT id, display_name, avatar_url, created_at, last_login_at FROM users ORDER BY created_at ASC`)
-      .all() as {
+      .prepare(
+        `SELECT id, display_name, avatar_url, created_at, last_login_at FROM users WHERE id != ? ORDER BY created_at ASC`
+      )
+      .all(LOCAL_OWNER_ID) as {
       id: string;
       display_name: string | null;
       avatar_url: string | null;

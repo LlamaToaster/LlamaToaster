@@ -210,10 +210,10 @@ CREATE INDEX IF NOT EXISTS idx_run_items_run ON run_items(run_id);
 
 -- Pull queue.
 
--- One row per machine: created by device-flow enrolment, or for a legacy
--- shared-token worker by its first heartbeat (self-announce, keyed on the
--- machine_id it persists locally). The enrolment columns and user_id come
--- from migrate.ts's COLUMN_MIGRATIONS.
+-- One row per machine, created by device-flow enrolment (keyed on the
+-- machine_id the worker persists locally). Older rows may come from workers
+-- that announced themselves before enrolment existed. The enrolment columns
+-- and user_id come from migrate.ts's COLUMN_MIGRATIONS.
 CREATE TABLE IF NOT EXISTS workers (
   id TEXT PRIMARY KEY,                       -- UUID, server-assigned
   machine_id TEXT UNIQUE NOT NULL,           -- stable id the worker persists in its config
@@ -235,7 +235,7 @@ CREATE TABLE IF NOT EXISTS workers (
   cpu_isa TEXT,
   -- app/worker/src/codeVersion.ts: git describe against worker-v* tags
   code_version TEXT,
-  pause_requested INTEGER NOT NULL DEFAULT 0, -- set by POST /api/runs/:id/pause|resume
+  pause_requested INTEGER NOT NULL DEFAULT 0, -- set by POST /api/tests/:id/pause|resume
   created_at INTEGER NOT NULL,
   updated_at INTEGER NOT NULL
 );

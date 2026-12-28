@@ -151,8 +151,8 @@ export async function postProbeAttempt(
 }
 
 // Optimization flow fit map: points stream in as each llama-fit-params call
-// answers, KV support rows land once detection finishes. Dual-mode worker
-// auth server-side (session or the shared secret + machine_id).
+// answers, KV support rows land once detection finishes. Authenticated with
+// the worker's session.
 export async function postFitPoints(
   url: string,
   token: string,
@@ -260,13 +260,8 @@ export async function postModelDownloadResult(
   }
 }
 
-// --- Pull queue -- all Bearer-authenticated,
-// either with a per-worker session token (the default for a newly
-// enrolled worker) or the legacy shared secret (config.worker_shared_token,
-// still supported for an already-deployed worker -- see
-// app/server/src/worker-auth.ts's dual-mode authenticateWorker). The wire shape
-// is identical either way; only which token app/worker/src/process/auth.ts passes in
-// changes. ---
+// --- Pull queue -- all Bearer-authenticated with this worker's own session
+// token (see app/worker/src/process/auth.ts). ---
 
 function authHeader(token: string): Record<string, string> {
   return { authorization: `Bearer ${token}` };
@@ -357,10 +352,9 @@ export async function reportJobResult(
   outcome: { ok: true } | { ok: false; error: string },
   timeoutMs = 10_000
 ): Promise<void> {
-  // Same body-based identity convention authenticateWorker expects on every
-  // JSON-bodied worker route (queue/heartbeat) -- machine_id must travel in
-  // the body itself, not just the Bearer token (which only proves "some
-  // worker," not "which one").
+  // machine_id is not read by the server (the session says which machine is
+  // calling); it stays in worker bodies because servers from before the
+  // shared worker token was removed still expect it on the heartbeat.
   const res = await fetch(`${url}/api/worker/jobs/${jobId}/complete`, {
     method: "POST",
     headers: { "content-type": "application/json", ...authHeader(token) },
@@ -371,9 +365,9 @@ export async function reportJobResult(
 }
 
 // Pushes a completed run's gzipped log file -- see app/server/src/routes/tests/pushLog.ts,
-// POST /api/tests/:id/log. Identified by X-Machine-Id (not machine_id in a
-// JSON body, since the body here is raw gzip bytes) so the server can verify
-// this machine actually executed that run before accepting it.
+// POST /api/tests/:id/log. The server checks that this session's machine
+// actually executed that run before accepting it. X-Machine-Id is no longer
+// read (see reportJobResult).
 export async function pushTestLog(
   url: string,
   token: string,

@@ -265,8 +265,10 @@ this app originally worked):
 - `LOG_LEVEL` — `debug` | `info` (default) | `warn` | `error`.
 - `AUTH_ENABLED` — unset: no login, on this computer only. `false`: no login,
   also on a private network (`BIND_HOST`); single-tenant, every machine and
-  run visible to whoever's using the dashboard (the original behavior).
-  `true`: GitHub sign-in required, every user sees only their own data. See
+  run visible to whoever's using the dashboard (the original behavior); a new
+  machine's code is approved on the Machines page or at `/device` by whoever
+  uses the dashboard. `true`: GitHub sign-in required, every user sees only
+  their own data. See
   "Accounts & multi-user" below before turning this on. The server refuses to
   start without a login when `PUBLIC_URL` or `ADMIN_PUBLIC_URL` is a public address.
 - `AI_API_KEY` / `AI_BASE_URL` / `AI_MODEL` — optional, enable the dashboard's
@@ -316,6 +318,11 @@ controls that would change it (pause/stop/trigger/delete). Nothing about their
 experience on the *main* site changes; there's no admin link or special mode
 there. Revoking access is just removing the entry and
 restarting the process, no DB write needed.
+
+**Turning logins on for a server that ran without them:** a superadmin's
+sign-in takes over what was recorded before — tests, results and machines,
+including machines approved without logins — so set `SUPERADMIN_IDENTITIES`
+before you turn `AUTH_ENABLED` on.
 
 ## Running a worker (GPU or CPU box)
 
@@ -399,7 +406,7 @@ To connect this machine, visit https://llamatoaster.com/device
 Code: ABCD-EFGH   (expires in 15 minutes)
 ```
 
-Open that link (already logged in, or log in first), confirm the
+Open that link (signed in, if the server has logins), confirm the
 hostname/platform/GPU shown matches the machine you just started, and
 approve — one click. The worker picks this up within a few seconds and is
 connected from then on; the saved session survives ordinary restarts, so it

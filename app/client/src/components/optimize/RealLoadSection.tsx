@@ -184,12 +184,6 @@ export function RealLoadSection({
 export function realLoadFailure(run: FlowRun): string {
   if (run.test.status === "cancelled") return "The real-load check was cancelled.";
   const raw = run.items.find((i) => i.error)?.error ?? run.test.error ?? "";
-  // Measured placements are only taken from enrolled machines (they feed
-  // verified results); a machine running on the deployment's shared secret
-  // does the loads, then has its answer refused.
-  if (/enrolled worker session/.test(raw)) {
-    return "The loads ran, but this machine connects with the shared deployment secret, and real-load results are only accepted from enrolled machines. Enrol it (Machines → Add a machine) and run the check again.";
-  }
   return raw ? `The real-load check failed: ${raw}` : "The real-load check did not finish.";
 }
 

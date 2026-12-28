@@ -5,7 +5,6 @@ import { join } from "node:path";
 
 const tmpDir = mkdtempSync(join(tmpdir(), "llamatoaster-v8-ingest-test-"));
 process.env.DB_PATH = join(tmpDir, "test.db");
-process.env.WORKER_SHARED_TOKEN = "v8-ingest-secret";
 
 let repo: (typeof import("../db/repo.js"))["repo"];
 

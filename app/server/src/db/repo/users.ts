@@ -68,8 +68,27 @@ function mapIdentity(row: IdentityRow): Identity {
   };
 }
 
+// The owner of every machine approved on a server without logins
+// (AUTH_ENABLED off). A worker session has to belong to a user
+// (sessions.user_id), and without logins there is nobody to name, so these
+// machines and their sessions go to this one fixed row. Every read in that
+// mode ignores owners, so it never shows; once logins are on, a superadmin's
+// login takes its machines over (claimLocalMachines below). Real ids are
+// UUIDs, so this one can't collide with them.
+export const LOCAL_OWNER_ID = "local";
+
 // --- Users and their login identities ---
 export const userRepo = {
+  // Creates the LOCAL_OWNER_ID row the first time a machine is approved
+  // without logins. Returns its id.
+  ensureLocalOwner(): string {
+    const now = Date.now();
+    getDb()
+      .prepare(`INSERT OR IGNORE INTO users (id, display_name, created_at, updated_at) VALUES (?, 'This server', ?, ?)`)
+      .run(LOCAL_OWNER_ID, now, now);
+    return LOCAL_OWNER_ID;
+  },
+
   getUser(userId: string): UserRecord | undefined {
     const row = getDb().prepare(`SELECT * FROM users WHERE id = ?`).get(userId) as UserRow | undefined;
     return row ? mapUser(row) : undefined;
@@ -218,6 +237,29 @@ export const userRepo = {
 };
 
 export const legacyHistoryRepo = {
+  // Hands the machines approved while this server had no logins (owned by
+  // LOCAL_OWNER_ID) to a superadmin, with their worker sessions, so they
+  // keep working and show up under that account once logins are on. Called
+  // on every superadmin login and a no-op once nothing is left; unlike
+  // claimLegacyHistory below it has no one-shot flag, since a server can be
+  // run without logins again later. The LOCAL_OWNER_ID row itself stays:
+  // deleting it would cascade into anything else that names it. Returns how
+  // many machines moved.
+  claimLocalMachines(userId: string): number {
+    const database = getDb();
+    let moved = 0;
+    database.transaction(() => {
+      const now = Date.now();
+      moved = database
+        .prepare(`UPDATE workers SET user_id = ?, updated_at = ? WHERE user_id = ?`)
+        .run(userId, now, LOCAL_OWNER_ID).changes;
+      database
+        .prepare(`UPDATE sessions SET user_id = ? WHERE user_id = ? AND is_worker = 1`)
+        .run(userId, LOCAL_OWNER_ID);
+    })();
+    return moved;
+  },
+
   // Everything created before AUTH_ENABLED existed (or while it was off) has
   // user_id/user_id-on-workers
   // NULL -- without this, the operator's entire pre-auth benchmark history

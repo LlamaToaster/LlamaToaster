@@ -19,9 +19,11 @@ process.env.SUPERADMIN_IDENTITIES = "github:model-deleter-admin";
 let app: FastifyInstance;
 let baseUrl: string;
 let repo: (typeof import("../db/repo.js"))["repo"];
+let createTestWorker: (typeof import("../test-workers.js"))["createTestWorker"];
 
 beforeAll(async () => {
   ({ repo } = await import("../db/repo.js"));
+  ({ createTestWorker } = await import("../test-workers.js"));
   const { modelsRoutes } = await import("./models.js");
 
   app = Fastify({ logger: false });
@@ -252,7 +254,7 @@ describe("GET /api/models visibility", () => {
       login: "vis-owner-b",
       avatarUrl: null,
     });
-    const w = repo.workerRepo.getOrCreateByMachineId("vis-machine-b", "vis-machine-b");
+    const w = createTestWorker("vis-machine-b", "vis-machine-b");
     const db = (await import("../db/migrate.js")).getDb();
     db.prepare(`UPDATE workers SET user_id = ?, model_files_json = ? WHERE id = ?`).run(
       userB.id,
@@ -373,7 +375,7 @@ describe("worker-derived model routes cross-user isolation", () => {
   // Creates a worker whose last heartbeat reported the given filename with
   // n_layer/mtp_layers metadata, claimed by `owner`.
   async function createWorkerWithModelFile(machineId: string, owner: { userId: string }, filename: string) {
-    const worker = repo.workerRepo.getOrCreateByMachineId(machineId, machineId);
+    const worker = createTestWorker(machineId, machineId);
     const db = (await import("../db/migrate.js")).getDb();
     db.prepare(`UPDATE workers SET user_id = ?, model_files_json = ? WHERE id = ?`).run(
       owner.userId,
@@ -669,7 +671,7 @@ describe("POST /api/models without an id joins an existing row", () => {
 describe("POST /api/models/refresh", () => {
   it("queues the refresh and wakes the machine's waiting queue poll", async () => {
     const { queueEvents } = await import("../queue-events.js");
-    const worker = repo.workerRepo.getOrCreateByMachineId("refresh-wake-machine", "refresh-wake-host");
+    const worker = createTestWorker("refresh-wake-machine", "refresh-wake-host");
     const woken: string[] = [];
     const listener = () => woken.push(worker.id);
     queueEvents.on(worker.id, listener);

@@ -13,11 +13,13 @@ const tmpDir = mkdtempSync(join(tmpdir(), "llamatoaster-auth-test-"));
 process.env.DB_PATH = join(tmpDir, "test.db");
 
 let repo: typeof RepoType;
+let createTestWorker: (typeof import("../test-workers.js"))["createTestWorker"];
 let hashToken: (token: string) => string;
 let getDb: typeof GetDbType;
 
 beforeAll(async () => {
   ({ repo } = await import("./repo.js"));
+  ({ createTestWorker } = await import("../test-workers.js"));
   ({ hashToken } = await import("../session.js"));
   ({ getDb } = await import("./migrate.js"));
 });
@@ -151,7 +153,7 @@ describe("userRepo.deleteAccount", () => {
     });
     const session = repo.sessionRepo.create(owner.id, { label: "to-be-deleted" });
 
-    const worker = repo.workerRepo.getOrCreateByMachineId("delete-owner-machine", "delete-owner-machine");
+    const worker = createTestWorker("delete-owner-machine", "delete-owner-machine");
     repo.workerRepo.approve(worker.id, owner.id);
 
     const model = repo.registerModel({
@@ -192,7 +194,7 @@ describe("userRepo.deleteAccount", () => {
       avatarUrl: null,
     });
     const otherSession = repo.sessionRepo.create(other.id, { label: "bystander-session" });
-    const otherWorker = repo.workerRepo.getOrCreateByMachineId("bystander-machine", "bystander-machine");
+    const otherWorker = createTestWorker("bystander-machine", "bystander-machine");
     repo.workerRepo.approve(otherWorker.id, other.id);
 
     // sessionRepo.create returns only the raw token (never the row id, see

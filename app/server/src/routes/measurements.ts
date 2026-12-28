@@ -3,10 +3,7 @@
 // Security, stated once and enforced identically in both handlers:
 //
 //  * An ENROLLED WORKER SESSION is required -- the per-worker bearer
-//    credential established when the machine was approved. The shared
-//    deployment secret is refused here (the chain-advance rule refuses it for
-//    the same reason), because these rows feed *verified* claims other
-//    tenants see.
+//    credential established when the machine was approved.
 //  * Authorization binds BY PATH, not payload: worker_id comes from the run
 //    named in the URL, so a spoofed identity cannot poison another machine's
 //    verified ceiling.
@@ -15,9 +12,9 @@
 
 import type { FastifyInstance, FastifyRequest, FastifyReply } from "fastify";
 import { repo } from "../db/repo.js";
-import { BadRequestError, ForbiddenError, NotFoundError, UnauthorizedError } from "../errors.js";
+import { BadRequestError, ForbiddenError, NotFoundError } from "../errors.js";
 import { assertOwnsWorker, sessionScope } from "../auth-middleware.js";
-import { findWorkerSession } from "../worker-auth.js";
+import { authenticateWorker } from "../worker-auth.js";
 import type { UserScope } from "../auth-middleware.js";
 import type {
   ProbeAttemptReport,
@@ -53,25 +50,6 @@ const MAX_REPORT_ERROR_CHARS = 8_000;
 function optionalMethodVersion(value: unknown): number | undefined {
   if (value === undefined || value === null) return undefined;
   return requireFiniteInt(value, "method_version", 0, 1_000_000);
-}
-
-// The enrolled-worker-session rule. Deliberately NOT authenticateWorker():
-// that function is dual-mode and falls back to WORKER_SHARED_TOKEN, which is
-// exactly what must not be accepted on these two routes.
-function requireEnrolledWorkerSession(request: FastifyRequest): Worker {
-  const auth = request.headers.authorization;
-  const token = auth?.startsWith("Bearer ") ? auth.slice("Bearer ".length) : undefined;
-  if (!token) throw new UnauthorizedError("missing worker token");
-  const session = findWorkerSession(token);
-  if (!session) {
-    throw new UnauthorizedError(
-      "this route requires an enrolled worker session -- the shared deployment secret is not accepted for verified measurements"
-    );
-  }
-  const worker = repo.workerRepo.getWorker(session.workerId);
-  if (!worker) throw new UnauthorizedError("worker session points at a machine that no longer exists");
-  repo.sessionRepo.touch(session);
-  return worker;
 }
 
 // The run named in the URL is the authority on which machine may report.
@@ -246,7 +224,7 @@ export async function measurementRoutes(app: FastifyInstance): Promise<void> {
     request: FastifyRequest<{ Params: { id: string }; Body: ProbeResultInput }>,
     reply: FastifyReply
   ) => {
-    const worker = requireEnrolledWorkerSession(request);
+    const worker = await authenticateWorker(request);
     const run = resolveTestForWorker(request.params.id, worker);
     if (run.kind !== "probe") throw new BadRequestError("that run is not a probe run");
 
@@ -364,7 +342,6 @@ export async function measurementRoutes(app: FastifyInstance): Promise<void> {
     return reply.code(200).send({ ok: true, limit: stored, attempts_stored: attempts.length });
   };
   app.post("/api/tests/:id/probe-result", postProbeResultHandler);
-  app.post("/api/runs/:id/probe-result", postProbeResultHandler);
 
   // N2 live progress -- posted once per rung AS the ladder runs (see
   // app/worker/src/jobs/probe.ts), so TestDetail's Context-tests
@@ -377,7 +354,7 @@ export async function measurementRoutes(app: FastifyInstance): Promise<void> {
     request: FastifyRequest<{ Params: { id: string }; Body: { seq?: unknown } & Record<string, unknown> }>,
     reply: FastifyReply
   ) => {
-    const worker = requireEnrolledWorkerSession(request);
+    const worker = await authenticateWorker(request);
     const run = resolveTestForWorker(request.params.id, worker);
     if (run.kind !== "probe") throw new BadRequestError("that run is not a probe run");
 
@@ -396,10 +373,8 @@ export async function measurementRoutes(app: FastifyInstance): Promise<void> {
     return reply.code(200).send({ ok: true });
   };
   app.post("/api/tests/:id/probe-attempt", postProbeAttemptHandler);
-  app.post("/api/runs/:id/probe-attempt", postProbeAttemptHandler);
 
   app.get("/api/tests/:id/probe-attempts", getProbeAttemptsHandler(sessionScope));
-  app.get("/api/runs/:id/probe-attempts", getProbeAttemptsHandler(sessionScope));
 
   // N2 batch dedup -- lets a later scenario in the same batch skip a
   // (candidate_ctx, ngl) point an earlier sibling already measured, rather
@@ -413,7 +388,7 @@ export async function measurementRoutes(app: FastifyInstance): Promise<void> {
   // means a worker never has two batch members running at once), but the
   // status filter costs nothing and removes any doubt.
   const getProbeDedupHandler = async (request: FastifyRequest<{ Params: { id: string } }>, reply: FastifyReply) => {
-    const worker = requireEnrolledWorkerSession(request);
+    const worker = await authenticateWorker(request);
     const run = resolveTestForWorker(request.params.id, worker);
     if (run.kind !== "probe") throw new BadRequestError("that run is not a probe run");
     const spec = (run.config as TestConfig).probe;
@@ -493,14 +468,13 @@ export async function measurementRoutes(app: FastifyInstance): Promise<void> {
     return reply.send({ points });
   };
   app.get("/api/tests/:id/probe-dedup", getProbeDedupHandler);
-  app.get("/api/runs/:id/probe-dedup", getProbeDedupHandler);
 
   // --- N4: quality result ---------------------------------------------------
   const postQualityResultHandler = async (
     request: FastifyRequest<{ Params: { id: string }; Body: QualityResultInput }>,
     reply: FastifyReply
   ) => {
-    const worker = requireEnrolledWorkerSession(request);
+    const worker = await authenticateWorker(request);
     const run = resolveTestForWorker(request.params.id, worker);
     if (run.kind !== "quality") throw new BadRequestError("that run is not a quality run");
 
@@ -568,5 +542,4 @@ export async function measurementRoutes(app: FastifyInstance): Promise<void> {
     return reply.code(200).send({ ok: true, quality: row });
   };
   app.post("/api/tests/:id/quality-result", postQualityResultHandler);
-  app.post("/api/runs/:id/quality-result", postQualityResultHandler);
 }

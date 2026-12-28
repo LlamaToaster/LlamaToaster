@@ -1,10 +1,9 @@
 // The worker's report about one test item.
 import type { FastifyBaseLogger, FastifyReply, FastifyRequest } from "fastify";
 import { repo } from "../../db/repo.js";
-import { ForbiddenError, UnauthorizedError } from "../../errors.js";
+import { ForbiddenError } from "../../errors.js";
 import { bodyBytes, chargeIngest } from "../../ingest-budget.js";
-import { safeEqual } from "../../session.js";
-import { assertSharedTokenMayActAs, findWorkerSession } from "../../worker-auth.js";
+import { authenticateWorker } from "../../worker-auth.js";
 import { isTerminalTestItemInput } from "../../../../../shared/types.js";
 import type { TestItemUpdateInput } from "../../../../../shared/types.js";
 import { recheckComparisonMember } from "../comparisons.js";
@@ -18,12 +17,9 @@ import { capItemText, validateRunItemUpdate } from "./itemPayload.js";
 // `status`, matching shared/types.ts's TestItemTickInput/TestItemTerminalInput.
 //
 // Worker-authenticated: without it any caller (or any logged-in user) could
-// report fabricated results against any run. Dual-mode like the log push
-// (pushLog.ts): a per-worker session resolves a specific worker.id directly;
-// the shared-secret fallback trusts the RUN's own worker_id instead of
-// requiring a machine_id in this route's tick/terminal payload
-// (TestItemUpdateInput has no such field) -- the same "the shared secret
-// means SOME worker" trust model that fallback has everywhere else.
+// report fabricated results against any run. Only the machine the run was
+// dispatched to may report on it.
+//
 // Same rationale as GET /api/tests/:id (readTests.ts) -- the worker ticks this
 // every couple seconds for progress. logLevel: "silent" only suppresses
 // Fastify's automatic per-request pair; the explicit log calls below
@@ -41,28 +37,12 @@ export const createPostTestItemHandler =
       return reply.code(400).send({ error: "idx must be a non-negative integer" });
     }
 
-    const auth = request.headers.authorization;
-    const token = auth?.startsWith("Bearer ") ? auth.slice("Bearer ".length) : undefined;
-    if (!token) throw new UnauthorizedError("missing worker token");
-
     // The token first: an unknown caller must not learn which runs exist.
-    const session = findWorkerSession(token);
-    if (!session) {
-      const expected = process.env.WORKER_SHARED_TOKEN;
-      if (!expected || !safeEqual(token, expected)) throw new UnauthorizedError("invalid worker token");
-    }
+    const worker = await authenticateWorker(request);
 
     const run = repo.getTest(undefined, id);
     if (!run) return reply.code(404).send({ error: "run not found" });
-
-    let authorizedAsWorkerId: string | null | undefined;
-    if (session) {
-      authorizedAsWorkerId = session.workerId;
-    } else {
-      authorizedAsWorkerId = run.worker_id;
-      if (run.worker_id) assertSharedTokenMayActAs(run.worker_id);
-    }
-    if (!run.worker_id || authorizedAsWorkerId !== run.worker_id) {
+    if (!run.worker_id || run.worker_id !== worker.id) {
       throw new ForbiddenError("this machine did not execute this run");
     }
 

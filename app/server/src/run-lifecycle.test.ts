@@ -14,6 +14,7 @@ const tmpDir = mkdtempSync(join(tmpdir(), "llamatoaster-run-lifecycle-test-"));
 process.env.DB_PATH = join(tmpDir, "test.db");
 
 let repo: typeof RepoType;
+let createTestWorker: (typeof import("./test-workers.js"))["createTestWorker"];
 let getDb: typeof GetDbType;
 let runMaintenanceSweep: (typeof import("./reaper.js"))["runMaintenanceSweep"];
 let ORPHANED_RUN_GRACE_MS: number;
@@ -24,11 +25,12 @@ let workerId: string;
 
 beforeAll(async () => {
   ({ repo } = await import("./db/repo.js"));
+  ({ createTestWorker } = await import("./test-workers.js"));
   ({ getDb } = await import("./db/migrate.js"));
   ({ runMaintenanceSweep, ORPHANED_RUN_GRACE_MS } = await import("./reaper.js"));
   ({ expandSweep } = await import("../../../shared/sweep.js"));
   repo.registerModel({ id: "m".repeat(64), filename: "m.gguf", size_bytes: 1, source: "local" });
-  workerId = repo.workerRepo.getOrCreateByMachineId("lc-machine", "lc-box").id;
+  workerId = createTestWorker("lc-machine", "lc-box").id;
 });
 
 afterAll(() => {

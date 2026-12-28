@@ -7,11 +7,11 @@ import { placementHash } from "../../../../shared/configHash.js";
 
 const tmpDir = mkdtempSync(join(tmpdir(), "llamatoaster-measurements-test-"));
 process.env.DB_PATH = join(tmpDir, "test.db");
-process.env.WORKER_SHARED_TOKEN = "shared-secret";
 
 let app: FastifyInstance;
 let baseUrl: string;
 let repo: (typeof import("../db/repo.js"))["repo"];
+let createTestWorker: (typeof import("../test-workers.js"))["createTestWorker"];
 let workerToken: string;
 let otherWorkerToken: string;
 let workerId: string;
@@ -101,6 +101,7 @@ const probeSpec = {
 
 beforeAll(async () => {
   ({ repo } = await import("../db/repo.js"));
+  ({ createTestWorker } = await import("../test-workers.js"));
   const measurements = await import("./measurements.js");
   const { measurementRoutes } = measurements;
   MAX_PROBE_ATTEMPTS = measurements.MAX_PROBE_ATTEMPTS;
@@ -116,12 +117,12 @@ beforeAll(async () => {
 
   repo.registerModel({ id: "m1", filename: "m.gguf", size_bytes: 1, source: "local", metadata: {} });
 
-  const w1 = repo.workerRepo.getOrCreateByMachineId("probe-machine", "probe-machine");
-  const w2 = repo.workerRepo.getOrCreateByMachineId("other-machine", "other-machine");
+  const w1 = createTestWorker("probe-machine", "probe-machine");
+  const w2 = createTestWorker("other-machine", "other-machine");
   workerId = w1.id;
   otherWorkerId = w2.id;
-  // An enrolled worker session -- the per-worker bearer credential the
-  // machine gets when it is approved.
+  // A worker session -- the per-machine bearer credential the machine gets
+  // when it is approved.
   const owner = repo.userRepo.upsertByIdentity("github", {
     providerUserId: "measurements-owner",
     login: "owner",
@@ -140,25 +141,24 @@ afterAll(async () => {
   }
 });
 
-describe("POST /api/runs/:id/probe-result (N2)", () => {
-  it("requires an enrolled worker session and refuses the shared deployment secret", async () => {
+describe("POST /api/tests/:id/probe-result (N2)", () => {
+  it("requires a worker session", async () => {
     makeRun("probe-auth", { kind: "probe", worker: workerId, config: { probe: probeSpec } });
-    const noToken = await post("/api/runs/probe-auth/probe-result", { status: "verified", verified_ctx_tokens: 1000 });
+    const noToken = await post("/api/tests/probe-auth/probe-result", { status: "verified", verified_ctx_tokens: 1000 });
     expect(noToken.status).toBe(401);
 
-    const sharedSecret = await post(
-      "/api/runs/probe-auth/probe-result",
+    const notASession = await post(
+      "/api/tests/probe-auth/probe-result",
       { status: "verified", verified_ctx_tokens: 1000 },
-      "shared-secret"
+      "not-a-session"
     );
-    expect(sharedSecret.status).toBe(401);
-    expect(((await sharedSecret.json()) as { error: string }).error).toContain("enrolled worker session");
+    expect(notASession.status).toBe(401);
   });
 
   it("binds authorization by path, not payload: another machine cannot poison this ceiling", async () => {
     makeRun("probe-path", { kind: "probe", worker: workerId, config: { probe: probeSpec } });
     const res = await post(
-      "/api/runs/probe-path/probe-result",
+      "/api/tests/probe-path/probe-result",
       { status: "verified", verified_ctx_tokens: 999_999, worker_id: workerId },
       otherWorkerToken
     );
@@ -169,7 +169,7 @@ describe("POST /api/runs/:id/probe-result (N2)", () => {
   it("writes a verified ceiling with its observed margin, and a re-probe replaces it", async () => {
     makeRun("probe-ok", { kind: "probe", worker: workerId, config: { probe: probeSpec } });
     const res = await post(
-      "/api/runs/probe-ok/probe-result",
+      "/api/tests/probe-ok/probe-result",
       {
         status: "verified",
         verified_ctx_tokens: 41_000,
@@ -192,7 +192,7 @@ describe("POST /api/runs/:id/probe-result (N2)", () => {
     // duplicated.
     makeRun("probe-ok-2", { kind: "probe", worker: workerId, config: { probe: probeSpec } });
     await post(
-      "/api/runs/probe-ok-2/probe-result",
+      "/api/tests/probe-ok-2/probe-result",
       { status: "verified", verified_ctx_tokens: 39_000, margin_observed_frac: 0.1 },
       workerToken
     );
@@ -208,7 +208,7 @@ describe("POST /api/runs/:id/probe-result (N2)", () => {
     // that may never have loaded at all.
     makeRun("probe-ngl", { kind: "probe", worker: workerId, config: { probe: probeSpec } });
     const res = await post(
-      "/api/runs/probe-ngl/probe-result",
+      "/api/tests/probe-ngl/probe-result",
       { status: "verified", verified_ctx_tokens: 8192, verified_ngl: 31 },
       workerToken
     );
@@ -225,7 +225,7 @@ describe("POST /api/runs/:id/probe-result (N2)", () => {
   it("falls back to the requested placement for a worker that reports no verified_ngl", async () => {
     makeRun("probe-no-ngl", { kind: "probe", worker: workerId, config: { probe: probeSpec } });
     const res = await post(
-      "/api/runs/probe-no-ngl/probe-result",
+      "/api/tests/probe-no-ngl/probe-result",
       { status: "verified", verified_ctx_tokens: 7000 },
       workerToken
     );
@@ -241,7 +241,7 @@ describe("POST /api/runs/:id/probe-result (N2)", () => {
   it("rejects an out-of-range verified_ngl rather than hashing a nonsense placement", async () => {
     makeRun("probe-bad-ngl", { kind: "probe", worker: workerId, config: { probe: probeSpec } });
     const res = await post(
-      "/api/runs/probe-bad-ngl/probe-result",
+      "/api/tests/probe-bad-ngl/probe-result",
       { status: "verified", verified_ctx_tokens: 6000, verified_ngl: -3 },
       workerToken
     );
@@ -255,7 +255,7 @@ describe("POST /api/runs/:id/probe-result (N2)", () => {
       config: { probe: { ...probeSpec, kv_pair: ["f16", "f16"] } },
     });
     await post(
-      "/api/runs/probe-f16/probe-result",
+      "/api/tests/probe-f16/probe-result",
       { status: "verified", verified_ctx_tokens: 20_000, margin_observed_frac: 0.02 },
       workerToken
     );
@@ -266,13 +266,13 @@ describe("POST /api/runs/:id/probe-result (N2)", () => {
   it("rejects out-of-bounds contexts with a 400 rather than a silent clamp", async () => {
     makeRun("probe-bounds", { kind: "probe", worker: workerId, config: { probe: probeSpec } });
     const tooSmall = await post(
-      "/api/runs/probe-bounds/probe-result",
+      "/api/tests/probe-bounds/probe-result",
       { status: "verified", verified_ctx_tokens: 4 },
       workerToken
     );
     expect(tooSmall.status).toBe(400);
     const tooBig = await post(
-      "/api/runs/probe-bounds/probe-result",
+      "/api/tests/probe-bounds/probe-result",
       { status: "verified", verified_ctx_tokens: 99_999_999 },
       workerToken
     );
@@ -282,7 +282,7 @@ describe("POST /api/runs/:id/probe-result (N2)", () => {
   it("refuses more loads than the ladder's ceiling -- the cap is part of the contract", async () => {
     makeRun("probe-loads", { kind: "probe", worker: workerId, config: { probe: probeSpec } });
     const atCap = await post(
-      "/api/runs/probe-loads/probe-result",
+      "/api/tests/probe-loads/probe-result",
       {
         status: "verified",
         verified_ctx_tokens: 10_000,
@@ -299,7 +299,7 @@ describe("POST /api/runs/:id/probe-result (N2)", () => {
 
     makeRun("probe-loads-2", { kind: "probe", worker: workerId, config: { probe: probeSpec } });
     const overCap = await post(
-      "/api/runs/probe-loads-2/probe-result",
+      "/api/tests/probe-loads-2/probe-result",
       {
         status: "verified",
         verified_ctx_tokens: 10_000,
@@ -325,7 +325,7 @@ describe("POST /api/runs/:id/probe-result (N2)", () => {
 
       makeRun("probe-loads-live-ok", { kind: "probe", worker: workerId, config: { probe: probeSpec } });
       const atLoweredCap = await post(
-        "/api/runs/probe-loads-live-ok/probe-result",
+        "/api/tests/probe-loads-live-ok/probe-result",
         { status: "verified", verified_ctx_tokens: 10_000, attempts: [attempt(1000), attempt(2000), attempt(3000)] },
         workerToken
       );
@@ -333,7 +333,7 @@ describe("POST /api/runs/:id/probe-result (N2)", () => {
 
       makeRun("probe-loads-live-over", { kind: "probe", worker: workerId, config: { probe: probeSpec } });
       const overLoweredCap = await post(
-        "/api/runs/probe-loads-live-over/probe-result",
+        "/api/tests/probe-loads-live-over/probe-result",
         {
           status: "verified",
           verified_ctx_tokens: 10_000,
@@ -353,7 +353,7 @@ describe("POST /api/runs/:id/probe-result (N2)", () => {
   it("persists every ladder rung, not just the winning one", async () => {
     makeRun("probe-rungs", { kind: "probe", worker: workerId, config: { probe: probeSpec } });
     const res = await post(
-      "/api/runs/probe-rungs/probe-result",
+      "/api/tests/probe-rungs/probe-result",
       {
         status: "verified",
         verified_ctx_tokens: 16_384,
@@ -407,7 +407,7 @@ describe("POST /api/runs/:id/probe-result (N2)", () => {
   it("stores vram_discrepancy per rung, distinguishing false from not-checked", async () => {
     makeRun("probe-vram-discrepancy", { kind: "probe", worker: workerId, config: { probe: probeSpec } });
     const res = await post(
-      "/api/runs/probe-vram-discrepancy/probe-result",
+      "/api/tests/probe-vram-discrepancy/probe-result",
       {
         status: "verified",
         verified_ctx_tokens: 4096,
@@ -428,7 +428,7 @@ describe("POST /api/runs/:id/probe-result (N2)", () => {
   it("stores vram_shared_peak_mib -- the direct measured spilled-to-RAM figure", async () => {
     makeRun("probe-vram-shared", { kind: "probe", worker: workerId, config: { probe: probeSpec } });
     const res = await post(
-      "/api/runs/probe-vram-shared/probe-result",
+      "/api/tests/probe-vram-shared/probe-result",
       {
         status: "verified",
         verified_ctx_tokens: 4096,
@@ -491,7 +491,7 @@ describe("POST /api/runs/:id/probe-result (N2)", () => {
       gpu_layers_resident_exact: true,
     };
     const res = await post(
-      "/api/runs/probe-roundtrip/probe-result",
+      "/api/tests/probe-roundtrip/probe-result",
       { status: "verified", verified_ctx_tokens: 4096, attempts: [rung] },
       workerToken
     );
@@ -517,7 +517,7 @@ describe("POST /api/runs/:id/probe-result (N2)", () => {
   it("rejects a non-boolean vram_discrepancy", async () => {
     makeRun("probe-vram-discrepancy-bad", { kind: "probe", worker: workerId, config: { probe: probeSpec } });
     const res = await post(
-      "/api/runs/probe-vram-discrepancy-bad/probe-result",
+      "/api/tests/probe-vram-discrepancy-bad/probe-result",
       {
         status: "verified",
         verified_ctx_tokens: 4096,
@@ -531,7 +531,7 @@ describe("POST /api/runs/:id/probe-result (N2)", () => {
   it("stores claimed-vs-landed layer counts per rung", async () => {
     makeRun("probe-resident-layers", { kind: "probe", worker: workerId, config: { probe: probeSpec } });
     const res = await post(
-      "/api/runs/probe-resident-layers/probe-result",
+      "/api/tests/probe-resident-layers/probe-result",
       {
         status: "verified",
         verified_ctx_tokens: 4096,
@@ -575,7 +575,7 @@ describe("POST /api/runs/:id/probe-result (N2)", () => {
   it("rejects an out-of-range gpu_layers_resident_est", async () => {
     makeRun("probe-resident-layers-bad", { kind: "probe", worker: workerId, config: { probe: probeSpec } });
     const res = await post(
-      "/api/runs/probe-resident-layers-bad/probe-result",
+      "/api/tests/probe-resident-layers-bad/probe-result",
       {
         status: "verified",
         verified_ctx_tokens: 4096,
@@ -594,7 +594,7 @@ describe("POST /api/runs/:id/probe-result (N2)", () => {
     makeRun("probe-rungs-reused-sibling", { kind: "probe", worker: workerId, config: { probe: probeSpec } });
     makeRun("probe-rungs-reused", { kind: "probe", worker: workerId, config: { probe: probeSpec } });
     const res = await post(
-      "/api/runs/probe-rungs-reused/probe-result",
+      "/api/tests/probe-rungs-reused/probe-result",
       {
         status: "verified",
         verified_ctx_tokens: 8192,
@@ -619,7 +619,7 @@ describe("POST /api/runs/:id/probe-result (N2)", () => {
   it("keeps the rungs of a failed probe, which writes no verified ceiling", async () => {
     makeRun("probe-rungs-fail", { kind: "probe", worker: workerId, config: { probe: probeSpec } });
     const res = await post(
-      "/api/runs/probe-rungs-fail/probe-result",
+      "/api/tests/probe-rungs-fail/probe-result",
       {
         status: "failed_oom",
         verified_ctx_tokens: null,
@@ -635,7 +635,7 @@ describe("POST /api/runs/:id/probe-result (N2)", () => {
   it("rejects a malformed attempt reading rather than storing it as data", async () => {
     makeRun("probe-bad-attempt", { kind: "probe", worker: workerId, config: { probe: probeSpec } });
     const res = await post(
-      "/api/runs/probe-bad-attempt/probe-result",
+      "/api/tests/probe-bad-attempt/probe-result",
       {
         status: "verified",
         verified_ctx_tokens: 10_000,
@@ -654,7 +654,7 @@ describe("POST /api/runs/:id/probe-result (N2)", () => {
       config: { probe: { ...probeSpec, kv_pair: ["q4_0", "q4_0"] } },
     });
     const res = await post(
-      "/api/runs/probe-fail/probe-result",
+      "/api/tests/probe-fail/probe-result",
       { status: "failed_oom", verified_ctx_tokens: null, error: "OOM at 44000 and at 33000" },
       workerToken
     );
@@ -675,7 +675,7 @@ describe("POST /api/runs/:id/probe-result (N2)", () => {
       config: { probe: { ...probeSpec, kv_pair: ["q5_0", "q5_0"] } },
     });
     const res = await post(
-      "/api/runs/probe-stopped/probe-result",
+      "/api/tests/probe-stopped/probe-result",
       {
         status: "stopped",
         verified_ctx_tokens: null,
@@ -700,7 +700,7 @@ describe("POST /api/runs/:id/probe-result (N2)", () => {
       config: { probe: { ...probeSpec, kv_pair: ["q4_1", "q4_1"] } },
     });
     const res = await post(
-      "/api/runs/probe-stopped-no-error/probe-result",
+      "/api/tests/probe-stopped-no-error/probe-result",
       { status: "stopped", verified_ctx_tokens: null, attempts: [] },
       workerToken
     );
@@ -711,7 +711,7 @@ describe("POST /api/runs/:id/probe-result (N2)", () => {
   it("rejects a status outside verified/failed/failed_oom/failed_unsupported/stopped", async () => {
     makeRun("probe-bad-status", { kind: "probe", worker: workerId, config: { probe: probeSpec } });
     const res = await post(
-      "/api/runs/probe-bad-status/probe-result",
+      "/api/tests/probe-bad-status/probe-result",
       { status: "cancelled", verified_ctx_tokens: null, attempts: [] },
       workerToken
     );
@@ -736,7 +736,7 @@ describe("POST /api/runs/:id/probe-result (N2)", () => {
       "response over one invalid UTF-8 byte, and no server flag disables that check (ggml-org/llama.cpp#25072). " +
       "This is an upstream llama.cpp limitation, not a hardware or configuration problem.";
     const res = await post(
-      "/api/runs/probe-unsupported/probe-result",
+      "/api/tests/probe-unsupported/probe-result",
       {
         status: "failed_unsupported",
         verified_ctx_tokens: null,
@@ -762,11 +762,11 @@ describe("POST /api/runs/:id/probe-result (N2)", () => {
 
 // N2 live progress -- one rung at a time, posted WHILE the ladder is still
 // running (unlike probe-result, which only ever lands once at the very end).
-describe("POST /api/runs/:id/probe-attempt (N2 live progress)", () => {
+describe("POST /api/tests/:id/probe-attempt (N2 live progress)", () => {
   it("stores a rung immediately, before the ladder ever finishes", async () => {
     makeRun("probe-tick-a", { kind: "probe", worker: workerId, config: { probe: probeSpec } });
     const res = await post(
-      "/api/runs/probe-tick-a/probe-attempt",
+      "/api/tests/probe-tick-a/probe-attempt",
       { seq: 0, candidate_ctx: 8192, ngl: 20, ok: true, oom: false, spill: false, gen_tps: 42.5 },
       workerToken
     );
@@ -789,7 +789,7 @@ describe("POST /api/runs/:id/probe-attempt (N2 live progress)", () => {
     makeRun("probe-tick-reused-sibling", { kind: "probe", worker: workerId, config: { probe: probeSpec } });
     makeRun("probe-tick-reused", { kind: "probe", worker: workerId, config: { probe: probeSpec } });
     const res = await post(
-      "/api/runs/probe-tick-reused/probe-attempt",
+      "/api/tests/probe-tick-reused/probe-attempt",
       {
         seq: 0,
         candidate_ctx: 8192,
@@ -809,12 +809,12 @@ describe("POST /api/runs/:id/probe-attempt (N2 live progress)", () => {
   it("upserts by seq -- a retried tick for the same rung overwrites, never duplicates", async () => {
     makeRun("probe-tick-b", { kind: "probe", worker: workerId, config: { probe: probeSpec } });
     await post(
-      "/api/runs/probe-tick-b/probe-attempt",
+      "/api/tests/probe-tick-b/probe-attempt",
       { seq: 2, candidate_ctx: 4096, ngl: 10, ok: false, oom: true, spill: false },
       workerToken
     );
     const retry = await post(
-      "/api/runs/probe-tick-b/probe-attempt",
+      "/api/tests/probe-tick-b/probe-attempt",
       { seq: 2, candidate_ctx: 4096, ngl: 10, ok: true, oom: false, spill: false, gen_tps: 12 },
       workerToken
     );
@@ -829,7 +829,7 @@ describe("POST /api/runs/:id/probe-attempt (N2 live progress)", () => {
     makeRun("probe-tick-c", { kind: "probe", worker: workerId, config: { probe: probeSpec } });
     for (let seq = 0; seq < 3; seq++) {
       const res = await post(
-        "/api/runs/probe-tick-c/probe-attempt",
+        "/api/tests/probe-tick-c/probe-attempt",
         { seq, candidate_ctx: 4096 * (seq + 1), ngl: 10, ok: true, oom: false, spill: false },
         workerToken
       );
@@ -843,14 +843,14 @@ describe("POST /api/runs/:id/probe-attempt (N2 live progress)", () => {
   it("rejects a non-probe run, an unenrolled caller, and a seq past the loads cap", async () => {
     makeRun("probe-tick-notprobe", { worker: workerId });
     const notProbe = await post(
-      "/api/runs/probe-tick-notprobe/probe-attempt",
+      "/api/tests/probe-tick-notprobe/probe-attempt",
       { seq: 0, candidate_ctx: 4096, ngl: 10, ok: true, oom: false, spill: false },
       workerToken
     );
     expect(notProbe.status).toBe(400);
 
     makeRun("probe-tick-noauth", { kind: "probe", worker: workerId, config: { probe: probeSpec } });
-    const noAuth = await post("/api/runs/probe-tick-noauth/probe-attempt", {
+    const noAuth = await post("/api/tests/probe-tick-noauth/probe-attempt", {
       seq: 0,
       candidate_ctx: 4096,
       ngl: 10,
@@ -862,7 +862,7 @@ describe("POST /api/runs/:id/probe-attempt (N2 live progress)", () => {
 
     makeRun("probe-tick-badseq", { kind: "probe", worker: workerId, config: { probe: probeSpec } });
     const badSeq = await post(
-      "/api/runs/probe-tick-badseq/probe-attempt",
+      "/api/tests/probe-tick-badseq/probe-attempt",
       { seq: MAX_PROBE_ATTEMPTS, candidate_ctx: 4096, ngl: 10, ok: true, oom: false, spill: false },
       workerToken
     );
@@ -872,7 +872,7 @@ describe("POST /api/runs/:id/probe-attempt (N2 live progress)", () => {
 
 // N2 batch dedup -- lets a later scenario in the same batch skip a point an
 // earlier sibling already measured.
-describe("GET /api/runs/:id/probe-dedup", () => {
+describe("GET /api/tests/:id/probe-dedup", () => {
   // A reused rung is a real measurement, just one the reusing run did not pay
   // a load for. It used to arrive carrying only ok/oom/spill and a handful of
   // memory figures, so its row rendered as a line of em-dashes beside fully
@@ -881,7 +881,7 @@ describe("GET /api/runs/:id/probe-dedup", () => {
   it("carries speeds and slope to a reusing run, not just the pass/fail", async () => {
     makeRun("dedup-full-root", { kind: "probe", worker: workerId, config: { probe: probeSpec }, status: "done" });
     await post(
-      "/api/runs/dedup-full-root/probe-attempt",
+      "/api/tests/dedup-full-root/probe-attempt",
       {
         seq: 0,
         candidate_ctx: 4096,
@@ -916,7 +916,7 @@ describe("GET /api/runs/:id/probe-dedup", () => {
       root_run_id: "dedup-full-root",
     });
 
-    const res = await fetch(`${baseUrl}/api/runs/dedup-full-sibling/probe-dedup`, {
+    const res = await fetch(`${baseUrl}/api/tests/dedup-full-sibling/probe-dedup`, {
       headers: { authorization: `Bearer ${workerToken}` },
     });
     expect(res.status).toBe(200);
@@ -945,7 +945,7 @@ describe("GET /api/runs/:id/probe-dedup", () => {
   it("surfaces an earlier sibling's rungs to a same-root, same-build, same-kv probe", async () => {
     makeRun("dedup-root", { kind: "probe", worker: workerId, config: { probe: probeSpec }, status: "done" });
     await post(
-      "/api/runs/dedup-root/probe-attempt",
+      "/api/tests/dedup-root/probe-attempt",
       {
         seq: 0,
         candidate_ctx: 8192,
@@ -962,7 +962,7 @@ describe("GET /api/runs/:id/probe-dedup", () => {
       workerToken
     );
     await post(
-      "/api/runs/dedup-root/probe-attempt",
+      "/api/tests/dedup-root/probe-attempt",
       { seq: 1, candidate_ctx: 16384, ngl: 20, ok: false, oom: true, spill: false },
       workerToken
     );
@@ -973,7 +973,7 @@ describe("GET /api/runs/:id/probe-dedup", () => {
       root_run_id: "dedup-root",
     });
 
-    const res = await fetch(`${baseUrl}/api/runs/dedup-sibling/probe-dedup`, {
+    const res = await fetch(`${baseUrl}/api/tests/dedup-sibling/probe-dedup`, {
       headers: { authorization: `Bearer ${workerToken}` },
     });
     expect(res.status).toBe(200);
@@ -1018,7 +1018,7 @@ describe("GET /api/runs/:id/probe-dedup", () => {
       status: "done",
     });
     await post(
-      "/api/runs/dedup-root-2/probe-attempt",
+      "/api/tests/dedup-root-2/probe-attempt",
       { seq: 0, candidate_ctx: 8192, ngl: 20, ok: true, oom: false, spill: false },
       workerToken
     );
@@ -1029,7 +1029,7 @@ describe("GET /api/runs/:id/probe-dedup", () => {
       root_run_id: "dedup-root-2",
     });
 
-    const res = await fetch(`${baseUrl}/api/runs/dedup-sibling-2/probe-dedup`, {
+    const res = await fetch(`${baseUrl}/api/tests/dedup-sibling-2/probe-dedup`, {
       headers: { authorization: `Bearer ${workerToken}` },
     });
     const { points } = (await res.json()) as { points: unknown[] };
@@ -1045,7 +1045,7 @@ describe("GET /api/runs/:id/probe-dedup", () => {
       llama_cpp_build: "b1",
     });
     await post(
-      "/api/runs/dedup-root-3/probe-attempt",
+      "/api/tests/dedup-root-3/probe-attempt",
       { seq: 0, candidate_ctx: 8192, ngl: 20, ok: true, oom: false, spill: false },
       workerToken
     );
@@ -1057,7 +1057,7 @@ describe("GET /api/runs/:id/probe-dedup", () => {
       llama_cpp_build: "b2",
     });
 
-    const res = await fetch(`${baseUrl}/api/runs/dedup-sibling-3/probe-dedup`, {
+    const res = await fetch(`${baseUrl}/api/tests/dedup-sibling-3/probe-dedup`, {
       headers: { authorization: `Bearer ${workerToken}` },
     });
     const { points } = (await res.json()) as { points: unknown[] };
@@ -1067,11 +1067,11 @@ describe("GET /api/runs/:id/probe-dedup", () => {
   it("ignores a still-running/scheduled sibling and never includes the caller's own root-of-one", async () => {
     makeRun("dedup-standalone", { kind: "probe", worker: workerId, config: { probe: probeSpec } });
     await post(
-      "/api/runs/dedup-standalone/probe-attempt",
+      "/api/tests/dedup-standalone/probe-attempt",
       { seq: 0, candidate_ctx: 8192, ngl: 20, ok: true, oom: false, spill: false },
       workerToken
     );
-    const res = await fetch(`${baseUrl}/api/runs/dedup-standalone/probe-dedup`, {
+    const res = await fetch(`${baseUrl}/api/tests/dedup-standalone/probe-dedup`, {
       headers: { authorization: `Bearer ${workerToken}` },
     });
     const { points } = (await res.json()) as { points: unknown[] };
@@ -1080,13 +1080,13 @@ describe("GET /api/runs/:id/probe-dedup", () => {
 
   it("rejects a non-probe run and an unenrolled caller", async () => {
     makeRun("dedup-notprobe", { worker: workerId });
-    const notProbe = await fetch(`${baseUrl}/api/runs/dedup-notprobe/probe-dedup`, {
+    const notProbe = await fetch(`${baseUrl}/api/tests/dedup-notprobe/probe-dedup`, {
       headers: { authorization: `Bearer ${workerToken}` },
     });
     expect(notProbe.status).toBe(400);
 
     makeRun("dedup-noauth", { kind: "probe", worker: workerId, config: { probe: probeSpec } });
-    const noAuth = await fetch(`${baseUrl}/api/runs/dedup-noauth/probe-dedup`);
+    const noAuth = await fetch(`${baseUrl}/api/tests/dedup-noauth/probe-dedup`);
     expect(noAuth.status).toBe(401);
   });
 });
@@ -1094,7 +1094,7 @@ describe("GET /api/runs/:id/probe-dedup", () => {
 // Read side. Ownership binds to the MACHINE the run was dispatched to
 // (assertOwnsWorker, as on the other worker-scoped routes), not to the run's
 // own user_id -- these rows describe that machine's memory.
-describe("GET /api/runs/:id/probe-attempts", () => {
+describe("GET /api/tests/:id/probe-attempts", () => {
   function authed(token: string): Record<string, string> {
     return { authorization: `Bearer ${token}` };
   }
@@ -1113,7 +1113,7 @@ describe("GET /api/runs/:id/probe-attempts", () => {
   it("returns the ladder in seq order for the machine's owner", async () => {
     makeRun("probe-read", { kind: "probe", worker: workerId, config: { probe: probeSpec } });
     await post(
-      "/api/runs/probe-read/probe-result",
+      "/api/tests/probe-read/probe-result",
       {
         status: "verified",
         verified_ctx_tokens: 8192,
@@ -1127,7 +1127,7 @@ describe("GET /api/runs/:id/probe-attempts", () => {
 
     const { userId, token } = await sessionFor("probe-read-owner");
     await claimWorker(workerId, userId);
-    const res = await fetch(`${baseUrl}/api/runs/probe-read/probe-attempts`, { headers: authed(token) });
+    const res = await fetch(`${baseUrl}/api/tests/probe-read/probe-attempts`, { headers: authed(token) });
     expect(res.status).toBe(200);
     const body = (await res.json()) as { attempts: { seq: number; candidate_ctx: number }[] };
     expect(body.attempts.map((a) => a.candidate_ctx)).toEqual([16_384, 8192]);
@@ -1135,23 +1135,23 @@ describe("GET /api/runs/:id/probe-attempts", () => {
 
   it("refuses a different authenticated user", async () => {
     const { token: intruderToken } = await sessionFor("probe-read-intruder");
-    const res = await fetch(`${baseUrl}/api/runs/probe-read/probe-attempts`, { headers: authed(intruderToken) });
+    const res = await fetch(`${baseUrl}/api/tests/probe-read/probe-attempts`, { headers: authed(intruderToken) });
     expect(res.status).toBe(403);
   });
 
   it("404s an unknown run rather than leaking an empty list", async () => {
-    const res = await fetch(`${baseUrl}/api/runs/no-such-run/probe-attempts`);
+    const res = await fetch(`${baseUrl}/api/tests/no-such-run/probe-attempts`);
     expect(res.status).toBe(404);
   });
 });
 
-describe("POST /api/runs/:id/quality-result (N4)", () => {
+describe("POST /api/tests/:id/quality-result (N4)", () => {
   const dataset = `sha256:${"a".repeat(64)}`;
 
   it("rejects a malformed dataset hash before anything is stored", async () => {
     makeRun("q-bad-hash", { kind: "quality", worker: workerId });
     const res = await post(
-      "/api/runs/q-bad-hash/quality-result",
+      "/api/tests/q-bad-hash/quality-result",
       { ppl: 6.1, dataset_hash: "not-a-hash", ctx_tokens: 32_768, cache_type_k: "f16", cache_type_v: "f16" },
       workerToken
     );
@@ -1163,7 +1163,7 @@ describe("POST /api/runs/:id/quality-result (N4)", () => {
     makeRun("q-bad-ppl", { kind: "quality", worker: workerId });
     for (const ppl of [0, -1, Number.NaN]) {
       const res = await post(
-        "/api/runs/q-bad-ppl/quality-result",
+        "/api/tests/q-bad-ppl/quality-result",
         { ppl, dataset_hash: dataset, ctx_tokens: 32_768, cache_type_k: "f16", cache_type_v: "f16" },
         workerToken
       );
@@ -1175,7 +1175,7 @@ describe("POST /api/runs/:id/quality-result (N4)", () => {
   it("records ppl with its corpus hash, and leaves KLD null unless the measurement reported one", async () => {
     makeRun("q-baseline", { kind: "quality", worker: workerId });
     const baseline = await post(
-      "/api/runs/q-baseline/quality-result",
+      "/api/tests/q-baseline/quality-result",
       { ppl: 6.0, dataset_hash: dataset, ctx_tokens: 32_768, cache_type_k: "f16", cache_type_v: "f16" },
       workerToken
     );
@@ -1186,7 +1186,7 @@ describe("POST /api/runs/:id/quality-result (N4)", () => {
 
     makeRun("q-q8", { kind: "quality", worker: workerId });
     const quantized = await post(
-      "/api/runs/q-q8/quality-result",
+      "/api/tests/q-q8/quality-result",
       { ppl: 6.024, dataset_hash: dataset, ctx_tokens: 32_768, cache_type_k: "q8_0", cache_type_v: "q8_0" },
       workerToken
     );
@@ -1202,7 +1202,7 @@ describe("POST /api/runs/:id/quality-result (N4)", () => {
   it("forces KLD null even if reported, when no f16 baseline row exists yet at that ctx", async () => {
     makeRun("q-no-baseline", { kind: "quality", worker: workerId });
     const res = await post(
-      "/api/runs/q-no-baseline/quality-result",
+      "/api/tests/q-no-baseline/quality-result",
       {
         ppl: 6.024,
         kld_vs_baseline: 0.004,
@@ -1222,7 +1222,7 @@ describe("POST /api/runs/:id/quality-result (N4)", () => {
   it("stores a KLD the measurement DID report, against the same baseline pairing", async () => {
     makeRun("q-kld-baseline", { kind: "quality", worker: workerId });
     const baseline = await post(
-      "/api/runs/q-kld-baseline/quality-result",
+      "/api/tests/q-kld-baseline/quality-result",
       { ppl: 6.0, dataset_hash: dataset, ctx_tokens: 16_384, cache_type_k: "f16", cache_type_v: "f16" },
       workerToken
     );
@@ -1230,7 +1230,7 @@ describe("POST /api/runs/:id/quality-result (N4)", () => {
 
     makeRun("q-measured-kld", { kind: "quality", worker: workerId });
     const res = await post(
-      "/api/runs/q-measured-kld/quality-result",
+      "/api/tests/q-measured-kld/quality-result",
       {
         ppl: 6.024,
         kld_vs_baseline: 0.004,
@@ -1257,8 +1257,8 @@ describe("POST /api/runs/:id/quality-result (N4)", () => {
       cache_type_k: "q4_0",
       cache_type_v: "q4_0",
     };
-    await post("/api/runs/q-retry/quality-result", payload, workerToken);
-    await post("/api/runs/q-retry/quality-result", { ...payload, ppl: 7.4 }, workerToken);
+    await post("/api/tests/q-retry/quality-result", payload, workerToken);
+    await post("/api/tests/q-retry/quality-result", { ...payload, ppl: 7.4 }, workerToken);
     const rows = repo.qualityRepo.listForRoot("q-retry");
     expect(rows).toHaveLength(1);
     expect(rows[0].ppl).toBeCloseTo(7.4, 6);
@@ -1277,12 +1277,12 @@ describe("POST /api/runs/:id/quality-result (N4)", () => {
     expect(after.every((r) => r.kld_vs_baseline == null)).toBe(true);
   });
 
-  it("requires an enrolled worker session here too", async () => {
+  it("requires a worker session here too", async () => {
     makeRun("q-auth", { kind: "quality", worker: workerId });
     const res = await post(
-      "/api/runs/q-auth/quality-result",
+      "/api/tests/q-auth/quality-result",
       { ppl: 6.1, dataset_hash: dataset, ctx_tokens: 32_768, cache_type_k: "f16", cache_type_v: "f16" },
-      "shared-secret"
+      "not-a-session"
     );
     expect(res.status).toBe(401);
   });

@@ -329,7 +329,6 @@ export const getProfilesHandler =
 
 export async function profilesRoutes(app: FastifyInstance): Promise<void> {
   app.get("/api/tests/:id/profiles", getProfilesHandler(sessionScope));
-  app.get("/api/runs/:id/profiles", getProfilesHandler(sessionScope));
 
   // Forgets one verified ceiling so its ProfileCards card offers "Verify
   // with a probe" again -- without this, a stale verification (the machine's

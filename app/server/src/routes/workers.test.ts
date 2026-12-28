@@ -10,7 +10,6 @@ import Fastify, { type FastifyInstance } from "fastify";
 // available-builds) gated by assertOwnsWorker via requireOnlineWorker.
 const tmpDir = mkdtempSync(join(tmpdir(), "llamatoaster-workers-route-test-"));
 process.env.DB_PATH = join(tmpDir, "test.db");
-process.env.WORKER_SHARED_TOKEN = "workers-test-secret";
 
 vi.mock("../github-releases.js", async (importOriginal) => {
   const actual = await importOriginal<typeof import("../github-releases.js")>();
@@ -31,10 +30,12 @@ vi.mock("../github-releases.js", async (importOriginal) => {
 let app: FastifyInstance;
 let baseUrl: string;
 let repo: (typeof import("../db/repo.js"))["repo"];
+let workerToken: (typeof import("../test-workers.js"))["workerToken"];
 let getDb: (typeof import("../db/migrate.js"))["getDb"];
 
 beforeAll(async () => {
   ({ repo } = await import("../db/repo.js"));
+  ({ workerToken } = await import("../test-workers.js"));
   ({ getDb } = await import("../db/migrate.js"));
   const { workersRoutes } = await import("./workers.js");
   const { queueRoutes } = await import("./queue.js");
@@ -73,7 +74,7 @@ async function sessionFor(login: string): Promise<{ userId: string; token: strin
 async function heartbeatWorker(machineId: string): Promise<string> {
   const res = await fetch(`${baseUrl}/api/worker/heartbeat`, {
     method: "POST",
-    headers: { "content-type": "application/json", authorization: "Bearer workers-test-secret" },
+    headers: { "content-type": "application/json", authorization: `Bearer ${workerToken(machineId)}` },
     body: JSON.stringify({
       machine_id: machineId,
       hostname: machineId,
@@ -93,9 +94,9 @@ async function heartbeatWorker(machineId: string): Promise<string> {
   return repo.workerRepo.getByMachineId(machineId)!.id;
 }
 
-// Simulates a Stage 3-approved worker without going through the real device
-// flow -- direct SQL, same technique used elsewhere in this test suite for
-// setting up ownership state cheaply.
+// Hands a machine to another owner without going through the device flow --
+// direct SQL, same technique used elsewhere in this test suite for setting up
+// ownership state cheaply.
 function claimWorker(workerId: string, userId: string): void {
   getDb().prepare(`UPDATE workers SET user_id = ? WHERE id = ?`).run(userId, workerId);
 }
@@ -160,6 +161,8 @@ describe("per-worker action routes ownership (assertOwnsWorker via requireOnline
 
   it("an authenticated user cannot act on an UNCLAIMED machine either -- ownerId null is still a mismatch", async () => {
     const id = await heartbeatWorker("action-unclaimed");
+    // As a machine recorded before device enrolment existed.
+    getDb().prepare(`UPDATE workers SET user_id = NULL WHERE id = ?`).run(id);
     const { token } = await sessionFor("action-unclaimed-caller");
 
     const res = await fetch(`${baseUrl}/api/workers/${id}/llama-cpp/install`, {

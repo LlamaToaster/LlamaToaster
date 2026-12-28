@@ -29,9 +29,11 @@ const MAIN_HOST = "app.test.local";
 let app: FastifyInstance;
 let baseUrl: string;
 let repo: (typeof import("../db/repo.js"))["repo"];
+let createTestWorker: (typeof import("../test-workers.js"))["createTestWorker"];
 
 beforeAll(async () => {
   ({ repo } = await import("../db/repo.js"));
+  ({ createTestWorker } = await import("../test-workers.js"));
   const { adminRoutes } = await import("./admin.js");
   // The main site's own read routes, registered beside the admin ones exactly
   // as index.ts does -- the "per-test observation" suite compares the two
@@ -263,9 +265,9 @@ describe("admin routes, cross-tenant by design", () => {
 
     // Enrolled but abandoned -- never sent a single heartbeat. Must not
     // count as a machine (it never actually connected).
-    repo.workerRepo.getOrCreateByMachineId("admin-stats-machine-abandoned", "abandoned-box");
+    createTestWorker("admin-stats-machine-abandoned", "abandoned-box");
     // Enrolled and heartbeated at least once -- must count.
-    const connected = repo.workerRepo.getOrCreateByMachineId("admin-stats-machine-connected", "connected-box");
+    const connected = createTestWorker("admin-stats-machine-connected", "connected-box");
     repo.workerRepo.recordHeartbeat(
       connected.id,
       {
@@ -371,13 +373,16 @@ describe("admin routes, cross-tenant by design", () => {
     expect(lines).toContain('"plain@x.example"');
   });
 
-  it("GET /api/admin/users lists every account", async () => {
+  it("GET /api/admin/users lists every account, and not the local owner of machines approved without logins", async () => {
     const adminToken = await superadminSession();
+    repo.userRepo.ensureLocalOwner();
     const res = await fetch(`${baseUrl}/api/admin/users`, {
       headers: withHost(ADMIN_HOST, { authorization: `Bearer ${adminToken}` }),
     });
     const body = (await res.json()) as { users: { id: string }[] };
     expect(body.users.length).toBeGreaterThanOrEqual(1);
+    expect(body.users.map((u) => u.id)).not.toContain("local");
+    expect(repo.adminRepo.stats().users).toBe(body.users.length);
   });
 });
 
@@ -746,7 +751,7 @@ describe("admin per-test observation (mirrors of TestDetail's reads)", () => {
     });
     ownerA = { id: a.id, token: repo.sessionRepo.create(a.id, { label: "a" }).token };
     ownerB = { id: b.id, token: repo.sessionRepo.create(b.id, { label: "b" }).token };
-    workerId = repo.workerRepo.getOrCreateByMachineId("observe-machine", "observe-box").id;
+    workerId = createTestWorker("observe-machine", "observe-box").id;
     seedTest(a.id, "observe-a-test", 512, workerId);
     seedTest(b.id, "observe-b-test", 1024, null);
   });

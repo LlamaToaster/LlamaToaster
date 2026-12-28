@@ -24,6 +24,7 @@ const ADMIN_HOST = "supervise.test.local";
 let app: FastifyInstance;
 let baseUrl: string;
 let repo: (typeof import("../db/repo.js"))["repo"];
+let workerToken: (typeof import("../test-workers.js"))["workerToken"];
 let hashToken: (t: string) => string;
 
 // GitHub's real token/profile endpoints are never reached from a test --
@@ -47,6 +48,7 @@ beforeEach(() => {
 
 beforeAll(async () => {
   ({ repo } = await import("../db/repo.js"));
+  ({ workerToken } = await import("../test-workers.js"));
   ({ hashToken } = await import("../session.js"));
   const { authRoutes } = await import("./auth.js");
 
@@ -560,5 +562,15 @@ describe("closed-beta allowlist gate", () => {
     const res = await callback(s);
     expect(res.headers.get("location")).toBe("/app");
     expect(cookieValue(res, "lt_session")).toBeDefined();
+  });
+
+  it("a superadmin's sign-in takes over the machines approved while the server had no logins", async () => {
+    workerToken("approved-without-logins"); // owned by the local owner
+    const workerId = repo.workerRepo.getByMachineId("approved-without-logins")!.id;
+    mockProfileBody = { id: 9100, login: "the-admin", avatar_url: null };
+    const res = await callback(await startLogin());
+    expect(res.headers.get("location")).toBe("/app");
+    const admin = repo.userRepo.findByIdentity("github", "9100")!;
+    expect(repo.workerRepo.getEnrolmentById(workerId)?.userId).toBe(admin.id);
   });
 });

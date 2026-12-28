@@ -9,10 +9,12 @@ const tmpDir = mkdtempSync(join(tmpdir(), "llamatoaster-device-enrolment-test-")
 process.env.DB_PATH = join(tmpDir, "test.db");
 
 let repo: typeof RepoType;
+let createTestWorker: (typeof import("../test-workers.js"))["createTestWorker"];
 let hashToken: (t: string) => string;
 
 beforeAll(async () => {
   ({ repo } = await import("./repo.js"));
+  ({ createTestWorker } = await import("../test-workers.js"));
   ({ hashToken } = await import("../session.js"));
 });
 
@@ -231,10 +233,9 @@ describe("workerRepo.findPossibleDuplicate", () => {
       pendingOpts({ machineId: "m-dup-null-approved", hostname: "gpu-tower", userCode: "DUPN-CODE" })
     );
     repo.workerRepo.approve(approved.id, user.id);
-    // getOrCreateByMachineId's INSERT never sets `hostname` (only
-    // display_name) -- the one real code path that leaves it null, same as
-    // an un-heartbeated Stage 1 shared-secret worker.
-    const candidate = repo.workerRepo.getOrCreateByMachineId("m-dup-null-candidate", "unused-display-name");
+    // A row with display_name but no `hostname`, like a machine recorded
+    // before device enrolment existed that never sent a heartbeat.
+    const candidate = createTestWorker("m-dup-null-candidate", "unused-display-name");
     expect(repo.workerRepo.findPossibleDuplicate(user.id, candidate.id)).toBeUndefined();
   });
 

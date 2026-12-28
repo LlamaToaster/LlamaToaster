@@ -11,12 +11,14 @@ process.env.DB_PATH = join(tmpDir, "test.db");
 let app: FastifyInstance;
 let baseUrl: string;
 let repo: (typeof import("./db/repo.js"))["repo"];
+let createTestWorker: (typeof import("./test-workers.js"))["createTestWorker"];
 let hashToken: (t: string) => string;
 let PUBLIC_PATHS: Set<string>;
 let resolveAuthUser: (typeof import("./auth-middleware.js"))["resolveAuthUser"];
 
 beforeAll(async () => {
   ({ repo } = await import("./db/repo.js"));
+  ({ createTestWorker } = await import("./test-workers.js"));
   ({ hashToken } = await import("./session.js"));
   const mw = await import("./auth-middleware.js");
   PUBLIC_PATHS = mw.PUBLIC_PATHS;
@@ -44,8 +46,8 @@ beforeAll(async () => {
     return { user: resolveAuthUser(req)?.user ?? null };
   });
   app.post("/api/worker/queue", async () => ({ ok: true }));
-  app.get<{ Params: { id: string } }>("/api/runs/:id/log", async () => ({ ok: true, via: "GET (user-authed)" }));
-  app.post<{ Params: { id: string } }>("/api/runs/:id/log", async () => ({ ok: true, via: "POST (worker-authed)" }));
+  app.get<{ Params: { id: string } }>("/api/tests/:id/log", async () => ({ ok: true, via: "GET (user-authed)" }));
+  app.post<{ Params: { id: string } }>("/api/tests/:id/log", async () => ({ ok: true, via: "POST (worker-authed)" }));
   app.post("/api/models/download-callback", async () => ({ ok: true }));
   app.post<{ Params: { id: string } }>("/api/tests/:id/probe-attempt", async () => ({ ok: true }));
   app.get<{ Params: { id: string } }>("/api/tests/:id/probe-dedup", async () => ({ ok: true }));
@@ -150,11 +152,11 @@ describe("authMiddleware", () => {
     expect(res.status).toBe(200);
   });
 
-  it("POST /api/runs/:id/log is exempt (worker push) but GET on the SAME url still requires a user session", async () => {
-    const postRes = await fetch(`${baseUrl}/api/runs/abc/log`, { method: "POST" });
+  it("POST /api/tests/:id/log is exempt (worker push) but GET on the SAME url still requires a user session", async () => {
+    const postRes = await fetch(`${baseUrl}/api/tests/abc/log`, { method: "POST" });
     expect(postRes.status).toBe(200);
 
-    const getRes = await fetch(`${baseUrl}/api/runs/abc/log`);
+    const getRes = await fetch(`${baseUrl}/api/tests/abc/log`);
     expect(getRes.status).toBe(401);
   });
 
@@ -187,7 +189,7 @@ describe("authMiddleware", () => {
 describe("worker sessions are not user sessions", () => {
   it("a worker session token gets 401 on a user route and a null resolveAuthUser", async () => {
     const user = repo.userRepo.upsertByIdentity("github", { providerUserId: "mw-c1", login: "mw-c1", avatarUrl: null });
-    const worker = repo.workerRepo.getOrCreateByMachineId("mw-c1-machine", "mw-c1-box");
+    const worker = createTestWorker("mw-c1-machine", "mw-c1-box");
     const { token } = repo.sessionRepo.create(user.id, { isWorker: true, workerId: worker.id });
 
     const res = await fetch(`${baseUrl}/api/protected`, { headers: { authorization: `Bearer ${token}` } });
