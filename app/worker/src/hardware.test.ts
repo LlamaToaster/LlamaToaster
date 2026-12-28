@@ -109,6 +109,7 @@ describe("describeMemType", () => {
   it("reports type and speed from the first module that names a DDR type", () => {
     expect(describeMemType([{ type: "" }, { type: "DDR4", clockSpeed: 3200 }])).toBe("DDR4-3200");
     expect(describeMemType([{ type: "ddr5" }])).toBe("DDR5");
+    expect(describeMemType([{ type: null, clockSpeed: null }, { type: "LPDDR5X", clockSpeed: 8533 }])).toBe("LPDDR5X-8533");
   });
   it("is null when nothing usable is reported", () => {
     expect(describeMemType(null)).toBeNull();
