@@ -93,10 +93,8 @@ export function WorkerCard({ worker, onRefresh }: { worker: Worker; onRefresh: (
     };
   }, [worker.id, installedSignature, buildsNonce]);
 
-  // Worker.activeTestId only names the run (the "no
-  // outbound HTTP" also means no inline model_filename/started_at without
-  // this second small fetch) -- resolved separately so the running-banner
-  // below can show what the old worker-pushed WorkerCurrentRun did.
+  // Worker.activeTestId only names the run, so the running-banner below
+  // fetches the run itself for its model filename and start time.
   useEffect(() => {
     if (!worker.activeTestId) {
       setActiveTest(undefined);
@@ -382,8 +380,8 @@ export function WorkerCard({ worker, onRefresh }: { worker: Worker; onRefresh: (
             <BusyPhaseCard phase={worker.activeJobProgress.phase} detail={worker.activeJobProgress.detail} />
           ) : (
             // Busy but no progress beat yet (job just claimed, or a build
-            // install still queued behind one) -- animated rather than the
-            // old static "Busy" text that read as stuck.
+            // install still queued behind one) -- animated, since static
+            // "Busy" text reads as stuck.
             <BusyPhaseCard />
           )}
         </>

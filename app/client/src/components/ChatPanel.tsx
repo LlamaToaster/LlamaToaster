@@ -31,7 +31,7 @@ import { MarkdownMessage } from "./MarkdownMessage";
 
 const OPEN_KEY = "llamatoaster:ai-panel-open";
 const WIDTH_KEY = "llamatoaster:ai-panel-width";
-const DEFAULT_WIDTH = 384; // matches the old fixed w-96
+const DEFAULT_WIDTH = 384; // Tailwind's w-96
 const MIN_WIDTH = 320;
 const MAX_WIDTH = 720;
 const BOTTOM_THRESHOLD_PX = 24;

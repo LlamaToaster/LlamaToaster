@@ -57,7 +57,7 @@ function suspectOnlyTitle(v: CellValue): string | undefined {
   // See resultCells.tsx's resultSuspectTitle -- an all-suspect result has no
   // clean reading to fall back on, so the shown average is actually derived
   // from these flagged values, not excluding them. Kept in sync with that
-  // function's wording rather than the old single unconditional phrasing.
+  // function's wording.
   return v.suspect_count >= total
     ? `All ${total} repeat(s) reported an implausible speed -- no clean reading was available, so this average is ` +
         `derived from those flagged values and should not be trusted (raw: ${raw} tok/s) -- likely the known ` +

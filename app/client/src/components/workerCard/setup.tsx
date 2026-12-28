@@ -46,7 +46,7 @@ export function PowerShellNotice() {
 // preferred where present since it's a plain platform string rather than a
 // UA string to pattern-match; every other browser falls back to
 // navigator.userAgent. Anything that isn't Windows (macOS, Linux, or
-// unrecognized) gets the Unix commands -- the same default this always had.
+// unrecognized) gets the Unix commands.
 export function detectOS(): SetupOS {
   const uaData = (navigator as Navigator & { userAgentData?: { platform?: string } }).userAgentData;
   const platform = (uaData?.platform || navigator.userAgent || "").toLowerCase();

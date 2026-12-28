@@ -3,10 +3,10 @@
 // model_machine_limits stores the single context later runs consume; this
 // panel shows what was actually loaded to get there. Every figure in the
 // table is a direct measurement (free, peak, shared, resident) rather than a
-// prediction -- a calculated pre-load estimate used to sit here as its own
-// "VRAM needed"/"RAM needed" columns, at the same visual weight as the real
-// measured ones, which read as fact to anyone skimming results in the app.
-// That estimate still drives the ladder's own search and the "possible VRAM
+// prediction: a calculated pre-load estimate shown as its own "VRAM
+// needed"/"RAM needed" columns, at the same visual weight as the real
+// measured ones, would read as fact to anyone skimming results in the app.
+// That estimate drives the ladder's own search and the "possible VRAM
 // fallback" check (see vram_discrepancy below), just not as an on-screen
 // peer of the numbers the worker actually measured.
 
@@ -62,7 +62,7 @@ function residentCell(a: Pick<ProbeAttemptDto, "ngl" | "gpu_layers_resident_est"
 
 // Mirrors app/worker/src/runtimeBench.ts's failedForHostBackedLayers on the stored
 // row. A row carrying host_backed_fail says outright which spill failed it. One
-// from a worker predating that column falls back to the old derivation: the
+// from a worker predating that column falls back to deriving it: the
 // only failure that left it with generation, no OOM, no adapter spill and a
 // MEASURED discrepancy was the one where its layers were found in system RAM.
 export function failedForHostBackedLayers(

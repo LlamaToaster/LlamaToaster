@@ -90,7 +90,7 @@ export const UBATCH_SIZE_PRESETS = [32, 64, 128, 256, 512, 1024, 2048];
 // to sizes drawn from the SAME chips already offered above, so applying one
 // is never a value the user couldn't have picked by hand -- just a shortcut
 // to the pair that matches the shape's own premise. -n is held at 256 across
-// all three (longer than the old 128 default -- a more stable TG sample, and
+// all three (longer than a 128 default -- a more stable TG sample, and
 // directly comparable across workloads since only -p varies); -p climbs
 // 512 -> 1024 -> 4096 as prompts get more document-like. 512 rather than a
 // shorter chat prompt: fixed per-call overhead dominates -p below ~512,
@@ -103,8 +103,7 @@ export const WORKLOAD_SIZE_PRESETS: Record<WorkloadShape, { n_prompt: number[]; 
 
 // Ceilings used until the real number is known -- unreachable/predates-hardware-
 // reporting worker, or a model registered before GGUF layer-count parsing
-// existed. Matches the old static "999 offloads everything" convention this
-// page used before it could read a model's actual layer count.
+// existed. 999 is llama.cpp's usual "offload everything" value.
 export const NGL_FALLBACK_MAX = 999;
 export const THREADS_FALLBACK_MAX = 64;
 
