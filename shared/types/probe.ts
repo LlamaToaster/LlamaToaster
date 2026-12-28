@@ -171,7 +171,7 @@ export interface ProbeAttemptReport {
   host_backed_fail?: "layers" | "cache" | null;
   // What computeDualPoolFit PREDICTED this rung would need, and what the
   // machine actually had free just before the load -- the predicted-vs-real
-  // pair that until now only ever reached a log line.
+  // pair for this rung.
   vram_needed_mib?: number | null;
   vram_free_mib?: number | null;
   ram_needed_mib?: number | null;

@@ -9,8 +9,8 @@
  */
 export type ProbeMode = "frontier" | "keep_context" | "fixed_offload" | "custom";
 
-/** Still accepted on the wire so older clients and stored configs validate;
- * the search no longer has a finer setting and ignores it. */
+/** Accepted on the wire so older clients and stored configs validate; the
+ * search has no finer setting and ignores it. */
 export type ProbeGranularity = "basic" | "fine";
 
 export const PROBE_MODES: readonly ProbeMode[] = ["frontier", "keep_context", "fixed_offload", "custom"];

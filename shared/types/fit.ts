@@ -52,7 +52,7 @@ export interface ModelFitReport {
   error: string | null;
   fetched_bytes?: number;
   /** A second look at the model's maximum context, shown in the details of a
-   * check (the bread grades no longer depend on it). Absent from older workers
+   * check (the bread grades do not depend on it). Absent from older workers
    * and when the first answer already did not fit. */
   ceiling?: FitCeiling | null;
 }

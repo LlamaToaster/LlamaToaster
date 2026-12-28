@@ -25,10 +25,9 @@ export type Backend = string;
 // with no vulkan/cuda/rocm variant whatsoever -- Metal is just baked into
 // that one build (macOS only has the one GPU API to begin with, unlike
 // Windows/Linux which support several competing ones). Reporting "vulkan"
-// there (as an earlier version of this function did, based only on "a GPU
-// exists") pointed a Mac at zero installable assets. So macOS always
-// resolves to `cpu` regardless of GPU vendor -- the bucket its one real
-// build actually falls into.
+// there because a GPU exists would point a Mac at zero installable assets.
+// So macOS always resolves to `cpu` regardless of GPU vendor -- the bucket
+// its one real build actually falls into.
 //
 // win32/linux: NVIDIA gets `cuda` (broad CUDA compatibility across
 // virtually every NVIDIA GPU, unlike AMD's much narrower ROCm support below
@@ -42,9 +41,9 @@ export type Backend = string;
 // AMD, ...) -- the broadest cross-vendor option that reliably works. No GPU
 // at all falls back to `cpu`.
 //
-// Originally worker-only (app/worker/src/hardware.ts, still re-exported from
-// there for that file's own callers) -- moved here so app/client/src/pages/
-// CustomTest.tsx can run the exact same per-GPU logic client-side, instantly,
+// Shared (and re-exported from app/worker/src/hardware.ts for that file's own
+// callers) so app/client/src/pages/CustomTest.tsx can run the exact same
+// per-GPU logic client-side, instantly,
 // when a user picks a specific GPU: see backendVisibleGpus in hardware.ts for the
 // inverse operation (given a backend, which already-detected GPUs can it
 // see) and shared/types.ts's own TriggerPayload.main_gpu_backend for how a

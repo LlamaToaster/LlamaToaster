@@ -66,10 +66,10 @@ export interface ModelMetadata {
   // Real per-tensor weight-byte breakdown, read from the GGUF file's own
   // tensor_info section (app/worker/src/gguf.ts's readGgufInfo) -- see
   // shared/vramEstimate.ts's TensorLayerBreakdown for the shape and
-  // placeWeightBytes for how it's consumed. Drives the accurate replacement
-  // for the old flat file-size/layer-count VRAM estimate: undefined for a
-  // model registered before this existed (falls back to that flat average),
-  // or a "local" entry never hash-matched/downloaded through the app.
+  // placeWeightBytes for how it's consumed. Drives the per-tensor VRAM
+  // estimate: undefined for a model registered before this field existed (the
+  // estimate then falls back to a flat file-size/layer-count average), or a
+  // "local" entry never hash-matched/downloaded through the app.
   tensor_layer_bytes?: TensorLayerBreakdown;
   // Which layers keep a per-token KV cache and how big -- see KvLayout
   // (shared/vramEstimate.ts). Drives the hybrid/SWA-aware KV estimate;
@@ -168,31 +168,31 @@ export interface ModelDirFile {
   path: string;
   size_bytes: number;
   // SHA-256 of the file contents, computed by the worker on heartbeat.
-  // Optional: absent for workers running old code that doesn't hash.
+  // Optional: absent from older workers that don't hash.
   sha256?: string;
   // Local model state, set by the worker's local-cache flow.
-  // Absent for workers running old code (no state machine yet).
+  // Absent from older workers without the local-cache state machine.
   state?: LocalModelState;
   // Hugging Face match metadata, resolved via the hash-lookup API.
-  // Absent when no match found or worker is old code.
+  // Absent when no match was found, or from an older worker.
   // deleted is true once the worker has confirmed (via periodic
   // re-verification, see app/worker/src/model-scanner.ts) that this match's HF
-  // source has since been removed -- absent/false for a live match or a
-  // worker running old code.
+  // source has since been removed -- absent/false for a live match or from an
+  // older worker.
   // superseded is true when this exact file was replaced by different
   // content at the same repo/filename (an HF re-upload), as opposed to the
   // path being removed entirely -- always implies deleted: true (see
   // app/server/src/hf-index.ts's markSupersededEntries), but the client shows a
   // distinct "newer version available" badge (and keeps the HF link, which
   // now shows the new content) instead of "no longer available". Absent for
-  // a live match, a genuinely-deleted match, or a worker running old code.
+  // a live match, a genuinely-deleted match, or from an older worker.
   hf_match?: { repo_id: string; filename: string; revision: string; deleted?: boolean; superseded?: boolean } | null;
   // Per-file GGUF header metadata (see app/worker/src/gguf.ts's readGgufInfo) --
   // read once at download/reconciliation time and carried on the heartbeat so
   // the server can populate a model's catalog metadata for files that were
   // dropped into model_dir by hand (never downloaded through the app). Null
-  // (not absent) when the field was checked and came back empty; absent for
-  // workers running old code that never reads GGUF headers per file.
+  // (not absent) when the field was checked and came back empty; absent from
+  // older workers that don't read GGUF headers per file.
   n_layer?: number | null;
   mtp_layers?: number | null;
   quant?: string | null;
