@@ -31,7 +31,7 @@ export interface HelperGpu {
   kvRows?: HelperKvRows | null;
 }
 
-/** The worker's probe of its active llama.cpp build (the app's app/worker/src/kvRows.ts):
+/** The worker's probe of its active llama.cpp build (app/worker/src/kvRows.ts):
  * whether pooled sparse attention reads K/V through row lists on this machine. */
 export interface HelperKvRows {
   build: string;

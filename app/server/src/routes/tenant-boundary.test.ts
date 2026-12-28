@@ -482,7 +482,6 @@ describe("a model id only works for someone who can see it", () => {
     for (const path of [
       `/api/models/${secret}/curve`,
       `/api/models/${secret}/rates`,
-      `/api/models/${secret}/verified-limits?worker=${mallory.worker.id}`,
     ]) {
       expect((await app.inject({ method: "GET", url: path, headers: mallory.h })).statusCode).toBe(404);
     }

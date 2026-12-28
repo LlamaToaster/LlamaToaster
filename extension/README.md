@@ -162,6 +162,7 @@ npm run build:web    # the Space's page -> dist-web/ (serve:web to try it locall
 
 - The fit logic is in the repository's `shared/`, edited in one place for the app and the extension. A change there runs both test suites (the app's from the repository root, this one from here).
 - The **Extension** workflow runs typecheck, tests, `npm run package`, `npm run package:firefox` and `npm run build:web` on every push and pull request.
+- What the content script reads from Hugging Face's page (the repo, the quant chips, their badges and sizes) is in `src/hfPage.ts`. Its tests run on saved copies of the page's "Hardware compatibility" box in `src/__fixtures__/hf-pages/`; `npm run capture-hf-pages` saves them again from huggingface.co, so a failing test there means Hugging Face changed its markup.
 - `manifest.json` is Chrome's; `build.mjs --firefox` makes Firefox's from it. Differences at run time go through `src/platform.ts`.
 - `npm run package` builds the store package: no `key`, no source maps, forward-slash paths, and a check that every file the manifest and pages refer to is in the zip.
 

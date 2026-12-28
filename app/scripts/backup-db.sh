@@ -2,7 +2,7 @@
 # Recurring daily backup for the live LlamaToaster DB, using
 # sqlite3's WAL-aware .backup. This is the ongoing cron job; app/scripts/pre-multiuser-backup.sh
 # is a separate one-shot pre-migration safety gate (FK/dupe checks specific
-# to the Stage 1 schema change) -- run this one on a schedule, not that one.
+# to the multi-user schema change) -- run this one on a schedule, not that one.
 #
 # sqlite3's own `.backup` command is what makes this safe against a live,
 # actively-written WAL-mode DB (app/server/src/db/migrate.ts sets
@@ -13,7 +13,7 @@
 # Usage (wire into cron, e.g. `0 3 * * * DB_PATH=... BACKUP_DIR=... /path/to/backup-db.sh`):
 #   DB_PATH=/home/ubuntu/LlamaToaster/data/llamatoaster.db \
 #   BACKUP_DIR=/home/ubuntu/LlamaToaster/backups \
-#   ./scripts/backup-db.sh
+#   app/scripts/backup-db.sh
 #
 # RETENTION_DAYS (default 14) -- backups older than this are deleted after a
 # successful run. A failed run never deletes anything, so old backups keep

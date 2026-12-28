@@ -17,8 +17,8 @@ interface UserRow {
 // Server-internal -- isSuperadmin is NOT a column,
 // so a row alone can never populate it; every caller that needs a real
 // AuthUser gets this back from getUser with isSuperadmin hardcoded false and
-// is expected to override it (see app/server/src/auth-middleware.ts), exactly
-// like the plan's own `{ ...user, isSuperadmin }` spread.
+// is expected to override it with a `{ ...user, isSuperadmin }` spread (see
+// app/server/src/auth-middleware.ts).
 export type UserRecord = AuthUser & { shareBenchmarks: boolean; createdAt: number; updatedAt: number; lastLoginAt: number | null };
 
 interface IdentityRow {
@@ -63,7 +63,7 @@ function mapIdentity(row: IdentityRow): Identity {
   };
 }
 
-// --- Multi-user Stage 2: users/identities ---
+// --- Users and their login identities ---
 export const userRepo = {
   getUser(userId: string): UserRecord | undefined {
     const row = getDb().prepare(`SELECT * FROM users WHERE id = ?`).get(userId) as UserRow | undefined;
@@ -211,8 +211,8 @@ export const userRepo = {
 };
 
 export const legacyHistoryRepo = {
-  // Multi-user Stage 4: everything created before
-  // AUTH_ENABLED existed (or while it was off) has user_id/user_id-on-workers
+  // Everything created before AUTH_ENABLED existed (or while it was off) has
+  // user_id/user_id-on-workers
   // NULL -- without this, the operator's entire pre-auth benchmark history
   // becomes invisible in the normal UI the moment they log in as a NEW user,
   // reachable only through a future admin view. One-shot, guarded by the meta

@@ -8,7 +8,7 @@
 
 import toasterSvg from "virtual:toaster-svg";
 import { ctxRoller } from "./ctxTween";
-import { deviceBudget, deviceInUseMib, evaluateFit, ramInUseMib, ramMarginSetting, type FitAnswer } from "./fit";
+import { deviceBudget, evaluateFit, ramMarginSetting, type FitAnswer } from "./fit";
 import { detectGpu, memoryPicture, type MemoryPicture, type RamReading, type SavedVram } from "./hardware";
 import { getVramStore, rememberVram, savedVram, VRAM_STORE_KEY, type VramStore } from "./vramMemory";
 import { hfRamMib, hfVramMib, pageHardware } from "./hfProfile";
@@ -19,7 +19,7 @@ import { transformerLayers } from "./layers";
 import { tipTable, tipText } from "./tooltip";
 import { CTX_SLIDER_MAX, thinTicks, ctxFromSlider, ctxLabel, getGpu, getSettings, setSettings, sliderFromCtx, ticksNodes, type GpuInfo, type Settings } from "./settings";
 import { mapChipFiles, mapChipsBySize, modelParts, NOT_MODEL_TAGS, tableCandidates, type ChipTag } from "./fileMap";
-import { HF_AUX_LABELS, hfAuxRole } from "../../shared/hfAuxFiles";
+import { chipGb, chipLabel, findChipButtons, hardwareHead, hfBadge, pageIsDark, repoFromPath } from "./hfPage";
 import { gradeNode } from "../../shared/breadMarks";
 import { h, type MarkupElement } from "../../shared/markup";
 import { render } from "./dom";
@@ -27,11 +27,6 @@ import { isRateLimitMessage } from "./rateLimit";
 
 // The rolling context value under each page's toaster (paintSlider).
 const valueRollers = new WeakMap<HTMLElement, (ctx: number, instant?: boolean) => void>();
-
-/** Hugging Face's dark theme puts a "dark" class on <html>. */
-function pageIsDark(): boolean {
-  return document.documentElement.classList.contains("dark");
-}
 
 // ---------------------------------------------------------------- messaging
 
@@ -141,10 +136,6 @@ interface PageState {
   armed: boolean;
   /** The restore from cached headers was tried for this page. */
   restoreTried?: boolean;
-  /** VRAM in use when the check started, for "keep free: in use now". */
-  inUseAtStartMib: number | null;
-  /** RAM in use when the check started, for the RAM "keep free: in use now". */
-  ramInUseAtStartMib: number | null;
   bar: ToasterBar | null;
 }
 
@@ -177,53 +168,6 @@ let page: PageState | null = null;
 let settings: Settings;
 let gpu: GpuInfo | null = null;
 let ram: RamReading | null = null;
-
-function repoFromPath(): string | null {
-  const m = /^\/([^/]+)\/([^/]+)\/?$/.exec(location.pathname);
-  if (!m) return null;
-  const reserved = new Set(["models", "datasets", "spaces", "docs", "blog", "settings", "organizations", "papers", "collections", "join", "login", "pricing", "enterprise", "learn", "tasks", "api"]);
-  return reserved.has(m[1]) ? null : `${m[1]}/${m[2]}`;
-}
-
-function findChipButtons(): HTMLElement[] {
-  return [...document.querySelectorAll<HTMLElement>('div[class*="group/gguf"] button')].filter((b) => !b.closest("[inert]") && b.querySelector("span")).filter((b, _, all) => !hfBadge(b) || mayBeModel(b, all));
-}
-
-/** Hugging Face tags chips of files that are not a model by themselves with a
- * badge span before the quant name (<span>MTP</span> BF16 855 MB, also DFLASH
- * and DSPARK): an MTP head or a draft model, not the BF16 model. They are left
- * alone, so only Hugging Face's own tooltip shows on them. It goes by the file's
- * name, so whole models named "…-MTP-Q4_K_M" have the badge too (mayBeModel). */
-const AUX_BADGES = new Set([...HF_AUX_LABELS, "mmproj", "imatrix"].map((l) => l.toLowerCase()));
-function hfBadge(btn: HTMLElement): HTMLSpanElement | null {
-  return [...btn.querySelectorAll<HTMLSpanElement>("span:not(.lt-badge)")].find((s) => AUX_BADGES.has((s.textContent ?? "").trim().toLowerCase())) ?? null;
-}
-
-/** A badged chip as big as the models beside it: its header is read to tell.
- * Hugging Face's own size test (hfAuxFiles.ts hfAuxRole): against the largest
- * model of the same bit level, else the smallest one. */
-function mayBeModel(btn: HTMLElement, all: HTMLElement[]): boolean {
-  const plain = all.filter((b) => !hfBadge(b));
-  const sizes = (l: HTMLElement[]) => l.map(chipGb).filter((n): n is number => n != null);
-  const level = sizes(plain.filter((b) => b.parentElement === btn.parentElement));
-  const others = sizes(plain);
-  const gb = chipGb(btn);
-  if (gb == null || !others.length) return false;
-  return hfAuxRole(gb, level.length ? Math.max(...level) : Math.min(...others)) !== "standalone";
-}
-
-function chipGb(btn: HTMLElement): number | null {
-  // One span at a time: the chip's text as a whole reads "F16165 GB".
-  const size = /^\s*(\d+(?:\.\d+)?)\s*(KB|MB|GB|TB)\s*$/i;
-  const m = [...btn.querySelectorAll("span")].map((el) => size.exec(el.textContent ?? "")).find((x) => x != null);
-  if (!m) return null;
-  return Number(m[1]) * ({ kb: 1e-6, mb: 1e-3, gb: 1, tb: 1e3 } as Record<string, number>)[m[2].toLowerCase()];
-}
-
-function chipLabel(btn: HTMLElement): string {
-  const badge = hfBadge(btn);
-  return ([...btn.querySelectorAll("span:not(.lt-mark):not(.lt-badge)")].find((s) => s !== badge)?.textContent ?? "").trim();
-}
 
 /** Hugging Face puts no badge on an EAGLE3 draft, nor on any chip of a repo of
  * drafts only: ours goes there, in Hugging Face's own badge style and words. */
@@ -297,7 +241,7 @@ function renderChip(c: Chip) {
     tipAnswers.delete(m);
   } else if (c.answer) {
     tipAnswers.set(m, c.answer);
-    if (c.answer.grade != null) render(m, gradeNode(c.answer.scale, c.answer.grade, { px: 14, dark: pageIsDark() }));
+    if (c.answer.grade != null) render(m, gradeNode(c.answer.scale, c.answer.grade, { px: 14, dark: pageIsDark(document) }));
     else m.textContent = c.answer.mark;
     m.dataset.tip = tipText(c.answer, settings.moreDetails);
   }
@@ -321,7 +265,7 @@ function missingSize(mem: MemoryPicture): string | null {
 function reevaluate() {
   if (!page) return;
   const mem = memNow();
-  const budget = deviceBudget(mem, settings, page.inUseAtStartMib, page.ramInUseAtStartMib);
+  const budget = deviceBudget(mem, settings);
   const missing = missingSize(mem);
   for (const c of page.chips) {
     if (c.facts) {
@@ -335,15 +279,6 @@ function reevaluate() {
 }
 
 // ---------------------------------------------------------------- toaster
-
-/** The GGUF box's heading row ("Hardware compatibility" + log in / your hardware). */
-function hardwareHead(chipButton: HTMLElement): { box: HTMLElement; head: HTMLElement | null } | null {
-  const grid = chipButton.closest('div[class*="group/gguf"]')?.parentElement;
-  const box = grid?.parentElement;
-  if (!grid || !box) return null;
-  const head = [...box.children].find((el): el is HTMLElement => el !== grid && el instanceof HTMLElement && !el.contains(grid)) ?? null;
-  return { box, head };
-}
 
 function installBar(p: PageState) {
   const first = p.chips[0]?.button;
@@ -499,7 +434,7 @@ function modelFacts(p: PageState): ModelFacts | null {
 }
 
 /** Red: nothing kept free, the whole memory is used. Yellow: what the fit calculation uses is only partly free right now, or the free VRAM cannot be read. Green: all of it is free. */
-function renderMarginNotice(p: PageState, info: ModelInfo) {
+function renderMarginNotice(info: ModelInfo) {
   // Before the first check the memory has not been read: with nothing known every
   // test below passes, and the notice would say "all free" without knowing.
   if (settings.hideNotices || !ram || !gpu) {
@@ -507,7 +442,7 @@ function renderMarginNotice(p: PageState, info: ModelInfo) {
     return;
   }
   const mem = memNow();
-  const b = deviceBudget(mem, settings, p.inUseAtStartMib, p.ramInUseAtStartMib);
+  const b = deviceBudget(mem, settings);
   const slack = 64; // MiB: readings jitter
   const noMargin: string[] = [];
   let over = false;
@@ -576,10 +511,10 @@ const HF_ICON_WARN = hfIcon(h("path", { d: "M14.59 18.28c-.08-.5-.05-.94.09-1.33
 function renderInfo(p: PageState) {
   const info = p.bar?.info;
   if (!info) return;
-  info.root.classList.toggle("lt-dark", pageIsDark());
-  info.warn.classList.toggle("lt-dark", pageIsDark());
+  info.root.classList.toggle("lt-dark", pageIsDark(document));
+  info.warn.classList.toggle("lt-dark", pageIsDark(document));
   info.more.checked = settings.moreDetails;
-  renderMarginNotice(p, info);
+  renderMarginNotice(info);
   const f = modelFacts(p);
   if (f) {
     // Headers cached by an older version have no expert count: the tensor list still tells MoE apart.
@@ -783,9 +718,6 @@ async function calculate(cacheOnly = false) {
   updateBar();
   try {
     await Promise.all([ensureGpu(), refreshRam()]);
-    const atStart = memNow();
-    p.inUseAtStartMib = deviceInUseMib(atStart);
-    p.ramInUseAtStartMib = ramInUseMib(atStart);
     if (queue.length) await mapChips(p);
     // Four headers at a time: a header read is limited by the download speed of
     // one stream, so more streams finish a big repo sooner (6 and 8 were barely
@@ -889,9 +821,9 @@ function scan() {
     document.documentElement.classList.remove("lt-on");
     return;
   }
-  const repo = repoFromPath();
+  const repo = repoFromPath(location.pathname);
   if (page && page.repo !== repo) teardown();
-  const buttons = repo ? findChipButtons() : [];
+  const buttons = repo ? findChipButtons(document) : [];
   // While the extension runs on a GGUF page, Hugging Face's own compatibility
   // icons on the chips are hidden (content.css): only the bread marks show.
   document.documentElement.classList.toggle("lt-on", buttons.length > 0);
@@ -899,7 +831,7 @@ function scan() {
   if (buttons.length === 0) return;
 
   if (!page) {
-    page = { repo, sha: null, listing: null, chips: [], running: false, ready: false, armed: resumeArmed, inUseAtStartMib: null, ramInUseAtStartMib: null, bar: null };
+    page = { repo, sha: null, listing: null, chips: [], running: false, ready: false, armed: resumeArmed, bar: null };
     resumeArmed = false;
   }
   let added = false;

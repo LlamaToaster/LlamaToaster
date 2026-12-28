@@ -11,6 +11,8 @@ import { rateLimitError } from "./rateLimit";
 import { readRam, type RamReading } from "./hardware";
 import { sidebarAction } from "./platform";
 import { getSettings, setSettings } from "./settings";
+import { fromExtensionPage, fromHfPage } from "./senders";
+import { storedKeys } from "./storageKeys";
 
 // The toolbar button opens the popup, or the side panel once the user has
 // docked it there (the popup's "Side panel" button; "Use popup" undoes it).
@@ -65,10 +67,10 @@ async function cachedFacts(key: string): Promise<CachedFacts | null> {
 
 async function storeFacts(key: string, facts: ModelFacts | null, kind?: NotModelKind): Promise<void> {
   await chrome.storage.local.set({ [key]: { v: FACTS_VERSION, key, at: Date.now(), facts, ...(kind ? { kind } : {}) } satisfies CachedFacts });
-  const all = await chrome.storage.local.get(null);
-  const keys = Object.keys(all).filter((k) => k.startsWith("facts:"));
+  const keys = (await storedKeys(chrome.storage.local)).filter((k) => k.startsWith("facts:"));
   if (keys.length > MAX_CACHED) {
-    const oldest = keys.sort((a, b) => (all[a] as CachedFacts).at - (all[b] as CachedFacts).at).slice(0, keys.length - MAX_CACHED);
+    const cached = await chrome.storage.local.get(keys);
+    const oldest = keys.sort((a, b) => (cached[a] as CachedFacts).at - (cached[b] as CachedFacts).at).slice(0, keys.length - MAX_CACHED);
     await chrome.storage.local.remove(oldest);
   }
 }
@@ -106,7 +108,8 @@ async function helperReading(): Promise<HelperReading | null> {
 
 // The popup reads the helper through here, so the whole extension runs one host process
 // (each context that calls readHelper opens its own port, and with it its own host).
-chrome.runtime.onMessage.addListener((req: { type?: string; ram?: boolean; apps?: boolean; on?: boolean }, _sender, reply) => {
+chrome.runtime.onMessage.addListener((req: { type?: string; ram?: boolean; apps?: boolean; on?: boolean }, sender, reply) => {
+  if (!fromExtensionPage(sender, chrome.runtime.id, chrome.runtime.getURL(""))) return;
   // From Firefox's popup or sidebar, which is gone right after asking.
   if (req?.type === "dock") {
     void setSettings({ sidePanel: !!req.on });
@@ -122,6 +125,10 @@ chrome.runtime.onMessage.addListener((req: { type?: string; ram?: boolean; apps?
 
 chrome.runtime.onConnect.addListener((port) => {
   if (port.name !== "lt") return;
+  if (!fromHfPage(port.sender, chrome.runtime.id)) {
+    port.disconnect();
+    return;
+  }
   let alive = true;
   port.onDisconnect.addListener(() => {
     alive = false;
@@ -135,8 +142,8 @@ chrome.runtime.onConnect.addListener((port) => {
       if (req.type === "list") {
         send({ id: req.id, ok: true, result: await listRepo(req.repo) });
       } else if (req.type === "hasCached") {
-        const all = await chrome.storage.local.get(null);
-        send({ id: req.id, ok: true, result: Object.keys(all).some((k) => k.startsWith(`facts:${req.repo}/`)) });
+        const keys = await storedKeys(chrome.storage.local);
+        send({ id: req.id, ok: true, result: keys.some((k) => k.startsWith(`facts:${req.repo}/`)) });
       } else if (req.type === "ram") {
         const [m, h] = await Promise.all([readRam(), helperReading()]);
         const size = m ?? h?.memory ?? null;

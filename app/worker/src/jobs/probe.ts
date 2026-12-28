@@ -332,12 +332,12 @@ export async function executeRunProbeJob(
         `${label}: loading at candidate context ${rung.ctx}, ${rung.ngl} layers on GPU` +
           `${estimateNote ? ` -- ${estimateNote}` : ""}`
       );
-      // Live progress for the Benchmark page's Tested-configurations cards --
-      // a probe run always has exactly one run_item (idx 0, the sweep block
-      // verifyPlacement sends alongside it expands to a single combo). Best-
-      // effort/fire-and-forget, same as every other sendTick call: a probe
-      // routinely runs 5-10+ loads over several minutes, and losing one tick
-      // just means the card's live text lags until the next candidate's.
+      // Live progress text for the probe's run_item -- a probe run always has
+      // exactly one run_item (idx 0, the sweep block verifyPlacement sends
+      // alongside it expands to a single combo). Best-effort/fire-and-forget,
+      // same as every other sendTick call: a probe routinely runs 5-10+ loads
+      // over several minutes, and losing one tick just means the live text
+      // lags until the next candidate's.
       const isControl = attempts.some((a) => a.candidateCtx === rung.ctx && a.ngl === rung.ngl);
       worker.sendTick(payload.run_id, 0, {
         status: "benchmarking",

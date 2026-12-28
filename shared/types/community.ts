@@ -1,10 +1,9 @@
 // Community aggregates across users.
 
-// Multi-user Stage 5 -- the AI assistant's one
-// cross-tenant read. No minimum contributor count is enforced (the
-// original k>=5 anonymity floor was deliberately dropped -- collecting five
-// identical hardware/model/backend combos was unrealistic in practice), so a
-// row may describe as few as a single opted-in contributor. There is no
+// The AI assistant's one cross-tenant read. The minimum contributor count
+// defaults to 1 (COMMUNITY_MIN_CONTRIBUTORS; a floor of five identical
+// hardware/model/backend combos suppressed nearly every row), so a row may
+// describe as few as a single opted-in contributor. There is no
 // field here and no code path that can carry a UUID or per-user identifier,
 // but contributorCount itself should always be shown/considered by callers.
 export interface CommunityAggregateRow {

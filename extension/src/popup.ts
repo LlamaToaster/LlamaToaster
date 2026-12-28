@@ -101,17 +101,11 @@ function autoSourceLabel(store: VramStore): string {
   return found ? SAVED_PILL[found] : "not found";
 }
 
-/** How a remembered size is named in the pill and in the note. */
+/** How a remembered size is named in the pill. */
 const SAVED_PILL: Record<VramSource, string> = {
   worker: "remembered · helper",
   browser: "remembered · browser",
   hf: "from Hugging Face",
-  manual: "set manually",
-};
-const SAVED_NOTE: Record<VramSource, string> = {
-  worker: "remembered from the local helper",
-  browser: "remembered from the browser's reading",
-  hf: "from your Hugging Face profile",
   manual: "set manually",
 };
 
@@ -291,7 +285,7 @@ async function renderMemory() {
   keepModels.ram = ram
     ? { total: ram.totalMib, base: ram.totalMib, inUse: ram.totalMib - ram.availableMib, mode: settings.ramMarginMode, fixed: settings.ramMarginMib, estimate: false }
     : null;
-  const gpuBase = mem.kind === "cpu" ? 0 : deviceBudget(mem, { ...settings, marginMode: "preset" }, null).freeMib;
+  const gpuBase = mem.kind === "cpu" ? 0 : deviceBudget(mem, { ...settings, marginMode: "preset" }).freeMib;
   keepModels.vram =
     mem.kind === "cpu" || mem.deviceTotalMib <= 0
       ? null

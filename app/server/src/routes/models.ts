@@ -18,7 +18,7 @@ import { queueEvents } from "../queue-events.js";
 
 const HF_META_TIMEOUT_MS = 15_000;
 
-// Multi-user Stage 4: GET /api/models/hf-updates
+// GET /api/models/hf-updates
 // fans out to HF per distinct repo, which with a global catalog scales with
 // total users, not just this operator's own model list -- a 10-minute
 // server-side cache keyed by repo keeps repeat Custom Test page loads (by
@@ -150,8 +150,8 @@ export async function modelsRoutes(app: FastifyInstance): Promise<void> {
         hf_repo: hf_repo as string | undefined,
         hf_file: hf_file as string | undefined,
         metadata: sharedRow ? {} : (metadata as RegisterModelInput["metadata"]),
-        // Multi-user Stage 4 -- undefined in
-        // single-tenant mode, matching every other userId in this app.
+        // undefined in single-tenant mode, matching every other userId in
+        // this app.
         created_by: authed?.user.id,
       };
       const model = repo.insertModelIfAbsent(input);
@@ -180,11 +180,11 @@ export async function modelsRoutes(app: FastifyInstance): Promise<void> {
     const existing = repo.getModel(request.params.id);
     if (!existing) return reply.code(404).send({ error: "model not found" });
 
-    // Multi-user Stage 4: only the creator may
+    // Only the creator may
     // delete. An unclaimed model (created_by NULL: worker-driven
     // registrations, imports, legacy rows) is a shared, content-addressed
     // catalog entry other tenants may depend on, so with auth on only a
-    // superadmin may delete it. Single-tenant mode (no session) is unchanged.
+    // superadmin may delete it. In single-tenant mode (no session) anyone may.
     const authed = resolveAuthUser(request);
     // Someone else's row answers as if it weren't there. A
     // superadmin keeps access, for the shared-catalog deletes below.
@@ -228,10 +228,9 @@ export async function modelsRoutes(app: FastifyInstance): Promise<void> {
     }
 
     const model = repo.deleteModel(existing.id)!;
-    // Multi-user Stage 4: no more fan-out to every
-    // worker's model_dir -- with a global catalog, most workers aren't even
-    // the caller's to touch. Removing the catalog ROW is a metadata-only
-    // action now; freeing the actual file on a specific machine is the
+    // Never touches any worker's model_dir -- with a global catalog, most
+    // workers aren't the caller's to touch. Removing the catalog ROW is a
+    // metadata-only action; freeing the actual file on a specific machine is the
     // caller's own separate, deliberate action via DELETE
     // /api/workers/:id/models?file=... (routes/workers.ts).
     request.log.info({ model_id: model.id }, "model deregistered");
@@ -353,7 +352,7 @@ export async function modelsRoutes(app: FastifyInstance): Promise<void> {
   // offline machine's last-known file list is still shown (it just might be
   // stale), and is separately called out via `unreachable`.
   app.get("/api/models/locations", async (request) => {
-    // Multi-user Stage 4: the caller's own machines
+    // The caller's own machines
     // once authenticated; every machine in single-tenant mode.
     const authed = resolveAuthUser(request);
     const workers = authed ? repo.workerRepo.listWorkersForUser(authed.user.id) : repo.workerRepo.listWorkers();

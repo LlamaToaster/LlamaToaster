@@ -30,11 +30,10 @@ const TERMINAL_ITEM_STATUSES = new Set([
 ]);
 
 // One row's worth of chain: every test sharing a root_run_id (Test A's own
-// id -- see Benchmark.tsx's startStage/repo.ts's chain insert, which points
-// every child at its root and never at itself). A standalone test (no
-// tuning/refine/sweep chain, e.g. most runtime/comparison rows) is simply a
-// group of one, and renders exactly as a bare test did before this grouping
-// existed.
+// id -- see the parent_run_id handling in app/server/src/routes/tests/trigger.ts,
+// which points every child at its root and never at itself). A standalone
+// test (no tuning/refine/sweep chain, e.g. most runtime/comparison rows) is
+// simply a group of one, and renders as a single test.
 interface TestGroup {
   rootId: string;
   members: Test[]; // ascending by started_at, so members[0] is the chain's own start and members.at(-1) is its most advanced stage
@@ -177,10 +176,10 @@ export function Tests() {
   const workerOptions = useMemo(() => Array.from(new Set(runs.map((r) => r.worker_name))).sort(), [runs]);
   const backendOptions = useMemo(() => Array.from(new Set(runs.map((r) => r.llama_cpp_backend))).sort(), [runs]);
 
-  // The chain: every test sharing a root_run_id (Test A's own id, per
-  // repo.ts's chain insert) collapses to one row. A standalone test (no
+  // The chain: every test sharing a root_run_id (Test A's own id, set by
+  // routes/tests/trigger.ts) collapses to one row. A standalone test (no
   // parent, no children -- most runtime/comparison rows) is a group of one
-  // and renders exactly as before this grouping existed.
+  // and renders as a single test.
   const groups = useMemo<TestGroup[]>(() => {
     const byRoot = new Map<string, Test[]>();
     for (const r of runs) {

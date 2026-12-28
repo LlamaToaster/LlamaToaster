@@ -1,7 +1,7 @@
 // Records the replay fixtures (src/replay/fixtures.json) from real Hugging Face
 // headers, and checks that the header reader still gives the same facts.
 //
-// Run through app/scripts/record-replay.mjs, which bundles this file with esbuild:
+// Run through scripts/record-replay.mjs, which bundles this file with esbuild:
 //
 //   npm run record-replay          re-record every model (pins each repo's current commit)
 //   npm run record-replay -- --check   re-read each pinned commit and compare the facts

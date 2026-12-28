@@ -2,7 +2,7 @@
 
 import type { AppSettings } from "./settings.js";
 
-// --- Multi-user Stage 2: auth ---
+// --- Auth ---
 
 // The shape req.user / GET /api/auth/status exposes -- never the raw `users`
 // row (no created_at noise the client doesn't need). isSuperadmin is derived
@@ -19,9 +19,8 @@ export interface AuthUser {
 
 export interface AuthStatus {
   user: AuthUser | null;
-  // Lets the client decide whether to show a login gate at all -- Stage 1
-  // and Stage 2 are independently deployable, so
-  // these routes exist regardless of AUTH_ENABLED, and `user` alone can't
+  // Lets the client decide whether to show a login gate at all -- these
+  // routes exist regardless of AUTH_ENABLED, and `user` alone can't
   // distinguish "nobody is logged in" from "logins aren't required here."
   authEnabled: boolean;
   // Operator-controlled feature gates (see AppSettings in settings.ts) -- always

@@ -46,8 +46,8 @@ export function Settings() {
       .catch(() => setAuthEnabled(false));
   }, []);
 
-  // Multi-user Stage 5 -- optimistic toggle, reverted
-  // on failure. This is the one thing on the account that gates what the AI
+  // Optimistic toggle, reverted on failure. This is the one thing on the
+  // account that gates what the AI
   // assistant's community tools (routes/ai.ts) are allowed to include.
   async function handleToggleShareBenchmarks() {
     if (shareBenchmarks === null) return;

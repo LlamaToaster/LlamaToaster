@@ -22,7 +22,7 @@ import type { SensorMeasurementSource } from "../../../shared/types.js";
 
 // A worker is a semi-trusted client, not part of the server.
 // Everything here is validated and capped before it's ever persisted or
-// (Stage 5) fed into an LLM context: reject malformed input outright, never
+// fed into an LLM context: reject malformed input outright, never
 // silently coerce it, and cap every array/string so one misbehaving or
 // oversized worker (a huge model_dir, a hand-edited config) can't wedge
 // itself with 413s or feed unbounded data downstream.
@@ -39,8 +39,8 @@ const LIMITS = {
 } as const;
 
 // Strips C0/DEL control characters (newlines, tabs, escape sequences, ...)
-// -- none of these fields are ever meant to contain them, and Stage 5 feeds
-// worker-reported strings (gpu model, hostname, ...) into another user's AI
+// -- none of these fields are ever meant to contain them, and the AI assistant
+// feeds worker-reported strings (gpu model, hostname, ...) into another user's AI
 // context, so a control character here is either junk or an attempt at one.
 function sanitizeString(value: unknown, field: string, max: number = LIMITS.maxString): string {
   if (typeof value !== "string") throw new BadRequestError(`${field} must be a string`);
@@ -599,7 +599,7 @@ export function parseActiveDownloads(body: unknown): ActiveJobReport[] {
     .map((r, i) => parseActiveJobReportShape(r, `active_downloads[${i}]`));
 }
 
-// Multi-user Stage 3: POST /api/device/start's own
+// POST /api/device/start's own
 // body -- a worker identifying itself before any session exists, same
 // "semi-trusted client" posture as parseWorkerState above.
 export interface DeviceStartInput {

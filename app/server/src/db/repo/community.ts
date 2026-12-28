@@ -49,8 +49,7 @@ function labelledFacets(rows: { value: string; contributor_count: number }[]): {
   });
 }
 
-// Multi-user Stage 5 -- the AI assistant's one
-// cross-tenant read. Consent is still enforced HERE, in SQL
+// The AI assistant's one cross-tenant read. Consent is enforced HERE, in SQL
 // (u.share_benchmarks = 1 / the consentWhere clause below) -- only opted-in
 // users' rows are ever included, and the caller's own contribution is
 // always excluded from their own results.

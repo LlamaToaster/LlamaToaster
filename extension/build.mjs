@@ -27,7 +27,8 @@ mkdirSync(join(out, "fonts"), { recursive: true });
 
 // One manifest.json is kept, Chrome's; Firefox's is made from it. The code is the same (src/platform.ts).
 function firefoxManifest(m) {
-  const { key, side_panel, ...rest } = m;
+  // "key" pins the Chrome extension's ID; Firefox takes gecko.id below instead.
+  const { key: _chromeKey, side_panel, ...rest } = m;
   return {
     ...rest,
     // Firefox runs the background as an event page: it has no extension service workers.

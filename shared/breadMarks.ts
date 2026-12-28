@@ -2,7 +2,7 @@
 // stacked to show a grade (shared/fitGrade.ts). Built as markup trees
 // (shared/markup.ts): the extension turns them into DOM nodes, the React client
 // into SVG strings, so both draw the same thing.
-// Designed on extension/bread-marks-preview.html; the operator tunes the
+// Designed on extension/design/bread-marks-preview.html; the operator tunes the
 // style from the admin console (AppSettings.breadMarkStyle).
 
 import type { FitGrade, FitScale } from "./fitGrade.js";

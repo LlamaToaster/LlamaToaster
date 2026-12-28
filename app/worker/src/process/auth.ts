@@ -33,8 +33,8 @@ export function createWorkerAuth({
   // the very next call without restarting anything.
   let authToken!: string;
   let refreshToken: string | undefined;
-  // True once this worker is authenticating via a per-worker session (Stage
-  // 3) rather than the legacy shared secret (Stage 1) -- only a session can be
+  // True once this worker is authenticating via a per-worker session
+  // rather than the legacy shared secret -- only a session can be
   // refreshed; a 401 under the shared-secret path just means static
   // misconfiguration (wrong/rotated WORKER_SHARED_TOKEN), nothing to retry.
   let sessionAuth = false;
@@ -179,7 +179,7 @@ export function createWorkerAuth({
 
   // Resolves which credential this worker authenticates with, preferring an
   // existing per-worker session, falling back to the legacy shared secret for
-  // an already-deployed Stage 1 worker, and only running the interactive
+  // an already-deployed shared-token worker, and only running the interactive
   // enrolment flow above when neither is configured at all (a fresh install).
   async function ensureAuthCredential(): Promise<void> {
     if (config.session_token) {
@@ -248,7 +248,7 @@ export function createWorkerAuth({
   // retry after refreshing on a 401 -- so a session that went stale while this
   // process was asleep/offline (past its sliding-expiry window, see
   // refreshWorkerSession's doc comment) self-heals on the very next call
-  // instead of failing forever. A no-op passthrough under the Stage 1
+  // instead of failing forever. A no-op passthrough under the
   // shared-token path (sessionAuth false), where a 401 has nothing to refresh.
   async function withAuth<T>(fn: (token: string) => Promise<T>): Promise<T> {
     try {

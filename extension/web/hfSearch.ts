@@ -7,6 +7,7 @@ import { auxTags } from "../../shared/hfAuxFiles";
 import { extraQuant } from "../../shared/quantName";
 import { TABLE_TAG, tableFiles, type ChipTag } from "../src/fileMap";
 import { rateLimitError } from "../src/rateLimit";
+import { hfFetch } from "./hfFetch";
 
 export type HfSortField = "relevance" | "downloads" | "likes" | "newest" | "updated";
 export const HF_SORT_OPTIONS: { value: HfSortField; label: string }[] = [
@@ -53,7 +54,7 @@ export async function searchHfGgufModels(query: string, sort: HfSortField, dir: 
   }
   if (cursor) params.set("cursor", cursor);
   for (const f of ["downloads", "likes", "createdAt", "lastModified"]) params.append("expand", f);
-  const res = await fetch(`https://huggingface.co/api/models?${params}`, { signal });
+  const res = await hfFetch(`https://huggingface.co/api/models?${params}`, { signal });
   if (res.status === 429) throw new Error(rateLimitError(res.headers));
   if (!res.ok) throw new Error(`HF search failed: ${res.status}`);
   const data = (await res.json()) as { id: string; downloads?: number; likes?: number; createdAt?: string; lastModified?: string }[];
@@ -81,7 +82,7 @@ export async function listHfGgufFiles(repoId: string, signal?: AbortSignal): Pro
   let url: string | null = `https://huggingface.co/api/models/${enc}/tree/main?recursive=true`;
   const files: HfFileEntry[] = [];
   for (let pages = 0; url && pages < 50; pages++) {
-    const res: Response = await fetch(url, { signal });
+    const res: Response = await hfFetch(url, { signal });
     if (res.status === 401 || res.status === 403) throw new Error("This repository is gated or private. The Chrome extension can read it with your Hugging Face session; a web page can't.");
     if (res.status === 404) throw new Error("Repository not found.");
     if (res.status === 429) throw new Error(rateLimitError(res.headers));

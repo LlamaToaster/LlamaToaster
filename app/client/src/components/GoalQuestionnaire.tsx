@@ -1,10 +1,10 @@
 // "What are you optimizing for?", captured
 // BEFORE the grid is built. Three visible questions plus one collapsed
-// optional, and SKIPPABLE BY CONSTRUCTION: accepting every default produces a
-// trigger payload byte-identical to the previous behavior (the caller passes
-// `goals` only when the user actually touched something).
+// optional, and SKIPPABLE BY CONSTRUCTION: accepting every default produces
+// the same trigger payload as skipping it (the caller passes `goals` only
+// when the user actually touched something).
 //
-// Accessibility (the plan's own conformance block): the whole thing is a
+// Accessibility: the whole thing is a
 // labelled fieldset; goal/floor/workload/KV-preset chips carry role="radio" +
 // aria-checked; the floor reveal and the KV-preset section are disclosures
 // with aria-expanded; the target clamp announces via aria-live="polite".
@@ -18,15 +18,9 @@ import {
   WORKLOAD_WEIGHTS,
   type WorkloadShape,
 } from "../goals";
-import {
-  computeDualPoolFit,
-  maxAffordableContext,
-  type MaxCtxEstimate,
-  suggestPlacementConfigs,
-} from "../vramEstimate";
+import { maxAffordableContext, type MaxCtxEstimate } from "../vramEstimate";
 import { formatTokens } from "./goalQuestionnaire/format";
 import { KV_PRESET_LABEL, KvPresetPreview } from "./goalQuestionnaire/KvPresetPreview";
-import { PlacementMatrix } from "./goalQuestionnaire/PlacementMatrix";
 import { sliderStops } from "./goalQuestionnaire/sliderStops";
 import type { GoalQuestionnaireProps } from "./goalQuestionnaire/types";
 
@@ -44,23 +38,12 @@ const WORKLOAD_CHOICES: { value: WorkloadShape; label: string }[] = [
   { value: "even", label: "Even" },
 ];
 
-// A recent verify failure haircuts the free-mib figure fed into the fit
-// check (not the displayed live reading) -- see suggestPlacementConfigs'
-// own doc comment for why: the estimate was proven wrong at that point, so
-// the next round shouldn't trust the same number at full confidence.
-function haircut(freeMib: number | null, frac: number): number | null {
-  return freeMib == null ? null : freeMib * (1 - frac);
-}
-
 export function GoalQuestionnaire({
   goals,
   onChange,
   trainedCtx,
   affordability,
   unset,
-  placement,
-  showCtxNumberInput = true,
-  ctxGranularity = "coarse",
 }: GoalQuestionnaireProps) {
   const [kvPresetOpen, setKvPresetOpen] = useState(false);
   const [targetText, setTargetText] = useState(goals.target_ctx != null ? String(goals.target_ctx) : "");
@@ -82,8 +65,8 @@ export function GoalQuestionnaire({
   // so the field stays the plain number entry below instead of inventing
   // stops against a house number.
   const ctxStops = useMemo(
-    () => (trainedCtx != null && trainedCtx > 0 ? sliderStops(trainedCtx, ctxGranularity) : []),
-    [trainedCtx, ctxGranularity]
+    () => (trainedCtx != null && trainedCtx > 0 ? sliderStops(trainedCtx) : []),
+    [trainedCtx]
   );
   // Never written to state on its own -- this only positions the thumb.
   // Unset (target_ctx == null) previews at the suggested default, same as
@@ -139,59 +122,6 @@ export function GoalQuestionnaire({
   const f16 = affordabilityFor("f16");
   const q8 = affordabilityFor("q8_0");
   const feasible = f16 && f16.confidence !== "unknown" ? f16 : null;
-
-  // The dual-pool (VRAM + RAM) fit matrix -- same posture as affordabilityFor
-  // above (plain consts, not memoized: the arithmetic is cheap and every
-  // other estimate on this page is computed the same way), anchored on the
-  // same f16/f16 pair and the same ctxActiveValue the slider itself shows.
-  const dualFit = placement
-    ? computeDualPoolFit({
-        modelSizeBytes: placement.modelSizeBytes ?? 0,
-        totalModelLayers: placement.nglMax,
-        kvLayerCount: placement.kvLayerCount,
-        ngl: placement.ngl,
-        ctxTokens: ctxActiveValue,
-        nHeadKv: affordability?.nHeadKv ?? 0,
-        headDimK: affordability?.headDimK,
-        headDimV: affordability?.headDimV,
-        nEmbd: affordability?.nEmbd,
-        nHead: affordability?.nHead,
-        cacheTypeK: "f16",
-        cacheTypeV: "f16",
-        slidingWindow: affordability?.slidingWindow,
-        vram: { freeMib: haircut(placement.vram.freeMib, placement.poolHaircutFrac), totalMib: placement.vram.totalMib },
-        ram: { freeMib: haircut(placement.ram.freeMib, placement.poolHaircutFrac), totalMib: placement.ram.totalMib },
-        unifiedPool: placement.unifiedPool,
-        tensorBreakdown: placement.tensorBreakdown,
-      })
-    : null;
-
-  // Only computed once the live check says the current combo doesn't fit --
-  // an "ok" verdict has nothing to suggest against.
-  const suggestions =
-    placement && dualFit?.fits === false
-      ? suggestPlacementConfigs({
-          modelSizeBytes: placement.modelSizeBytes ?? 0,
-          totalModelLayers: placement.nglMax,
-          kvLayerCount: placement.kvLayerCount,
-          currentNgl: placement.ngl,
-          currentCtx: ctxActiveValue,
-          trainedCtx: trainedCtx ?? null,
-          nHeadKv: affordability?.nHeadKv ?? 0,
-          headDimK: affordability?.headDimK,
-          headDimV: affordability?.headDimV,
-          nEmbd: affordability?.nEmbd,
-          nHead: affordability?.nHead,
-          cacheTypeK: "f16",
-          cacheTypeV: "f16",
-          slidingWindow: affordability?.slidingWindow,
-          vram: { freeMib: haircut(placement.vram.freeMib, placement.poolHaircutFrac), totalMib: placement.vram.totalMib },
-          ram: { freeMib: haircut(placement.ram.freeMib, placement.poolHaircutFrac), totalMib: placement.ram.totalMib },
-          unifiedPool: placement.unifiedPool,
-          noGpu: placement.noGpu,
-          tensorBreakdown: placement.tensorBreakdown,
-        })
-      : null;
 
   return (
     <fieldset className="border-t border-border pt-4">
@@ -348,23 +278,17 @@ export function GoalQuestionnaire({
             </div>
           )}
 
-          {/* The "don't know" reset and the clamp chip sit OUTSIDE the number
-              input's own conditional: hiding the input must not also remove
-              the only route back to target_ctx: null, which is the
-              target_unverified marker M3's pinned reduction depends on. */}
           <div className="mt-2 flex flex-wrap items-center gap-2">
-            {showCtxNumberInput && (
-              <input
-                type="number"
-                min={1}
-                value={targetText}
-                onChange={(e) => setTarget(e.target.value)}
-                placeholder={String(suggestedTarget)}
-                aria-label="Target context in tokens"
-                aria-describedby={clampId}
-                className="w-32 rounded-lg border border-border-strong bg-bg px-2.5 py-1 font-mono text-sm text-fg outline-none focus:border-accent"
-              />
-            )}
+            <input
+              type="number"
+              min={1}
+              value={targetText}
+              onChange={(e) => setTarget(e.target.value)}
+              placeholder={String(suggestedTarget)}
+              aria-label="Target context in tokens"
+              aria-describedby={clampId}
+              className="w-32 rounded-lg border border-border-strong bg-bg px-2.5 py-1 font-mono text-sm text-fg outline-none focus:border-accent"
+            />
             <button
               type="button"
               role="radio"
@@ -413,20 +337,6 @@ export function GoalQuestionnaire({
             )}
           </p>
 
-          {placement && (
-            <PlacementMatrix
-              placement={placement}
-              dualFit={dualFit}
-              suggestions={suggestions}
-              ctx={ctxActiveValue}
-              trainedCtx={trainedCtx ?? null}
-              affordability={affordability}
-              onApplyConfig={(ngl, ctx) => {
-                placement.onNglChange(ngl);
-                setTarget(String(ctx));
-              }}
-            />
-          )}
         </div>
 
         {/* Workload shape ------------------------------------------------------- */}

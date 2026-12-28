@@ -49,7 +49,7 @@ function mapSession(row: SessionRow): SessionRecord {
   };
 }
 
-// --- Multi-user Stage 2: sessions ---
+// --- Sessions ---
 export const sessionRepo = {
   // Returns the token/refresh ONCE -- the only place either value ever
   // exists outside the client; only their hashes are persisted.
@@ -102,7 +102,7 @@ export const sessionRepo = {
   },
 
   // sessions.id is STABLE across rotation -- callers that stored it
-  // earlier (e.g. workers.session_id, Stage 3) are never orphaned by a
+  // earlier (e.g. workers.session_id) are never orphaned by a
   // later refresh, unlike rotating the primary key itself would.
   rotate(sessionId: string): { token: string; refresh: string; expiresAt: number } {
     const database = getDb();
@@ -131,8 +131,8 @@ export const sessionRepo = {
     getDb().prepare(`DELETE FROM sessions WHERE user_id = ? AND id != ?`).run(userId, exceptSessionId);
   },
 
-  // Multi-user Stage 3: called on re-enrolment
-  // (POST /api/device/start against an already-known machine_id) so a
+  // Called on re-enrolment (POST /api/device/start against an already-known
+  // machine_id) so a
   // fresh enrolment never leaves an old worker session live alongside the
   // new one.
   revokeWorkerSessions(workerId: string): void {
@@ -194,9 +194,8 @@ export const sessionRepo = {
     getDb().prepare(`UPDATE sessions SET last_seen_at = ?, expires_at = ? WHERE id = ?`).run(now, expiresAt, session.id);
   },
 
-  // Maintenance sweep: "expired-session pruning -- which
-  // v3.3 never had, so sessions would grow forever despite having an
-  // expires_at index." Called from reaper.ts's runMaintenanceSweep, same
+  // Maintenance sweep: expired-session pruning, without which sessions
+  // would grow forever despite having an expires_at index. Called from reaper.ts's runMaintenanceSweep, same
   // interval as the job-lease reaper. Returns the deleted count purely for
   // logging -- callers don't otherwise need it.
   pruneExpired(): number {

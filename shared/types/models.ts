@@ -152,7 +152,7 @@ export interface RegisterModelInput {
   hf_repo?: string;
   hf_file?: string;
   metadata?: ModelMetadata;
-  // Multi-user Stage 4 -- set by the server from
+  // Set by the server from
   // req.user.id, never taken from a request body (undefined in single-tenant
   // mode, matching every other userId in this app). The identity lock is not
   // here at all: it is repo.registerModel's opts.verifiedBy, which no route
@@ -249,14 +249,12 @@ export interface HfFileEntry {
 // must be safe to apply twice.
 export interface ModelDownloadCallbackInput {
   worker: string;
-  // Needed for worker-auth.ts's Stage 1 (WORKER_SHARED_TOKEN) fallback path,
-  // which resolves worker identity from the body's machine_id -- every other
-  // worker->server call already includes this (WorkerStatePush.machine_id);
-  // this route was the one place it got missed, which silently broke the
-  // download callback for any worker still on shared-token auth (a Stage 3
-  // session-token worker never hits this fallback at all, since
-  // authenticateWorker tries the session first). Optional only so an
-  // old-not-yet-updated worker binary doesn't fail request validation.
+  // Needed for worker-auth.ts's shared-token (WORKER_SHARED_TOKEN) fallback
+  // path, which resolves worker identity from the body's machine_id, as every
+  // other worker->server call does (WorkerStatePush.machine_id). A
+  // session-token worker never hits that fallback, since authenticateWorker
+  // tries the session first. Optional so an old worker binary doesn't fail
+  // request validation.
   machine_id?: string;
   hf_repo: string;
   hf_file: string;

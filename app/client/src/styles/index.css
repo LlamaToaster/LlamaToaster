@@ -293,7 +293,7 @@ input[type="range"] {
 }
 /* Running sweep combination: yellow with the same slow "in progress" breathing
    fade as --blink, but keyed to the warning token so it reads as running rather
-   than done (green). Used by the per-settings-set circle strip on RunDetail. */
+   than done (green). Used by the per-settings-set circle strip on TestDetail. */
 .status-dot--running {
   background: var(--color-warning);
   animation: status-blink 1.8s ease-in-out infinite;

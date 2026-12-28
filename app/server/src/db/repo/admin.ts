@@ -51,7 +51,7 @@ function toAdminTestSummary(row: AdminTestSummaryRow): AdminTestSummary {
   };
 }
 
-// --- Multi-user Stage 5: admin surface ---
+// --- Admin console ---
 // Every function here is deliberately unscoped -- cross-tenant read is the
 // whole point, gated at the ROUTE layer (routes/admin.ts's hostname +
 // isSuperadmin hook), not here. Read-only in v1: no promote/demote/ban/edit.

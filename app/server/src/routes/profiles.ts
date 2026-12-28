@@ -14,7 +14,6 @@ import { maxAffordableContext, residentWeightsMibFromPeak } from "../../../../sh
 import type { MaxCtxEstimate } from "../../../../shared/vramEstimate.js";
 import { normalizeGoals, defaultGoals, type GoalsConfig } from "../../../../shared/goals.js";
 import type { VerifiedLimit, QualityRow } from "../db/repo.js";
-import type { VerifiedLimitDto } from "../../../../shared/api-v8.js";
 
 export interface ProfilesResponse {
   run_id: string;
@@ -334,32 +333,6 @@ export const getProfilesHandler =
 export async function profilesRoutes(app: FastifyInstance): Promise<void> {
   app.get("/api/tests/:id/profiles", getProfilesHandler(sessionScope));
   app.get("/api/runs/:id/profiles", getProfilesHandler(sessionScope));
-
-  // N2's verified ceilings, readable WITHOUT an existing sweep run -- the
-  // Benchmark page's live fit matrix needs this before any chain run exists,
-  // whereas /api/tests/:id/profiles above only ever surfaces it as a
-  // side-effect of already owning a run tied to the same model+worker. This
-  // is new surface area, so it authorizes the same way every other
-  // worker-scoped GET route does (assertOwnsWorker, see /api/workers/:id/vram)
-  // rather than reusing a run's own ownership as a proxy.
-  app.get<{ Params: { id: string }; Querystring: { worker?: string } }>(
-    "/api/models/:id/verified-limits",
-    async (request, reply) => {
-      const userId = resolveAuthUser(request)?.user.id;
-      const model = repo.isModelVisibleTo(userId, request.params.id) ? repo.getModel(request.params.id) : undefined;
-      if (!model) return reply.code(404).send({ error: "model not found" });
-
-      const workerId = request.query.worker;
-      if (!workerId) return reply.code(400).send({ error: "worker query parameter is required" });
-
-      const worker = repo.workerRepo.getWorker(workerId);
-      if (!worker) return reply.code(404).send({ error: "unknown machine" });
-      assertOwnsWorker(userId, worker.id);
-
-      const limits: VerifiedLimitDto[] = repo.limitsRepo.listForModelAndWorker(model.id, worker.id);
-      return { model_id: model.id, worker_id: worker.id, limits };
-    }
-  );
 
   // Forgets one verified ceiling so its ProfileCards card offers "Verify
   // with a probe" again -- without this, a stale verification (the machine's

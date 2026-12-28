@@ -60,7 +60,7 @@ function partKind(h: HeaderFacts): NotModelKind | null {
   const onlyHeads = heads.size > 0 && !inFile.has(0) && [...inFile].every((i) => heads.has(i));
   const ownInFile = !onlyHeads && (own == null ? inFile.has(0) : [...inFile].some((i) => i < own));
   if (!ownInFile) {
-    if (names.some((n) => /^dspark\./.test(n)) && names.every((n) => /^dspark\./.test(n) || HEAD_HELPER.test(n))) return "dspark";
+    if (names.some((n) => n.startsWith("dspark.")) && names.every((n) => n.startsWith("dspark.") || HEAD_HELPER.test(n))) return "dspark";
     const lastBlocks = inFile.size > 0 && (own != null || names.some((n) => MTP_TENSOR.test(n)));
     if (lastBlocks || (names.some((n) => MTP_TENSOR.test(n)) && names.every((n) => MTP_TENSOR.test(n) || HEAD_HELPER.test(n)))) return "mtp";
   }

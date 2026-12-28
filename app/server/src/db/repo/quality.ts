@@ -44,7 +44,7 @@ export const qualityRepo = {
     const tx = database.transaction(() => {
       // Baseline pairing (N4): KLD is measured against the f16-KV,
       // same-ctx, same-dataset row of the same model+build -- mirroring
-      // The twin discipline. "No baseline row => ppl only" is an
+      // the twin discipline. "No baseline row => ppl only" is an
       // ENFORCED invariant here, not merely a description of today's
       // worker behavior: a reported kld_vs_baseline is only ever stored
       // when a matching f16/f16 row genuinely exists, and an f16/f16 row
@@ -58,9 +58,9 @@ export const qualityRepo = {
       // reported. It is deliberately NOT derived from the two perplexity
       // numbers: a log-perplexity ratio is not a KL divergence, and filling
       // a column named kld_vs_baseline with something that isn't one is
-      // exactly the silent substitution this plan forbids everywhere else.
-      // Until llama-perplexity's KL output is wired through (the plan's own
-      // open question), a row with a real baseline still lands ppl-only
+      // exactly the silent substitution this app avoids everywhere else.
+      // Until llama-perplexity's KL output is wired through, a row with a
+      // real baseline still lands ppl-only
       // unless the worker itself reports a value -- which is the stated
       // fallback.
       const isBaselineItself = input.cache_type_k === "f16" && input.cache_type_v === "f16";

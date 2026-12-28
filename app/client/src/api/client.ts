@@ -23,7 +23,6 @@ import {
   type KneeResponse,
   type ComparisonResponse,
   type ImportResponse,
-  type VerifiedLimitDto,
   type ProbeAttemptDto,
   type AdminStats,
   type RocmSupportSnapshot,
@@ -182,17 +181,16 @@ export const api = {
   registerModel: (body: RegisterModelInput): Promise<Model> =>
     request<{ model: Model }>("/api/models", postJson(body)).then((d) => d.model),
 
-  // Multi-user Stage 4: no more file_deletion_queued_on
-  // -- deleting the catalog row no longer fans out to every worker's
-  // model_dir (most workers aren't even the caller's to touch, once
-  // ownership exists). Freeing a file on a specific machine is
-  // deleteModelFileFromWorker below, a separate, deliberate action.
+  // Deletes the catalog row only, never a file in any worker's model_dir
+  // (most workers aren't the caller's to touch). Freeing a file on a
+  // specific machine is deleteModelFileFromWorker below, a separate,
+  // deliberate action.
   deleteModel: (id: string): Promise<{ ok: true }> =>
     request(`/api/models/${encodeURIComponent(id)}`, { method: "DELETE" }),
 
   // Reads n_layer/mtp_layers from whichever worker's cached model_files_json
   // already has this file (see app/server/src/db/repo.ts's findModelFileMeta) --
-  // no live worker round trip anymore, just a DB read of the last heartbeat.
+  // no live worker round trip, just a DB read of the last heartbeat.
   backfillModelLayerCount: (id: string): Promise<{ ok: true; n_layer: number | null }> =>
     request(`/api/models/${encodeURIComponent(id)}/backfill-layer-count`, { method: "POST" }),
 
@@ -394,16 +392,6 @@ export const api = {
     return request(`/api/models/${encodeURIComponent(modelId)}/rates${query ? `?${query}` : ""}`);
   },
 
-  // N2 -- verified ceilings for a model+machine, readable without an
-  // existing sweep run (see GET /api/tests/:id/profiles's own verified_limits
-  // for the other read path, reachable only once a run exists).
-  getVerifiedLimits: (
-    modelId: string,
-    workerId: string
-  ): Promise<{ model_id: string; worker_id: string; limits: VerifiedLimitDto[] }> => {
-    const params = new URLSearchParams({ worker: workerId });
-    return request(`/api/models/${encodeURIComponent(modelId)}/verified-limits?${params.toString()}`);
-  },
 
   // N2 -- every rung of a probe's ladder, not just the ceiling it verified.
   // Optimization flow.
@@ -455,9 +443,9 @@ export const api = {
   getAiStatus: (): Promise<{ configured: boolean; model?: string; quota?: { remainingHour: number; remainingDay: number } }> =>
     request("/api/ai/status"),
 
-  // Multi-user Stage 2 -- always reachable regardless
-  // of AUTH_ENABLED (see routes/auth.ts's own doc comment); `authEnabled`
-  // lets the SPA decide whether to gate on `user` at all.
+  // Always reachable regardless of AUTH_ENABLED (see routes/auth.ts's own
+  // doc comment); `authEnabled` lets the SPA decide whether to gate on
+  // `user` at all.
   getAuthStatus: (): Promise<AuthStatus> => request(AUTH_STATUS_PATH),
 
   // Public, daily-refreshed list of AMD GPUs ROCm supports -- see useRocmSupport.ts.
@@ -473,8 +461,7 @@ export const api = {
   listIdentities: (): Promise<IdentityInfo[]> =>
     request<{ identities: IdentityInfo[] }>("/api/auth/identities").then((d) => d.identities),
 
-  // Multi-user Stage 5 -- Settings' own toggle for
-  // the community-aggregates consent flag.
+  // Settings' own toggle for the community-aggregates consent flag.
   setShareBenchmarks: (enabled: boolean): Promise<{ shareBenchmarks: boolean }> =>
     request("/api/auth/share-benchmarks", postJson({ enabled })),
 
@@ -484,8 +471,8 @@ export const api = {
   // method must come AFTER postJson's own (which is "POST") to actually win.
   deleteAccount: (): Promise<{ ok: true }> => request("/api/auth/account", { ...postJson({ confirm: true }), method: "DELETE" }),
 
-  // Multi-user Stage 3 -- the "Add machine"/"/device"
-  // screen's own poll and approve action. Never 404s/errors for an
+  // The "Add machine"/"/device" screen's own poll and approve action.
+  // Never 404s/errors for an
   // unknown/expired code (see app/server/src/routes/device.ts) -- it resolves to
   // {state: "not_found"}, so this always succeeds; only approveDevice can
   // reject (unknown code, already approved).

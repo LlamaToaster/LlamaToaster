@@ -7,10 +7,10 @@ import { readNvidiaDriverInfo } from "./vram.js";
 import { detectCpuTopology } from "./cpuTopology.js";
 import { readMetalLimitMib } from "./metalLimit.js";
 
-// Re-exported for this file's existing callers (app/worker/src/index.ts imports
-// both detectHardware and detectBackend from here) -- the implementation
-// itself now lives in shared/types.ts so app/client/src/pages/CustomTest.tsx can run
-// the identical per-GPU logic, see that file's own doc comment for why.
+// Re-exported for app/worker/src/index.ts, which imports both detectHardware
+// and detectBackend from here. The implementation lives in
+// shared/types/backends.ts so the client (WorkerCard.tsx, GpuPicker.tsx) runs
+// the identical per-GPU logic; see that file's own doc comment for why.
 export { detectBackend };
 
 export interface HardwareInfo {

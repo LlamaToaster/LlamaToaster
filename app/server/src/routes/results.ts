@@ -176,9 +176,8 @@ function fmtSampleList(json: string | null): string {
 // reuse the exact same query rather than re-implementing it, so the two can
 // never drift apart.
 //
-// Multi-user Stage 4: userId undefined means
-// single-tenant mode (AUTH_ENABLED off) -- every row, unscoped, same as
-// before this parameter existed. A real userId scopes to r.user_id, enforced
+// userId undefined means single-tenant mode (AUTH_ENABLED off) -- every
+// row, unscoped. A real userId scopes to r.user_id, enforced
 // in SQL alongside (not instead of) the runIds filter -- requesting a
 // specific run id you don't own returns nothing for it rather than an error,
 // same "just doesn't appear" posture the run-scoped repo functions use.
@@ -214,7 +213,7 @@ export function loadExportRows(userId: string | undefined, runIds?: string[]): R
   return rows as ResultExportRow[];
 }
 
-// Multi-user Stage 5: shared with routes/admin.ts's
+// Shared with routes/admin.ts's
 // GET /api/admin/results/export, which needs the exact same CSV/MD/JSON
 // shapes but an unscoped (cross-tenant) row set -- extracted so the two
 // routes can never drift apart on format, only on which rows they pass in.
@@ -327,10 +326,8 @@ export async function resultsRoutes(app: FastifyInstance): Promise<void> {
       const runIds = request.query.tests
         ? request.query.tests.split(",").map((s) => s.trim()).filter(Boolean)
         : undefined;
-      // Multi-user Stage 4: scoped to the caller's
-      // own results once authenticated; resolveAuthUser returns null (no
-      // scoping) with AUTH_ENABLED off, same single-tenant behavior as before
-      // this existed.
+      // Scoped to the caller's own results once authenticated;
+      // resolveAuthUser returns null (no scoping) with AUTH_ENABLED off.
       const authed = resolveAuthUser(request);
       const rows = loadExportRows(authed?.user.id, runIds);
       const { contentType, filename, body } = formatResultsExport(rows, format);

@@ -23,7 +23,7 @@ interface WorkerJobRow {
   error: string | null;
 }
 
-// --- Multi-user Stage 1: persistent pull queue ---
+// --- Persistent pull queue ---
 export const queueRepo = {
   // Atomic under Node's single-threaded/synchronous-transaction model:
   // better-sqlite3's `transaction()` runs its callback with no `await`
@@ -428,8 +428,7 @@ export const queueRepo = {
     })();
   },
 
-  // Maintenance sweep: "terminal-job pruning
-  // (pruneCompletedOlderThan, 7 days)". A terminal job row (completed/
+  // Maintenance sweep: terminal-job pruning. A terminal job row (completed/
   // failed/cancelled) has no further use once its outcome has had time to
   // be seen -- unlike a pending/claimed row, nothing reads it again after
   // that. Called from reaper.ts's runMaintenanceSweep, same interval as

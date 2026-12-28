@@ -1081,9 +1081,9 @@ describe("GET /api/runs/:id/probe-dedup", () => {
   });
 });
 
-// Read side. Ownership binds to the MACHINE the run was dispatched to (the
-// same assertOwnsWorker gate GET /api/models/:id/verified-limits uses), not
-// to the run's own user_id -- these rows describe that machine's memory.
+// Read side. Ownership binds to the MACHINE the run was dispatched to
+// (assertOwnsWorker, as on the other worker-scoped routes), not to the run's
+// own user_id -- these rows describe that machine's memory.
 describe("GET /api/runs/:id/probe-attempts", () => {
   function authed(token: string): Record<string, string> {
     return { authorization: `Bearer ${token}` };
