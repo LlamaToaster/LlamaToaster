@@ -2,19 +2,17 @@
 
 import { computeCtxStops } from "../../../../../shared/probeLadder";
 
-// The context-target slider stops now live in shared/probeLadder.ts, so the
-// slider and the probe cannot disagree about what a legal context is --
-// "Basic" granularity is defined as exactly this list.
+// The base stops come from shared/probeLadder.ts, so the slider and the probe
+// cannot disagree about what a legal context is.
 const FINE_SLIDER_DIVISIONS = 4;
 
 /**
- * The slider's own stops. "coarse" is the shared list unchanged; "fine" adds
- * evenly spaced values between each pair so the Custom Test page can express a
- * context the Benchmark page's coarser slider cannot.
+ * The shared stops plus evenly spaced values between each pair, so a
+ * hand-built grid can aim at a context between two shared stops.
  */
-export function sliderStops(maxCtx: number, granularity: "coarse" | "fine"): number[] {
+export function sliderStops(maxCtx: number): number[] {
   const base = computeCtxStops(maxCtx);
-  if (granularity === "coarse" || base.length < 2) return base;
+  if (base.length < 2) return base;
   const out: number[] = [];
   for (let i = 0; i < base.length - 1; i++) {
     const from = base[i];

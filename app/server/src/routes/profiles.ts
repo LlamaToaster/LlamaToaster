@@ -335,13 +335,12 @@ export async function profilesRoutes(app: FastifyInstance): Promise<void> {
   app.get("/api/tests/:id/profiles", getProfilesHandler(sessionScope));
   app.get("/api/runs/:id/profiles", getProfilesHandler(sessionScope));
 
-  // N2's verified ceilings, readable WITHOUT an existing sweep run -- the
-  // Benchmark page's live fit matrix needs this before any chain run exists,
-  // whereas /api/tests/:id/profiles above only ever surfaces it as a
-  // side-effect of already owning a run tied to the same model+worker. This
-  // is new surface area, so it authorizes the same way every other
-  // worker-scoped GET route does (assertOwnsWorker, see /api/workers/:id/vram)
-  // rather than reusing a run's own ownership as a proxy.
+  // N2's verified ceilings, readable WITHOUT an existing sweep run, whereas
+  // /api/tests/:id/profiles above only ever surfaces them as a side-effect of
+  // already owning a run tied to the same model+worker. So it authorizes the
+  // same way every other worker-scoped GET route does (assertOwnsWorker, see
+  // /api/workers/:id/vram) rather than reusing a run's own ownership as a
+  // proxy.
   app.get<{ Params: { id: string }; Querystring: { worker?: string } }>(
     "/api/models/:id/verified-limits",
     async (request, reply) => {
