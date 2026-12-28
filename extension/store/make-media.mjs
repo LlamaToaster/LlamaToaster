@@ -277,12 +277,6 @@ function crop(file, pageWidth, { x, y, w, h, scale, radius = 18, style = "" }) {
   return `<div class="shot" style="width:${px(w)};height:${px(h)};border-radius:${radius}px;${style}"><img src="${src(file)}" style="width:${px(pageWidth)};margin:${px(-y)} 0 0 ${px(-x)}"></div>`;
 }
 const panels = Object.fromEntries(["hf-panel", "hf-panel-moe", "hf-panel-whatif", "hf-panel-8k", "hf-panel-128k"].map((n) => [n, JSON.parse(readFileSync(join(sourceDir, n + ".json"), "utf8"))]));
-/** One quant chip as Hugging Face draws it, with our mark. `slices` is the mark the slide is about: a new capture that grades the quant otherwise must not go unnoticed. */
-function chip(panel, quant, slices, scale) {
-  const c = panels[panel].chips.find((q) => q.text.startsWith(quant + " "));
-  if (!c || c.slices !== slices) throw new Error(`${panel}: ${quant} has ${c?.slices} slices, the slide says ${slices}`);
-  return crop(panel + ".png", panels[panel].width, { ...c, scale, radius: 6 * scale, style: "border:0;box-shadow:none;flex:none" });
-}
 /** The rows from 4-bit to 8-bit: the same files on both machines, whichever way their chips wrap. */
 function quants(panel) {
   const at = (q) => panels[panel].chips.find((c) => c.text.startsWith(q + " "));
