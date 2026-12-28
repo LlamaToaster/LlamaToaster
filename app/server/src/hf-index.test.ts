@@ -11,9 +11,11 @@ const tmpDir = mkdtempSync(join(tmpdir(), "llamatoaster-hf-index-test-"));
 process.env.DB_PATH = join(tmpDir, "test.db");
 
 let hfIndex: typeof HfIndex;
+let getDb: typeof import("./db/migrate.js").getDb;
 
 beforeAll(async () => {
   hfIndex = await import("./hf-index.js");
+  ({ getDb } = await import("./db/migrate.js"));
 });
 
 afterAll(() => {
@@ -33,17 +35,22 @@ describe("pruneRepoEntries", () => {
     const repoId = "test/many-files-repo";
     const now = Date.now();
     const filenames = Array.from({ length: 1000 }, (_, i) => `model-${i}.gguf`);
-    for (const f of filenames) {
-      hfIndex.upsertHfGgufEntry({
-        sha256: `sha-${f}`,
-        repo_id: repoId,
-        filename: f,
-        revision: "main",
-        file_size: 1,
-        last_seen: now,
-        deleted_at: null,
-      });
-    }
+    // One transaction for the seed. As 1000 separate commits, each waiting on
+    // the disk, it took 5-13 s on the Windows CI runner and timed out there
+    // (68 ms against 2 ms on a dev box).
+    getDb().transaction(() => {
+      for (const f of filenames) {
+        hfIndex.upsertHfGgufEntry({
+          sha256: `sha-${f}`,
+          repo_id: repoId,
+          filename: f,
+          revision: "main",
+          file_size: 1,
+          last_seen: now,
+          deleted_at: null,
+        });
+      }
+    })();
 
     const removed = hfIndex.pruneRepoEntries(repoId, filenames);
     expect(removed).toBe(0);
