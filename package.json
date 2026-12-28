@@ -25,6 +25,8 @@
     "test:client": "vitest run --project client",
     "typecheck": "tsc --noEmit",
     "lint": "oxlint",
+    "format": "prettier --write .",
+    "format:check": "prettier --check .",
     "build": "npm run build --prefix app/client",
     "build:admin": "npm run build --prefix app/admin",
     "dev:client": "npm run dev --prefix app/client",
@@ -53,6 +55,7 @@
     "@vitest/coverage-v8": "^5.1.2",
     "jsdom": "^31.3.0",
     "oxlint": "^1.99.0",
+    "prettier": "3.10.3",
     "typescript": "^7.1.2",
     "vitest": "^5.1.2"
   }

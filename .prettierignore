@@ -1,0 +1,20 @@
+# Prettier also skips what the root .gitignore lists. The extension's own
+# build outputs are listed in extension/.gitignore, which Prettier does not
+# read, so they are repeated here.
+extension/dist/
+extension/dist-firefox/
+extension/dist-web/
+extension/store/build/
+extension/screenshots/
+
+# Generated or recorded data: written by scripts, compared byte for byte.
+package-lock.json
+**/__fixtures__/
+extension/src/replay/fixtures.json
+extension/store/media/
+
+# Only code, styles and JSON are formatted; prose and config stay as written.
+*.md
+*.yml
+*.yaml
+*.html
