@@ -13,7 +13,7 @@ import { detectGpu, memoryPicture, type MemoryPicture, type RamReading, type Sav
 import { getVramStore, rememberVram, savedVram, VRAM_STORE_KEY, type VramStore } from "./vramMemory";
 import { hfRamMib, hfVramMib, pageHardware } from "./hfProfile";
 import { isFirefox } from "./platform";
-import type { HeaderError, ModelFacts } from "./hfHeader";
+import type { ModelFacts } from "./hfHeader";
 import type { NotModelKind } from "./headerKind";
 import { transformerLayers } from "./layers";
 import { tipTable, tipText } from "./tooltip";
@@ -36,157 +36,14 @@ import { gradeNode } from "../../shared/breadMarks";
 import { h, type MarkupElement } from "../../shared/markup";
 import { render } from "./dom";
 import { isRateLimitMessage } from "./rateLimit";
+import { ask, disconnectPort } from "./contentPort";
+import type { Chip, Listing, ModelInfo, PageState } from "./contentTypes";
+import { HF_ICON_CHECK, HF_ICON_CROSS, HF_ICON_WARN } from "./hfIcons";
 
 // The rolling context value under each page's toaster (paintSlider).
 const valueRollers = new WeakMap<HTMLElement, (ctx: number, instant?: boolean) => void>();
 
-// ---------------------------------------------------------------- messaging
-
-let port: chrome.runtime.Port | null = null;
-let nextId = 1;
-const waiting = new Map<
-  number,
-  { resolve: (v: any) => void; reject: (e: Error) => void; progress?: (p: any) => void }
->();
-
-function getPort(): chrome.runtime.Port {
-  if (port) return port;
-  port = chrome.runtime.connect({ name: "lt" });
-  port.onMessage.addListener(
-    (msg: {
-      id: number;
-      ok?: boolean;
-      result?: unknown;
-      error?: string;
-      reason?: HeaderError["reason"];
-      progress?: unknown;
-    }) => {
-      const w = waiting.get(msg.id);
-      if (!w) return;
-      if (msg.progress) return w.progress?.(msg.progress);
-      waiting.delete(msg.id);
-      if (msg.ok) w.resolve(msg.result);
-      else w.reject(Object.assign(new Error(msg.error ?? "failed"), { reason: msg.reason }));
-    }
-  );
-  port.onDisconnect.addListener(() => {
-    port = null;
-    for (const w of waiting.values()) w.reject(new Error("The extension restarted; try again"));
-    waiting.clear();
-  });
-  return port;
-}
-
-// Leaving the page can freeze it in the back/forward cache, which closes the port from under it and makes Chrome
-// log "The page keeping the extension port is moved into back/forward cache". Close it ourselves first; the next
-// request (after the page is shown again) opens a new one. disconnect() doesn't fire onDisconnect here, so reset by hand.
-window.addEventListener("pagehide", () => {
-  if (!port) return;
-  const p = port;
-  port = null;
-  p.disconnect();
-  for (const w of waiting.values()) w.reject(new Error("The page was left; try again"));
-  waiting.clear();
-});
-
-// A reply that never comes (a stalled Hugging Face connection, a service worker that went away without closing the
-// port) must not leave the check running for ever: it would spin the toaster for good and make clicks do nothing.
-// The clock restarts on every progress message, so a slow but moving download is left alone.
-const REPLY_IDLE_MS: Record<string, number> = { facts: 120_000 };
-const REPLY_IDLE_DEFAULT_MS = 30_000;
-
-function ask<T>(msg: Record<string, unknown>, progress?: (p: any) => void): Promise<T> {
-  const id = nextId++;
-  const idleMs = REPLY_IDLE_MS[String(msg.type)] ?? REPLY_IDLE_DEFAULT_MS;
-  return new Promise<T>((resolve, reject) => {
-    let timer: ReturnType<typeof setTimeout> | undefined;
-    const arm = () => {
-      clearTimeout(timer);
-      timer = setTimeout(() => {
-        waiting.delete(id);
-        reject(new Error("Hugging Face did not answer in time; click the toaster to try again"));
-      }, idleMs);
-    };
-    waiting.set(id, {
-      resolve: (v) => (clearTimeout(timer), resolve(v)),
-      reject: (e) => (clearTimeout(timer), reject(e)),
-      progress: (p) => (arm(), progress?.(p)),
-    });
-    arm();
-    try {
-      getPort().postMessage({ ...msg, id });
-    } catch (err) {
-      waiting.delete(id);
-      clearTimeout(timer);
-      reject(err instanceof Error ? err : new Error(String(err)));
-    }
-  });
-}
-
 // ---------------------------------------------------------------- page model
-
-interface Chip {
-  label: string;
-  /** The size Hugging Face prints on the chip (GB, 1e9), to tell same-named files apart. */
-  gb: number | null;
-  button: HTMLElement;
-  mark: HTMLSpanElement;
-  file: string | null;
-  /** The files that make up the model (fileMap.ts modelParts). */
-  parts?: string[];
-  /** The repo's files that may be a separate n-gram table (fileMap.ts tableCandidates). */
-  tables?: { path: string; bytes: number }[];
-  /** "skipped": an MTP head, a DFlash/DSpark/EAGLE3 draft or an n-gram table, not a model: no mark, no check of its own. */
-  state: "idle" | "pending" | "done" | "error" | "skipped";
-  facts: ModelFacts | null;
-  answer: FitAnswer | null;
-  error: string | null;
-  /** The header is far longer than usual: a click on the chip reads it. */
-  longHeader?: boolean;
-  progress: string | null;
-}
-
-interface PageState {
-  repo: string;
-  sha: string | null;
-  /** The repo's file list, asked for once per page. */
-  listing: Promise<Listing> | null;
-  chips: Chip[];
-  running: boolean;
-  /** Marks are shown only once every chip has an answer. */
-  ready: boolean;
-  /** A check was started here (toaster clicked, or auto mode): chips that
-   * appear later ("show more") are checked too. */
-  armed: boolean;
-  /** The restore from cached headers was tried for this page. */
-  restoreTried?: boolean;
-  bar: ToasterBar | null;
-}
-
-interface ToasterBar {
-  root: HTMLDivElement;
-  button: HTMLButtonElement;
-  text: HTMLSpanElement;
-  /** Hugging Face's heading row we draw over. */
-  head: HTMLElement | null;
-  spinGen: number;
-  /** Under the toaster: what the model is, and the context slider. */
-  info: ModelInfo;
-}
-
-interface ModelInfo {
-  root: HTMLDivElement;
-  facts: HTMLDivElement;
-  /** Shown while no safety margin is kept free in VRAM or RAM. */
-  warn: HTMLDivElement;
-  slider: HTMLInputElement;
-  value: HTMLSpanElement;
-  ticks: HTMLDivElement;
-  /** The "More details" checkbox on the info row: the same setting as the popup's. */
-  more: HTMLInputElement;
-  /** The model's maximum context the slider is capped at (null until a header is read). */
-  maxCtx: number | null;
-}
 
 let page: PageState | null = null;
 let settings: Settings;
@@ -574,39 +431,6 @@ function renderMarginNotice(info: ModelInfo) {
   );
 }
 
-// Hugging Face's own hardware-compatibility icons (IconHardwareCross chunk): chip body in currentColor, glyph in white.
-const HF_CHIP = h("path", {
-  "fill-rule": "evenodd",
-  "clip-rule": "evenodd",
-  d: "M26.16 19.7H28a.92.92 0 0 0 0-1.85h-1.84v-3.7H28a.92.92 0 0 0 0-1.84h-1.84V7.69a1.85 1.85 0 0 0-1.85-1.85H19.7V4a.92.92 0 0 0-1.84 0v1.84h-3.7V4a.92.92 0 1 0-1.84 0v1.84H7.69A1.85 1.85 0 0 0 5.84 7.7v4.62H4a.92.92 0 1 0 0 1.84h1.84v3.7H4a.92.92 0 0 0 0 1.84h1.84v4.62a1.85 1.85 0 0 0 1.85 1.85h4.62V28a.92.92 0 1 0 1.84 0v-1.84h3.7V28a.92.92 0 1 0 1.84 0v-1.84h4.62a1.85 1.85 0 0 0 1.85-1.85V19.7Z",
-  fill: "currentColor",
-});
-const hfIcon = (glyph: MarkupElement) =>
-  h(
-    "svg",
-    { "aria-hidden": "true", focusable: "false", role: "img", width: "1em", height: "1em", viewBox: "0 0 32 32" },
-    HF_CHIP,
-    glyph
-  );
-const HF_ICON_CHECK = hfIcon(
-  h("path", { d: "m10.39 14.95 4.15 4.15 6.97-6.98", stroke: "#fff", "stroke-width": "2.37", fill: "none" })
-);
-const HF_ICON_CROSS = hfIcon(
-  h("path", {
-    "fill-rule": "evenodd",
-    "clip-rule": "evenodd",
-    d: "m16 17.68 3.66 3.65 1.67-1.67L17.68 16l3.66-3.66-1.68-1.68L16 14.33l-3.66-3.67-1.68 1.68L14.33 16l-3.66 3.66 1.67 1.67L16 17.68Z",
-    fill: "#fff",
-  })
-);
-// HF's yellow "recommended / unsure" chip (question mark).
-const HF_ICON_WARN = hfIcon(
-  h("path", {
-    d: "M14.59 18.28c-.08-.5-.05-.94.09-1.33.13-.4.31-.76.54-1.07.25-.33.5-.63.75-.9.26-.28.47-.55.64-.8.18-.27.28-.54.28-.8 0-.38-.12-.67-.35-.86-.22-.2-.51-.3-.88-.3-.34 0-.64.09-.9.24-.26.16-.51.36-.76.6l-1.48-1.34c.43-.5.94-.9 1.54-1.2.6-.31 1.24-.46 1.95-.46.66 0 1.24.1 1.75.32.52.22.94.56 1.24 1.03.3.46.46 1.05.46 1.77 0 .45-.1.85-.28 1.2-.18.34-.4.66-.67.95l-.79.87c-.25.28-.46.6-.62.94-.15.32-.2.7-.16 1.14h-2.35Zm1.16 4.44c-.46 0-.84-.16-1.15-.48a1.7 1.7 0 0 1-.45-1.2c0-.49.15-.89.45-1.2.3-.33.7-.5 1.15-.5.47 0 .85.17 1.15.5.32.31.48.71.48 1.2 0 .47-.16.88-.48 1.2-.3.32-.68.48-1.15.48Z",
-    fill: "#fff",
-  })
-);
-
 function renderInfo(p: PageState) {
   const info = p.bar?.info;
   if (!info) return;
@@ -723,11 +547,6 @@ async function ensureGpu() {
     gpu = await detectGpu();
     await chrome.storage.local.set({ gpu });
   }
-}
-
-interface Listing {
-  sha: string | null;
-  files: { path: string; size: number | null }[];
 }
 
 function repoListing(p: PageState): Promise<Listing> {
@@ -919,15 +738,7 @@ let resumeArmed = false;
 // missing ones are downloaded.
 window.addEventListener("pageshow", (e) => {
   if (!e.persisted || !settings) return;
-  try {
-    port?.disconnect();
-  } catch {
-    // already closed
-  }
-  port = null;
-  const stale = [...waiting.values()];
-  waiting.clear();
-  for (const w of stale) w.reject(new Error("The page was restored; checking again"));
+  disconnectPort("The page was restored; checking again");
   if (page) {
     resumeArmed = page.armed;
     teardown();
