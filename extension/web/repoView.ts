@@ -5,9 +5,10 @@ import type { ModelFacts } from "../src/hfHeader";
 import { transformerLayers } from "../src/layers";
 import { deviceBudget, evaluateFit } from "../src/fit";
 import { ctxLabel } from "../src/settings";
-import { setHtml } from "../src/trustedHtml";
+import { render as fill } from "../src/dom";
 import { readTheme } from "../src/theme";
-import { gradeSvg, uncheckedSvg } from "../../shared/breadMarks";
+import { gradeNode, uncheckedNode } from "../../shared/breadMarks";
+import type { MarkupNode } from "../../shared/markup";
 import toasterSvg from "virtual:toaster-svg";
 import { formatBytes, formatRelativeTime, groupHfFilesByTier, HF_PAGE_SIZE, type HfQuantChip } from "./hfSearch";
 import { machine, settings } from "./machine";
@@ -38,7 +39,7 @@ function repoToaster(repo: string, reading: boolean): HTMLElement {
   if (!t) {
     t = el("span", `lt-toaster${reading ? "" : " lt-fire"}`);
     t.setAttribute("aria-hidden", "true");
-    setHtml(t, toasterSvg);
+    fill(t, toasterSvg);
     toasters.set(repo, t);
   }
   if (reading && !t.classList.contains("lt-spin")) {
@@ -57,7 +58,7 @@ const hfFileUrl = (repo: string, file: string) =>
   `https://huggingface.co/${repo}/blob/main/${file.split("/").map(encodeURIComponent).join("/")}`;
 
 interface FitView {
-  mark: string;
+  mark: MarkupNode;
   headline: string;
   lines: string[];
   facts?: ModelFacts;
@@ -65,8 +66,8 @@ interface FitView {
 }
 
 /** The "not checked yet" mark in this theme's colours: a faint outline, a stronger question mark. */
-function uncheckedMark(): string {
-  return readTheme() === "dark" ? uncheckedSvg(14, "#ab9f8d", "#d2c8b9") : uncheckedSvg(14, "#8a7d6a", "#6b5f50");
+function uncheckedMark(): MarkupNode {
+  return readTheme() === "dark" ? uncheckedNode(14, "#ab9f8d", "#d2c8b9") : uncheckedNode(14, "#8a7d6a", "#6b5f50");
 }
 
 function chipFit(repo: string, chip: HfQuantChip): FitView {
@@ -80,7 +81,7 @@ function chipFit(repo: string, chip: HfQuantChip): FitView {
   const s = settings();
   const a = evaluateFit(f.facts, mem, s, deviceBudget(mem, s));
   return {
-    mark: a.grade != null ? gradeSvg(a.scale, a.grade, { px: 14, dark: readTheme() === "dark" }) : uncheckedMark(),
+    mark: a.grade != null ? gradeNode(a.scale, a.grade, { px: 14, dark: readTheme() === "dark" }) : uncheckedMark(),
     headline: a.headline,
     lines: a.details,
     facts: f.facts,
@@ -97,7 +98,7 @@ function renderChip(repo: string, chip: HfQuantChip): HTMLElement {
     mark.type = "button";
     mark.title = fit.headline;
     mark.setAttribute("aria-label", `${chip.label}: ${fit.headline}`);
-    setHtml(mark, fit.mark);
+    fill(mark, fit.mark);
     mark.addEventListener("click", () => {
       if (chipFits.get(fitKey(repo, chip.file))?.long) {
         openChip.set(repo, chip.file);
@@ -189,7 +190,7 @@ function renderRepoBody(repo: string): HTMLElement {
     const d = el("div", "verdict");
     const h = el("div", "verdict-head");
     const m = el("span", "mark");
-    setHtml(m, fit.mark);
+    fill(m, fit.mark);
     h.append(m, el("span", "q", c.label), el("span", undefined, fit.headline));
     d.append(h);
     if (fit.lines.length) {

@@ -1,7 +1,9 @@
 import { deviceBudget, deviceInUseMib } from "./fit";
 import { ctxRoller } from "./ctxTween";
 import { keepRow } from "./keepRow";
-import { setHtml } from "./trustedHtml";
+import { h } from "../../shared/markup";
+import { render } from "./dom";
+import { THEME_ICONS } from "./themeIcons";
 import { mergeApps } from "./appNames";
 import {
   keepAppsFrom,
@@ -25,12 +27,12 @@ import {
   getSettings,
   setSettings,
   sliderFromCtx,
-  ticksHtml,
+  ticksNodes,
   type GpuInfo,
   type MarginMode,
   type Settings,
 } from "./settings";
-import { gradeSvg } from "../../shared/breadMarks";
+import { gradeNode } from "../../shared/breadMarks";
 import { fitGradeLegendLabel, fitGrades } from "../../shared/fitGrade";
 import { loadsTablesWhole, memoryScale } from "./fit";
 import { THEME_KEY, applyTheme, readTheme, saveTheme, type Theme } from "./theme";
@@ -153,15 +155,12 @@ function renderLegend(mem: MemoryPicture) {
   lastLegendMem = mem;
   const scale = memoryScale(mem);
   const dark = readTheme() === "dark";
-  // Built from constants in shared/breadMarks.ts and shared/fitGrade.ts.
-  setHtml(
+  render(
     $("fitLegend"),
-    fitGrades(scale, loadsTablesWhole(mem))
-      .map(
-        (g) =>
-          `<span class="mark">${gradeSvg(scale, g, { px: 14, dark })}</span><span>${fitGradeLegendLabel(scale, g)}</span>`
-      )
-      .join("")
+    ...fitGrades(scale, loadsTablesWhole(mem)).flatMap((g) => [
+      h("span", { class: "mark" }, gradeNode(scale, g, { px: 14, dark })),
+      h("span", null, fitGradeLegendLabel(scale, g)),
+    ])
   );
 }
 
@@ -700,18 +699,13 @@ function renderDock() {
     : `Open in ${firefox ? "Firefox's sidebar" : "Chrome's side panel"}: it stays open next to the page instead of covering it`;
 }
 
-// The theme button flips night <-> day; its icon shows the theme it switches to.
-const THEME_ICONS: Record<Theme, string> = {
-  light:
-    '<svg viewBox="0 0 16 16" width="16" height="16" aria-hidden="true"><circle cx="8" cy="8" r="3" fill="currentColor"/><path d="M8 1v2M8 13v2M1 8h2M13 8h2M3.05 3.05l1.4 1.4M11.55 11.55l1.4 1.4M3.05 12.95l1.4-1.4M11.55 4.45l1.4-1.4" stroke="currentColor" stroke-width="1.5" stroke-linecap="round"/></svg>',
-  dark: '<svg viewBox="0 0 16 16" width="16" height="16" aria-hidden="true"><path d="M13.6 10.4A6 6 0 0 1 5.6 2.4a6 6 0 1 0 8 8z" fill="currentColor"/></svg>',
-};
+// The theme button flips night <-> day; its icon shows the theme it switches to (themeIcons.ts).
 function renderTheme() {
   const theme = readTheme();
   applyTheme(theme);
   const next: Theme = theme === "dark" ? "light" : "dark";
   const b = $("theme");
-  setHtml(b, THEME_ICONS[next]);
+  render(b, THEME_ICONS[next]);
   const label = next === "light" ? "Switch to day mode" : "Switch to night mode";
   b.title = label;
   b.setAttribute("aria-label", label);
@@ -803,7 +797,7 @@ async function main() {
   if (cpu) parts("cpu", `${cpu.model ? `${cpu.model} · ` : ""}${cpu.threads} threads`);
   else parts("cpu", "unknown");
 
-  setHtml($("ticks"), ticksHtml());
+  render($("ticks"), ...ticksNodes());
   // The dot under the handle is found from the scale's width, which changes with the side panel.
   new ResizeObserver(() => {
     thinTicks($("ticks"), "quiet");

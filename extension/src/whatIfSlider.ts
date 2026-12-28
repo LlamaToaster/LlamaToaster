@@ -5,7 +5,8 @@
 // log-ish stops (WHATIF_STOPS_GB). With no own size the stops fill the bar.
 
 import { WHATIF_STOPS_GB, type WhatIfScale } from "./settings";
-import { setHtml } from "./trustedHtml";
+import { h } from "../../shared/markup";
+import { render } from "./dom";
 
 export interface WhatIfModel {
   /** This machine's own size, MiB; 0 when not known. */
@@ -91,14 +92,13 @@ export function drawWhatIf(
   value: number
 ) {
   const { own, stops, low } = m;
-  const notch = (pct: number, cls = "") => `<i${cls} style="left:${pct.toFixed(3)}%"></i>`;
-  setHtml(
+  const notch = (pct: number, cls?: string) => h("i", { class: cls, style: `left:${pct.toFixed(3)}%` });
+  render(
     parts.notches,
-    low
+    ...low
       .slice(0, -1)
       .map((s) => notch((s / own) * 50))
-      .concat(stops.map((_, i) => notch(stopPct(i, stops.length, own), i === 0 && own > 0 ? ' class="own"' : "")))
-      .join("")
+      .concat(stops.map((_, i) => notch(stopPct(i, stops.length, own), i === 0 && own > 0 ? "own" : undefined)))
   );
   const { track } = parts;
   track.querySelector<HTMLElement>(".lever")!.style.left = `${placeOf(m, value)}%`;

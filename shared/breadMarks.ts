@@ -1,10 +1,12 @@
 // The bread fit marks: slices of toast from pale to golden (and burnt),
-// stacked to show a grade (shared/fitGrade.ts). Plain SVG strings, so the
-// React client and the extension's content script draw the same thing.
+// stacked to show a grade (shared/fitGrade.ts). Built as markup trees
+// (shared/markup.ts): the extension turns them into DOM nodes, the React client
+// into SVG strings, so both draw the same thing.
 // Designed on extension/design/bread-marks-preview.html; the operator tunes the
 // style from the admin console (AppSettings.breadMarkStyle).
 
 import type { FitGrade, FitScale } from "./fitGrade.js";
+import { h, toMarkup, type MarkupElement } from "./markup.js";
 
 export type GoldenStyle = "shine" | "butter" | "plain";
 /** Light shapes look bigger on a dark page; how the pale slices make up for it. */
@@ -69,23 +71,49 @@ const SHADES: Record<Shade, { fill: string; crust: string }> = {
 const DARK_CRUST: Partial<Record<Shade, string>> = { 1: "#6E5130", 2: "#74532B", 3: "#7B5224" };
 const DARK_SCALE: Partial<Record<Shade, number>> = { 1: 0.9, 2: 0.94, 3: 0.97 };
 
-function slice(x: number, s: Shade, style: BreadMarkStyle, dark: boolean): string {
+function slice(x: number, s: Shade, style: BreadMarkStyle, dark: boolean): MarkupElement {
   const c = SHADES[s];
   const crustFix = dark && (style.darkFix === "crust" || style.darkFix === "both") && DARK_CRUST[s] != null;
   const shrink = dark && (style.darkFix === "shrink" || style.darkFix === "both") ? (DARK_SCALE[s] ?? 1) : 1;
   const crust = crustFix ? DARK_CRUST[s]! : c.crust;
   const width = crustFix ? 1.6 : 1.25;
   const sc = shrink !== 1 ? ` translate(6,7.8) scale(${shrink}) translate(-6,-7.8)` : "";
-  let extra = "";
+  let extra: MarkupElement | null = null;
   if (s === 4 && style.golden === "shine") {
-    extra = `<path d="M3.4,4.2 Q4.4,2.7 6.6,2.6" fill="none" stroke="#FFF6D8" stroke-width="1" stroke-linecap="round"/>`;
+    extra = h("path", {
+      d: "M3.4,4.2 Q4.4,2.7 6.6,2.6",
+      fill: "none",
+      stroke: "#FFF6D8",
+      "stroke-width": "1",
+      "stroke-linecap": "round",
+    });
   } else if (s === 4 && style.golden === "butter") {
-    extra = `<rect x="4.1" y="6.3" width="3.8" height="3.2" rx=".6" fill="#FFF4B8" stroke="#D9B648" stroke-width=".5"/>`;
+    extra = h("rect", {
+      x: "4.1",
+      y: "6.3",
+      width: "3.8",
+      height: "3.2",
+      rx: ".6",
+      fill: "#FFF4B8",
+      stroke: "#D9B648",
+      "stroke-width": ".5",
+    });
   } else if (s === 0) {
     // Doesn't fit: a light cross on the burnt slice (reads like ✖️).
-    extra = `<path d="M3.2,5.8 L8.8,11.4 M8.8,5.8 L3.2,11.4" fill="none" stroke="#F4EFE6" stroke-width="1.7" stroke-linecap="round"/>`;
+    extra = h("path", {
+      d: "M3.2,5.8 L8.8,11.4 M8.8,5.8 L3.2,11.4",
+      fill: "none",
+      stroke: "#F4EFE6",
+      "stroke-width": "1.7",
+      "stroke-linecap": "round",
+    });
   }
-  return `<g transform="translate(${round(x)},0)${sc}"><path d="${SLICE}" fill="${c.fill}" stroke="${crust}" stroke-width="${width}" stroke-linejoin="round"/>${extra}</g>`;
+  return h(
+    "g",
+    { transform: `translate(${round(x)},0)${sc}` },
+    h("path", { d: SLICE, fill: c.fill, stroke: crust, "stroke-width": width, "stroke-linejoin": "round" }),
+    extra
+  );
 }
 
 const round = (n: number) => Math.round(n * 100) / 100;
@@ -125,27 +153,72 @@ export function stackShades(scale: FitScale, grade: FitGrade): Shade[] {
   return ([1, 2, 3, 4] as Shade[]).slice(0, grade);
 }
 
-export function stackSvg(shades: Shade[], opts: StackOptions): string {
+/** The stack as a markup tree (render it with toDom). */
+export function stackNode(shades: Shade[], opts: StackOptions): MarkupElement {
   const style = opts.style ?? DEFAULT_BREAD_MARK_STYLE;
   const n = shades.length;
   const off = sliceOffsets(n, style.step, style.falloff);
   const last = off[n - 1];
-  const body = shades
-    .map((s, i) => slice(style.direction === "ltr" ? off[i] : last - off[i], s, style, !!opts.dark))
-    .join("");
+  const body = shades.map((s, i) => slice(style.direction === "ltr" ? off[i] : last - off[i], s, style, !!opts.dark));
   const vbW = round(12 + last + 0.6);
   const vbH = 14.6;
-  return `<svg xmlns="http://www.w3.org/2000/svg" viewBox="-0.3 0 ${vbW} ${vbH}" height="${opts.px}" width="${round((opts.px * vbW) / vbH)}" aria-hidden="true" focusable="false" style="display:block">${body}</svg>`;
+  return h(
+    "svg",
+    { ...SVG_ATTRS, viewBox: `-0.3 0 ${vbW} ${vbH}`, height: opts.px, width: round((opts.px * vbW) / vbH) },
+    ...body
+  );
+}
+
+const SVG_ATTRS = {
+  xmlns: "http://www.w3.org/2000/svg",
+  "aria-hidden": "true",
+  focusable: "false",
+  style: "display:block",
+};
+
+export function stackSvg(shades: Shade[], opts: StackOptions): string {
+  return toMarkup(stackNode(shades, opts));
+}
+
+export function gradeNode(scale: FitScale, grade: FitGrade, opts: StackOptions): MarkupElement {
+  return stackNode(stackShades(scale, grade), opts);
 }
 
 export function gradeSvg(scale: FitScale, grade: FitGrade, opts: StackOptions): string {
-  return stackSvg(stackShades(scale, grade), opts);
+  return toMarkup(gradeNode(scale, grade, opts));
 }
 
 /** Not checked yet: a faint slice outline with a large question mark, set a little
  * above the middle so it sits in the slice's visual centre (the crown is wider
  * than the base). `markColor` defaults to `color`. */
+export function uncheckedNode(px: number, color = "#ab9f8d", markColor = color): MarkupElement {
+  return h(
+    "svg",
+    { ...SVG_ATTRS, viewBox: "-0.3 0 12.6 14.6", height: px, width: round((px * 12.6) / 14.6) },
+    h("path", {
+      d: SLICE,
+      fill: "none",
+      stroke: color,
+      "stroke-opacity": ".55",
+      "stroke-width": "1",
+      "stroke-linejoin": "round",
+    }),
+    h(
+      "text",
+      {
+        x: "6",
+        y: "11.7",
+        "font-size": "10.6",
+        "font-weight": "800",
+        "text-anchor": "middle",
+        fill: markColor,
+        "font-family": "system-ui, sans-serif",
+      },
+      "?"
+    )
+  );
+}
+
 export function uncheckedSvg(px: number, color = "#ab9f8d", markColor = color): string {
-  const w = round((px * 12.6) / 14.6);
-  return `<svg xmlns="http://www.w3.org/2000/svg" viewBox="-0.3 0 12.6 14.6" height="${px}" width="${w}" aria-hidden="true" focusable="false" style="display:block"><path d="${SLICE}" fill="none" stroke="${color}" stroke-opacity=".55" stroke-width="1" stroke-linejoin="round"/><text x="6" y="11.7" font-size="10.6" font-weight="800" text-anchor="middle" fill="${markColor}" font-family="system-ui, sans-serif">?</text></svg>`;
+  return toMarkup(uncheckedNode(px, color, markColor));
 }

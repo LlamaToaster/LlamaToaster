@@ -15,10 +15,11 @@
 import { loadsTablesWhole, memoryScale } from "../src/fit";
 import { detectGpu } from "../src/hardware";
 import { ctxRoller } from "../src/ctxTween";
-import { CTX_SLIDER_MAX, thinTicks, ctxFromSlider, ctxLabel, sliderFromCtx, ticksHtml } from "../src/settings";
-import { gradeSvg } from "../../shared/breadMarks";
+import { CTX_SLIDER_MAX, thinTicks, ctxFromSlider, ctxLabel, sliderFromCtx, ticksNodes } from "../src/settings";
+import { gradeNode } from "../../shared/breadMarks";
 import { fitGradeLegendLabel, fitGrades } from "../../shared/fitGrade";
-import { setHtml } from "../src/trustedHtml";
+import { h } from "../../shared/markup";
+import { render as fill } from "../src/dom";
 import { readTheme } from "../src/theme";
 import { wireHfLogin } from "./hfAccount";
 import { renderKeep, wireKeep } from "./keepFree";
@@ -49,14 +50,12 @@ function render() {
   renderKeep("vram");
   showCtx(prefs.ctx);
   renderRepos();
-  setHtml(
+  fill(
     $("legend"),
-    fitGrades(scale, loadsTablesWhole(mem))
-      .map(
-        (g) =>
-          `<span class="mark">${gradeSvg(scale, g, { px: 14, dark: readTheme() === "dark" })}</span><span>${fitGradeLegendLabel(scale, g)}</span>`
-      )
-      .join("")
+    ...fitGrades(scale, loadsTablesWhole(mem)).flatMap((g) => [
+      h("span", { class: "mark" }, gradeNode(scale, g, { px: 14, dark: readTheme() === "dark" })),
+      h("span", null, fitGradeLegendLabel(scale, g)),
+    ])
   );
 }
 
@@ -111,7 +110,7 @@ function init() {
   const slider = $<HTMLInputElement>("ctx");
   slider.max = String(CTX_SLIDER_MAX);
   slider.value = String(sliderFromCtx(prefs.ctx));
-  setHtml($("ticks"), ticksHtml());
+  fill($("ticks"), ...ticksNodes());
   // A narrow window: labels that would run together hide, their dots stay.
   new ResizeObserver(() => thinTicks($("ticks"), "quiet")).observe($("ticks"));
   const frac = () => slider.style.setProperty("--frac", String(Number(slider.value) / CTX_SLIDER_MAX));

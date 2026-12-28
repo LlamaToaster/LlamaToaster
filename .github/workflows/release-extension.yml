@@ -96,7 +96,7 @@ jobs:
           args=(--title "$GITHUB_REF_NAME" --generate-notes --verify-tag --latest=false)
           [ -n "$previous" ] && args+=(--notes-start-tag "$previous")
           gh release create "$GITHUB_REF_NAME" "${args[@]}" \
-            "packages/llamatoaster-$version.zip" \
+            "packages/llamatoaster-chromium-$version.zip" \
             "packages/llamatoaster-firefox-$version.zip" \
             "packages/llamatoaster-$version-source.zip"
 

@@ -1,7 +1,7 @@
 // Packs the extension for upload to the Chrome Web Store (also accepted by
 // Microsoft Edge Add-ons).
 //
-//   npm run package           ->  store/build/llamatoaster-<version>.zip
+//   npm run package           ->  store/build/llamatoaster-chromium-<version>.zip
 //   npm run package:firefox   ->  store/build/llamatoaster-firefox-<version>.zip (addons.mozilla.org)
 //
 // What differs from a plain `dist/` zip, and why:
@@ -131,7 +131,7 @@ end.writeUInt32LE(centralSize, 12);
 end.writeUInt32LE(offset, 16);
 
 mkdirSync(buildDir, { recursive: true });
-const zipPath = join(buildDir, `llamatoaster-${firefox ? "firefox-" : ""}${manifest.version}.zip`);
+const zipPath = join(buildDir, `llamatoaster-${firefox ? "firefox" : "chromium"}-${manifest.version}.zip`);
 writeFileSync(zipPath, Buffer.concat([...locals, ...centrals, end]));
 
 const total = [...files.values()].reduce((n, b) => n + b.length, 0);

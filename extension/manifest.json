@@ -2,7 +2,7 @@
   "manifest_version": 3,
   "name": "LlamaToaster",
   "short_name": "LlamaToaster",
-  "version": "0.3.3",
+  "version": "0.3.4",
   "description": "Checks GGUF model files on Hugging Face against your rig and context. Know which quant fits before you download tens of gigabytes.",
   "icons": {
     "16": "icons/icon-16.png",
@@ -23,7 +23,7 @@
     "default_path": "panel.html"
   },
   "content_security_policy": {
-    "extension_pages": "script-src 'self'; object-src 'self'; require-trusted-types-for 'script'; trusted-types lt-html"
+    "extension_pages": "script-src 'self'; object-src 'self'; require-trusted-types-for 'script'; trusted-types 'none'"
   },
   "background": {
     "service_worker": "background.js"
