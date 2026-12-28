@@ -18,9 +18,9 @@ export function openGroupKey(group: ModelGroup, workerId: string): string {
 // ends up counted as an "owner" in the first place once the on-disk file has
 // been manually renamed/moved (same content, different path). Without this
 // fallback, callers that only matched by path would silently miss a renamed
-// file's real entry -- see QuantBadge in WorkerModels.tsx (used to show "no state
-// reported") and handleDeleteModelFile (used to send a stale path that no
-// longer exists on disk, making the delete job a silent no-op).
+// file's real entry -- see QuantBadge in WorkerModels.tsx (which would show "no
+// state reported") and handleDeleteModelFile (which would send a stale path that
+// no longer exists on disk, making the delete job a silent no-op).
 export function findWorkerModelFile(m: Model, worker: Worker): ModelDirFile | undefined {
   const filename = m.source === "local" ? m.filename : m.hf_file;
   return (

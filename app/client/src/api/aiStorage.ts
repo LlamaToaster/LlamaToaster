@@ -81,8 +81,8 @@ export function writeStored(key: string, value: string): void {
   }
 }
 
-// One-time migration: this assistant used to keep a single flat message list
-// under LEGACY_HISTORY_KEY. The first time dialogues are loaded and none
+// One-time migration: older versions of this assistant kept a single flat
+// message list under LEGACY_HISTORY_KEY. The first time dialogues are loaded and none
 // exist yet, fold that old history into a single migrated dialogue instead
 // of silently discarding a user's existing chat.
 function migrateLegacyHistory(): Dialogue[] {

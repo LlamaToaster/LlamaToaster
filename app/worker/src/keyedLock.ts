@@ -1,8 +1,8 @@
 // Runs tasks that share a key one at a time, in the order they arrive. Two
-// download jobs for one file used to run side by side over the same .part and
-// the same set-aside copy: the second now waits for the
-// first. A paused or cancelled job stops waiting at once, and one that leaves
-// early never lets a later one skip ahead of a task still running.
+// download jobs for one file must not run side by side over the same .part and
+// the same set-aside copy: the second waits for the first. A paused or
+// cancelled job stops waiting at once, and one that leaves early never lets a
+// later one skip ahead of a task still running.
 export class KeyedLock {
   private readonly tails = new Map<string, Promise<void>>();
 

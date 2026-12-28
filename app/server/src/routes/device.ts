@@ -132,13 +132,13 @@ export async function deviceRoutes(app: FastifyInstance): Promise<void> {
           publicKey,
         });
       } else {
-        // An OWNED machine reconnecting. This used to
-        // reuse the approved row, so knowing a machine_id was enough to mint
-        // a session for its owner. Now the attempt goes into its own row and
-        // the live machine is untouched -- its sessions keep working until
-        // the attempt is actually redeemed. It is approved right away only
-        // if the caller proves it holds the machine's key; otherwise the
-        // owner has to approve it like a new machine.
+        // An OWNED machine reconnecting. Reusing the approved row would make
+        // knowing a machine_id enough to mint a session for its owner, so the
+        // attempt goes into its own row and the live machine is untouched --
+        // its sessions keep working until the attempt is actually redeemed.
+        // It is approved right away only if the caller proves it holds the
+        // machine's key; otherwise the owner has to approve it like a new
+        // machine.
         approved = provesMachineKey(enrolment, input);
         repo.workerRepo.createReenrolment({
           workerId: enrolment.id,

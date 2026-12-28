@@ -32,9 +32,9 @@ export function useDownloads({
   // True while a download job sits behind the worker's max_concurrent_downloads
   // cap (worker_jobs.status still 'pending', never claimed) -- set/cleared by
   // the poll effect below. Drives showing "Queued" with a static bar instead
-  // of "Starting…" with the indeterminate animation, which used to show for
-  // both cases identically even though "queued, worker hasn't touched it yet"
-  // and "claimed, about to report its first byte" are different states.
+  // of "Starting…" with the indeterminate animation: "queued, worker hasn't
+  // touched it yet" and "claimed, about to report its first byte" are
+  // different states.
   const [queuedKeys, setQueuedKeys] = useState<Record<string, boolean>>({});
   const prevSampleRef = useRef<Record<string, { bytes: number; time: number }>>({});
   // Exponential moving average of each download's speed, keyed by path --

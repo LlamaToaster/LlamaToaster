@@ -299,11 +299,10 @@ app.addHook("onClose", async () => {
   stopRocmSupportService();
 });
 
-// Public: a bare {ok, db} only -- this used to also
-// echo err.message straight into the response, which is a real information
-// leak once the app is Internet-facing (raw DB error text, e.g. a file path,
-// visible to anyone). The detail still needs to reach someone -- it's logged
-// server-side instead.
+// Public: a bare {ok, db} only -- echoing err.message into the response
+// would be a real information leak once the app is Internet-facing (raw DB
+// error text, e.g. a file path, visible to anyone). The detail still needs to
+// reach someone -- it's logged server-side instead.
 app.get("/health", async (_req, reply) => {
   try {
     getDb().prepare("SELECT 1").get();
