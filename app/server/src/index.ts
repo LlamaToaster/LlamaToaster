@@ -60,9 +60,8 @@ const clientDist = join(__dirname, "..", "..", "client", "dist");
 const adminDist = join(__dirname, "..", "..", "admin", "dist");
 const landingDir = process.env.LANDING_DIR ? process.env.LANDING_DIR : undefined;
 
-// Multi-user Stage 5 -- same derivation as
-// routes/admin.ts's own ADMIN_HOSTNAME (re-declared here rather than
-// imported: this is purely about which STATIC ROOT to serve, an unrelated
+// Same derivation as routes/admin.ts's own ADMIN_HOSTNAME (re-declared
+// here rather than imported: this is purely about which STATIC ROOT to serve, an unrelated
 // concern from that file's auth/hostname gating, and importing across just
 // for one constant isn't worth the coupling).
 const ADMIN_HOSTNAME = process.env.ADMIN_PUBLIC_URL ? new URL(process.env.ADMIN_PUBLIC_URL).hostname : undefined;
@@ -117,7 +116,7 @@ if (landingDir && existsSync(landingDir)) {
   });
 }
 
-// Multi-user Stage 5: a SECOND static root, active
+// A SECOND static root (the admin console), active
 // only for requests whose Host matches the admin hostname -- Fastify (via
 // find-my-way's built-in host-constraint strategy) tries constrained routes
 // before the unconstrained one above, so admin. gets app/admin/dist and every
@@ -191,11 +190,11 @@ app.register(subscribeRoutes);
 // logged in yet, so completing a login just creates an unused session).
 app.register(authRoutes);
 // Same reasoning as authRoutes above -- POST /api/device/start|token are
-// device-initiated and harmless without AUTH_ENABLED (a Stage-1-only
-// deployment's workers never call these at all, they use the old
+// device-initiated and harmless without AUTH_ENABLED (a single-tenant
+// deployment's workers never call these at all, they use the
 // WORKER_SHARED_TOKEN path instead; see routes/device.ts's own header comment).
 app.register(deviceRoutes);
-// Multi-user Stage 5: also registered
+// The admin console's routes, also registered
 // unconditionally -- adminRoutes is entirely self-gated (its own onRequest
 // hook checks ADMIN_HOSTNAME + isSuperadmin via resolveAuthUser directly,
 // never assuming the AUTH_ENABLED-gated authMiddleware below has run) and
@@ -203,11 +202,10 @@ app.register(deviceRoutes);
 // without AUTH_ENABLED" posture as authRoutes/deviceRoutes above.
 app.register(adminRoutes);
 
-// Multi-user Stage 2: registered only when
-// AUTH_ENABLED=true, so Stage 1 (still shared-secret worker auth, no user
-// auth at all) and Stage 2 can be deployed independently -- flipping this on
-// without a configured OAuth provider/PUBLIC_URL would lock every route
-// behind a login flow nothing can complete yet.
+// Registered only when AUTH_ENABLED=true, so a single-tenant server (no user
+// auth at all) runs without it -- flipping this on without a configured
+// OAuth provider/PUBLIC_URL would lock every route behind a login flow
+// nothing can complete yet.
 if (authConfig.enabled) {
   app.addHook("preHandler", authMiddleware);
   // sessionRoutes (GET/DELETE /api/sessions, POST /api/sessions/revoke-all)
@@ -343,7 +341,7 @@ app.get("/health", async (_req, reply) => {
 // breaks every path except "/" (served fresh by fastifyStatic) -- the app
 // would 200-and-serve-HTML for the missing JS/CSS instead of loading them.
 const indexHtmlPath = join(clientDist, "index.html");
-// Multi-user Stage 5: the admin SPA's own
+// The admin SPA's own
 // client-side routes (a stats page, the runs table, ...) need the exact same
 // index.html fallback treatment, just from app/admin/dist instead.
 const adminIndexHtmlPath = join(adminDist, "index.html");

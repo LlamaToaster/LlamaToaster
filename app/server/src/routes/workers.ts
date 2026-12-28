@@ -46,14 +46,13 @@ function validateModelDownloadCallback(payload: unknown): string | null {
   return null;
 }
 
-// Every route below that used to proxy an HTTP call to a worker now just
-// enqueues a job and returns 202 -- there is no more outbound HTTP to
-// workers anywhere in the server. Rejecting an
-// offline machine up front (same policy as /api/runs/trigger) gives the user
+// Every action route below enqueues a job for the worker and returns 202 --
+// the server never makes outbound HTTP calls to workers. Rejecting an
+// offline machine up front (same policy as /api/tests/trigger) gives the user
 // immediate, clear feedback instead of a job that silently sits in the
 // queue until the machine happens to reconnect.
 //
-// Multi-user Stage 4: also the ownership gate for
+// Also the ownership gate for
 // every action route below -- existence (404) is always checked before
 // ownership (403), and ownership before the offline check (409), so an
 // unauthorized caller never learns whether someone else's machine happens to
@@ -70,14 +69,11 @@ function requireOnlineWorker(userId: string | undefined, id: string) {
 
 export async function workersRoutes(app: FastifyInstance): Promise<void> {
   // One DB read of every machine's cached last-reported state -- no live
-  // per-worker fan-out. Replaces the old Tailscale-discovery listing AND the
-  // per-worker GET /api/workers/:name/llama-cpp fetch it used to require:
-  // hardware/installed builds/model files/status
+  // per-worker fan-out: hardware, installed builds, model files and status
   // are all already here.
   //
-  // Multi-user Stage 4: scoped to the caller's
-  // own machines once authenticated -- every machine in single-tenant mode
-  // (AUTH_ENABLED off), unchanged from before this scoping existed.
+  // Scoped to the caller's own machines once authenticated -- every machine
+  // in single-tenant mode (AUTH_ENABLED off).
   app.get("/api/workers", async (request) => {
     const authed = resolveAuthUser(request);
     return { workers: authed ? repo.workerRepo.listWorkersForUser(authed.user.id) : repo.workerRepo.listWorkers() };
@@ -249,7 +245,7 @@ export async function workersRoutes(app: FastifyInstance): Promise<void> {
 
   // Cached free-VRAM reading -- app/worker/src/process/machineState.ts's collectState() reports
   // this on every idle heartbeat (see shared/types.ts's WorkerVramInfo doc
-  // comment); there's no server->worker proxy to re-probe on demand anymore,
+  // comment); there's no server->worker proxy to re-probe on demand,
   // so this just serves the last-known value.
   // Consumed by CustomTest.tsx's pre-flight VRAM-fit banner (shared/vramEstimate.ts).
   app.get<{ Params: { id: string } }>("/api/workers/:id/vram", async (request, reply) => {
@@ -439,7 +435,7 @@ export async function workersRoutes(app: FastifyInstance): Promise<void> {
   // the success path. Separate from the worker's own generic per-job
   // completion report (POST /api/worker/jobs/:jobId/complete, routes/queue.ts)
   // -- that one just marks the worker_jobs bookkeeping row done; this one
-  // does the actual model-catalog registration, unchanged from before.
+  // does the actual model-catalog registration.
   app.post<{ Body: ModelDownloadCallbackInput }>(
     "/api/models/download-callback",
     // Same rationale as /api/runs/:id/items/:idx's logLevel below -- this
@@ -449,8 +445,8 @@ export async function workersRoutes(app: FastifyInstance): Promise<void> {
       // Worker credential, not a browser session -- see auth-middleware.ts's
       // WORKER_AUTHENTICATED_ROUTES entry for this route, same pattern as
       // every /api/worker/* route in routes/queue.ts. The body has no
-      // machine_id, so this only resolves via a real Stage 3 worker session
-      // (not the Stage 1 WORKER_SHARED_TOKEN+machine_id fallback) -- fine,
+      // machine_id, so this only resolves via a real per-worker session
+      // (not the WORKER_SHARED_TOKEN+machine_id fallback) -- fine,
       // since every worker that can reach this point already authenticated
       // the same way for its heartbeat/queue-poll calls.
       const caller = await authenticateWorker(request);

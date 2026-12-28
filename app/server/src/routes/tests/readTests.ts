@@ -6,9 +6,8 @@ import type { UserScope } from "../../auth-middleware.js";
 import { repo } from "../../db/repo.js";
 import { runLogPath } from "../../run-logs.js";
 
-// Multi-user Stage 4: scoped to the caller's own
-// runs once authenticated; every run in single-tenant mode (AUTH_ENABLED
-// off), unchanged from before this scoping existed.
+// Scoped to the caller's own runs once authenticated; every run in
+// single-tenant mode (AUTH_ENABLED off).
 export const listTestsHandler = async (request: FastifyRequest) => {
   const authed = resolveAuthUser(request);
   return { runs: repo.listTests(authed?.user.id) };
@@ -27,9 +26,9 @@ export const getTestByIdHandler =
   (scope: UserScope) => async (request: FastifyRequest<{ Params: { id: string } }>, reply: FastifyReply) => {
     const data = repo.getTestWithResults(scope(request), request.params.id);
     if (!data) return reply.code(404).send({ error: "run not found" });
-    // No live worker probe anymore -- liveness/staleness are handled
-    // server-side now: a dead worker's claimed job is caught by the lease
-    // reaper (index.ts's reapExpiredLeases), not by this route reaching
+    // No live worker probe -- liveness/staleness are handled
+    // server-side: a dead worker's claimed job is caught by the lease
+    // reaper (reaper.ts's reapExpiredLeases), not by this route reaching
     // out on every poll. `paused` reflects the same per-worker flag the
     // heartbeat handler delivers control from.
     const pausedSince =

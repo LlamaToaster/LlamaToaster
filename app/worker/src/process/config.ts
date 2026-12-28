@@ -23,14 +23,14 @@ export interface WorkerConfig {
   // first heartbeat/queue-poll carrying a machine_id the server has never
   // seen creates its `workers` row.
   machine_id?: string;
-  // Stage 1 (legacy, still supported): a single shared secret authenticating
+  // Legacy, still supported: a single shared secret authenticating
   // every worker, checked as a Bearer token on every pull-queue call. Kept
   // working unchanged for an already-deployed worker whose config.json was
   // never migrated -- only consulted when session_token below is absent (see
   // ensureAuthCredential in auth.ts and app/server/src/worker-auth.ts's dual-mode
   // authenticateWorker).
   worker_shared_token?: string;
-  // Stage 3: this worker's own per-worker session, normally obtained once via
+  // This worker's own per-worker session, normally obtained once via
   // device-code enrolment (see ensureAuthCredential) and persisted back
   // here so a restart doesn't re-enrol. Takes priority over
   // worker_shared_token when both happen to be present.
@@ -143,7 +143,7 @@ export function openConfig(configPath: string): { config: WorkerConfig; persistC
     persistConfig({ machine_public_key: key.publicKeyPem, machine_private_key: key.privateKeyPem });
     log.info("generated new machine key");
   }
-  // No hard requirement on worker_shared_token/session_token here anymore --
+  // No hard requirement on worker_shared_token/session_token here --
   // see ensureAuthCredential, called once hardware detection has run
   // (device enrolment needs platform/arch): neither being set is the normal
   // state for a fresh install and triggers enrolment rather than failing.

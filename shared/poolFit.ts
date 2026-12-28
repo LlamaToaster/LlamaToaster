@@ -324,8 +324,7 @@ export interface SuggestInput {
 
 // Three deterministic auto-suggested placements for when the caller's
 // current (ngl, ctx) doesn't fit: A keeps ctx and reduces offload, B
-// maximizes offload and reduces ctx, C balances both. See the plan this
-// implements (dreamy-drifting-zephyr) for the full derivation.
+// maximizes offload and reduces ctx, C balances both.
 export function suggestPlacementConfigs(input: SuggestInput): SuggestionResult {
   const fitAt = (ngl: number, ctx: number): DualPoolFit =>
     computeDualPoolFit({

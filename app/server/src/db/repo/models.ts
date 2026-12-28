@@ -147,8 +147,8 @@ export const modelRepo = {
     return row ? mapModel(row) : undefined;
   },
 
-  // Multi-user Stage 4: created_by is set on the
-  // first insert. The conflict WHERE clause is the ownership enforcement: an
+  // created_by is set on the first insert. The conflict WHERE clause is the
+  // ownership enforcement: an
   // unclaimed model (created_by NULL -- single-tenant mode, or a shared
   // content-addressed row) stays updatable; once a model has a creator, only
   // that creator's calls may overwrite filename/hf_repo/hf_file/metadata --
@@ -303,8 +303,8 @@ export const modelRepo = {
     return this.getModel(id);
   },
 
-  // Multi-user Stage 4: internal-only read of a
-  // model's creator, for DELETE /api/models/:id's ownership check --
+  // Internal-only read of a model's creator, for DELETE /api/models/:id's
+  // ownership check --
   // deliberately not part of the public Model type (nothing in the UI needs
   // it yet). undefined means the model doesn't exist at all, distinct from
   // null (exists, but unclaimed -- single-tenant mode or a legacy row).

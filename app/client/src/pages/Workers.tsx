@@ -10,7 +10,7 @@ export function Workers() {
   const { order, status, loaded, refresh } = useWorkerStatuses();
   // Device enrolment needs AUTH_ENABLED (server-side routes + client gate);
   // checked once here so the collapsible add-machine section simply doesn't
-  // exist on a Stage-1-only deployment rather than showing a dead panel.
+  // exist on a single-tenant deployment rather than showing a dead panel.
   const [authEnabled, setAuthEnabled] = useState<boolean | null>(null);
 
   useEffect(() => {

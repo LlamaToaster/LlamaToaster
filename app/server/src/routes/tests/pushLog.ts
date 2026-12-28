@@ -18,7 +18,7 @@ import type { Worker } from "../../../../../shared/types.js";
 export const MAX_LOG_BYTES = 5 * 1024 * 1024;
 
 // Worker -> server push of a completed run's log file.
-// Dual-mode worker auth (Stage 3 session first, Stage 1 shared
+// Dual-mode worker auth (per-worker session first, the shared
 // secret as fallback -- same posture as worker-auth.ts's authenticateWorker)
 // duplicated inline rather than calling that
 // function directly: it expects to read machine_id out of a JSON req.body,

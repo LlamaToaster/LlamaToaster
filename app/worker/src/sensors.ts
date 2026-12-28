@@ -2,9 +2,9 @@
 // the same cadence and with the same vendor-split dispatch as the VRAM
 // reader (app/worker/src/vram.ts). There is no cross-platform GPU sensor source,
 // and systeminformation's own fields were already proven unusable on the
-// reference box for memory, so each platform/vendor pair gets the source the
-// plan names for it -- and every pair the plan leaves out reports NULL with
-// its availability declared up front, never a silently-missing flag later.
+// reference box for memory, so each platform/vendor pair gets its own source
+// -- and a pair with none reports NULL with its availability declared up
+// front, never a silently-missing flag later.
 
 import { execFile } from "node:child_process";
 import { promisify } from "node:util";

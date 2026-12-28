@@ -109,14 +109,14 @@ const TOOLS = [
       },
     },
   },
-  // Multi-user Stage 5: the assistant's only window
+  // The assistant's only window
   // into other users' data, and it can only ever see aggregates -- every row
   // repo.communityRepo returns is restricted to users who opted in, excludes
   // the caller's own contribution, and carries no username, account id or
   // machine id. It does carry contributorCount, which the assistant should
   // quote rather than presenting a one-machine row as a consensus (rows may
   // describe a single contributor unless the operator raises
-  // COMMUNITY_MIN_CONTRIBUTORS -- see repo.ts's communityRepo). Requires
+  // COMMUNITY_MIN_CONTRIBUTORS -- see db/repo/community.ts). Requires
   // sign-in (see runTool below); with AUTH_ENABLED off or no session, both
   // tools return an error result instead of data.
   {
@@ -476,9 +476,8 @@ function formatFlashAttn(value: string): string {
   return value;
 }
 
-// Multi-user Stage 4: the caller's own machines
-// once authenticated; every machine in single-tenant mode (userId undefined
-// -- AUTH_ENABLED off), unchanged from before this scoping existed.
+// The caller's own machines once authenticated; every machine in
+// single-tenant mode (userId undefined -- AUTH_ENABLED off).
 function hardwareSummary(userId: string | undefined): string {
   const workers = userId ? repo.workerRepo.listWorkersForUser(userId) : repo.workerRepo.listWorkers();
   if (workers.length === 0) return "(no machines connected)";
@@ -521,7 +520,7 @@ function modelsSummary(userId: string | undefined): { text: string; count: numbe
   return { text, count: models.length };
 }
 
-// Multi-user Stage 4: the caller's own results once
+// The caller's own results once
 // authenticated; every result in single-tenant mode, same as hardwareSummary
 // above.
 function resultsSummary(userId: string | undefined): string {
@@ -566,8 +565,8 @@ export async function aiRoutes(app: FastifyInstance): Promise<void> {
   // Lets the client show "set up the assistant" vs. the chat UI, and which
   // model is active, without ever exposing the key itself. Also surfaces the
   // caller's own remaining quota (when authenticated) so the limit is
-  // visible in the chat panel before it bites, per the plan's own
-  // requirement -- omitted entirely with AUTH_ENABLED off/unauthenticated,
+  // visible in the chat panel before it bites -- omitted entirely with
+  // AUTH_ENABLED off/unauthenticated,
   // since there's no per-user budget to report in that mode.
   app.get("/api/ai/status", async (request) => {
     const config = aiConfig();
@@ -629,11 +628,11 @@ export async function aiRoutes(app: FastifyInstance): Promise<void> {
 
     // Budget: only enforced against a REAL user (ai_usage.user_id has a
     // real FK to users(id) -- there's nothing to attribute usage to with
-    // AUTH_ENABLED off, so Stage 1's original unmetered behavior applies
-    // unchanged in that mode). The global circuit breaker, by contrast,
+    // AUTH_ENABLED off, so chat is unmetered in that mode). The global
+    // circuit breaker, by contrast,
     // protects the operator's own provider budget regardless of who's
     // calling, so it's checked either way -- it just never accumulates at
-    // all in Stage-1-only mode, since nothing ever gets recorded.
+    // all with AUTH_ENABLED off, since nothing ever gets recorded.
     const authed = resolveAuthUser(request);
     const { day, hour } = utcDayAndHour(Date.now());
     if (repo.aiUsageRepo.getGlobalDayCount(day) >= AI_LIMITS.globalPerDay) {

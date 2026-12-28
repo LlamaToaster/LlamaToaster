@@ -1,10 +1,10 @@
 // "What are you optimizing for?", captured
 // BEFORE the grid is built. Three visible questions plus one collapsed
-// optional, and SKIPPABLE BY CONSTRUCTION: accepting every default produces a
-// trigger payload byte-identical to the previous behavior (the caller passes
-// `goals` only when the user actually touched something).
+// optional, and SKIPPABLE BY CONSTRUCTION: accepting every default produces
+// the same trigger payload as skipping it (the caller passes `goals` only
+// when the user actually touched something).
 //
-// Accessibility (the plan's own conformance block): the whole thing is a
+// Accessibility: the whole thing is a
 // labelled fieldset; goal/floor/workload/KV-preset chips carry role="radio" +
 // aria-checked; the floor reveal and the KV-preset section are disclosures
 // with aria-expanded; the target clamp announces via aria-live="polite".

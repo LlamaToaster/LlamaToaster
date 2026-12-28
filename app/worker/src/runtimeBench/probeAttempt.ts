@@ -184,12 +184,11 @@ export interface ProbeAttemptOutcome {
   gpuLayersResidentExact?: boolean;
 }
 
-// The ladder that used to live here -- one context axis, x0.75 on failure and
-// x1.33 on a roomy success, three loads max -- has been replaced by
-// shared/probeLadder.ts, which searches placement as well as context and is
-// shared with the client so the two cannot disagree about what a legal
-// context is. Only the per-rung success rule stayed with the worker, because it
-// is about one load's verdict rather than about the search.
+// The probe ladder itself lives in shared/probeLadder.ts, which searches
+// placement as well as context and is shared with the client so the two
+// cannot disagree about what a legal context is. Only the per-rung success
+// rule is here, because it is about one load's verdict rather than about the
+// search.
 
 // A probe's own success rule, kept next to the ladder that consumes it: no
 // OOM, no spill past the adapter total, some generation, and nothing llama.cpp

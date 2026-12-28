@@ -65,13 +65,13 @@ function gpuFromHardwareJson(json: string | null): string | null {
 // Public (device-initiated, before any human/session is involved) --
 // registered unconditionally, same reasoning as routes/auth.ts's own
 // always-on routes: harmless without AUTH_ENABLED (a pending enrolment
-// nobody can ever approve just expires in 15 minutes), and a Stage-1-only
-// deployment's workers use the old WORKER_SHARED_TOKEN path instead anyway,
+// nobody can ever approve just expires in 15 minutes), and a single-tenant
+// deployment's workers use the WORKER_SHARED_TOKEN path instead anyway,
 // never calling these at all.
 export async function deviceRoutes(app: FastifyInstance): Promise<void> {
   // Doubles as re-enrolment. Three cases, by what
   // getByMachineId finds: nothing (a brand-new machine -> a pending row), an
-  // unowned row (a retried first enrolment or a Stage 1 machine -> reissue
+  // unowned row (a retried first enrolment or a shared-token machine -> reissue
   // on that row), or an OWNED machine (-> a separate re-enrolment attempt,
   // see the comment on that branch below).
   app.post(
@@ -98,8 +98,8 @@ export async function deviceRoutes(app: FastifyInstance): Promise<void> {
         }
         repo.workerRepo.createPending({ machineId: machine_id, hostname, platform, arch, deviceCode, userCode, expiresAt, hardware, publicKey });
       } else if (!enrolment.userId) {
-        // Nobody owns it yet (a retried first enrolment, or a Stage 1
-        // machine moving over) -- still needs a human's approval.
+        // Nobody owns it yet (a retried first enrolment, or a
+        // shared-token machine moving over) -- still needs a human's approval.
         repo.workerRepo.reissueEnrolment(enrolment.id, { hostname, platform, arch, deviceCode, userCode, expiresAt, hardware, publicKey });
       } else {
         // An OWNED machine reconnecting. This used to

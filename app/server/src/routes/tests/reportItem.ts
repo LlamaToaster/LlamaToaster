@@ -10,24 +10,20 @@ import type { TestItemUpdateInput } from "../../../../../shared/types.js";
 import { recheckComparisonMember } from "../comparisons.js";
 import { capItemText, validateRunItemUpdate } from "./itemPayload.js";
 
-// Replaces the old whole-run /ingest: the worker now reports one sweep
-// combination at a time (see shared/sweep.ts's expandSweep), so a crash on
+// The worker reports one sweep combination at a time (see shared/sweep.ts's
+// expandSweep), so a crash on
 // one item doesn't lose the rest. Two tiers share this route -- a
 // best-effort progress tick (loading/processing/generating/benchmarking)
 // and a terminal outcome (done/failed/failed_oom) -- discriminated by
 // `status`, matching shared/types.ts's TestItemTickInput/TestItemTerminalInput.
 //
-// Multi-user Stage 4 fix: this route had NO worker
-// authentication at all before this -- not /api/worker/*-prefixed, not in
-// PUBLIC_PATHS, not in WORKER_AUTHENTICATED_ROUTES, so any caller (or, once
-// AUTH_ENABLED ships, any logged-in user) could report fabricated results
-// against any run. Dual-mode like the log push (pushLog.ts): a Stage 3 session
-// resolves a specific worker.id directly; the Stage 1 shared-secret
-// fallback trusts the RUN's own worker_id instead of requiring a
-// machine_id in this route's tick/terminal payload (TestItemUpdateInput has
-// no such field, and never did) -- the same "the shared secret means SOME
-// worker" trust model Stage 1 already had everywhere else, just now
-// actually checked here too.
+// Worker-authenticated: without it any caller (or any logged-in user) could
+// report fabricated results against any run. Dual-mode like the log push
+// (pushLog.ts): a per-worker session resolves a specific worker.id directly;
+// the shared-secret fallback trusts the RUN's own worker_id instead of
+// requiring a machine_id in this route's tick/terminal payload
+// (TestItemUpdateInput has no such field) -- the same "the shared secret
+// means SOME worker" trust model that fallback has everywhere else.
 // Same rationale as GET /api/tests/:id (readTests.ts) -- the worker ticks this
 // every couple seconds for progress. logLevel: "silent" only suppresses
 // Fastify's automatic per-request pair; the explicit log calls below
@@ -110,8 +106,7 @@ export const createPostTestItemHandler =
             recheckComparisonMember(updatedRun.comparison_id, updatedRun, log);
           }
         }
-        // No dispatchScheduledRun anymore -- there's no "next queued run" to
-        // hand off explicitly. The worker's own pull loop just goes back to
+        // There's no "next queued run" to hand off explicitly. The worker's own pull loop just goes back to
         // long-polling for its next job once this one's execution finishes;
         // the queue itself is what serializes it.
         return reply.code(200).send({ ok: true, run_status: updatedRun.status });

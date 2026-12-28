@@ -1,5 +1,5 @@
 // Notes who still uses what is due for removal: the /api/runs/... aliases of
-// the 2026-09-02 Run -> Test rename, and the Stage 1 WORKER_SHARED_TOKEN
+// the 2026-09-02 Run -> Test rename, and the shared WORKER_SHARED_TOKEN
 // fallback. Each caller is logged once a day ("legacy" field), so two quiet
 // weeks in the log show that both can go.
 import type { FastifyBaseLogger, FastifyInstance } from "fastify";

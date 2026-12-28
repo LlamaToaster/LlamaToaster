@@ -106,21 +106,12 @@ export function reapExpiredLeases(log: ReaperLogger): void {
 }
 
 // How long a terminal (completed/failed/cancelled) worker_jobs row is kept
-// before pruning -- see repo.ts's pruneCompletedOlderThan doc comment.
+// before pruning -- see db/repo/queue.ts's pruneCompletedOlderThan doc comment.
 export const TERMINAL_JOB_RETENTION_DAYS = 7;
 
-// "The same scheduler also runs (from Stage 3/4 onward):
-// expired-enrolment pruning, terminal-job pruning (pruneCompletedOlderThan,
-// 7 days), and expired-session pruning -- which v3.3 never had, so
-// `sessions` would grow forever despite having an expires_at index." All
-// three were missing entirely until this function existed -- sessions,
-// worker_jobs, and abandoned-enrolment workers rows all grew unboundedly.
-// Called from the same interval as reapExpiredLeases (index.ts); kept as a
-// separate exported function (rather than folded into reapExpiredLeases
-// itself) so existing tests that call reapExpiredLeases directly for its
-// own job-lease behavior are unaffected by this addition.
-// M6's own retention rule -- see repo.ts's pruneOldGpuClockSamples doc
-// comment for what stays behind (everything except the raw sample series).
+// How long raw GPU clock samples are kept -- see db/repo/catalog.ts's
+// pruneOldGpuClockSamples doc comment for what stays behind (everything
+// except the raw sample series).
 export const GPU_CLOCK_SAMPLE_RETENTION_DAYS = 30;
 
 // A job that shows no progress for this long while its machine isn't
@@ -194,6 +185,11 @@ export function finalizeOrphanedRuns(log: ReaperLogger): void {
   }
 }
 
+// Every periodic step on one interval (index.ts), each one guarded so a
+// failure doesn't skip the rest. Without the pruning steps, sessions,
+// worker_jobs and abandoned-enrolment workers rows grow without bound.
+// reapExpiredLeases stays its own exported function so tests can call it
+// for the job-lease behaviour alone.
 export function runMaintenanceSweep(log: ReaperLogger): void {
   const step = <T>(name: string, fn: () => T, fallback: T) => guarded(log, { step: name }, fn, fallback);
   step("reap expired leases", () => reapExpiredLeases(log), undefined);

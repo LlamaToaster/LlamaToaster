@@ -1,4 +1,4 @@
-// The calls the replay tests make, shared by the recorder (app/scripts/record-replay.ts)
+// The calls the replay tests make, shared by the recorder (scripts/record-replay.ts)
 // and the test (replay.test.ts) so both always mean the same thing: one memory
 // picture and one context per call, the same settings, the same snapshot of the
 // answer. Changing these changes every recorded expectation, so re-record after.

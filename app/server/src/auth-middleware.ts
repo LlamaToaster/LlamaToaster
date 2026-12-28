@@ -27,9 +27,9 @@ export const PUBLIC_PATHS = new Set([
   "/auth/:provider",
   "/auth/:provider/callback",
   "/auth/logout",
-  // Multi-user Stage 3: device-initiated,
-  // before any session exists at all -- the worker calls these itself to
-  // obtain and then redeem an enrolment code. GET /api/device/status and
+  // Device-flow enrolment, before any session exists at all -- the worker
+  // calls these itself to obtain and then redeem an enrolment code.
+  // GET /api/device/status and
   // POST /api/device/approve are deliberately NOT here -- those are
   // browser-facing and require a real logged-in session (routes/device.ts's
   // deviceApprovalRoutes).
@@ -44,10 +44,10 @@ export const PUBLIC_PATHS = new Set([
 ]);
 
 // Routes outside the /api/worker/ prefix that are STILL worker-authenticated
-// (a Stage 3 session or the Stage 1 WORKER_SHARED_TOKEN, not a browser user
+// (a per-worker session or the legacy WORKER_SHARED_TOKEN, not a browser user
 // session) rather than /api/worker/*-prefixed -- both check their own token
 // inline instead of calling authenticateWorker() directly, since neither has
-// a JSON req.body with a machine_id field to read the Stage 1 fallback's
+// a JSON req.body with a machine_id field to read the shared-token fallback's
 // identity from (the run-log push's body is raw gzip bytes; the item-tick
 // body is a TestItemUpdateInput, which never carried machine_id -- see
 // routes/tests/'s own comments on each for how each resolves the caller
@@ -203,14 +203,13 @@ export function userOrIpKeyGenerator(req: FastifyRequest): string {
   return resolveAuthUser(req)?.user.id ?? req.ip;
 }
 
-// Multi-user Stage 4: shared ownership gate for
-// every route that acts on a specific machine (trigger a run, install/
-// activate/delete a build, download/delete a model file) -- undefined userId
-// (AUTH_ENABLED off) always passes, matching every other single-tenant-mode
-// fallback in this codebase. A worker with no owner yet (a Stage 1 shared-
-// token machine, or a Stage 3 enrolment nobody's approved) can't be acted on
-// by an authenticated caller either -- ownerId null is still a mismatch, not
-// an implicit claim. Uses workerRepo.getEnrolmentById (userId, unlike the
+// Shared ownership gate for every route that acts on a specific machine
+// (trigger a run, install/activate/delete a build, download/delete a model
+// file) -- undefined userId (AUTH_ENABLED off) always passes, matching every
+// other single-tenant-mode fallback in this codebase. A worker with no owner
+// yet (a shared-token machine, or a device-flow enrolment nobody's approved)
+// can't be acted on by an authenticated caller either -- ownerId null is
+// still a mismatch, not an implicit claim. Uses workerRepo.getEnrolmentById (userId, unlike the
 // public Worker type -- see WorkerEnrolment's own doc comment) rather than
 // widening what GET /api/workers exposes.
 export function assertOwnsWorker(userId: string | undefined, workerId: string): void {
@@ -243,8 +242,8 @@ export async function authMiddleware(req: FastifyRequest): Promise<void> {
   const routeUrl = req.routeOptions?.url;
   // FAIL CLOSED. An unmatched route (routeUrl undefined) is never treated as
   // public -- it falls through to the 404 handler with no session attached,
-  // same posture v3.3 got wrong by falling back to the raw (client-supplied,
-  // query-string-carrying) req.url instead.
+  // and never falls back to the raw (client-supplied, query-string-carrying)
+  // req.url instead.
   if (routeUrl === undefined) return;
   if (PUBLIC_PATHS.has(routeUrl)) return;
   // SPA static assets. HEAD counts as GET here: Fastify derives a HEAD route
@@ -256,10 +255,10 @@ export async function authMiddleware(req: FastifyRequest): Promise<void> {
   if ((req.method === "GET" || req.method === "HEAD") && !routeUrl.startsWith("/api/")) return;
   // Workers keep their own auth (worker-auth.ts's authenticateWorker,
   // called explicitly inside each handler), never this middleware's user
-  // session -- as of Stage 3 that function itself is
-  // dual-mode (a real worker session first, WORKER_SHARED_TOKEN as a
-  // fallback for not-yet-migrated Stage 1 workers), but either way it's a
-  // worker credential, not this middleware's browser/user one.
+  // session -- that function is dual-mode (a real worker session first,
+  // WORKER_SHARED_TOKEN as a fallback for not-yet-migrated shared-token
+  // workers), but either way it's a worker credential, not this
+  // middleware's browser/user one.
   // Gating them behind a USER session here would 401 every worker
   // heartbeat/queue-poll before authenticateWorker ever runs, breaking
   // worker communication outright the moment AUTH_ENABLED flips on.

@@ -52,9 +52,9 @@ export type WorkerCapability = (typeof WORKER_CAPABILITIES)[number];
 //
 // The worker pulls all work over one outbound connection and pushes all
 // state back -- no server->worker HTTP. A machine is identified by a
-// server-assigned `id` (see the `workers` table); Stage 3 layers real
-// enrolment/ownership on top of the same row, so this type only carries what
-// Stage 1 actually populates.
+// server-assigned `id` (see the `workers` table). Enrolment and ownership
+// live on the same row but stay out of this type (the server's
+// WorkerEnrolment reads them).
 
 export interface Worker {
   id: string;
@@ -173,7 +173,7 @@ export interface HeartbeatResponse {
   app_settings?: AppSettings;
 }
 
-// Multi-user Stage 3 -- RFC 8628-shaped
+// RFC 8628-shaped
 // device flow. Shared between app/server/src/routes/device.ts (producer) and
 // app/worker/src/vps-client.ts (consumer) so both sides agree on the wire shape.
 export interface DeviceStartResponse {
