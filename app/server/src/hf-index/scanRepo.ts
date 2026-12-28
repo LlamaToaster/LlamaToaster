@@ -45,10 +45,10 @@ export interface ScanResult {
 // (2026-08-28, unauthenticated) that both the tree and model-info endpoints
 // return 401 "Invalid username or password" -- never 404 -- for a repo id
 // that plain doesn't exist, for both a made-up namespace and a made-up repo
-// under a real namespace. Treating only 404 as "gone" (the original
-// assumption here) meant a deleted repo could never actually be detected
-// without an HF_TOKEN: every check would fall through to the generic
-// "transient failure" branch and leave the row live forever. This can't
+// under a real namespace. Treating only 404 as "gone" would mean a deleted
+// repo could never be detected without an HF_TOKEN: every check would fall
+// through to the generic "transient failure" branch and leave the row live
+// forever. This can't
 // distinguish "genuinely deleted" from "made private/gated since indexing"
 // (same 401 either way, anonymously) -- accepted, since either way an
 // anonymous worker can no longer fetch the file from that repo, which is the
@@ -117,9 +117,8 @@ export async function scanHfRepo(repoId: string, timeoutMs: number, reason: stri
     }
   }
 
-  // The old name is kept exactly as before (catalog rows, downloads and
-  // community data point at it, and HF still serves it); the new name is
-  // indexed alongside.
+  // The old name stays indexed (catalog rows, downloads and community data
+  // point at it, and HF still serves it); the new name is indexed alongside.
   const result = indexRepoTree(repoId, files, revision);
   if (movedTo) {
     markRepoRenamed(repoId, movedTo);
@@ -141,8 +140,8 @@ function indexRepoTree(repoId: string, files: HfFileEntry[], revision: string): 
   for (const f of files) {
     keepFilenames.push(f.path);
     // sha256 (LFS oid) comes straight off the recursive tree response --
-    // no per-file request needed (that used to cost one extra HF API call
-    // per GGUF file and was the main driver of 429 rate-limiting).
+    // no per-file request needed (that would cost one extra HF API call per
+    // GGUF file, the main driver of 429 rate-limiting).
     if (!f.sha256) continue; // non-LFS or unhashable, skip
     upsertHfGgufEntry({
       sha256: f.sha256,

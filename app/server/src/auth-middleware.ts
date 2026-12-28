@@ -51,17 +51,15 @@ export const PUBLIC_PATHS = new Set([
 const WORKER_AUTHENTICATED_ROUTES = new Set([
   "POST /api/tests/:id/log",
   "POST /api/tests/:id/items/:idx",
-  // Worker -> server download-completion callback (routes/workers.ts) -- was
-  // missed when auth was bolted on, so every download's callback 401'd with
-  // "no session" under AUTH_ENABLED (the download itself succeeded, but the
-  // model never got registered since the callback never got through).
+  // Worker -> server download-completion callback (routes/workers.ts). Without
+  // it here, every download's callback would 401 with "no session" under
+  // AUTH_ENABLED: the download succeeds but the model never gets registered.
   "POST /api/models/download-callback",
   // Worker-authed result ingestion (routes/measurements.ts).
   "POST /api/tests/:id/probe-result",
   "POST /api/tests/:id/quality-result",
-  // Live probe progress + batch dedup (routes/measurements.ts). They used to
-  // pass this middleware only because a worker session also counted as a user
-  // session; once that stopped, they have to be listed here.
+  // Live probe progress + batch dedup (routes/measurements.ts). A worker
+  // session is not a user session, so they have to be listed here.
   "POST /api/tests/:id/probe-attempt",
   "GET /api/tests/:id/probe-dedup",
   // Optimization flow fit map (routes/optimize.ts) -- authenticateWorker

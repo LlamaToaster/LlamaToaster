@@ -262,10 +262,7 @@ export async function runIndexTick(): Promise<{ indexed: number; repos: number }
     // against HF's real published quota via the RateLimit/RateLimit-Policy
     // headers. A flat sleep on top of that just wastes wall-clock time --
     // with hundreds of repos queued per tick it could push a tick well past
-    // HF_INDEX_TICK_INTERVAL_MS. That used to mean the next scheduled tick
-    // was silently skipped entirely (see startHfIndexService, which now
-    // self-reschedules from actual completion time instead of a fixed
-    // setInterval clock specifically to avoid that).
+    // HF_INDEX_TICK_INTERVAL_MS.
     for (const repoId of toScan) {
       // Tagged "index-scan" regardless of which of the sweeps above
       // originally surfaced this repoId -- toScan already merged and deduped
@@ -345,19 +342,16 @@ export function startHfIndexService(): void {
     );
   }
 
-  // Previously a plain setInterval(runTick, HF_INDEX_TICK_INTERVAL_MS): once
-  // a tick queued more repos than fit in one interval's worth of real HF
-  // rate-limit budget (routine during the initial backlog-crawl period, now
-  // more so with the lastModified sweep also queuing work every tick) and
-  // ran long, the *next* scheduled setInterval firing hit runIndexTick's
-  // isRunning guard and was silently thrown away -- a wasted invocation that
-  // did nothing, working against this module's own stated goal of keeping
-  // the rate-limit window continuously fed (see HF_INDEX_TICK_INTERVAL_MS's
-  // comment). Self-rescheduling from each tick's actual completion time
-  // instead means a long tick is simply followed immediately by the next
-  // one -- still bounded by the real rate limiter, but no scheduled slot is
-  // ever thrown away. A tick that finishes early still waits out the rest
-  // of the interval, so steady-state cadence is unchanged.
+  // Reschedules from each tick's actual completion time, not a fixed
+  // setInterval: a tick that queues more repos than one interval's worth of
+  // real HF rate-limit budget (routine during the backlog crawl and with the
+  // lastModified sweep queuing work every tick) runs long, and a setInterval
+  // firing during it would hit runIndexTick's isRunning guard and be thrown
+  // away, leaving the rate-limit window idle (see HF_INDEX_TICK_INTERVAL_MS's
+  // comment). This way a long tick is followed immediately by the next one --
+  // still bounded by the real rate limiter -- and a tick that finishes early
+  // still waits out the rest of the interval, so steady-state cadence is
+  // unchanged.
   const scheduleNext = (delayMs: number) => {
     if (!serviceStarted) return; // stopHfIndexService() ran while we were mid-tick
     refreshTimer = setTimeout(runTick, delayMs);

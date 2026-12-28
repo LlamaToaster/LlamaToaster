@@ -22,8 +22,8 @@ export interface WorkerRow {
   // worker's first idle heartbeat.
   vram_json: string | null;
   // Retired "Measure memory speed" result (feature removed 2026-11-11). The
-  // column stays so existing databases need no destructive migration; it is
-  // no longer read or written.
+  // column stays so existing databases need no destructive migration; nothing
+  // reads or writes it.
   mem_speed_json: string | null;
   last_heartbeat_at: number | null;
   active_job_id: string | null;

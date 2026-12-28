@@ -253,7 +253,7 @@ export const enrolmentRepo = {
     return enrolmentRepo.getEnrolmentById(workerId)!;
   },
 
-  // Bug fix: app/worker/config.json's machine_id (app/worker/src/process/config.ts) is
+  // app/worker/config.json's machine_id (app/worker/src/process/config.ts) is
   // generated once with randomUUID() and lives ONLY in that file -- there's
   // no other on-disk or OS-level trace of it. So a user who deletes a
   // worker's install folder and re-runs setup gets a fresh machine_id;

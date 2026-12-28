@@ -231,7 +231,7 @@ if (authConfig.enabled) {
 // GET /api/tests/:id and the tick leg of POST /api/tests/:id/items/:idx are
 // polled every ~1-2s by every open Tests/TestDetail tab and by the worker
 // itself while a run is active -- both routes set logLevel: "silent" (see
-// routes/tests.ts) so they no longer emit Fastify's default per-request log
+// routes/tests.ts) so they don't emit Fastify's default per-request log
 // pair. This hook counts them instead and flushes one summary line per
 // minute, so the *volume* of polling traffic is still visible without
 // drowning out every other log line during a run.

@@ -41,9 +41,7 @@ function stopOneRun(authedUserId: string | undefined, run: Test): Test {
   return run;
 }
 
-// Target the RUN, not the machine (a change from the old worker-scoped
-// /api/workers/:name/stop|pause|resume) -- the right shape once one
-// account owns several machines.
+// Target the RUN, not the machine: one account can own several machines.
 export const stopTestHandler = async (request: FastifyRequest<{ Params: { id: string } }>) => {
   const authed = resolveAuthUser(request);
   const run = repo.getTest(authed?.user.id, request.params.id);

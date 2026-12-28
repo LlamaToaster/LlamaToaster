@@ -109,10 +109,9 @@ export interface ResultExportRow {
   // spec_drafted: 0 (draft head loaded but drafted nothing).
   spec_drafted: number | null;
   spec_accepted: number | null;
-  // Physical column, always present -- just never previously declared here
-  // since nothing in this file itself read it (routes/ai.ts's
-  // buildContextSnapshot is the first caller that needs it, to sort
-  // "most recent" results for the AI's context).
+  // Physical column, always present: routes/ai/context.ts's
+  // buildContextSnapshot sorts "most recent" results for the AI's context
+  // by it.
   created_at: number;
 }
 
@@ -298,10 +297,9 @@ export function formatResultsExport(
     // backend/layers/vram total are condensed cells here (same idea as
     // the existing "suspect"/"mtp accepted/drafted" columns, which
     // already combine two raw fields into one) rather than the full
-    // per-field accuracy/source breakdown CSV/JSON export -- MD has
-    // always been a lighter, more human-skimmable summary than CSV
-    // (already fewer/combined columns even before this change), not a
-    // complete dump; reach for CSV or JSON for full provenance detail.
+    // per-field accuracy/source breakdown CSV/JSON export -- MD is a
+    // lighter, more human-skimmable summary than CSV, not a complete dump;
+    // reach for CSV or JSON for full provenance detail.
     const header =
       "| run | worker | backend | model | test | n_prompt | n_gen | threads | ngls | layers | batch | ubatch | ctk | ctv | fa | mtp | ngld | cpu_moe | avg_tps | stddev | ram_mib | ram used avg | ram used max | vram_mib | vram used avg | vram used max | vram proc avg | vram proc max | vram total | suspect | suspect raw | per-run samples | mtp accepted/drafted |";
     const sep =

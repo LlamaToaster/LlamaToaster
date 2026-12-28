@@ -405,7 +405,7 @@ export const testProgressRepo = {
     }
 
     // Guards on counts.cancelled (not status) -- a reconciled run with some
-    // completions now reads status "partial" too (see above), but its error
+    // completions reads status "partial" too (see above), but its error
     // was already set from cancelReason and must not be overwritten with a
     // "tests failed" message; nothing here was a bench failure.
     if (counts.cancelled === 0) {

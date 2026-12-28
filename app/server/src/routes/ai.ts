@@ -67,10 +67,9 @@ export async function aiRoutes(app: FastifyInstance): Promise<void> {
 
     // The server owns the system prompt -- ANY client-supplied system
     // message is discarded outright, never merged with or allowed to
-    // override SERVER_SYSTEM_PROMPT (ai/context.ts). This is what actually makes that
-    // instruction enforceable (previously the browser built the whole
-    // conversation including the system message, so `curl`ing this endpoint
-    // directly could send anything).
+    // override SERVER_SYSTEM_PROMPT (ai/context.ts). That is what makes the
+    // instruction enforceable: a client that built the system message itself
+    // could send anything by calling this endpoint directly.
     // Rebuilt from role and content only: a client has no business sending the
     // provider anything else (tool_calls, name, ...) under this server's key.
     const userMessages: AiChatMessage[] = rawMessages

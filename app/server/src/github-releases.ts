@@ -173,10 +173,9 @@ export async function getReleases(): Promise<LlamaCppRelease[]> {
 // of accelerated (non-plain-CPU) build -- used only to decide what counts as
 // *not* the plain "cpu" bucket below. "hip" is included alongside "rocm"
 // since older llama.cpp releases used the pre-rebrand "hipblas" naming;
-// current ones say "rocm" (see the real asset list checked this session,
-// e.g. llama-b10361-bin-win-rocm-7.14-x64.zip). "openvino" is its own
-// distinct token, not a substring of "opencl" -- caught live: without it, a
-// cpu-backend worker's install list wrongly included Ubuntu's openvino
+// current ones say "rocm" (e.g. llama-b10361-bin-win-rocm-7.14-x64.zip).
+// "openvino" is its own distinct token, not a substring of "opencl": without
+// it, a cpu-backend worker's install list would include Ubuntu's openvino
 // builds instead of its plain ubuntu-x64 one.
 const KNOWN_NON_CPU_ASSET_TOKENS = ["vulkan", "cuda", "rocm", "hip", "sycl", "opencl", "openvino"];
 

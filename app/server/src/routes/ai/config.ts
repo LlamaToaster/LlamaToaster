@@ -34,8 +34,8 @@ export const MAX_TOOL_ROUNDS = 4;
 
 // `??` only falls back on null/undefined, not on "" -- and a blank
 // `AI_GLOBAL_DAILY_CAP=` line in a .env file parses to "", not undefined,
-// which previously coerced to Number("") === 0 and silently capped the
-// assistant at zero requests/day. Treat blank the same as unset.
+// and Number("") === 0 would silently cap the assistant at zero
+// requests/day. Treat blank the same as unset.
 export function envIntOrDefault(raw: string | undefined, fallback: number): number {
   if (raw === undefined || raw.trim() === "") return fallback;
   return Number(raw);

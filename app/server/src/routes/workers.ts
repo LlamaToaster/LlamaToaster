@@ -87,9 +87,8 @@ export async function workersRoutes(app: FastifyInstance): Promise<void> {
 
   // Which llama.cpp releases this specific machine could install (filtered
   // by its own reported platform/arch/backend) and whether a newer one than
-  // whatever it has installed exists -- the one piece of the old per-worker
-  // GET /api/workers/:name/llama-cpp response that couldn't just move onto
-  // the Worker object itself, since it depends on a live GitHub lookup
+  // whatever it has installed exists -- not on the Worker object itself,
+  // since it depends on a live GitHub lookup
   // (cached 5 minutes, see github-releases.ts) rather than anything the
   // worker reports about itself.
   app.get<{ Params: { id: string } }>("/api/workers/:id/available-builds", async (request, reply) => {
@@ -304,9 +303,8 @@ export async function workersRoutes(app: FastifyInstance): Promise<void> {
   );
 
   // Queues the download; the worker reports live byte progress via its
-  // heartbeat's ActiveJobReport (phase "downloading") instead of the old
-  // separate GET /models/download/progress polling route, and the terminal
-  // outcome via POST /api/models/download-callback below, same as before.
+  // heartbeat's ActiveJobReport (phase "downloading") and the terminal
+  // outcome via POST /api/models/download-callback below.
   app.post<{ Params: { id: string }; Body: { hf_repo?: string; hf_file?: string } }>(
     "/api/workers/:id/models/download",
     // Queuing now asks HF for the file's expected hash (below), which spends
@@ -347,8 +345,8 @@ export async function workersRoutes(app: FastifyInstance): Promise<void> {
       queueEvents.emit(worker.id);
       // job_id lets the client target this specific download with the pause
       // route below -- multiple downloads for the same worker can be queued
-      // and running concurrently now (app/worker/src/process/downloads.ts's pool),
-      // so hf_repo/hf_file alone no longer uniquely identifies "the" download.
+      // and running concurrently (app/worker/src/process/downloads.ts's pool),
+      // so hf_repo/hf_file alone does not identify "the" download.
       return reply.code(202).send({ ok: true, queued: true, job_id: jobId });
     }
   );
