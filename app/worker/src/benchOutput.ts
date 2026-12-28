@@ -339,7 +339,7 @@ export function formatOffloadLine(
 // next to each vram figure -- see AccuracyIcon in that file) so the same
 // numbers a person would see in the UI are visible directly in this log.
 // vram's accuracy/source also covers what a unified-memory system (Metal --
-// see vram.ts's readDarwinGpuMemory) reports through this same field: there's
+// see vram/darwin.ts's readDarwinGpuMemory) reports through this same field: there's
 // no separate "unified memory" number to show, since on that backend vram
 // *is* system RAM up to a dynamic ceiling -- the "unified_memory_estimate"
 // source tag makes that explicit instead of silently labeling it as

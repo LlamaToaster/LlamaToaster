@@ -16,7 +16,7 @@ import {
 } from "../runtimeBench.js";
 import { MemorySampler, captureFreeMemoryBaseline } from "../sampler.js";
 import { TICK_INTERVAL_MS, type WorkerServices } from "./services.js";
-import { finalizeSweepItemResult } from "./sweepItem.js";
+import { finalizeSweepItemResult } from "./sweepItemResult.js";
 
 // N1/N5 -- a runtime-kind job whose items execute the curve choreography or
 // the concurrency ladder instead of the ordinary sweep. Kept as its own

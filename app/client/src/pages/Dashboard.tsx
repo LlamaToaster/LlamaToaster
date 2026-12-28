@@ -2,7 +2,7 @@ import { useEffect, useMemo, useRef, useState } from "react";
 import { Link, useNavigate } from "react-router-dom";
 import { api } from "../api/client";
 import { TokSpeedDemo } from "../components/TokSpeedDemo";
-import { platformLabel } from "../components/WorkerCard";
+import { platformLabel } from "../components/workerCard/setup";
 import { LtIcon } from "../components/ltIcons";
 import { Btn, PageHeader } from "../components/optimize/ui";
 import type { AdminStats, Test, Worker } from "../types";

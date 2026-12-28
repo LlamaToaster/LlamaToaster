@@ -48,7 +48,7 @@ export interface SampleStats {
   vram_process_shared_accuracy: GpuMemoryAccuracyLevel;
   vram_process_shared_source: GpuMemoryMeasurementSource | null;
   // Whole-adapter system-RAM-backed GPU memory -- every process on the card
-  // combined (vram.ts's GpuMemoryReading.usedShared). The shared-memory
+  // combined (vram/common.ts's GpuMemoryReading.usedShared). The shared-memory
   // counterpart of vram_total_used_*. Null wherever no such counter is read
   // (Windows WDDM and Linux amdgpu GTT only), never a false "0 spilled".
   vram_total_shared_peak_mib: number | null;
@@ -128,7 +128,7 @@ export async function captureFreeMemoryBaseline(backend: Backend): Promise<FreeM
 
   // No pid yet (the process hasn't spawned) -- readGpuMemory's "used" side
   // is therefore always its whole-adapter/non-process-specific tier here
-  // (see vram.ts's readCudaGpuMemory, the only backend with a better tier at
+  // (see vram/nvidia.ts's readCudaGpuMemory, the only backend with a better tier at
   // all, which only attempts it when a pid is given). free = total - used
   // can't be more accurate than either input, and since "used" is never
   // better than "total" in this pid-less case for any backend implemented

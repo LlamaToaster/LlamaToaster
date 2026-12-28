@@ -22,7 +22,7 @@ beforeAll(async () => {
   ({ repo } = await import("../db/repo.js"));
   ({ createTestWorker } = await import("../test-workers.js"));
   ({ getDb } = await import("../db/migrate.js"));
-  ({ buildContextSnapshot } = await import("./ai.js"));
+  ({ buildContextSnapshot } = await import("./ai/context.js"));
 });
 
 afterAll(() => {

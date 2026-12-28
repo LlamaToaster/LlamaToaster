@@ -461,7 +461,7 @@ export async function runServerBench(input: ServerBenchRunInput): Promise<BenchR
       ram_free_before_mib: null,
       vram_free_before_mib: null,
       // Memory/offload fields are filled in by the caller
-      // (app/worker/src/jobs/sweepItem.ts's finalizeSweepItemResult), same as the ram/
+      // (app/worker/src/jobs/sweepItemResult.ts's finalizeSweepItemResult), same as the ram/
       // vram placeholders above -- see app/worker/src/bench.ts's parseLlamaBench
       // for the identical pattern on the non-MTP path.
       system_memory_total_mb: null,

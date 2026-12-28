@@ -93,7 +93,7 @@ export function matchOffloadLine(line: string): OffloadInfo | null {
 // actually allocated -- this line is emitted after allocation, so a weight
 // buffer the scheduler assigned to the GPU but that a backend-level failure
 // bounced back to the CPU shows up here as CPU_Mapped, not CUDA0. This is
-// the ground-truth signal app/worker/src/jobs/sweepItem.ts's finalizeSweepItemResult
+// the ground-truth signal app/worker/src/jobs/sweepItemResult.ts's finalizeSweepItemResult
 // prefers for its VRAM-discrepancy check over the external VRAM-sample-based
 // estimate, when available. VERIFIED against real captured transcripts from
 // this repo's own b10605 build (llama-bench and llama-server with a real

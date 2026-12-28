@@ -4,7 +4,7 @@ import { MODEL_BUFFER_SIZE_LINE_RE, OFFLOAD_LAYERS_LINE_RE } from "./loadReport.
 
 // ---------------------------------------------------------------------------
 // VRAM-discrepancy postmortem extraction. When a claimed-full offload turns
-// out not-resident (jobs/sweepItem.ts's finalizeSweepItemResult discrepancy check),
+// out not-resident (jobs/sweepItemResult.ts's finalizeSweepItemResult discrepancy check),
 // the evidence explaining WHY is scattered through hundreds of per-tensor
 // stderr lines. These patterns pull out only the diagnostic ones -- device
 // enumeration, allocation failures, the claim line itself, the per-backend

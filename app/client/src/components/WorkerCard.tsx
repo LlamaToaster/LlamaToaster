@@ -1,7 +1,7 @@
-import { useEffect, useRef, useState } from "react";
+import { useEffect, useState } from "react";
 import { api } from "../api/client";
 import { useRocmSupport } from "../api/useRocmSupport";
-import type { Worker, Test, LlamaCppRelease, ActiveJobReport } from "../types";
+import type { Worker, Test, LlamaCppRelease } from "../types";
 import {
   backendOfAsset,
   detectBackend,
@@ -11,242 +11,17 @@ import {
   findCommunityRocmGpu,
 } from "../types";
 import { StatusPill, WorkerStatusPill, ElapsedSince } from "./StatusPill";
-import { IconCheck, IconChevronDown, IconDownload, IconPencil, IconTrash } from "./icons";
+import { IconCheck, IconDownload, IconPencil, IconTrash } from "./icons";
 import { Tooltip } from "./Tooltip";
-import { copyToClipboard, formatBytes, formatDate } from "../utils";
-import { HardwareSummary } from "./HardwareSummary";
-
-// Two setup families, not three: macOS and Linux run the byte-identical
-// bootstrap.sh / setup-worker.sh and the same commands, so a separate tab for
-// each only duplicated the block. "unix" covers both.
-export type SetupOS = "windows" | "unix";
-
-export const SETUP_OS_LABELS: Array<{ key: SetupOS; label: string; badgeClass: string }> = [
-  { key: "windows", label: "WIN", badgeClass: "text-[#8fc6e8] bg-[#8fc6e8]/15" },
-  { key: "unix", label: "LINUX / MACOS", badgeClass: "text-[#f0b86e] bg-[#f0b86e]/15" },
-];
-
-// A machine's OWN OS label (Dashboard machine cards) -- unlike the setup tabs
-// above this does tell macOS and Linux apart, since it describes hardware, not
-// which command to run. Falls back to the raw platform string.
-export function platformLabel(platform: string | null | undefined): string {
-  if (platform === "win32") return "WIN";
-  if (platform === "darwin") return "MACOS";
-  if (platform === "linux") return "LINUX";
-  return platform ?? "unknown OS";
-}
-
-// The Windows INSTALL command is PowerShell syntax (irm ... | iex) -- pasting
-// it into cmd.exe just errors. (The "toaster" commands after it are a .cmd
-// shim and run in either shell, but the notice sits above the whole block.)
-// Deliberately quiet -- not the warning-colored treatment used elsewhere on
-// this page -- since it's a heads-up, not something wrong.
-export function PowerShellNotice() {
-  return (
-    <Tooltip text="Written for PowerShell -- paste into a PowerShell window, not Command Prompt (cmd.exe).">
-      <span className="text-[10px] font-normal normal-case tracking-normal text-muted/70">PowerShell</span>
-    </Tooltip>
-  );
-}
-
-// Best-effort guess at the OS of the machine viewing the page -- used to
-// pre-select app/client/src/pages/Device.tsx's OS tab so the right setup command
-// is already showing on first paint instead of defaulting to one OS
-// regardless of who's looking. navigator.userAgentData (Chromium) is
-// preferred where present since it's a plain platform string rather than a
-// UA string to pattern-match; every other browser falls back to
-// navigator.userAgent. Anything that isn't Windows (macOS, Linux, or
-// unrecognized) gets the Unix commands -- the same default this always had.
-export function detectOS(): SetupOS {
-  const uaData = (navigator as Navigator & { userAgentData?: { platform?: string } }).userAgentData;
-  const platform = (uaData?.platform || navigator.userAgent || "").toLowerCase();
-  return platform.includes("win") ? "windows" : "unix";
-}
-
-// worker.platform is Node's raw os.platform() value (see app/worker/src/
-// hardware.ts), not the SetupOS union above -- maps one to the other so the
-// Workers-list setup panel can show just THAT machine's own command instead
-// of every OS's. Returns null for a worker that's never heartbeated hardware
-// info yet (or an unrecognized platform string), so the caller can fall back
-// to the browser-viewer-guessing detectOS() + a manual OS switcher instead.
-export function platformToSetupOS(platform: string | null | undefined): SetupOS | null {
-  if (platform === "win32") return "windows";
-  if (platform === "darwin" || platform === "linux") return "unix";
-  return null;
-}
-
-export interface SetupScenario {
-  title: string;
-  desc: string;
-  cmd: Record<SetupOS, string>;
-  // Only the fresh-install scenario sets this: the GitHub URL of the exact
-  // script the command runs. Piping a URL into a shell is a trust decision,
-  // and the whole point of serving /install.ps1 as a redirect (see
-  // app/server/src/routes/install.ts) is that the bytes stay readable in the
-  // public repo -- a link that says so is worth more than the near-zero
-  // number of people who will click it.
-  sourceUrl?: Record<SetupOS, string>;
-}
-
-const RAW_BOOTSTRAP = "https://github.com/LlamaToaster/LlamaToaster/blob/main/app/worker";
-
-// url is this server's own public origin (pass window.location.origin -- the
-// page showing this command IS served from PUBLIC_URL, see app/deploy/
-// orchestrator.env.example), so the short install URL points back at
-// whichever deployment the reader is actually looking at, self-hosted
-// included. That origin is ALSO what the worker will be told to poll: the
-// bootstrap scripts default -Url/--url to https://llamatoaster.com, so a
-// self-hosted install needs it passed explicitly -- which the plain pipe
-// form can't do, hence the script-block/`bash -s --` form for that case.
-//
-// Everything after the first install is the "toaster" command that setup
-// registers on the machine (setup-worker.ps1's Install-ToasterShim /
-// setup-worker.sh's install_toaster_shim) -- no folder to find, no script
-// name to remember.
-//
-// Exported for app/client/src/components/AddMachinePanel.tsx's own
-// install-command display -- single source of truth
-// so an existing worker's restart/reinstall reference panel and the "Add
-// machine" onboarding screen never drift apart. Kept in sync with
-// app/worker/bootstrap.ps1, app/worker/bootstrap.sh, app/worker/setup-worker.ps1,
-// app/worker/setup-worker.sh, app/server/src/routes/install.ts, and app/README.md's
-// "Running a worker (GPU or CPU box)" section.
-export function buildSetupScenarios(url: string): SetupScenario[] {
-  return [
-    {
-      title: "Fresh install",
-      desc: "Brand-new machine, nothing downloaded yet (no repo, no config, no llama.cpp) -- one command fetches the repo, installs dependencies, registers a 'toaster' command for your user, and starts the worker. It'll ask which drive/volume to use (showing free space -- models are often tens of GB each) and a folder name, then create it.",
-      cmd: {
-        windows: `irm ${url}/install.ps1 | iex`,
-        unix: `curl -fsSL ${url}/install.sh | bash`,
-      },
-      sourceUrl: {
-        windows: `${RAW_BOOTSTRAP}/bootstrap.ps1`,
-        unix: `${RAW_BOOTSTRAP}/bootstrap.sh`,
-      },
-    },
-    {
-      title: "Start or restart",
-      desc: "Once it's installed, this is the only command you need -- run it from any folder. Stop a running worker with Ctrl+C (or by closing its window) and run it again to start over. 'toaster help' lists the rest.",
-      cmd: { windows: "toaster", unix: "toaster" },
-    },
-    {
-      title: "Update",
-      desc: "Pull the latest code and dependencies into the existing install, then start -- config.json, models, llama.cpp builds and every other local file are left exactly as they are.",
-      cmd: { windows: "toaster update", unix: "toaster update" },
-    },
-    {
-      title: "Reconnect",
-      desc: "Only if this machine's session was revoked from Settings (or its token expired) -- clears the saved session and asks for a fresh code, keeping the same machine identity and all its history. Normal restarts never need this.",
-      cmd: { windows: "toaster reconnect", unix: "toaster reconnect" },
-    },
-  ];
-}
-
-export function CopyCommandButton({ text }: { text: string }) {
-  const [copied, setCopied] = useState(false);
-
-  return (
-    <button
-      type="button"
-      onClick={async () => {
-        if (await copyToClipboard(text)) {
-          setCopied(true);
-          setTimeout(() => setCopied(false), 1500);
-        }
-      }}
-      className="flex flex-none items-center gap-1 self-start rounded-md border border-border-strong px-2 py-1 text-[11px] font-medium text-muted hover:border-accent/40 hover:text-accent"
-    >
-      {copied ? (
-        <>
-          <IconCheck width={12} height={12} /> Copied
-        </>
-      ) : (
-        "Copy"
-      )}
-    </button>
-  );
-}
+import { formatBytes, formatDate } from "../utils";
+import { SetupCommands } from "./workerCard/setup";
+import { BusyPhaseCard, InstallProgressBar } from "./workerCard/InstallProgress";
+import { WorkerHardware } from "./workerCard/WorkerHardware";
 
 // Slow background refresh of the "Available to install" list -- the GitHub
 // lookup behind it is cached server-side for 5 minutes, so polling faster
 // than this would only re-serve the same payload.
 const AVAILABLE_BUILDS_POLL_MS = 30_000;
-
-// Live progress bar for an in-flight build install (or any serial job in its
-// downloading/extracting phase) -- same treatment as the Models page's active
-// downloads: percent, bytes/total, and an EMA-smoothed speed. Samples arrive
-// via the workers poll (~5s apart, carried on worker.activeJobProgress), so
-// speed is computed from consecutive samples rather than per-chunk.
-function InstallProgressBar({ progress }: { progress: ActiveJobReport }) {
-  const [speed, setSpeed] = useState<number | undefined>(undefined);
-  const prevRef = useRef<{ t: number; bytes: number } | null>(null);
-  useEffect(() => {
-    if (progress.phase !== "downloading" || typeof progress.bytes !== "number") return;
-    const now = Date.now();
-    const prev = prevRef.current;
-    if (prev && now > prev.t && progress.bytes > prev.bytes) {
-      const instant = ((progress.bytes - prev.bytes) * 1000) / (now - prev.t);
-      // EMA alpha ~0.35 over a ~5s sampling cadence: responsive enough to
-      // move within a few polls, smooth enough not to strobe on jitter.
-      setSpeed((s) => (s === undefined ? instant : s * 0.65 + instant * 0.35));
-    }
-    prevRef.current = { t: now, bytes: progress.bytes };
-  }, [progress.bytes, progress.phase]);
-
-  const total = typeof progress.total_bytes === "number" && progress.total_bytes > 0 ? progress.total_bytes : null;
-  const pct = total !== null ? Math.min(100, Math.round(((progress.bytes ?? 0) / total) * 100)) : null;
-  return (
-    <div className="mt-3 bg-surface px-3 py-2">
-      <div className="flex items-center justify-between gap-2 text-[13px]">
-        <div className="flex min-w-0 items-center gap-2">
-          <IconDownload width={13} height={13} className="shrink-0 text-accent" />
-          <span className="truncate text-fg">{progress.detail || "llama.cpp build"}</span>
-        </div>
-        <div className="whitespace-nowrap font-mono text-xs tabular-nums text-muted">
-          {pct !== null && total !== null
-            ? `${pct}% · ${formatBytes(progress.bytes ?? 0)} / ${formatBytes(total)}`
-            : formatBytes(progress.bytes ?? 0)}
-          {progress.phase !== "downloading" ? ` · ${progress.phase}` : ""}
-        </div>
-      </div>
-      <div className="mt-1.5 h-1 w-full overflow-hidden rounded-full bg-bg">
-        {pct !== null ? (
-          <div className="h-full rounded-full bg-accent transition-[width]" style={{ width: `${pct}%` }} />
-        ) : (
-          <div className="progress-indeterminate h-full w-full rounded-full" />
-        )}
-      </div>
-      <div className="mt-1 text-right font-mono text-xs tabular-nums text-muted/70">
-        {progress.phase === "downloading" && speed !== undefined ? `${formatBytes(speed)}/s` : ""}
-      </div>
-    </div>
-  );
-}
-
-// Animated "something is happening" card for any serial-job phase that
-// isn't a byte-progress download/extract (those keep InstallProgressBar's
-// percent treatment above): model loading, benchmarking without a run link,
-// finalizing, or simply "busy" before the first progress beat arrives.
-// Indeterminate bar + spinner so the page never looks frozen while a build
-// downloads, installs, or loads.
-function BusyPhaseCard({ phase, detail }: { phase?: string; detail?: string }) {
-  const label = detail || (phase ? `${phase}…` : "working…");
-  return (
-    <div className="mt-3 bg-surface px-3 py-2">
-      <div className="flex items-center gap-2 text-[13px]">
-        <span
-          aria-hidden
-          className="h-3 w-3 flex-none animate-spin rounded-full border-2 border-accent border-t-transparent"
-        />
-        <span className="truncate capitalize text-fg">{label}</span>
-      </div>
-      <div className="mt-1.5 h-1 w-full overflow-hidden rounded-full bg-bg">
-        <div className="progress-indeterminate h-full w-full rounded-full" />
-      </div>
-    </div>
-  );
-}
 
 const ROCM_COMMUNITY_TIP =
   "Not on AMD's official ROCm support list, but llama.cpp's ROCm (HIP) builds are widely reported to work on this card. Support is community-driven -- check llama.cpp GitHub issues & discussions, r/LocalLLaMA and ROCm forums for setup tips and known issues on your exact GPU. Vulkan is the safer choice.";
@@ -281,11 +56,6 @@ export function WorkerCard({ worker, onRefresh }: { worker: Worker; onRefresh: (
   const [activeTest, setActiveTest] = useState<Test | undefined>(undefined);
   const [renaming, setRenaming] = useState(false);
   const [nameDraft, setNameDraft] = useState(worker.displayName);
-  // Manual OS override, only ever consulted when this worker's own reported
-  // platform is unknown (e.g. it's never heartbeated hardware info yet) --
-  // seeded from the viewing browser's own OS as a starting guess, same as
-  // Device.tsx's add-machine screen.
-  const [manualOS, setManualOS] = useState<SetupOS>(() => detectOS());
 
   const inaccessible = worker.status === "offline";
 
@@ -596,80 +366,7 @@ export function WorkerCard({ worker, onRefresh }: { worker: Worker; onRefresh: (
           </button>
         </div>
       )}
-      <details className="group mt-3 bg-surface">
-        <summary className="flex cursor-pointer items-center justify-between px-2.5 py-1.5 text-xs font-semibold text-muted">
-          Setup / restart commands
-          <IconChevronDown width={14} height={14} className="transition-transform group-open:rotate-180" />
-        </summary>
-        <div className="flex flex-col gap-3 border-t border-border p-3">
-          {(() => {
-            // Prefer this machine's own reported platform over guessing --
-            // only fall back to a manual switcher (seeded from the viewing
-            // browser's OS) when it's never heartbeated hardware info yet.
-            const knownOS = platformToSetupOS(worker.platform);
-            const effectiveOS = knownOS ?? manualOS;
-            const effectiveLabel = SETUP_OS_LABELS.find((o) => o.key === effectiveOS)!;
-            return (
-              <>
-                <div className="flex items-center gap-1.5">
-                  {knownOS ? (
-                    <span
-                      className={`rounded-md px-2.5 py-1 text-[11px] font-semibold tracking-wide ${effectiveLabel.badgeClass}`}
-                    >
-                      {effectiveLabel.label}
-                    </span>
-                  ) : (
-                    SETUP_OS_LABELS.map(({ key, label, badgeClass }) => (
-                      <button
-                        key={key}
-                        type="button"
-                        onClick={() => setManualOS(key)}
-                        className={`rounded-md px-2.5 py-1 text-[11px] font-semibold tracking-wide transition-colors ${
-                          effectiveOS === key ? badgeClass : "text-muted hover:bg-white/5"
-                        }`}
-                      >
-                        {label}
-                      </button>
-                    ))
-                  )}
-                  {effectiveOS === "windows" && <PowerShellNotice />}
-                </div>
-                {buildSetupScenarios(window.location.origin).map((scenario, i) => (
-                  <div key={scenario.title} className="overflow-hidden">
-                    <div className="bg-surface-raised px-3 py-2.5">
-                      <div className="flex items-center gap-2">
-                        <span className="flex h-5 w-5 flex-none items-center justify-center rounded-md bg-accent/15 font-mono text-[11px] font-bold text-accent">
-                          {i + 1}
-                        </span>
-                        <span className="text-sm font-semibold text-fg">{scenario.title}</span>
-                      </div>
-                      <p className="mt-1.5 text-xs leading-relaxed text-muted">{scenario.desc}</p>
-                    </div>
-                    <div className="flex items-start gap-3 border-t border-border bg-bg px-3 py-2.5">
-                      <code className="flex-1 whitespace-pre-wrap break-all font-mono text-xs text-fg">
-                        {scenario.cmd[effectiveOS]}
-                      </code>
-                      {/* Only on the install command, which pipes a URL
-                          straight into a shell -- see SetupScenario.sourceUrl. */}
-                      {scenario.sourceUrl && (
-                        <a
-                          href={scenario.sourceUrl[effectiveOS]}
-                          target="_blank"
-                          rel="noreferrer noopener"
-                          className="flex-none self-start rounded-md border border-border-strong px-2 py-1 text-[11px] font-medium text-muted hover:border-accent/40 hover:text-accent"
-                        >
-                          View source
-                        </a>
-                      )}
-                      <CopyCommandButton text={scenario.cmd[effectiveOS]} />
-                    </div>
-                  </div>
-                ))}
-              </>
-            );
-          })()}
-        </div>
-      </details>
+      <SetupCommands platform={worker.platform} />
       {!inaccessible && worker.status === "busy" && (
         <>
           {activeTest ? (
@@ -694,36 +391,7 @@ export function WorkerCard({ worker, onRefresh }: { worker: Worker; onRefresh: (
 
       {!inaccessible && (
         <>
-          <div className="mt-4">
-            <h4 className="text-xs font-semibold text-muted">Hardware &amp; OS</h4>
-            {/* One row per piece: OS, CPU, RAM, and every GPU (max usable / total VRAM). */}
-            <div className="mt-1.5">
-              <HardwareSummary
-                hardware={worker.hardware}
-                platform={`${worker.platform} (${worker.arch})`}
-                layout="lines"
-              />
-            </div>
-            <dl className="mt-1.5 grid grid-cols-[auto_1fr] gap-x-3 gap-y-1 text-sm">
-              {worker.hardware?.nvidia_driver && (
-                <>
-                  <dt className="text-muted">NVIDIA driver</dt>
-                  <dd className="text-fg">
-                    {worker.hardware.nvidia_driver.version}
-                    <span className="text-muted">
-                      {" "}
-                      · runs CUDA up to{" "}
-                      <Tooltip text="Reported by nvidia-smi on the machine itself -- this is what decides which llama.cpp CUDA build variant (cuda-12.x vs cuda-13.x) can load here.">
-                        <span className="cursor-help underline decoration-dotted underline-offset-2">
-                          {worker.hardware.nvidia_driver.cuda_version}
-                        </span>
-                      </Tooltip>
-                    </span>
-                  </dd>
-                </>
-              )}
-            </dl>
-          </div>
+          <WorkerHardware worker={worker} />
           {updateAvailable && (
             <div className="mt-2">
               <StatusPill label="update available" tone="warning" />

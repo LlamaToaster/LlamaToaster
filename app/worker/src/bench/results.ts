@@ -71,7 +71,7 @@ export function parseLlamaBench(stdout: string, nCpuMoe: number, repeats?: numbe
       avg_tps: entry.avg_ts ?? 0,
       stddev_tps: entry.stddev_ts ?? 0,
       // Memory/offload fields are filled in by the caller
-      // (app/worker/src/jobs/sweepItem.ts's finalizeSweepItemResult) from its own
+      // (app/worker/src/jobs/sweepItemResult.ts's finalizeSweepItemResult) from its own
       // MemorySampler/baseline reading and parseOffloadLayers -- llama-bench's
       // JSON output doesn't report any of this itself.
       ram_peak_mib: 0,

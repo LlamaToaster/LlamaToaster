@@ -7,7 +7,7 @@ import {
   buildSetupScenarios,
   detectOS,
   type SetupOS,
-} from "./WorkerCard";
+} from "./workerCard/setup";
 import { IconServer, IconInfo, IconCheck } from "./icons";
 import { formatRelativeTime } from "../utils";
 
@@ -33,7 +33,7 @@ export function AddMachinePanel({ enrolment }: { enrolment?: ReturnType<typeof u
     enrolment ?? ownEnrolment;
 
   // This page's origin IS the server's public URL (see
-  // WorkerCard.tsx's buildSetupScenarios doc comment) -- stable for the
+  // workerCard/setup.tsx's buildSetupScenarios doc comment) -- stable for the
   // life of the page, so computed once rather than on every render.
   const setupScenarios = useMemo(() => buildSetupScenarios(window.location.origin), []);
 
@@ -61,8 +61,8 @@ export function AddMachinePanel({ enrolment }: { enrolment?: ReturnType<typeof u
         ))}
         {os === "windows" && <PowerShellNotice />}
       </div>
-      {/* The install URL is this page's own origin (see WorkerCard.tsx's
-          buildSetupScenarios), so it points at whichever deployment the
+      {/* The install URL is this page's own origin (see
+          workerCard/setup.tsx's buildSetupScenarios), so it points at whichever deployment the
           reader is looking at. Everything after the first install is the
           "toaster" command that setup registers on the machine. */}
       <div className="mt-2 flex flex-col gap-3">

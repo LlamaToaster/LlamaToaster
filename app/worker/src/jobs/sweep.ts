@@ -10,7 +10,8 @@ import { executeFillCurveJob } from "./fillCurve.js";
 import { executeRuntimeBenchmarkJob } from "./runtime.js";
 import type { WorkerServices, ActiveBuild } from "./services.js";
 import { executeSpeedRunJob } from "./speedRun.js";
-import { runSweepItem, runSweepItemViaServer } from "./sweepItem.js";
+import { runSweepItem } from "./sweepItem.js";
+import { runSweepItemViaServer } from "./sweepItemViaServer.js";
 import { executeThreadSweepJob } from "./threadSweep.js";
 
 // Executes a claimed 'benchmark' job -- one job per run, looping every sweep
