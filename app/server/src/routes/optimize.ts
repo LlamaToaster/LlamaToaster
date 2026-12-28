@@ -4,12 +4,9 @@
 //   browser          GET  /api/tests/:id/fit-points    the map + KV rows of a fit run
 //                     GET  /api/flows/:flowId          every run of one optimization session
 //
-// Worker posts use the dual-mode worker auth (enrolled session, or the shared
-// deployment secret for an unowned machine) and are bound BY PATH: the run
-// named in the URL must have been dispatched to the posting machine. Fit
-// points are predictions about that one machine, so -- unlike probe ceilings
-// -- they feed no cross-tenant claim; the stricter session-only rule isn't
-// needed and would just break shared-secret workers.
+// Worker posts use the worker's session (authenticateWorker) and are bound BY
+// PATH: the run named in the URL must have been dispatched to the posting
+// machine.
 
 import type { FastifyInstance, FastifyReply, FastifyRequest } from "fastify";
 import { repo } from "../db/repo.js";

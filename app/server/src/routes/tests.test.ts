@@ -6,7 +6,6 @@ import Fastify, { type FastifyInstance } from "fastify";
 
 const tmpDir = mkdtempSync(join(tmpdir(), "llamatoaster-runs-route-test-"));
 process.env.DB_PATH = join(tmpDir, "test.db");
-process.env.WORKER_SHARED_TOKEN = "runs-test-secret";
 process.env.LOG_DIR = join(tmpDir, "run-logs");
 
 // getReleases() hits the real GitHub API -- never do that from a fast unit
@@ -32,6 +31,8 @@ vi.mock("../github-releases.js", async (importOriginal) => {
 let app: FastifyInstance;
 let baseUrl: string;
 let repo: (typeof import("../db/repo.js"))["repo"];
+let createTestWorker: (typeof import("../test-workers.js"))["createTestWorker"];
+let workerToken: (typeof import("../test-workers.js"))["workerToken"];
 
 const baseSweep = {
   n_prompt: [512],
@@ -67,7 +68,7 @@ async function heartbeat(
 ) {
   return fetch(`${baseUrl}/api/worker/heartbeat`, {
     method: "POST",
-    headers: { "content-type": "application/json", authorization: "Bearer runs-test-secret" },
+    headers: { "content-type": "application/json", authorization: `Bearer ${workerToken(machineId)}` },
     body: JSON.stringify({
       machine_id: machineId,
       hostname: machineId,
@@ -93,6 +94,12 @@ async function heartbeat(
 // tests each create their own run and never finish it, so without a drain
 // the fourth test in the file would start hitting that quota instead of
 // exercising the route it is actually about.
+// A session of the machine the run was dispatched to.
+function runWorkerToken(runId: string): string {
+  const workerId = repo.getTest(undefined, runId)!.worker_id!;
+  return workerToken(repo.workerRepo.getEnrolmentById(workerId)!.machineId);
+}
+
 function drainActiveRuns(): void {
   for (const run of repo.listTests(undefined)) {
     if (run.status === "running" || run.status === "scheduled") {
@@ -103,6 +110,7 @@ function drainActiveRuns(): void {
 
 beforeAll(async () => {
   ({ repo } = await import("../db/repo.js"));
+  ({ createTestWorker, workerToken } = await import("../test-workers.js"));
   const { testsRoutes } = await import("./tests.js");
   const { queueRoutes } = await import("./queue.js");
 
@@ -139,7 +147,7 @@ afterAll(async () => {
   }
 });
 
-describe("POST /api/runs/trigger", () => {
+describe("POST /api/tests/trigger", () => {
   // SQLite throws on a bound array or object, which used to surface as a 500.
   it.each([[5], [true], [[]], [["model-1"]], [{}], [{ id: "model-1" }]])(
     "answers 400 to an id that isn't a string: %j",
@@ -153,7 +161,7 @@ describe("POST /api/runs/trigger", () => {
         [{ ...valid, worker_id: id }, "model_id and worker_id must be strings"],
         [{ ...withMtp, mtp_model_id: id }, "mtp_model_id must be a string"],
       ] as const) {
-        const res = await postJson("/api/runs/trigger", body);
+        const res = await postJson("/api/tests/trigger", body);
         expect(res.status).toBe(400);
         expect(await res.json()).toEqual({ error });
       }
@@ -161,13 +169,13 @@ describe("POST /api/runs/trigger", () => {
   );
 
   it("rejects an unknown worker_id", async () => {
-    const res = await postJson("/api/runs/trigger", { model_id: "model-1", worker_id: "nope", sweep: baseSweep });
+    const res = await postJson("/api/tests/trigger", { model_id: "model-1", worker_id: "nope", sweep: baseSweep });
     expect(res.status).toBe(400);
   });
 
   it("rejects a machine that has never heartbeated (offline)", async () => {
-    const worker = repo.workerRepo.getOrCreateByMachineId("trigger-never-online", "box");
-    const res = await postJson("/api/runs/trigger", { model_id: "model-1", worker_id: worker.id, sweep: baseSweep });
+    const worker = createTestWorker("trigger-never-online", "box");
+    const res = await postJson("/api/tests/trigger", { model_id: "model-1", worker_id: worker.id, sweep: baseSweep });
     expect(res.status).toBe(409);
   });
 
@@ -175,7 +183,7 @@ describe("POST /api/runs/trigger", () => {
     await heartbeat("trigger-fresh", { backend: "cpu", installed: false });
     const worker = repo.workerRepo.getByMachineId("trigger-fresh")!;
 
-    const res = await postJson("/api/runs/trigger", { model_id: "model-1", worker_id: worker.id, sweep: baseSweep });
+    const res = await postJson("/api/tests/trigger", { model_id: "model-1", worker_id: worker.id, sweep: baseSweep });
     expect(res.status).toBe(201);
     const body = (await res.json()) as { run: { id: string; status: string; worker_id: string } };
     expect(body.run.status).toBe("scheduled");
@@ -184,7 +192,7 @@ describe("POST /api/runs/trigger", () => {
     // Worker's own queue poll should see the install_build job FIRST.
     const first = await fetch(`${baseUrl}/api/worker/queue`, {
       method: "POST",
-      headers: { "content-type": "application/json", authorization: "Bearer runs-test-secret" },
+      headers: { "content-type": "application/json", authorization: `Bearer ${workerToken("trigger-fresh")}` },
       body: JSON.stringify({
         machine_id: "trigger-fresh",
         hostname: "trigger-fresh",
@@ -209,7 +217,7 @@ describe("POST /api/runs/trigger", () => {
     await heartbeat("trigger-installed", { backend: "cpu", installed: true });
     const worker = repo.workerRepo.getByMachineId("trigger-installed")!;
 
-    const res = await postJson("/api/runs/trigger", { model_id: "model-1", worker_id: worker.id, sweep: baseSweep });
+    const res = await postJson("/api/tests/trigger", { model_id: "model-1", worker_id: worker.id, sweep: baseSweep });
     expect(res.status).toBe(201);
     const { run } = (await res.json()) as { run: { id: string; status: string } };
     expect(run.status).toBe("scheduled");
@@ -230,7 +238,7 @@ describe("POST /api/runs/trigger", () => {
       ],
     });
     const worker = repo.workerRepo.getByMachineId("trigger-active-build")!;
-    const res = await postJson("/api/runs/trigger", { model_id: "model-1", worker_id: worker.id, sweep: baseSweep });
+    const res = await postJson("/api/tests/trigger", { model_id: "model-1", worker_id: worker.id, sweep: baseSweep });
     expect(res.status).toBe(201);
     const claimed = repo.queueRepo.claimNextJob(worker.id);
     expect(claimed?.type).toBe("benchmark");
@@ -238,13 +246,12 @@ describe("POST /api/runs/trigger", () => {
   });
 });
 
-// The Run -> Test rename kept every /api/runs/... path registered as a
-// backward-compat alias (see tests.ts) so an already-deployed worker or open
-// browser tab isn't broken by the rollout. Everything above this point
-// exercises those legacy paths (proving the alias itself works); this block
-// separately confirms the new /api/tests/... paths -- what client/worker
-// code now actually calls -- work end to end too.
-describe("/api/tests/... (the current, non-legacy path)", () => {
+describe("/api/tests/... list, fetch and stop", () => {
+  it("no longer answers on the old /api/runs paths", async () => {
+    expect((await fetch(`${baseUrl}/api/runs`)).status).toBe(404);
+    expect((await postJson("/api/runs/trigger", { model_id: "model-1", sweep: baseSweep })).status).toBe(404);
+  });
+
   it("GET /api/tests lists a triggered test, and GET /api/tests/:id fetches it", async () => {
     await heartbeat("tests-path-list", { backend: "cpu", installed: true });
     const worker = repo.workerRepo.getByMachineId("tests-path-list")!;
@@ -288,14 +295,14 @@ describe("run stop/pause/resume", () => {
   it("stop on a never-claimed (still scheduled) run reconciles it immediately", async () => {
     await heartbeat("stop-pending", { backend: "cpu", installed: true });
     const worker = repo.workerRepo.getByMachineId("stop-pending")!;
-    const triggerRes = await postJson("/api/runs/trigger", {
+    const triggerRes = await postJson("/api/tests/trigger", {
       model_id: "model-1",
       worker_id: worker.id,
       sweep: baseSweep,
     });
     const { run } = (await triggerRes.json()) as { run: { id: string } };
 
-    const stopRes = await postJson(`/api/runs/${run.id}/stop`, {});
+    const stopRes = await postJson(`/api/tests/${run.id}/stop`, {});
     expect(stopRes.status).toBe(200);
     const stopped = repo.getTest(undefined, run.id);
     expect(stopped?.status).toBe("cancelled");
@@ -304,7 +311,7 @@ describe("run stop/pause/resume", () => {
   it("stop on a claimed (running) run flags cancel_requested, delivered via heartbeat, without reconciling immediately", async () => {
     await heartbeat("stop-claimed", { backend: "cpu", installed: true });
     const worker = repo.workerRepo.getByMachineId("stop-claimed")!;
-    const triggerRes = await postJson("/api/runs/trigger", {
+    const triggerRes = await postJson("/api/tests/trigger", {
       model_id: "model-1",
       worker_id: worker.id,
       sweep: baseSweep,
@@ -312,7 +319,7 @@ describe("run stop/pause/resume", () => {
     const { run } = (await triggerRes.json()) as { run: { id: string } };
     const claimed = repo.queueRepo.claimNextJob(worker.id)!;
 
-    const stopRes = await postJson(`/api/runs/${run.id}/stop`, {});
+    const stopRes = await postJson(`/api/tests/${run.id}/stop`, {});
     expect(stopRes.status).toBe(200);
     // Still 'running' -- not reconciled synchronously; the worker must see
     // cancel_requested on its next heartbeat and report items cancelled.
@@ -341,7 +348,7 @@ describe("run stop/pause/resume", () => {
 
     await heartbeat("stop-then-crash", { backend: "cpu", installed: true });
     const worker = repo.workerRepo.getByMachineId("stop-then-crash")!;
-    const triggerRes = await postJson("/api/runs/trigger", {
+    const triggerRes = await postJson("/api/tests/trigger", {
       model_id: "model-1",
       worker_id: worker.id,
       sweep: baseSweep,
@@ -349,7 +356,7 @@ describe("run stop/pause/resume", () => {
     const { run } = (await triggerRes.json()) as { run: { id: string } };
     const claimed = repo.queueRepo.claimNextJob(worker.id)!;
 
-    await postJson(`/api/runs/${run.id}/stop`, {});
+    await postJson(`/api/tests/${run.id}/stop`, {});
     expect(repo.queueRepo.getJob(claimed.job_id)?.status).toBe("claimed");
 
     // The worker never reports back (crashed) -- simulate its lease expiring
@@ -401,7 +408,7 @@ describe("run stop/pause/resume", () => {
 
     await heartbeat("kill-mid-run", { backend: "cpu", installed: true });
     const worker = repo.workerRepo.getByMachineId("kill-mid-run")!;
-    const triggerRes = await postJson("/api/runs/trigger", {
+    const triggerRes = await postJson("/api/tests/trigger", {
       model_id: "model-1",
       worker_id: worker.id,
       sweep: baseSweep,
@@ -428,7 +435,7 @@ describe("run stop/pause/resume", () => {
   it("pause/resume toggle the worker's pause_requested flag", async () => {
     await heartbeat("pause-worker", { backend: "cpu", installed: true });
     const worker = repo.workerRepo.getByMachineId("pause-worker")!;
-    const triggerRes = await postJson("/api/runs/trigger", {
+    const triggerRes = await postJson("/api/tests/trigger", {
       model_id: "model-1",
       worker_id: worker.id,
       sweep: baseSweep,
@@ -437,14 +444,14 @@ describe("run stop/pause/resume", () => {
     repo.queueRepo.claimNextJob(worker.id); // only a running test can be paused
 
     expect(repo.workerRepo.getPauseRequested(worker.id)).toBe(false);
-    await postJson(`/api/runs/${run.id}/pause`, {});
+    await postJson(`/api/tests/${run.id}/pause`, {});
     expect(repo.workerRepo.getPauseRequested(worker.id)).toBe(true);
-    await postJson(`/api/runs/${run.id}/resume`, {});
+    await postJson(`/api/tests/${run.id}/resume`, {});
     expect(repo.workerRepo.getPauseRequested(worker.id)).toBe(false);
   });
 
   it("stop on an unknown run returns 404", async () => {
-    const res = await postJson("/api/runs/does-not-exist/stop", {});
+    const res = await postJson("/api/tests/does-not-exist/stop", {});
     expect(res.status).toBe(404);
   });
 });
@@ -471,7 +478,7 @@ describe("run stop/pause/resume cross-user isolation", () => {
     const db = (await import("../db/migrate.js")).getDb();
     db.prepare(`UPDATE workers SET user_id = ? WHERE id = ?`).run(owner.userId, worker.id);
     repo.addModelRegistration(owner.userId, "model-1");
-    const res = await fetch(`${baseUrl}/api/runs/trigger`, {
+    const res = await fetch(`${baseUrl}/api/tests/trigger`, {
       method: "POST",
       headers: { "content-type": "application/json", authorization: `Bearer ${owner.token}` },
       body: JSON.stringify({ model_id: "model-1", worker_id: worker.id, sweep: baseSweep }),
@@ -486,14 +493,14 @@ describe("run stop/pause/resume cross-user isolation", () => {
     const runId = await triggerAsOwner("isolation-stop-worker", ownerA);
 
     const userB = await sessionFor("isolation-stop-intruder");
-    const intruderRes = await fetch(`${baseUrl}/api/runs/${runId}/stop`, {
+    const intruderRes = await fetch(`${baseUrl}/api/tests/${runId}/stop`, {
       method: "POST",
       headers: { "content-type": "application/json", authorization: `Bearer ${userB.token}` },
       body: "{}",
     });
     expect(intruderRes.status).toBe(404);
 
-    const ownerRes = await fetch(`${baseUrl}/api/runs/${runId}/stop`, {
+    const ownerRes = await fetch(`${baseUrl}/api/tests/${runId}/stop`, {
       method: "POST",
       headers: { "content-type": "application/json", authorization: `Bearer ${ownerA.token}` },
       body: "{}",
@@ -506,13 +513,13 @@ describe("run stop/pause/resume cross-user isolation", () => {
     const runId = await triggerAsOwner("isolation-pause-worker", ownerA);
 
     const userB = await sessionFor("isolation-pause-intruder");
-    const pauseRes = await fetch(`${baseUrl}/api/runs/${runId}/pause`, {
+    const pauseRes = await fetch(`${baseUrl}/api/tests/${runId}/pause`, {
       method: "POST",
       headers: { "content-type": "application/json", authorization: `Bearer ${userB.token}` },
       body: "{}",
     });
     expect(pauseRes.status).toBe(404);
-    const resumeRes = await fetch(`${baseUrl}/api/runs/${runId}/resume`, {
+    const resumeRes = await fetch(`${baseUrl}/api/tests/${runId}/resume`, {
       method: "POST",
       headers: { "content-type": "application/json", authorization: `Bearer ${userB.token}` },
       body: "{}",
@@ -520,17 +527,17 @@ describe("run stop/pause/resume cross-user isolation", () => {
     expect(resumeRes.status).toBe(404);
   });
 
-  it("user B cannot even see user A's run in GET /api/runs/:id (404) or the list", async () => {
+  it("user B cannot even see user A's run in GET /api/tests/:id (404) or the list", async () => {
     const ownerA = await sessionFor("isolation-get-owner");
     const runId = await triggerAsOwner("isolation-get-worker", ownerA);
 
     const userB = await sessionFor("isolation-get-intruder");
-    const getRes = await fetch(`${baseUrl}/api/runs/${runId}`, {
+    const getRes = await fetch(`${baseUrl}/api/tests/${runId}`, {
       headers: { authorization: `Bearer ${userB.token}` },
     });
     expect(getRes.status).toBe(404);
 
-    const listRes = await fetch(`${baseUrl}/api/runs`, { headers: { authorization: `Bearer ${userB.token}` } });
+    const listRes = await fetch(`${baseUrl}/api/tests`, { headers: { authorization: `Bearer ${userB.token}` } });
     const listBody = (await listRes.json()) as { runs: { id: string }[] };
     expect(listBody.runs.map((r) => r.id)).not.toContain(runId);
   });
@@ -540,14 +547,14 @@ describe("run log push/pull", () => {
   async function createTest(machineId: string) {
     await heartbeat(machineId, { backend: "cpu", installed: true });
     const worker = repo.workerRepo.getByMachineId(machineId)!;
-    const res = await postJson("/api/runs/trigger", { model_id: "model-1", worker_id: worker.id, sweep: baseSweep });
+    const res = await postJson("/api/tests/trigger", { model_id: "model-1", worker_id: worker.id, sweep: baseSweep });
     const { run } = (await res.json()) as { run: { id: string } };
     return { worker, runId: run.id };
   }
 
   it("404s before any log has been pushed", async () => {
     const { runId } = await createTest("log-none");
-    const res = await fetch(`${baseUrl}/api/runs/${runId}/log`);
+    const res = await fetch(`${baseUrl}/api/tests/${runId}/log`);
     expect(res.status).toBe(404);
   });
 
@@ -557,18 +564,17 @@ describe("run log push/pull", () => {
     const original = "build b1234 (cuda)\n[pp 512] 120.4 tok/s\n[tg 128] 45.2 tok/s\nrun completed\n";
     const gzipped = zlib.gzipSync(Buffer.from(original, "utf8"));
 
-    const pushRes = await fetch(`${baseUrl}/api/runs/${runId}/log`, {
+    const pushRes = await fetch(`${baseUrl}/api/tests/${runId}/log`, {
       method: "POST",
       headers: {
         "content-type": "application/octet-stream",
-        authorization: "Bearer runs-test-secret",
-        "x-machine-id": "log-roundtrip",
+        authorization: `Bearer ${workerToken("log-roundtrip")}`,
       },
       body: gzipped,
     });
     expect(pushRes.status).toBe(200);
 
-    const pullRes = await fetch(`${baseUrl}/api/runs/${runId}/log`);
+    const pullRes = await fetch(`${baseUrl}/api/tests/${runId}/log`);
     expect(pullRes.status).toBe(200);
     expect(pullRes.headers.get("content-encoding")).toBe("gzip");
     // fetch() (undici) transparently decompresses a Content-Encoding: gzip
@@ -585,12 +591,11 @@ describe("run log push/pull", () => {
     const { runId } = await createTest("log-owner");
     await heartbeat("log-intruder", { backend: "cpu", installed: true });
     const zlib = await import("node:zlib");
-    const res = await fetch(`${baseUrl}/api/runs/${runId}/log`, {
+    const res = await fetch(`${baseUrl}/api/tests/${runId}/log`, {
       method: "POST",
       headers: {
         "content-type": "application/octet-stream",
-        authorization: "Bearer runs-test-secret",
-        "x-machine-id": "log-intruder",
+        authorization: `Bearer ${workerToken("log-intruder")}`,
       },
       body: zlib.gzipSync(Buffer.from("not this machine's run")),
     });
@@ -600,12 +605,11 @@ describe("run log push/pull", () => {
   it("rejects a push with a wrong bearer token", async () => {
     const { runId } = await createTest("log-badtoken");
     const zlib = await import("node:zlib");
-    const res = await fetch(`${baseUrl}/api/runs/${runId}/log`, {
+    const res = await fetch(`${baseUrl}/api/tests/${runId}/log`, {
       method: "POST",
       headers: {
         "content-type": "application/octet-stream",
         authorization: "Bearer wrong",
-        "x-machine-id": "log-badtoken",
       },
       body: zlib.gzipSync(Buffer.from("x")),
     });
@@ -613,22 +617,18 @@ describe("run log push/pull", () => {
   });
 });
 
-// Multi-user Stage 4 fix: POST /api/runs/:id/items/:idx
-// had NO worker authentication at all before this -- any caller could report
-// fabricated results against any run. These tests cover the dual-mode check
-// that closes that gap: a Stage 3 worker session (resolves a specific
-// worker.id) or the Stage 1 shared secret (trusts the run's own worker_id).
-describe("POST /api/runs/:id/items/:idx worker auth", () => {
+// Only a session of the machine the run was dispatched to may report on it.
+describe("POST /api/tests/:id/items/:idx worker auth", () => {
   async function createTest(machineId: string) {
     await heartbeat(machineId, { backend: "cpu", installed: true });
     const worker = repo.workerRepo.getByMachineId(machineId)!;
-    const res = await postJson("/api/runs/trigger", { model_id: "model-1", worker_id: worker.id, sweep: baseSweep });
+    const res = await postJson("/api/tests/trigger", { model_id: "model-1", worker_id: worker.id, sweep: baseSweep });
     const { run } = (await res.json()) as { run: { id: string } };
     return { worker, runId: run.id };
   }
 
   async function postItemUpdate(runId: string, idx: number, payload: unknown, token?: string) {
-    return fetch(`${baseUrl}/api/runs/${runId}/items/${idx}`, {
+    return fetch(`${baseUrl}/api/tests/${runId}/items/${idx}`, {
       method: "POST",
       headers: {
         "content-type": "application/json",
@@ -644,33 +644,34 @@ describe("POST /api/runs/:id/items/:idx worker auth", () => {
     expect(res.status).toBe(401);
   });
 
-  it("rejects a wrong shared token", async () => {
+  it("rejects a token that is no session, such as the old shared worker token", async () => {
     const { runId } = await createTest("items-wrong-token");
-    const res = await postItemUpdate(runId, 0, { status: "loading" }, "not-the-right-secret");
-    expect(res.status).toBe(401);
+    process.env.WORKER_SHARED_TOKEN = "old-shared-secret";
+    try {
+      const res = await postItemUpdate(runId, 0, { status: "loading" }, "old-shared-secret");
+      expect(res.status).toBe(401);
+    } finally {
+      delete process.env.WORKER_SHARED_TOKEN;
+    }
   });
 
-  it("accepts a tick and a terminal update from the correct shared token (Stage 1 fallback)", async () => {
-    const { runId } = await createTest("items-shared-token");
-    const tick = await postItemUpdate(runId, 0, { status: "loading" }, "runs-test-secret");
+  it("accepts a tick and a terminal update from the run's own machine", async () => {
+    const { runId } = await createTest("items-own-machine");
+    const tick = await postItemUpdate(runId, 0, { status: "loading" }, workerToken("items-own-machine"));
     expect(tick.status).toBe(200);
-    const terminal = await postItemUpdate(runId, 0, { status: "failed", error: "x" }, "runs-test-secret");
+    const terminal = await postItemUpdate(runId, 0, { status: "failed", error: "x" }, workerToken("items-own-machine"));
     expect(terminal.status).toBe(200);
   });
 
-  it("rejects a shared-token caller reporting against a run with no assigned worker", async () => {
-    // Simulate a legacy row with no worker_id -- the shared secret's fallback
-    // trusts the RUN's own worker_id (no machine_id in this route's payload
-    // to check against directly), so a run with none can never be reported
-    // on by anyone, matching this route's own doc comment.
+  it("rejects a report against a run with no assigned worker", async () => {
     const { runId } = await createTest("items-no-worker-run");
     const db = (await import("../db/migrate.js")).getDb();
     db.prepare(`UPDATE runs SET worker_id = NULL WHERE id = ?`).run(runId);
-    const res = await postItemUpdate(runId, 0, { status: "loading" }, "runs-test-secret");
+    const res = await postItemUpdate(runId, 0, { status: "loading" }, workerToken("items-no-worker-run"));
     expect(res.status).toBe(403);
   });
 
-  it("accepts a Stage 3 worker session that matches the run's own worker", async () => {
+  it("accepts a worker session that matches the run's own worker", async () => {
     const { worker, runId } = await createTest("items-session-owner");
     const user = repo.userRepo.upsertByIdentity("github", {
       providerUserId: "items-owner",
@@ -687,7 +688,7 @@ describe("POST /api/runs/:id/items/:idx worker auth", () => {
     expect(res.status).toBe(200);
   });
 
-  it("rejects a Stage 3 worker session belonging to a DIFFERENT machine than the run's own worker", async () => {
+  it("rejects a worker session belonging to a DIFFERENT machine than the run's own worker", async () => {
     const { runId } = await createTest("items-session-victim");
     await heartbeat("items-session-intruder", { backend: "cpu", installed: true });
     const intruder = repo.workerRepo.getByMachineId("items-session-intruder")!;
@@ -715,10 +716,8 @@ describe("POST /api/runs/:id/items/:idx worker auth", () => {
     });
     const { token } = repo.sessionRepo.create(user.id, { label: "browser tab" }); // isWorker defaults false
 
-    // Not a worker session, and not the shared secret either -- must fail
-    // one way or the other, never silently succeed.
     const res = await postItemUpdate(runId, 0, { status: "loading" }, token);
-    expect(res.status).not.toBe(200);
+    expect(res.status).toBe(401);
   });
 });
 
@@ -801,7 +800,7 @@ describe("N3 comparison_member_failed fires when a member's own results reveal d
         const res = await logged.inject({
           method: "POST",
           url: `/api/tests/${id}/items/0`,
-          headers: { authorization: "Bearer runs-test-secret" },
+          headers: { authorization: `Bearer ${runWorkerToken(id)}` },
           payload: { status: "done", results: [minimalResult({ method_version: i + 1 })] },
         });
         expect(res.statusCode).toBe(200);
@@ -820,7 +819,7 @@ describe("N3 comparison_member_failed fires when a member's own results reveal d
     await heartbeat("cmp-recheck-machine", { backend: "cpu", installed: true });
     const worker = repo.workerRepo.getByMachineId("cmp-recheck-machine")!;
 
-    const resA = await postJson("/api/runs/trigger", {
+    const resA = await postJson("/api/tests/trigger", {
       model_id: "cmp-model-a",
       worker_id: worker.id,
       kind: "sweep",
@@ -830,7 +829,7 @@ describe("N3 comparison_member_failed fires when a member's own results reveal d
     expect(resA.status).toBe(201);
     const runA = ((await resA.json()) as { run: { id: string } }).run;
 
-    const resB = await postJson("/api/runs/trigger", {
+    const resB = await postJson("/api/tests/trigger", {
       model_id: "cmp-model-b",
       worker_id: worker.id,
       kind: "sweep",
@@ -842,9 +841,9 @@ describe("N3 comparison_member_failed fires when a member's own results reveal d
 
     // Member A completes first, with no sibling to compare against yet --
     // no violation possible.
-    const terminalA = await fetch(`${baseUrl}/api/runs/${runA.id}/items/0`, {
+    const terminalA = await fetch(`${baseUrl}/api/tests/${runA.id}/items/0`, {
       method: "POST",
-      headers: { "content-type": "application/json", authorization: "Bearer runs-test-secret" },
+      headers: { "content-type": "application/json", authorization: `Bearer ${runWorkerToken(runA.id)}` },
       body: JSON.stringify({ status: "done", results: [minimalResult({ method_version: 1 })] }),
     });
     expect(terminalA.status).toBe(200);
@@ -854,9 +853,9 @@ describe("N3 comparison_member_failed fires when a member's own results reveal d
       // Member B completes with a DIFFERENT method_version -- a drift that
       // was invisible at trigger time (both were null then) and only shows
       // up now that both members have real measurements.
-      const terminalB = await fetch(`${baseUrl}/api/runs/${runB.id}/items/0`, {
+      const terminalB = await fetch(`${baseUrl}/api/tests/${runB.id}/items/0`, {
         method: "POST",
-        headers: { "content-type": "application/json", authorization: "Bearer runs-test-secret" },
+        headers: { "content-type": "application/json", authorization: `Bearer ${runWorkerToken(runB.id)}` },
         body: JSON.stringify({ status: "done", results: [minimalResult({ method_version: 2 })] }),
       });
       expect(terminalB.status).toBe(200);
@@ -881,14 +880,14 @@ describe("run lifecycle: repeated reports, requeues, pause, stop", () => {
   async function startRun(machineId: string, sweep: Record<string, unknown> = baseSweep) {
     await heartbeat(machineId, { backend: "cpu", installed: true });
     const worker = repo.workerRepo.getByMachineId(machineId)!;
-    const res = await postJson("/api/runs/trigger", { model_id: "model-1", worker_id: worker.id, sweep });
+    const res = await postJson("/api/tests/trigger", { model_id: "model-1", worker_id: worker.id, sweep });
     const { run } = (await res.json()) as { run: { id: string } };
     return { worker, runId: run.id };
   }
   const report = (runId: string, idx: number, body: unknown) =>
-    fetch(`${baseUrl}/api/runs/${runId}/items/${idx}`, {
+    fetch(`${baseUrl}/api/tests/${runId}/items/${idx}`, {
       method: "POST",
-      headers: { "content-type": "application/json", authorization: "Bearer runs-test-secret" },
+      headers: { "content-type": "application/json", authorization: `Bearer ${runWorkerToken(runId)}` },
       body: JSON.stringify(body),
     });
   const resultCount = async (runId: string) => {
@@ -989,17 +988,17 @@ describe("run lifecycle: repeated reports, requeues, pause, stop", () => {
   it("stopping a paused run lifts the machine's pause", async () => {
     const { worker, runId } = await startRun("life-pause-stop");
     repo.queueRepo.claimNextJob(worker.id);
-    expect((await postJson(`/api/runs/${runId}/pause`, {})).status).toBe(200);
+    expect((await postJson(`/api/tests/${runId}/pause`, {})).status).toBe(200);
     expect(repo.workerRepo.getPauseRequested(worker.id)).toBe(true);
 
-    expect((await postJson(`/api/runs/${runId}/stop`, {})).status).toBe(200);
+    expect((await postJson(`/api/tests/${runId}/stop`, {})).status).toBe(200);
     expect(repo.workerRepo.getPauseRequested(worker.id)).toBe(false);
     expect(repo.queueRepo.listLongPausedWorkers(Date.now() + 1).map((w) => w.worker_id)).not.toContain(worker.id);
   });
 
   it("only a running test can be paused", async () => {
     const { worker, runId } = await startRun("life-pause-scheduled");
-    expect((await postJson(`/api/runs/${runId}/pause`, {})).status).toBe(409);
+    expect((await postJson(`/api/tests/${runId}/pause`, {})).status).toBe(409);
     expect(repo.workerRepo.getPauseRequested(worker.id)).toBe(false);
   });
 
@@ -1012,7 +1011,7 @@ describe("run lifecycle: repeated reports, requeues, pause, stop", () => {
     expect(before.status).toBe("done");
 
     await new Promise((r) => setTimeout(r, 5));
-    expect((await postJson(`/api/runs/${runId}/stop`, {})).status).toBe(200);
+    expect((await postJson(`/api/tests/${runId}/stop`, {})).status).toBe(200);
     const after = repo.getTest(undefined, runId)!;
     expect(after.status).toBe("done");
     expect(after.completed_at).toBe(before.completed_at);

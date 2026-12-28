@@ -9,7 +9,7 @@ import { isSuperadminIdentity } from "./superadmin.js";
 import type { AuthUser } from "../../../shared/types.js";
 
 // Routes reachable with no session at all -- exact Fastify ROUTE PATTERNS
-// (req.routeOptions.url, e.g. "/api/runs/:id"), never the raw request URL,
+// (req.routeOptions.url, e.g. "/api/tests/:id"), never the raw request URL,
 // which carries the query string and would make "/api/auth/status?x=1" miss
 // this set -- an allowlist a client can influence by adding a query string is
 // the wrong shape. /auth/logout is added once its
@@ -29,10 +29,9 @@ export const PUBLIC_PATHS = new Set([
   "/auth/logout",
   // Device-flow enrolment, before any session exists at all -- the worker
   // calls these itself to obtain and then redeem an enrolment code.
-  // GET /api/device/status and
-  // POST /api/device/approve are deliberately NOT here -- those are
-  // browser-facing and require a real logged-in session (routes/device.ts's
-  // deviceApprovalRoutes).
+  // GET /api/device/status and POST /api/device/approve are deliberately NOT
+  // here: they are browser-facing, and with logins on they need a signed-in
+  // user (routes/device.ts's deviceApprovalRoutes).
   "/api/device/start",
   "/api/device/token",
   // The nonce a reconnecting worker signs with its key.
@@ -43,53 +42,32 @@ export const PUBLIC_PATHS = new Set([
   "/api/subscribe/unsubscribe",
 ]);
 
-// Routes outside the /api/worker/ prefix that are STILL worker-authenticated
-// (a per-worker session or the legacy WORKER_SHARED_TOKEN, not a browser user
-// session) rather than /api/worker/*-prefixed -- both check their own token
-// inline instead of calling authenticateWorker() directly, since neither has
-// a JSON req.body with a machine_id field to read the shared-token fallback's
-// identity from (the run-log push's body is raw gzip bytes; the item-tick
-// body is a TestItemUpdateInput, which never carried machine_id -- see
-// routes/tests/'s own comments on each for how each resolves the caller
-// instead). Keyed on (method, url) together, unlike the /api/worker/ prefix
-// check, because both URL patterns are ALSO used by a GET/browser-session
-// caller (log download, run detail polling) -- only the POST leg of each is
-// worker-to-server.
-// Each /api/runs/... entry below is paired with the /api/tests/... path it's
-// migrating to (see routes/tests.ts's backward-compat aliasing) -- both must
-// stay listed while a not-yet-updated worker binary may still be calling the
-// legacy path. Drop the /api/runs/... entries once every worker is confirmed
-// off it.
+// Routes outside the /api/worker/ prefix that are worker-authenticated (a
+// per-worker session, not a browser user session) -- each handler checks the
+// worker's token itself. Keyed on (method, url) together, unlike the
+// /api/worker/ prefix check, because several of these URL patterns are ALSO
+// used by a GET/browser-session caller (log download, run detail polling) --
+// only the listed leg is worker-to-server.
 const WORKER_AUTHENTICATED_ROUTES = new Set([
   "POST /api/tests/:id/log",
-  "POST /api/runs/:id/log",
   "POST /api/tests/:id/items/:idx",
-  "POST /api/runs/:id/items/:idx",
   // Worker -> server download-completion callback (routes/workers.ts) -- was
   // missed when auth was bolted on, so every download's callback 401'd with
   // "no session" under AUTH_ENABLED (the download itself succeeded, but the
   // model never got registered since the callback never got through).
   "POST /api/models/download-callback",
-  // worker-authed result ingestion. Both
-  // handlers enforce a STRICTER rule than authenticateWorker's dual mode:
-  // an enrolled worker session only, never the shared deployment secret,
-  // because these rows feed verified claims other tenants see.
+  // Worker-authed result ingestion (routes/measurements.ts).
   "POST /api/tests/:id/probe-result",
-  "POST /api/runs/:id/probe-result",
   "POST /api/tests/:id/quality-result",
-  "POST /api/runs/:id/quality-result",
-  // Live probe progress + batch dedup (routes/measurements.ts) -- both
-  // handlers call requireEnrolledWorkerSession themselves. They used to pass
-  // this middleware only because a worker session also counted as a user
+  // Live probe progress + batch dedup (routes/measurements.ts). They used to
+  // pass this middleware only because a worker session also counted as a user
   // session; once that stopped, they have to be listed here.
   "POST /api/tests/:id/probe-attempt",
-  "POST /api/runs/:id/probe-attempt",
-  // Optimization flow fit map (routes/optimize.ts) -- dual-mode worker auth
-  // inside the handler (authenticateWorker).
+  "GET /api/tests/:id/probe-dedup",
+  // Optimization flow fit map (routes/optimize.ts) -- authenticateWorker
+  // inside the handler.
   "POST /api/tests/:id/fit-points",
   "POST /api/tests/:id/kv-support",
-  "GET /api/tests/:id/probe-dedup",
-  "GET /api/runs/:id/probe-dedup",
   // Called by both the browser and the worker's model scanner, so its handler
   // (routes/models.ts) accepts either a user session or a worker session.
   "POST /api/models/hash-lookup",
@@ -208,8 +186,8 @@ export function userOrIpKeyGenerator(req: FastifyRequest): string {
 // (trigger a run, install/activate/delete a build, download/delete a model
 // file) -- undefined userId (AUTH_ENABLED off) always passes, matching every
 // other single-tenant-mode fallback in this codebase. A worker with no owner
-// yet (a shared-token machine, or a device-flow enrolment nobody's approved)
-// can't be acted on by an authenticated caller either -- ownerId null is
+// yet (a device-flow enrolment nobody's approved, or a machine from before
+// logins were turned on) can't be acted on by an authenticated caller either -- ownerId null is
 // still a mismatch, not an implicit claim. Uses workerRepo.getEnrolmentById (userId, unlike the
 // public Worker type -- see WorkerEnrolment's own doc comment) rather than
 // widening what GET /api/workers exposes.
@@ -256,10 +234,7 @@ export async function authMiddleware(req: FastifyRequest): Promise<void> {
   if ((req.method === "GET" || req.method === "HEAD") && !routeUrl.startsWith("/api/")) return;
   // Workers keep their own auth (worker-auth.ts's authenticateWorker,
   // called explicitly inside each handler), never this middleware's user
-  // session -- that function is dual-mode (a real worker session first,
-  // WORKER_SHARED_TOKEN as a fallback for not-yet-migrated shared-token
-  // workers), but either way it's a worker credential, not this
-  // middleware's browser/user one.
+  // session -- a worker credential, not this middleware's browser/user one.
   // Gating them behind a USER session here would 401 every worker
   // heartbeat/queue-poll before authenticateWorker ever runs, breaking
   // worker communication outright the moment AUTH_ENABLED flips on.

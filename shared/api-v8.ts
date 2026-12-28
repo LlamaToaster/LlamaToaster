@@ -25,7 +25,7 @@ export interface VerifiedLimitDto {
   created_at: number;
 }
 
-// N2 -- one rung of a probe's ladder, as GET /api/runs/:id/probe-attempts
+// N2 -- one rung of a probe's ladder, as GET /api/tests/:id/probe-attempts
 // returns it. ok/oom/spill are SQLite integers (0/1), not booleans.
 export interface ProbeAttemptDto {
   id: string;
@@ -141,7 +141,7 @@ export interface ProbeAttemptDto {
 }
 
 // N2 batch dedup -- one already-measured (ctx, ngl) point from an earlier
-// sibling run under the same batch root, as GET /api/runs/:id/probe-dedup
+// sibling run under the same batch root, as GET /api/tests/:id/probe-dedup
 // returns it. The worker consults this before spawning a candidate load so
 // several search modes fired together don't each re-measure the same point.
 export interface ProbeDedupPoint {
@@ -227,7 +227,7 @@ export interface QualityRowDto {
   created_at: number;
 }
 
-// M3 -- GET /api/runs/:id/profiles
+// M3 -- GET /api/tests/:id/profiles
 export interface ProfilesResponse {
   run_id: string;
   root_run_id: string;
@@ -259,7 +259,7 @@ export interface CurveResponse {
   all_points_covered: boolean;
 }
 
-// N5 -- GET /api/runs/:id/knee
+// N5 -- GET /api/tests/:id/knee
 export interface KneeResponse extends KneeResult {
   run_id: string;
   root_run_id: string;

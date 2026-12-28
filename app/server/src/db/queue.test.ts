@@ -11,9 +11,11 @@ const tmpDir = mkdtempSync(join(tmpdir(), "llamatoaster-queue-test-"));
 process.env.DB_PATH = join(tmpDir, "test.db");
 
 let repo: typeof RepoType;
+let createTestWorker: (typeof import("../test-workers.js"))["createTestWorker"];
 
 beforeAll(async () => {
   ({ repo } = await import("./repo.js"));
+  ({ createTestWorker } = await import("../test-workers.js"));
 });
 
 afterAll(() => {
@@ -29,7 +31,7 @@ afterAll(() => {
 });
 
 function makeWorker(machineId: string): string {
-  return repo.workerRepo.getOrCreateByMachineId(machineId, machineId).id;
+  return createTestWorker(machineId, machineId).id;
 }
 
 function minimalState(machineId: string) {
@@ -140,27 +142,16 @@ describe("lease expiry", () => {
   });
 });
 
-describe("workerRepo.getOrCreateByMachineId", () => {
-  it("is idempotent -- the same machine_id always resolves to the same worker row", () => {
-    const a = repo.workerRepo.getOrCreateByMachineId("machine-idempotent", "box-1");
-    const b = repo.workerRepo.getOrCreateByMachineId("machine-idempotent", "box-1-renamed-hint");
-    expect(b.id).toBe(a.id);
-    // Re-announcing doesn't rewrite display_name -- that's user-editable,
-    // not re-derived from the hostname on every heartbeat.
-    expect(b.displayName).toBe("box-1");
-  });
-});
-
 describe("Worker.activeTestId / activeJobProgress (client-facing progress plumbing)", () => {
   it("is undefined for a worker with no active job", () => {
-    const worker = repo.workerRepo.getOrCreateByMachineId("machine-no-job", "box");
+    const worker = createTestWorker("machine-no-job", "box");
     const fetched = repo.workerRepo.getWorker(worker.id)!;
     expect(fetched.activeTestId).toBeUndefined();
     expect(fetched.activeJobProgress).toBeUndefined();
   });
 
   it("surfaces run_id (via enqueueJob's runId param, the worker_jobs column -- not payload_json) and live progress once claimed+reported", () => {
-    const worker = repo.workerRepo.getOrCreateByMachineId("machine-active-benchmark", "box");
+    const worker = createTestWorker("machine-active-benchmark", "box");
     const jobId = repo.queueRepo.enqueueJob(worker.id, {
       type: "benchmark",
       payload: { run_id: "r1" },
@@ -183,7 +174,7 @@ describe("Worker.activeTestId / activeJobProgress (client-facing progress plumbi
   });
 
   it("leaves activeTestId undefined for a non-benchmark job (e.g. download_model), but still surfaces progress", () => {
-    const worker = repo.workerRepo.getOrCreateByMachineId("machine-active-download", "box");
+    const worker = createTestWorker("machine-active-download", "box");
     const jobId = repo.queueRepo.enqueueJob(worker.id, {
       type: "download_model",
       payload: { hf_repo: "a/b", hf_file: "c.gguf" },
@@ -206,7 +197,7 @@ describe("Worker.activeTestId / activeJobProgress (client-facing progress plumbi
   });
 
   it("listWorkers also carries the same fields (used by GET /api/workers)", () => {
-    const worker = repo.workerRepo.getOrCreateByMachineId("machine-active-listcheck", "box");
+    const worker = createTestWorker("machine-active-listcheck", "box");
     const jobId = repo.queueRepo.enqueueJob(worker.id, {
       type: "benchmark",
       payload: { run_id: "r3" },
@@ -222,7 +213,7 @@ describe("Worker.activeTestId / activeJobProgress (client-facing progress plumbi
   });
 
   it("clears workers.active_job_id (and status flips back to idle) once a job completes", () => {
-    const worker = repo.workerRepo.getOrCreateByMachineId("machine-active-complete", "box");
+    const worker = createTestWorker("machine-active-complete", "box");
     // In the real flow, claimNextJob is only ever called from the
     // /api/worker/queue route handler, which always calls recordHeartbeat
     // first -- do the same here so last_heartbeat_at is set and status
@@ -240,7 +231,7 @@ describe("Worker.activeTestId / activeJobProgress (client-facing progress plumbi
   });
 
   it("clears workers.active_job_id on markJobFailed too", () => {
-    const worker = repo.workerRepo.getOrCreateByMachineId("machine-active-fail", "box");
+    const worker = createTestWorker("machine-active-fail", "box");
     const jobId = repo.queueRepo.enqueueJob(worker.id, { type: "install_build", payload: { tag: "b1" } });
     repo.queueRepo.claimNextJob(worker.id);
 
@@ -249,7 +240,7 @@ describe("Worker.activeTestId / activeJobProgress (client-facing progress plumbi
   });
 
   it("clears workers.active_job_id on returnToPending (lease reaped) too", () => {
-    const worker = repo.workerRepo.getOrCreateByMachineId("machine-active-requeue", "box");
+    const worker = createTestWorker("machine-active-requeue", "box");
     const jobId = repo.queueRepo.enqueueJob(worker.id, { type: "install_build", payload: { tag: "b1" } });
     repo.queueRepo.claimNextJob(worker.id);
     expect(repo.workerRepo.getWorker(worker.id)?.activeJobId).toBe(jobId);

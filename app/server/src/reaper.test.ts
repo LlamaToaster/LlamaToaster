@@ -5,8 +5,8 @@ import { join } from "node:path";
 import type { repo as RepoType } from "./db/repo.js";
 import type { getDb as GetDbType } from "./db/migrate.js";
 
-// The maintenance sweep covers three sweeps beyond the original
-// Stage 1 job-lease reaper (already covered in routes/tests.test.ts):
+// The maintenance sweep covers three sweeps beyond the job-lease reaper
+// (already covered in routes/tests.test.ts):
 // expired-session pruning, terminal-job pruning, and expired-enrolment
 // pruning. None of the three existed at all until this file's own subject
 // (reaper.ts's runMaintenanceSweep) was added -- sessions/worker_jobs/
@@ -16,6 +16,7 @@ const tmpDir = mkdtempSync(join(tmpdir(), "llamatoaster-reaper-test-"));
 process.env.DB_PATH = join(tmpDir, "test.db");
 
 let repo: typeof RepoType;
+let createTestWorker: (typeof import("./test-workers.js"))["createTestWorker"];
 let getDb: typeof GetDbType;
 let runMaintenanceSweep: (typeof import("./reaper.js"))["runMaintenanceSweep"];
 
@@ -23,6 +24,7 @@ const silentLog = { warn: () => {} };
 
 beforeAll(async () => {
   ({ repo } = await import("./db/repo.js"));
+  ({ createTestWorker } = await import("./test-workers.js"));
   ({ getDb } = await import("./db/migrate.js"));
   ({ runMaintenanceSweep } = await import("./reaper.js"));
 });
@@ -71,7 +73,7 @@ describe("sessionRepo.pruneExpired", () => {
 describe("queueRepo.pruneCompletedOlderThan", () => {
   it("deletes old terminal jobs (completed/failed/cancelled), never a recent one or a still-pending one", () => {
     const db = getDb();
-    const worker = repo.workerRepo.getOrCreateByMachineId("prune-jobs-machine", "prune-jobs-machine");
+    const worker = createTestWorker("prune-jobs-machine", "prune-jobs-machine");
     const insertJob = (id: string, status: string, completedAt: number | null) =>
       db
         .prepare(
@@ -152,9 +154,9 @@ describe("workerRepo.pruneExpiredEnrolments", () => {
       Date.now()
     );
 
-    // Stage 1 legacy worker -- never went through device-flow at all
-    // (enrolment_expires_at IS NULL), must never be touched.
-    repo.workerRepo.getOrCreateByMachineId("m-legacy", "m-legacy");
+    // A machine recorded before device enrolment existed
+    // (enrolment_expires_at IS NULL) must never be touched.
+    createTestWorker("m-legacy", "m-legacy");
 
     const changed = repo.workerRepo.pruneExpiredEnrolments();
     expect(changed).toBe(1);

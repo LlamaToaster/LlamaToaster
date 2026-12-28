@@ -17,6 +17,7 @@ process.env.HF_API_RATE_LIMIT = "100000";
 
 let app: FastifyInstance;
 let repo: (typeof import("../db/repo.js"))["repo"];
+let createTestWorker: (typeof import("../test-workers.js"))["createTestWorker"];
 let getDb: (typeof import("../db/migrate.js"))["getDb"];
 let closeDb: (typeof import("../db/migrate.js"))["closeDb"];
 let hashToken: (typeof import("../session.js"))["hashToken"];
@@ -30,7 +31,7 @@ function user(name: string) {
 }
 function ownedWorker(userId: string) {
   const machineId = `box-${++seq}`;
-  const worker = repo.workerRepo.getOrCreateByMachineId(machineId, machineId);
+  const worker = createTestWorker(machineId, machineId);
   getDb()
     .prepare(`UPDATE workers SET user_id = ?, approved_at = ?, public_key = 'key' WHERE id = ?`)
     .run(userId, Date.now(), worker.id);
@@ -44,6 +45,7 @@ const refresh = (token: string) =>
 
 beforeAll(async () => {
   ({ repo } = await import("../db/repo.js"));
+  ({ createTestWorker } = await import("../test-workers.js"));
   ({ getDb, closeDb } = await import("../db/migrate.js"));
   ({ hashToken } = await import("../session.js"));
   const { authRoutes } = await import("./auth.js");
@@ -349,8 +351,9 @@ describe("abandoned enrolments", () => {
   });
 
   it("a machine with history keeps its row when an upgrade attempt lapses", async () => {
-    // Stage 1 machines: one that has reported in, one that has runs.
-    for (const machineId of ["e1-heartbeat", "e1-runs"]) repo.workerRepo.getOrCreateByMachineId(machineId, machineId);
+    // Machines recorded before device enrolment: one that has reported in,
+    // one that has runs.
+    for (const machineId of ["e1-heartbeat", "e1-runs"]) createTestWorker(machineId, machineId);
     getDb().prepare(`UPDATE workers SET last_heartbeat_at = ? WHERE machine_id = 'e1-heartbeat'`).run(Date.now());
     getDb()
       .prepare(`INSERT INTO runs (id, worker_id, status, started_at) VALUES ('e1-run', ?, 'done', ?)`)

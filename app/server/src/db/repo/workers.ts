@@ -372,27 +372,6 @@ export const workerRepo = {
     return undefined;
   },
 
-  // Self-announce: a worker identifies itself purely by the machine_id it
-  // persists locally -- the FIRST heartbeat/queue-poll from a machine_id
-  // the server has never seen creates its `workers` row.
-  // Only shared-token workers still arrive this way; device-flow enrolment
-  // gives a machine a real identity, and this function's `getByMachineId`
-  // reuse is exactly what lets a self-announced row move to it with no
-  // migration.
-  getOrCreateByMachineId(machineId: string, hostname: string): Worker {
-    const existing = this.getByMachineId(machineId);
-    if (existing) return existing;
-    const now = Date.now();
-    const id = uuid();
-    getDb()
-      .prepare(
-        `INSERT INTO workers (id, machine_id, display_name, created_at, updated_at)
-         VALUES (?, ?, ?, ?, ?)`
-      )
-      .run(id, machineId, hostname, now, now);
-    return this.getWorker(id)!;
-  },
-
   // Called on every heartbeat/queue poll.
   // activeJobId is null while idle -- the caller (routes/queue.ts) derives
   // it from the ActiveJobReport it received, if any, not from anything
@@ -431,7 +410,7 @@ export const workerRepo = {
       );
   },
 
-  // POST /api/runs/:id/pause|resume flips this
+  // POST /api/tests/:id/pause|resume flips this
   // per-WORKER (not per-job) flag; the heartbeat handler reads it on every
   // poll to build HeartbeatResponse.control.pause. Persists until an
   // explicit resume -- unlike a job's one-shot cancel_requested, pause is
@@ -542,8 +521,8 @@ export const workerRepo = {
   },
 
   // Re-enrolment of a known machine that NOBODY OWNS yet -- a pending
-  // first enrolment retrying after an abandoned attempt, or a
-  // shared-token machine moving to device enrolment. It still needs a
+  // first enrolment retrying after an abandoned attempt, or a machine
+  // recorded before device enrolment existed. It still needs a
   // human's approval afterwards. An OWNED machine never comes through
   // here: reusing its row once kept approved_at and
   // let anyone who knew the machine_id mint a session for the owner.
@@ -597,7 +576,8 @@ export const workerRepo = {
   // hostname/platform/arch/owner) with no history and no link to the old
   // one. Matches on EITHER self-reported hostname OR a hardware fingerprint
   // (hardwareLooksTheSame above) against the user's OWN already-approved
-  // machines (never another user's, and never a still-pending one) --
+  // machines (never another user's, and never a still-pending one; with
+  // userId undefined -- a server without logins -- every approved machine) --
   // hostname alone is a weak signal (a generic default like
   // "DESKTOP-XXXXXXX" collides across genuinely different machines), so
   // hardware corroborates or, when the hostname was actually changed,
@@ -608,7 +588,7 @@ export const workerRepo = {
   // a uniqueness constraint: used to ask before creating a duplicate (or to
   // offer merging into the match, see mergeEnrolment below), never to block
   // outright.
-  findPossibleDuplicate(userId: string, candidateWorkerId: string): PossibleDuplicateWorker | undefined {
+  findPossibleDuplicate(userId: string | undefined, candidateWorkerId: string): PossibleDuplicateWorker | undefined {
     const candidate = getDb()
       .prepare(`SELECT hostname, platform, arch, hardware_json FROM workers WHERE id = ?`)
       .get(candidateWorkerId) as
@@ -619,10 +599,10 @@ export const workerRepo = {
     const rows = getDb()
       .prepare(
         `SELECT id, display_name, last_heartbeat_at, hostname, hardware_json FROM workers
-         WHERE user_id = ? AND approved_at IS NOT NULL AND id != ?
+         WHERE (? IS NULL OR user_id = ?) AND approved_at IS NOT NULL AND id != ?
          ORDER BY last_heartbeat_at DESC`
       )
-      .all(userId, candidateWorkerId) as {
+      .all(userId ?? null, userId ?? null, candidateWorkerId) as {
       id: string;
       display_name: string;
       last_heartbeat_at: number | null;
@@ -757,9 +737,9 @@ export const workerRepo = {
   // nothing to lose, and is deleted. That route is public, so keeping these
   // let anyone with no account grow this table forever.
   //
-  // Any other expired enrolment only has its code fields cleared. A legacy
-  // shared-token machine upgrading to device-flow enrolment reuses its existing
-  // (historied) row via reissueEnrolment, and if that attempt expires
+  // Any other expired enrolment only has its code fields cleared. A machine
+  // with history but no owner (recorded before device enrolment existed)
+  // reuses its row via reissueEnrolment, and if that attempt expires
   // unapproved, deleting the row would destroy a real machine's identity.
   // Clearing frees the idx_workers_user_code_pending unique-index slot and
   // retires a now-dead code (defense in depth -- /api/device/approve's own

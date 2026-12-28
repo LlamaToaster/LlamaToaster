@@ -152,12 +152,12 @@ afterAll(async () => {
 });
 
 async function exportBundle(): Promise<Bundle> {
-  const res = await fetch(`${baseUrl}/api/runs/run-export/export`);
+  const res = await fetch(`${baseUrl}/api/tests/run-export/export`);
   expect(res.status).toBe(200);
   return (await res.json()) as Bundle;
 }
 
-describe("GET /api/runs/:id/export (N7)", () => {
+describe("GET /api/tests/:id/export (N7)", () => {
   it("carries measurements, the goals block, the build tag and a methods section", async () => {
     const bundle = await exportBundle();
     expect(bundle.rows).toHaveLength(2);
@@ -210,7 +210,7 @@ describe("POST /api/import (N7)", () => {
       })
     ).json();
     const excluded = (await (
-      await fetch(`${baseUrl}/api/runs/${(notOptedIn as { run_id: string }).run_id}/profiles`)
+      await fetch(`${baseUrl}/api/tests/${(notOptedIn as { run_id: string }).run_id}/profiles`)
     ).json()) as { scoring: { candidateCount: number } };
     expect(excluded.scoring.candidateCount).toBe(0);
 
@@ -222,7 +222,7 @@ describe("POST /api/import (N7)", () => {
       })
     ).json();
     const included = (await (
-      await fetch(`${baseUrl}/api/runs/${(optedIn as { run_id: string }).run_id}/profiles`)
+      await fetch(`${baseUrl}/api/tests/${(optedIn as { run_id: string }).run_id}/profiles`)
     ).json()) as { scoring: { candidateCount: number } };
     expect(included.scoring.candidateCount).toBe(1);
   });

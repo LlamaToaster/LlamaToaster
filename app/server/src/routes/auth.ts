@@ -364,8 +364,14 @@ export async function authRoutes(app: FastifyInstance): Promise<void> {
       // "link another account" that happens to be superadmin-listed) --
       // repo.claimLegacyHistory itself is the actual guard (the meta flag),
       // so this is a cheap no-op on every call after the first.
-      if (isSuperadminIdentity(provider.id, mapped.providerUserId) && repo.claimLegacyHistory(user.id)) {
-        req.log.info({ user_id: user.id, provider: provider.id }, "legacy pre-auth history claimed");
+      if (isSuperadminIdentity(provider.id, mapped.providerUserId)) {
+        if (repo.claimLegacyHistory(user.id)) {
+          req.log.info({ user_id: user.id, provider: provider.id }, "legacy pre-auth history claimed");
+        }
+        // Machines approved while the server had no logins (see
+        // claimLocalMachines) -- not one-shot, so checked on every such login.
+        const machines = repo.claimLocalMachines(user.id);
+        if (machines > 0) req.log.info({ user_id: user.id, machines }, "machines approved without logins claimed");
       }
 
       // Linking happened inside the session that asked for it -- keep it

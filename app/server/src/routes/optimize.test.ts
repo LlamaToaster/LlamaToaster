@@ -6,7 +6,6 @@ import Fastify, { type FastifyInstance } from "fastify";
 
 const tmpDir = mkdtempSync(join(tmpdir(), "llamatoaster-optimize-test-"));
 process.env.DB_PATH = join(tmpDir, "test.db");
-process.env.WORKER_SHARED_TOKEN = "optimize-secret";
 process.env.LOG_DIR = join(tmpDir, "run-logs");
 
 vi.mock("../github-releases.js", async (importOriginal) => {
@@ -39,6 +38,7 @@ vi.mock("../github-releases.js", async (importOriginal) => {
 let app: FastifyInstance;
 let baseUrl: string;
 let repo: (typeof import("../db/repo.js"))["repo"];
+let workerToken: (typeof import("../test-workers.js"))["workerToken"];
 let getDb: (typeof import("../db/migrate.js"))["getDb"];
 
 const sweep = {
@@ -58,14 +58,16 @@ const sweep = {
 };
 const ALL_CAPS = ["benchmark", "fit-map-v1", "speed-run-v1", "thread-sweep-v1"];
 
-async function post(path: string, body: unknown, headers: Record<string, string> = {}) {
-  return fetch(`${baseUrl}${path}`, {
-    method: "POST",
-    headers: { "content-type": "application/json", ...headers },
-    body: JSON.stringify(body),
-  });
+// Passed as post()'s third argument: the call goes out with a session of the
+// machine its body names, as that worker's own call would.
+const workerAuth = Symbol("worker auth");
+async function post(path: string, body: unknown, auth?: typeof workerAuth) {
+  const headers: Record<string, string> = { "content-type": "application/json" };
+  if (auth === workerAuth) {
+    headers.authorization = `Bearer ${workerToken((body as { machine_id: string }).machine_id)}`;
+  }
+  return fetch(`${baseUrl}${path}`, { method: "POST", headers, body: JSON.stringify(body) });
 }
-const workerAuth = { authorization: "Bearer optimize-secret" };
 // eslint-disable-next-line @typescript-eslint/no-explicit-any
 const json = async (res: Response): Promise<any> => res.json();
 
@@ -154,6 +156,7 @@ const point = (over: Record<string, unknown> = {}) => ({
 
 beforeAll(async () => {
   ({ repo } = await import("../db/repo.js"));
+  ({ workerToken } = await import("../test-workers.js"));
   ({ getDb } = await import("../db/migrate.js"));
   const { testsRoutes } = await import("./tests.js");
   const { queueRoutes } = await import("./queue.js");

@@ -1,4 +1,3 @@
-import { useEffect, useState } from "react";
 import { AddMachinePanel } from "../components/AddMachinePanel";
 
 // The "Add machine" screen -- kept as its own
@@ -9,35 +8,6 @@ import { AddMachinePanel } from "../components/AddMachinePanel";
 // the top of its own page (the same component either way, not two separate
 // screens).
 export function Device() {
-  // Reachable directly by URL even when nothing links to it on a
-  // single-tenant (no AUTH_ENABLED) deployment -- deviceApprovalRoutes are
-  // only ever registered server-side when AUTH_ENABLED (app/server/src/index.ts),
-  // so this page needs to know that too rather than attempting fetches
-  // against routes that don't exist.
-  const [authEnabled, setAuthEnabled] = useState<boolean | null>(null);
-
-  useEffect(() => {
-    import("../api/client")
-      .then(({ api }) => api.getAuthStatus())
-      .then((s) => setAuthEnabled(s.authEnabled))
-      .catch(() => setAuthEnabled(false));
-  }, []);
-
-  if (authEnabled === null) {
-    return <p className="text-sm text-muted">Loading…</p>;
-  }
-  if (!authEnabled) {
-    return (
-      <div>
-        <h1 className="m-0 font-display text-[32px] font-semibold leading-tight text-fg">Add a machine</h1>
-        <p className="mt-4 max-w-lg text-sm text-muted">
-          Device enrolment needs user accounts to be enabled on this deployment. Set up a new worker with the shared
-          worker token instead — see the setup commands on the Workers page.
-        </p>
-      </div>
-    );
-  }
-
   return (
     <div>
       <h1 className="m-0 font-display text-[32px] font-semibold leading-tight text-fg">Add a machine</h1>

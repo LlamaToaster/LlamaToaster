@@ -6,7 +6,6 @@ import Fastify, { type FastifyInstance } from "fastify";
 
 const tmpDir = mkdtempSync(join(tmpdir(), "llamatoaster-v8-trigger-test-"));
 process.env.DB_PATH = join(tmpDir, "test.db");
-process.env.WORKER_SHARED_TOKEN = "v8-trigger-secret";
 process.env.LOG_DIR = join(tmpDir, "run-logs");
 
 vi.mock("../github-releases.js", async (importOriginal) => {
@@ -28,6 +27,7 @@ vi.mock("../github-releases.js", async (importOriginal) => {
 let app: FastifyInstance;
 let baseUrl: string;
 let repo: (typeof import("../db/repo.js"))["repo"];
+let workerToken: (typeof import("../test-workers.js"))["workerToken"];
 
 const baseSweep = {
   n_prompt: [512],
@@ -59,7 +59,7 @@ async function heartbeat(
 ) {
   return fetch(`${baseUrl}/api/worker/heartbeat`, {
     method: "POST",
-    headers: { "content-type": "application/json", authorization: "Bearer v8-trigger-secret" },
+    headers: { "content-type": "application/json", authorization: `Bearer ${workerToken(machineId)}` },
     body: JSON.stringify({
       machine_id: machineId,
       capabilities: opts.capabilities ?? ["benchmark"],
@@ -91,6 +91,7 @@ function drainActiveRuns() {
 
 beforeAll(async () => {
   ({ repo } = await import("../db/repo.js"));
+  ({ workerToken } = await import("../test-workers.js"));
   const { testsRoutes } = await import("./tests.js");
   const { queueRoutes } = await import("./queue.js");
 
@@ -127,7 +128,7 @@ describe("depth rule + budgets at trigger", () => {
   it("rejects n_depth > 0 on server-engine sweeps with the fix-naming copy", async () => {
     await heartbeat("v8-depth");
     const worker = repo.workerRepo.getByMachineId("v8-depth")!;
-    const res = await postJson("/api/runs/trigger", {
+    const res = await postJson("/api/tests/trigger", {
       model_id: "v8-model",
       worker_id: worker.id,
       sweep: { ...baseSweep, mtp: ["on"], n_depth: [4096] },
@@ -141,7 +142,7 @@ describe("depth rule + budgets at trigger", () => {
     await heartbeat("v8-budget");
     const worker = repo.workerRepo.getByMachineId("v8-budget")!;
     const bigAxis = Array.from({ length: 64 }, (_, i) => i);
-    const res = await postJson("/api/runs/trigger", {
+    const res = await postJson("/api/tests/trigger", {
       model_id: "v8-model",
       worker_id: worker.id,
       // 64 x 64 x 8 = 32768 items
@@ -156,19 +157,19 @@ describe("depth rule + budgets at trigger", () => {
     await heartbeat("v8-axis");
     const worker = repo.workerRepo.getByMachineId("v8-axis")!;
     const tooMany = Array.from({ length: 65 }, (_, i) => i);
-    const res1 = await postJson("/api/runs/trigger", {
+    const res1 = await postJson("/api/tests/trigger", {
       model_id: "v8-model",
       worker_id: worker.id,
       sweep: { ...baseSweep, threads: tooMany },
     });
     expect(res1.status).toBe(400);
-    const res2 = await postJson("/api/runs/trigger", {
+    const res2 = await postJson("/api/tests/trigger", {
       model_id: "v8-model",
       worker_id: worker.id,
       sweep: { ...baseSweep, repeats: 26 },
     });
     expect(res2.status).toBe(400);
-    const res3 = await postJson("/api/runs/trigger", {
+    const res3 = await postJson("/api/tests/trigger", {
       model_id: "v8-model",
       worker_id: worker.id,
       sweep: { ...baseSweep, cache_type_k: ["q6_K"] },
@@ -190,7 +191,7 @@ describe("depth rule + budgets at trigger", () => {
       concurrency: Array.from({ length: 65 }, () => 1),
     };
     for (const [field, values] of Object.entries(cases)) {
-      const res = await postJson("/api/runs/trigger", {
+      const res = await postJson("/api/tests/trigger", {
         model_id: "v8-model",
         worker_id: worker.id,
         sweep: { ...baseSweep, [field]: values },
@@ -199,7 +200,7 @@ describe("depth rule + budgets at trigger", () => {
       expect(((await res.json()) as { error: string }).error).toContain(`sweep.${field}`);
     }
     for (const concurrency of [[0], [65], [1.5], ["2"]]) {
-      const res = await postJson("/api/runs/trigger", {
+      const res = await postJson("/api/tests/trigger", {
         model_id: "v8-model",
         worker_id: worker.id,
         sweep: { ...baseSweep, concurrency },
@@ -212,7 +213,7 @@ describe("depth rule + budgets at trigger", () => {
     await heartbeat("v8-axis-fast");
     const worker = repo.workerRepo.getByMachineId("v8-axis-fast")!;
     const started = performance.now();
-    const res = await postJson("/api/runs/trigger", {
+    const res = await postJson("/api/tests/trigger", {
       model_id: "v8-model",
       worker_id: worker.id,
       sweep: {
@@ -229,7 +230,7 @@ describe("depth rule + budgets at trigger", () => {
     await heartbeat("v8-count");
     const worker = repo.workerRepo.getByMachineId("v8-count")!;
     const axis = Array.from({ length: 64 }, (_, i) => i + 1);
-    const res = await postJson("/api/runs/trigger", {
+    const res = await postJson("/api/tests/trigger", {
       model_id: "v8-model",
       worker_id: worker.id,
       sweep: {
@@ -256,7 +257,7 @@ describe("duplicate-trigger guard", () => {
   it("refuses a second same-kind run on the same (user, model, worker) and names the root", async () => {
     await heartbeat("v8-dup");
     const worker = repo.workerRepo.getByMachineId("v8-dup")!;
-    const first = await postJson("/api/runs/trigger", {
+    const first = await postJson("/api/tests/trigger", {
       model_id: "v8-model",
       worker_id: worker.id,
       kind: "sweep",
@@ -266,7 +267,7 @@ describe("duplicate-trigger guard", () => {
     const firstRun = ((await first.json()) as { run: { id: string; root_run_id: string; kind: string } }).run;
     expect(firstRun.root_run_id).toBe(firstRun.id);
 
-    const second = await postJson("/api/runs/trigger", {
+    const second = await postJson("/api/tests/trigger", {
       model_id: "v8-model",
       worker_id: worker.id,
       kind: "sweep",
@@ -281,7 +282,7 @@ describe("duplicate-trigger guard", () => {
     // A different kind is not blocked by the standalone/sweep guard.
     drainActiveRuns();
     await heartbeat("v8-dup", { capabilities: ["benchmark", "curve-v1"] });
-    const otherKind = await postJson("/api/runs/trigger", {
+    const otherKind = await postJson("/api/tests/trigger", {
       model_id: "v8-model",
       worker_id: worker.id,
       kind: "runtime",
@@ -295,13 +296,13 @@ describe("duplicate-trigger guard", () => {
     drainActiveRuns();
     await heartbeat("v8-nullkind");
     const worker = repo.workerRepo.getByMachineId("v8-nullkind")!;
-    const standalone = await postJson("/api/runs/trigger", {
+    const standalone = await postJson("/api/tests/trigger", {
       model_id: "v8-model",
       worker_id: worker.id,
       sweep: baseSweep,
     });
     expect(standalone.status).toBe(201);
-    const dupStandalone = await postJson("/api/runs/trigger", {
+    const dupStandalone = await postJson("/api/tests/trigger", {
       model_id: "v8-model",
       worker_id: worker.id,
       sweep: baseSweep,
@@ -323,7 +324,7 @@ describe("M2 goals block", () => {
       workload: "chat",
       kv_preset: "extended",
     };
-    const res = await postJson("/api/runs/trigger", {
+    const res = await postJson("/api/tests/trigger", {
       model_id: "v8-model",
       worker_id: worker.id,
       kind: "sweep",
@@ -339,7 +340,7 @@ describe("M2 goals block", () => {
     await heartbeat("v8-goals-b");
     const worker = repo.workerRepo.getByMachineId("v8-goals-b")!;
     const payload = { model_id: "v8-model", worker_id: worker.id, sweep: baseSweep };
-    const res = await postJson("/api/runs/trigger", payload);
+    const res = await postJson("/api/tests/trigger", payload);
     expect(res.status).toBe(201);
     const run = ((await res.json()) as { run: { config: Record<string, unknown> } }).run;
     expect("goals" in run.config).toBe(false);
@@ -350,7 +351,7 @@ describe("capability gates", () => {
   it("refuses probes on workers without probe-v1 with the update copy", async () => {
     await heartbeat("v8-cap-old");
     const worker = repo.workerRepo.getByMachineId("v8-cap-old")!;
-    const res = await postJson("/api/runs/trigger", {
+    const res = await postJson("/api/tests/trigger", {
       model_id: "v8-model",
       worker_id: worker.id,
       kind: "probe",
@@ -365,7 +366,7 @@ describe("capability gates", () => {
   it("accepts probes on workers advertising probe-v1 and enqueues a run_probe job", async () => {
     await heartbeat("v8-cap-new", { capabilities: ["benchmark", "probe-v1"] });
     const worker = repo.workerRepo.getByMachineId("v8-cap-new")!;
-    const res = await postJson("/api/runs/trigger", {
+    const res = await postJson("/api/tests/trigger", {
       model_id: "v8-model",
       worker_id: worker.id,
       kind: "probe",
@@ -380,7 +381,7 @@ describe("capability gates", () => {
   it("validates probe bounds -- out-of-bounds yields 400, never a silent clamp", async () => {
     await heartbeat("v8-cap-bounds", { capabilities: ["benchmark", "probe-v1"] });
     const worker = repo.workerRepo.getByMachineId("v8-cap-bounds")!;
-    const res = await postJson("/api/runs/trigger", {
+    const res = await postJson("/api/tests/trigger", {
       model_id: "v8-model",
       worker_id: worker.id,
       kind: "probe",
@@ -388,7 +389,7 @@ describe("capability gates", () => {
       sweep: baseSweep,
     });
     expect(res.status).toBe(400);
-    const res2 = await postJson("/api/runs/trigger", {
+    const res2 = await postJson("/api/tests/trigger", {
       model_id: "v8-model",
       worker_id: worker.id,
       kind: "probe",
@@ -401,7 +402,7 @@ describe("capability gates", () => {
       sweep: baseSweep,
     });
     expect(res2.status).toBe(400);
-    const res3 = await postJson("/api/runs/trigger", {
+    const res3 = await postJson("/api/tests/trigger", {
       model_id: "v8-model",
       worker_id: worker.id,
       kind: "probe",
@@ -414,7 +415,7 @@ describe("capability gates", () => {
   it("stores a probe's mode and granularity on the run, and passes them to the worker job", async () => {
     await heartbeat("v8-cap-mode", { capabilities: ["benchmark", "probe-v1"] });
     const worker = repo.workerRepo.getByMachineId("v8-cap-mode")!;
-    const res = await postJson("/api/runs/trigger", {
+    const res = await postJson("/api/tests/trigger", {
       model_id: "v8-model",
       worker_id: worker.id,
       kind: "probe",
@@ -447,7 +448,7 @@ describe("capability gates", () => {
   it("flips a probe run to 'running' the moment the worker claims its run_probe job", async () => {
     await heartbeat("v8-cap-running", { capabilities: ["benchmark", "probe-v1"] });
     const worker = repo.workerRepo.getByMachineId("v8-cap-running")!;
-    const res = await postJson("/api/runs/trigger", {
+    const res = await postJson("/api/tests/trigger", {
       model_id: "v8-model",
       worker_id: worker.id,
       kind: "probe",
@@ -466,7 +467,7 @@ describe("capability gates", () => {
   it("rejects an unknown probe mode or granularity rather than silently searching differently", async () => {
     await heartbeat("v8-cap-mode-bad", { capabilities: ["benchmark", "probe-v1"] });
     const worker = repo.workerRepo.getByMachineId("v8-cap-mode-bad")!;
-    const badMode = await postJson("/api/runs/trigger", {
+    const badMode = await postJson("/api/tests/trigger", {
       model_id: "v8-model",
       worker_id: worker.id,
       kind: "probe",
@@ -475,7 +476,7 @@ describe("capability gates", () => {
     });
     expect(badMode.status).toBe(400);
 
-    const badGranularity = await postJson("/api/runs/trigger", {
+    const badGranularity = await postJson("/api/tests/trigger", {
       model_id: "v8-model",
       worker_id: worker.id,
       kind: "probe",
@@ -492,7 +493,7 @@ describe("capability gates", () => {
 
     // The removed searches, and no mode at all, are refused rather than run as something else.
     for (const mode of ["max_gpu", "max_context", "balanced", undefined]) {
-      const res = await postJson("/api/runs/trigger", {
+      const res = await postJson("/api/tests/trigger", {
         model_id: "v8-model",
         worker_id: worker.id,
         kind: "probe",
@@ -507,7 +508,7 @@ describe("capability gates", () => {
     drainActiveRuns();
     await heartbeat("v8-cap-quality-old");
     const worker = repo.workerRepo.getByMachineId("v8-cap-quality-old")!;
-    const res = await postJson("/api/runs/trigger", {
+    const res = await postJson("/api/tests/trigger", {
       model_id: "v8-model",
       worker_id: worker.id,
       kind: "quality",
@@ -523,7 +524,7 @@ describe("capability gates", () => {
     drainActiveRuns();
     await heartbeat("v8-cap-quality-new", { capabilities: ["benchmark", "quality-v1"] });
     const worker = repo.workerRepo.getByMachineId("v8-cap-quality-new")!;
-    const res = await postJson("/api/runs/trigger", {
+    const res = await postJson("/api/tests/trigger", {
       model_id: "v8-model",
       worker_id: worker.id,
       kind: "quality",
@@ -541,7 +542,7 @@ describe("capability gates", () => {
     drainActiveRuns();
     await heartbeat("v8-cap-quality-bounds", { capabilities: ["benchmark", "quality-v1"] });
     const worker = repo.workerRepo.getByMachineId("v8-cap-quality-bounds")!;
-    const badCtx = await postJson("/api/runs/trigger", {
+    const badCtx = await postJson("/api/tests/trigger", {
       model_id: "v8-model",
       worker_id: worker.id,
       kind: "quality",
@@ -549,7 +550,7 @@ describe("capability gates", () => {
       sweep: baseSweep,
     });
     expect(badCtx.status).toBe(400);
-    const badKv = await postJson("/api/runs/trigger", {
+    const badKv = await postJson("/api/tests/trigger", {
       model_id: "v8-model",
       worker_id: worker.id,
       kind: "quality",
@@ -557,7 +558,7 @@ describe("capability gates", () => {
       sweep: baseSweep,
     });
     expect(badKv.status).toBe(400);
-    const badHash = await postJson("/api/runs/trigger", {
+    const badHash = await postJson("/api/tests/trigger", {
       model_id: "v8-model",
       worker_id: worker.id,
       kind: "quality",
@@ -570,7 +571,7 @@ describe("capability gates", () => {
   it("refuses N1 curve points on workers without curve-v1", async () => {
     await heartbeat("v8-cap-curve-old");
     const worker = repo.workerRepo.getByMachineId("v8-cap-curve-old")!;
-    const res = await postJson("/api/runs/trigger", {
+    const res = await postJson("/api/tests/trigger", {
       model_id: "v8-model",
       worker_id: worker.id,
       kind: "runtime",
@@ -586,7 +587,7 @@ describe("capability gates", () => {
   it("refuses a curve point that would generate nothing", async () => {
     await heartbeat("v8-curve-zero-gen", { capabilities: ["benchmark", "curve-v1"] });
     const worker = repo.workerRepo.getByMachineId("v8-curve-zero-gen")!;
-    const res = await postJson("/api/runs/trigger", {
+    const res = await postJson("/api/tests/trigger", {
       model_id: "v8-model",
       worker_id: worker.id,
       kind: "runtime",
@@ -603,7 +604,7 @@ describe("capability gates", () => {
     drainActiveRuns();
     await heartbeat("v8-sweep-zero-gen");
     const worker = repo.workerRepo.getByMachineId("v8-sweep-zero-gen")!;
-    const res = await postJson("/api/runs/trigger", {
+    const res = await postJson("/api/tests/trigger", {
       model_id: "v8-model",
       worker_id: worker.id,
       sweep: { ...baseSweep, n_gen: [0] },
@@ -615,7 +616,7 @@ describe("capability gates", () => {
     drainActiveRuns();
     await heartbeat("v8-curve-explicit-gen", { capabilities: ["benchmark", "curve-v1"] });
     const worker = repo.workerRepo.getByMachineId("v8-curve-explicit-gen")!;
-    const res = await postJson("/api/runs/trigger", {
+    const res = await postJson("/api/tests/trigger", {
       model_id: "v8-model",
       worker_id: worker.id,
       kind: "runtime",
@@ -635,7 +636,7 @@ describe("capability gates", () => {
     });
     await heartbeat("v8-cap-curve-new", { capabilities: ["benchmark", "curve-v1"] });
     const worker = repo.workerRepo.getByMachineId("v8-cap-curve-new")!;
-    const res = await postJson("/api/runs/trigger", {
+    const res = await postJson("/api/tests/trigger", {
       model_id: "v8-trained",
       worker_id: worker.id,
       kind: "runtime",
@@ -653,7 +654,7 @@ describe("capability gates", () => {
     drainActiveRuns();
     await heartbeat("v8-cap-curve-multi", { capabilities: ["benchmark", "curve-v1"] });
     const worker = repo.workerRepo.getByMachineId("v8-cap-curve-multi")!;
-    const res = await postJson("/api/runs/trigger", {
+    const res = await postJson("/api/tests/trigger", {
       model_id: "v8-model",
       worker_id: worker.id,
       kind: "runtime",
@@ -671,7 +672,7 @@ describe("capability gates", () => {
     drainActiveRuns();
     await heartbeat("v8-cap-curve-multi-bad", { capabilities: ["benchmark", "curve-v1"] });
     const worker = repo.workerRepo.getByMachineId("v8-cap-curve-multi-bad")!;
-    const res = await postJson("/api/runs/trigger", {
+    const res = await postJson("/api/tests/trigger", {
       model_id: "v8-trained",
       worker_id: worker.id,
       kind: "runtime",
@@ -688,7 +689,7 @@ describe("capability gates", () => {
 // duplicate-trigger guard / becoming its own root.
 describe("N2 probe batching", () => {
   async function triggerProbe(workerId: string, extra: Record<string, unknown> = {}) {
-    return postJson("/api/runs/trigger", {
+    return postJson("/api/tests/trigger", {
       model_id: "v8-model",
       worker_id: workerId,
       kind: "probe",
@@ -734,7 +735,7 @@ describe("N2 probe batching", () => {
     drainActiveRuns();
     await heartbeat("v8-batch-c", { capabilities: ["benchmark", "probe-v1"] });
     const worker = repo.workerRepo.getByMachineId("v8-batch-c")!;
-    const sweepRun = await postJson("/api/runs/trigger", {
+    const sweepRun = await postJson("/api/tests/trigger", {
       model_id: "v8-model",
       worker_id: worker.id,
       kind: "sweep",
@@ -754,7 +755,7 @@ describe("N2 probe batching", () => {
     const first = await triggerProbe(worker.id);
     const firstRunId = ((await first.json()) as { run: { id: string } }).run.id;
 
-    const res = await postJson("/api/runs/trigger", {
+    const res = await postJson("/api/tests/trigger", {
       model_id: "v8-model",
       worker_id: worker.id,
       kind: "sweep",
@@ -782,7 +783,7 @@ describe("N2 probe batching", () => {
     expect(members).toHaveLength(5);
   });
 
-  it("GET /api/runs/:id/batch-members lists every sibling under the root", async () => {
+  it("GET /api/tests/:id/batch-members lists every sibling under the root", async () => {
     drainActiveRuns();
     await heartbeat("v8-batch-members", { capabilities: ["benchmark", "probe-v1"] });
     const worker = repo.workerRepo.getByMachineId("v8-batch-members")!;
@@ -791,13 +792,13 @@ describe("N2 probe batching", () => {
     const second = await triggerProbe(worker.id, { probe_batch_root_id: firstRunId });
     const secondRunId = ((await second.json()) as { run: { id: string } }).run.id;
 
-    const res = await fetch(`${baseUrl}/api/runs/${firstRunId}/batch-members`);
+    const res = await fetch(`${baseUrl}/api/tests/${firstRunId}/batch-members`);
     expect(res.status).toBe(200);
     const { members } = (await res.json()) as { members: { id: string }[] };
     expect(members.map((m) => m.id).sort()).toEqual([firstRunId, secondRunId].sort());
 
     // Reachable from any member's own id too, not just the root's.
-    const fromSibling = await fetch(`${baseUrl}/api/runs/${secondRunId}/batch-members`);
+    const fromSibling = await fetch(`${baseUrl}/api/tests/${secondRunId}/batch-members`);
     const { members: fromSiblingMembers } = (await fromSibling.json()) as { members: { id: string }[] };
     expect(fromSiblingMembers).toHaveLength(2);
   });
@@ -839,7 +840,7 @@ describe("N2 probe batching", () => {
 
     // Neither job has been claimed yet -- both are still pending, so stop
     // reconciles them immediately rather than waiting on a heartbeat.
-    const stopRes = await postJson(`/api/runs/${firstRunId}/stop`, {});
+    const stopRes = await postJson(`/api/tests/${firstRunId}/stop`, {});
     expect(stopRes.status).toBe(200);
 
     expect(repo.getTest(undefined, firstRunId)?.status).toBe("cancelled");
@@ -861,7 +862,7 @@ describe("N3 comparisons require the model already registered on the target work
     });
     const worker = repo.workerRepo.getByMachineId("v8-cmp-worker-missing")!;
 
-    const first = await postJson("/api/runs/trigger", {
+    const first = await postJson("/api/tests/trigger", {
       model_id: "v8-cmp-a",
       worker_id: worker.id,
       kind: "sweep",
@@ -891,7 +892,7 @@ describe("N3 comparisons require the model already registered on the target work
     });
     const worker = repo.workerRepo.getByMachineId("v8-cmp-worker-present")!;
 
-    const first = await postJson("/api/runs/trigger", {
+    const first = await postJson("/api/tests/trigger", {
       model_id: hashC,
       worker_id: worker.id,
       kind: "sweep",
@@ -899,7 +900,7 @@ describe("N3 comparisons require the model already registered on the target work
       comparison_id: "cmp-present-1",
     });
     expect(first.status).toBe(201);
-    const second = await postJson("/api/runs/trigger", {
+    const second = await postJson("/api/tests/trigger", {
       model_id: hashD,
       worker_id: worker.id,
       kind: "sweep",
@@ -917,7 +918,7 @@ describe("N3 comparisons require the model already registered on the target work
     await heartbeat("v8-cmp-worker-legacy", { model_files: [{ path: "cmp-e.gguf", size_bytes: 1000 }] });
     const worker = repo.workerRepo.getByMachineId("v8-cmp-worker-legacy")!;
 
-    const res = await postJson("/api/runs/trigger", {
+    const res = await postJson("/api/tests/trigger", {
       model_id: "v8-cmp-e",
       worker_id: worker.id,
       kind: "sweep",
@@ -936,7 +937,7 @@ describe("chain quotas", () => {
     void repo;
     const ids: string[] = [];
     for (let i = 0; i < 3; i++) {
-      const res = await postJson("/api/runs/trigger", {
+      const res = await postJson("/api/tests/trigger", {
         model_id: `v8-model-${i}`,
         worker_id: worker.id,
         sweep: baseSweep,
@@ -950,7 +951,7 @@ describe("chain quotas", () => {
           source: "local",
           metadata: {},
         });
-        const retry = await postJson("/api/runs/trigger", {
+        const retry = await postJson("/api/tests/trigger", {
           model_id: `v8-model-${i}`,
           worker_id: worker.id,
           sweep: baseSweep,
@@ -970,14 +971,14 @@ describe("chain quotas", () => {
     }
     // A fourth non-probe run must be refused...
     repo.registerModel({ id: "v8-model-x", filename: "mx.gguf", size_bytes: 1, source: "local", metadata: {} });
-    const fourth = await postJson("/api/runs/trigger", {
+    const fourth = await postJson("/api/tests/trigger", {
       model_id: "v8-model-x",
       worker_id: worker.id,
       sweep: baseSweep,
     });
     expect(fourth.status).toBe(409);
     // ...but a probe is exempt.
-    const probe = await postJson("/api/runs/trigger", {
+    const probe = await postJson("/api/tests/trigger", {
       model_id: "v8-model-x",
       worker_id: worker.id,
       kind: "probe",
@@ -996,7 +997,7 @@ describe("fill curve trigger", () => {
     drainActiveRuns();
     await heartbeat("v8-fill-old", { capabilities: ["benchmark", "curve-v1"] });
     const worker = repo.workerRepo.getByMachineId("v8-fill-old")!;
-    const res = await postJson("/api/runs/trigger", {
+    const res = await postJson("/api/tests/trigger", {
       model_id: "v8-model",
       worker_id: worker.id,
       kind: "sweep",
@@ -1011,7 +1012,7 @@ describe("fill curve trigger", () => {
     await heartbeat("v8-fill-bad", { capabilities: ["benchmark", "fill-curve-v1"] });
     const worker = repo.workerRepo.getByMachineId("v8-fill-bad")!;
     const post = (extra: Record<string, unknown>) =>
-      postJson("/api/runs/trigger", { model_id: "v8-model", worker_id: worker.id, sweep: fillSweep, ...extra });
+      postJson("/api/tests/trigger", { model_id: "v8-model", worker_id: worker.id, sweep: fillSweep, ...extra });
 
     expect((await post({ kind: "runtime", fill_curve: { ctx: 4096 } })).status).toBe(400);
     const beyond = await post({ kind: "sweep", model_id: "v8-trained", fill_curve: { ctx: 65536 } });
@@ -1025,7 +1026,7 @@ describe("fill curve trigger", () => {
     drainActiveRuns();
     await heartbeat("v8-fill-ok", { capabilities: ["benchmark", "fill-curve-v1"] });
     const worker = repo.workerRepo.getByMachineId("v8-fill-ok")!;
-    const res = await postJson("/api/runs/trigger", {
+    const res = await postJson("/api/tests/trigger", {
       model_id: "v8-model",
       worker_id: worker.id,
       kind: "sweep",

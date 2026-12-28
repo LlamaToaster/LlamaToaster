@@ -13,10 +13,12 @@ const tmpDir = mkdtempSync(join(tmpdir(), "llamatoaster-legacy-history-test-"));
 process.env.DB_PATH = join(tmpDir, "test.db");
 
 let repo: typeof RepoType;
+let createTestWorker: (typeof import("../test-workers.js"))["createTestWorker"];
 let getDb: typeof GetDbType;
 
 beforeAll(async () => {
   ({ repo } = await import("./repo.js"));
+  ({ createTestWorker } = await import("../test-workers.js"));
   ({ getDb } = await import("./migrate.js"));
 });
 
@@ -49,7 +51,7 @@ describe("repo.claimLegacyHistory", () => {
     insertLegacyRun(db, "legacy-run-1");
     insertLegacyResult(db, "legacy-result-1", "legacy-run-1");
     insertLegacyRunItem(db, "legacy-item-1", "legacy-run-1");
-    const legacyWorker = repo.workerRepo.getOrCreateByMachineId("legacy-machine-1", "legacy-box");
+    const legacyWorker = createTestWorker("legacy-machine-1", "legacy-box");
 
     // A run created normally, already owned by someone real -- must survive
     // the claim untouched. Inserted BEFORE the first claim below so this

@@ -1,4 +1,4 @@
-import type { FastifyInstance } from "fastify";
+import type { FastifyInstance, FastifyRequest } from "fastify";
 import { createPublicKey, randomBytes, verify } from "node:crypto";
 import { repo } from "../db/repo.js";
 import type { WorkerEnrolment } from "../db/repo.js";
@@ -22,6 +22,7 @@ import {
 import { reenrolMessage } from "../../../../shared/machineKey.js";
 import type { AuthenticatedRequest } from "../auth-middleware.js";
 import { userOrIpKeyGenerator, assertOwnsWorker, assertOwnerPassesAllowlist } from "../auth-middleware.js";
+import { authEnabled } from "../auth-config.js";
 import type {
   DeviceStartResponse,
   DeviceTokenSuccess,
@@ -74,18 +75,15 @@ function gpuFromHardwareJson(json: string | null): string | null {
   }
 }
 
-// Public (device-initiated, before any human/session is involved) --
-// registered unconditionally, same reasoning as routes/auth.ts's own
-// always-on routes: harmless without AUTH_ENABLED (a pending enrolment
-// nobody can ever approve just expires in 15 minutes), and a single-tenant
-// deployment's workers use the WORKER_SHARED_TOKEN path instead anyway,
-// never calling these at all.
+// Public (device-initiated, before any human/session is involved): the worker
+// asks for a code, signs a challenge, and redeems the code once a human has
+// approved it in the dashboard (deviceApprovalRoutes below).
 export async function deviceRoutes(app: FastifyInstance): Promise<void> {
   // Doubles as re-enrolment. Three cases, by what
   // getByMachineId finds: nothing (a brand-new machine -> a pending row), an
-  // unowned row (a retried first enrolment or a shared-token machine -> reissue
-  // on that row), or an OWNED machine (-> a separate re-enrolment attempt,
-  // see the comment on that branch below).
+  // unowned row (a retried first enrolment, or a machine recorded before
+  // device enrolment existed -> reissue on that row), or an OWNED machine
+  // (-> a separate re-enrolment attempt, see the comment on that branch below).
   app.post(
     "/api/device/start",
     // Carries a HardwareInfo blob (cpu flags, gpu list, per-core topology), same
@@ -120,8 +118,9 @@ export async function deviceRoutes(app: FastifyInstance): Promise<void> {
           publicKey,
         });
       } else if (!enrolment.userId) {
-        // Nobody owns it yet (a retried first enrolment, or a
-        // shared-token machine moving over) -- still needs a human's approval.
+        // Nobody owns it yet (a retried first enrolment, or a machine
+        // recorded before device enrolment existed) -- still needs a human's
+        // approval.
         repo.workerRepo.reissueEnrolment(enrolment.id, {
           hostname,
           platform,
@@ -186,9 +185,7 @@ export async function deviceRoutes(app: FastifyInstance): Promise<void> {
   // its worker registers its public key once, over its own worker session.
   // Never replaces a key already on file (409) -- from then on only the
   // owner's approval can. /api/worker/* is exempt from the user-session
-  // middleware; this handler accepts an enrolled worker session only, never
-  // the shared deployment secret (a shared-token machine has no owner to
-  // reconnect to).
+  // middleware; this handler checks the worker session itself.
   app.post("/api/worker/register-key", { bodyLimit: 2_048 }, async (req, reply) => {
     const worker = resolveWorkerSession(req);
     if (!worker) throw new UnauthorizedError("this route requires an enrolled worker session");
@@ -261,9 +258,27 @@ export async function deviceRoutes(app: FastifyInstance): Promise<void> {
   );
 }
 
-// Authenticated (req.user) -- registered only when AUTH_ENABLED, same gate
-// and reasoning as routes/sessions.ts's sessionRoutes: these read req.user
-// unconditionally, which only the auth middleware ever populates.
+// Who is approving, as the two routes below need it. With logins on, the
+// signed-in user (the auth middleware has already refused a request without
+// one): their machines are the only ones they may see or reconnect, and a new
+// machine becomes theirs. Without logins, whoever uses the dashboard -- the
+// same trust as every other route in that mode: no owner check (scope
+// undefined, as sessionScope gives), and a new machine goes to the server's
+// local owner (LOCAL_OWNER_ID in db/repo/users.ts), created on first use.
+interface Approver {
+  scope: string | undefined;
+  ownerId: () => string;
+}
+
+function approver(req: FastifyRequest): Approver {
+  const user = (req as AuthenticatedRequest).user;
+  if (user) return { scope: user.id, ownerId: () => user.id };
+  if (authEnabled()) throw new UnauthorizedError("no session");
+  return { scope: undefined, ownerId: () => repo.userRepo.ensureLocalOwner() };
+}
+
+// The browser half of enrolment: look up a code, approve it. Registered
+// whatever AUTH_ENABLED says (see approver above for what changes).
 export async function deviceApprovalRoutes(app: FastifyInstance): Promise<void> {
   // 60/min covers the client's 2s poll of one code with headroom; status answers "is this a live code, and whose
   // machine is it" for any guess, so leaving it unthrottled would let an
@@ -272,13 +287,14 @@ export async function deviceApprovalRoutes(app: FastifyInstance): Promise<void> 
     "/api/device/status",
     { config: { rateLimit: { max: 60, timeWindow: "1 minute", keyGenerator: userOrIpKeyGenerator } } },
     async (req): Promise<DeviceStatusResponse> => {
+      const { scope } = approver(req);
       const userCode = req.query.user_code ?? "";
       const worker = repo.workerRepo.getByUserCode(userCode);
       if (!worker) {
         // A reconnect of an owned machine. Only its owner sees it at all.
         const attempt = repo.workerRepo.getReenrolmentByUserCode(userCode);
         const target = attempt ? repo.workerRepo.getEnrolmentById(attempt.workerId) : undefined;
-        if (!attempt || !target || target.userId !== (req as AuthenticatedRequest).user.id) {
+        if (!attempt || !target || (scope !== undefined && target.userId !== scope)) {
           return { state: "not_found" as const };
         }
         if (attempt.approvedAt) return { state: "approved" as const };
@@ -308,8 +324,7 @@ export async function deviceApprovalRoutes(app: FastifyInstance): Promise<void> 
       // the "looks like a machine you already have" warning up front, before
       // the human even reaches for the Approve button -- see
       // workerRepo.findPossibleDuplicate's own doc comment for why this exists.
-      const userId = (req as AuthenticatedRequest).user.id;
-      const possibleDuplicate = repo.workerRepo.findPossibleDuplicate(userId, worker.id) ?? null;
+      const possibleDuplicate = repo.workerRepo.findPossibleDuplicate(scope, worker.id) ?? null;
       return {
         state: "pending" as const,
         machine: { hostname: worker.hostname, platform: worker.platform, arch: worker.arch, gpu: worker.gpuModel },
@@ -322,16 +337,19 @@ export async function deviceApprovalRoutes(app: FastifyInstance): Promise<void> 
     "/api/device/approve",
     { config: { rateLimit: { max: 20, timeWindow: "1 minute", keyGenerator: userOrIpKeyGenerator } } },
     async (req): Promise<DeviceApproveResponse> => {
+      const { scope, ownerId } = approver(req);
       if (!req.body || typeof req.body !== "object") throw new BadRequestError("user_code is required");
       const userCode = typeof req.body.user_code === "string" ? req.body.user_code : "";
       const worker = repo.workerRepo.getByUserCode(userCode);
       if (!worker) {
         const attempt = repo.workerRepo.getReenrolmentByUserCode(userCode);
         const target = attempt ? repo.workerRepo.getEnrolmentById(attempt.workerId) : undefined;
-        if (!attempt || !target) throw new NotFoundError("invalid or expired code");
+        // A reconnect attempt is only ever made for an owned machine (POST
+        // /api/device/start).
+        if (!attempt || !target?.userId) throw new NotFoundError("invalid or expired code");
         // Enforced here, not left to the UI: a reconnect can only ever be
         // approved by the machine's existing owner.
-        if (target.userId !== (req as AuthenticatedRequest).user.id) {
+        if (scope !== undefined && target.userId !== scope) {
           throw new ForbiddenError("only this machine's owner can approve reconnecting it");
         }
         if (attempt.approvedAt) throw new ConflictError("already approved");
@@ -347,18 +365,17 @@ export async function deviceApprovalRoutes(app: FastifyInstance): Promise<void> 
       if (worker.enrolmentExpiresAt == null || worker.enrolmentExpiresAt < Date.now()) {
         throw new NotFoundError("invalid or expired code");
       }
-      const userId = (req as AuthenticatedRequest).user.id;
       // Merge takes priority over confirm_duplicate/plain-approve when both
       // are somehow present -- the client only ever sends one. Re-checked
       // here (not just trusted from a prior GET /status or the human's
       // earlier click) since that's a separate, unauthoritative poll: a
       // stale/mismatched merge target is refused rather than trusted blindly.
       if (req.body.merge_into) {
-        const duplicateOf = repo.workerRepo.findPossibleDuplicate(userId, worker.id);
+        const duplicateOf = repo.workerRepo.findPossibleDuplicate(scope, worker.id);
         if (!duplicateOf || duplicateOf.id !== req.body.merge_into) {
           throw new BadRequestError("that machine is no longer a suggested match -- refresh and try again");
         }
-        assertOwnsWorker(userId, req.body.merge_into);
+        assertOwnsWorker(scope, req.body.merge_into);
         // Same reasoning /api/device/start already applies when a known
         // machine_id re-enrols (above): a merge re-issues this worker's
         // identity, so a session from whichever install is being merged away
@@ -371,12 +388,12 @@ export async function deviceApprovalRoutes(app: FastifyInstance): Promise<void> 
       // (confirm_duplicate) skips straight to approving as a new, separate
       // worker.
       if (!req.body.confirm_duplicate) {
-        const duplicateOf = repo.workerRepo.findPossibleDuplicate(userId, worker.id);
+        const duplicateOf = repo.workerRepo.findPossibleDuplicate(scope, worker.id);
         if (duplicateOf) {
           return { ok: false, needsConfirmation: true, duplicateOf };
         }
       }
-      repo.workerRepo.approve(worker.id, userId);
+      repo.workerRepo.approve(worker.id, ownerId());
       return { ok: true, machine: { hostname: worker.hostname } };
     }
   );

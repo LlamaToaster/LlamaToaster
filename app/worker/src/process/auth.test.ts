@@ -80,10 +80,7 @@ describe("worker sign-in", () => {
     });
   });
 
-  it("does not refresh a shared token, or on any other error", async () => {
-    const shared = worker({ worker_shared_token: "s" });
-    await shared.ensureAuthCredential();
-    await expect(shared.withAuth(takes("other"))).rejects.toThrow("expired");
+  it("does not refresh on any error but an expired session", async () => {
     const session = worker({ session_token: "old", refresh_token: "r1" });
     await session.ensureAuthCredential();
     await expect(session.withAuth(async () => Promise.reject(new HttpError(503, "down")))).rejects.toThrow("down");

@@ -8,18 +8,6 @@ import { IconChevronDown } from "../components/icons";
 
 export function Workers() {
   const { order, status, loaded, refresh } = useWorkerStatuses();
-  // Device enrolment needs AUTH_ENABLED (server-side routes + client gate);
-  // checked once here so the collapsible add-machine section simply doesn't
-  // exist on a single-tenant deployment rather than showing a dead panel.
-  const [authEnabled, setAuthEnabled] = useState<boolean | null>(null);
-
-  useEffect(() => {
-    import("../api/client")
-      .then(({ api }) => api.getAuthStatus())
-      .then((s) => setAuthEnabled(s.authEnabled))
-      .catch(() => setAuthEnabled(false));
-  }, []);
-
   // Lifted up (rather than left inside AddMachinePanel) so the compact code
   // box next to the collapsed summary below and the full panel underneath
   // share one code/status/approve state instead of drifting independently.
@@ -58,47 +46,41 @@ export function Workers() {
         </div>
       </div>
 
-      {authEnabled && (
-        <details
-          className="group mt-4 border-t border-border"
-          open={detailsOpen}
-          onToggle={(e) => setDetailsOpen(e.currentTarget.open)}
-        >
-          <summary className="flex cursor-pointer items-center gap-2 px-5 py-3 text-sm font-semibold text-fg select-none">
-            Add a machine
-            <span className="text-xs font-normal text-muted">
-              — connect your machine by running a single terminal command
-            </span>
-            {/* Kept visible (and interactive) while the section is
-                collapsed, so a code from a headless setup can be entered
-                without expanding this whole panel first -- stopPropagation
-                keeps clicking/typing here from toggling the <details>. A
-                <span>, not a <div>, to stay within <summary>'s phrasing
-                content model while still getting flex layout from the
-                Tailwind class. */}
-            <span className="ml-auto flex items-center gap-3">
-              <input
-                type="text"
-                value={enrolment.codeInput}
-                onChange={(e) => enrolment.handleCodeChange(e.target.value)}
-                onClick={(e) => e.stopPropagation()}
-                placeholder="ABCD-EFGH"
-                maxLength={9}
-                aria-label="Enrolment code"
-                className="w-32 rounded-lg border border-border-strong bg-surface px-2.5 py-1 text-center font-mono text-xs text-fg outline-none focus:border-accent/50"
-              />
-              <IconChevronDown
-                width={14}
-                height={14}
-                className="text-muted transition-transform group-open:rotate-180"
-              />
-            </span>
-          </summary>
-          <div className="border-t border-border px-5 py-4">
-            <AddMachinePanel enrolment={enrolment} />
-          </div>
-        </details>
-      )}
+      <details
+        className="group mt-4 border-t border-border"
+        open={detailsOpen}
+        onToggle={(e) => setDetailsOpen(e.currentTarget.open)}
+      >
+        <summary className="flex cursor-pointer items-center gap-2 px-5 py-3 text-sm font-semibold text-fg select-none">
+          Add a machine
+          <span className="text-xs font-normal text-muted">
+            — connect your machine by running a single terminal command
+          </span>
+          {/* Kept visible (and interactive) while the section is
+              collapsed, so a code from a headless setup can be entered
+              without expanding this whole panel first -- stopPropagation
+              keeps clicking/typing here from toggling the <details>. A
+              <span>, not a <div>, to stay within <summary>'s phrasing
+              content model while still getting flex layout from the
+              Tailwind class. */}
+          <span className="ml-auto flex items-center gap-3">
+            <input
+              type="text"
+              value={enrolment.codeInput}
+              onChange={(e) => enrolment.handleCodeChange(e.target.value)}
+              onClick={(e) => e.stopPropagation()}
+              placeholder="ABCD-EFGH"
+              maxLength={9}
+              aria-label="Enrolment code"
+              className="w-32 rounded-lg border border-border-strong bg-surface px-2.5 py-1 text-center font-mono text-xs text-fg outline-none focus:border-accent/50"
+            />
+            <IconChevronDown width={14} height={14} className="text-muted transition-transform group-open:rotate-180" />
+          </span>
+        </summary>
+        <div className="border-t border-border px-5 py-4">
+          <AddMachinePanel enrolment={enrolment} />
+        </div>
+      </details>
 
       {loaded && order.length === 0 && <p className="mt-6 text-sm text-muted">No workers configured.</p>}
 

@@ -133,7 +133,6 @@ export const exportTestHandler =
 
 export async function exchangeRoutes(app: FastifyInstance): Promise<void> {
   app.get("/api/tests/:id/export", exportTestHandler(sessionScope));
-  app.get("/api/runs/:id/export", exportTestHandler(sessionScope));
 
   app.post<{ Body: { bundle?: unknown; opt_in_scoring?: boolean } }>(
     "/api/import",

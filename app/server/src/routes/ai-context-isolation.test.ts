@@ -14,11 +14,13 @@ const tmpDir = mkdtempSync(join(tmpdir(), "llamatoaster-ai-context-isolation-tes
 process.env.DB_PATH = join(tmpDir, "test.db");
 
 let repo: (typeof import("../db/repo.js"))["repo"];
+let createTestWorker: (typeof import("../test-workers.js"))["createTestWorker"];
 let buildContextSnapshot: (userId: string | undefined) => string;
 let getDb: (typeof import("../db/migrate.js"))["getDb"];
 
 beforeAll(async () => {
   ({ repo } = await import("../db/repo.js"));
+  ({ createTestWorker } = await import("../test-workers.js"));
   ({ getDb } = await import("../db/migrate.js"));
   ({ buildContextSnapshot } = await import("./ai.js"));
 });
@@ -32,7 +34,7 @@ afterAll(() => {
 });
 
 function claimWorker(machineId: string, userId: string, hostname: string): void {
-  const worker = repo.workerRepo.getOrCreateByMachineId(machineId, hostname);
+  const worker = createTestWorker(machineId, hostname);
   getDb().prepare(`UPDATE workers SET user_id = ? WHERE id = ?`).run(userId, worker.id);
 }
 

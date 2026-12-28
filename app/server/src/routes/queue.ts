@@ -332,7 +332,7 @@ export async function queueRoutes(app: FastifyInstance): Promise<void> {
   // extending it, and the reaper (index.ts) would requeue it as if the
   // worker had crashed -- re-handing an already-finished benchmark job back
   // out for a second execution. A 'benchmark' job's run_items/results are
-  // already recorded via the existing per-item POST /api/runs/:id/items/:idx
+  // already recorded via the existing per-item POST /api/tests/:id/items/:idx
   // reports throughout execution; this call is purely about the job
   // bookkeeping row, not run data.
   app.post<{ Params: { jobId: string }; Body: { ok?: boolean; error?: string } }>(

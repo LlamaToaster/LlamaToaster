@@ -10,10 +10,12 @@ process.env.AUTH_ENABLED = "true";
 
 let app: FastifyInstance;
 let repo: (typeof import("./db/repo.js"))["repo"];
+let createTestWorker: (typeof import("./test-workers.js"))["createTestWorker"];
 let allowlistRepo: (typeof import("./db/betaRepo.js"))["allowlistRepo"];
 
 beforeAll(async () => {
   ({ repo } = await import("./db/repo.js"));
+  ({ createTestWorker } = await import("./test-workers.js"));
   ({ allowlistRepo } = await import("./db/betaRepo.js"));
   app = Fastify({ logger: false });
   app.addContentTypeParser("application/gzip", { parseAs: "buffer" }, (_req, body, done) => done(null, body));
@@ -35,7 +37,7 @@ afterAll(async () => {
 
 it("cuts a machine off with its owner's account and lets it back in without re-enrolling", async () => {
   const user = repo.userRepo.upsertByIdentity("github", { providerUserId: "99001", login: "owner", avatarUrl: null });
-  const worker = repo.workerRepo.getOrCreateByMachineId("gated-machine", "box");
+  const worker = createTestWorker("gated-machine", "box");
   repo.workerRepo.approve(worker.id, user.id);
   const { token, refresh } = repo.sessionRepo.create(user.id, { isWorker: true, workerId: worker.id }) as {
     token: string;

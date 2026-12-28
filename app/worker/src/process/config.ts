@@ -19,21 +19,12 @@ export interface WorkerConfig {
   url: string;
   // Stable id this worker persists locally, generated once on first boot and
   // reused across restarts -- this, not worker_name, is what identifies this
-  // machine to the server. Self-announced: the
-  // first heartbeat/queue-poll carrying a machine_id the server has never
-  // seen creates its `workers` row.
+  // machine to the server, which records it at device enrolment
+  // (POST /api/device/start).
   machine_id?: string;
-  // Legacy, still supported: a single shared secret authenticating
-  // every worker, checked as a Bearer token on every pull-queue call. Kept
-  // working unchanged for an already-deployed worker whose config.json was
-  // never migrated -- only consulted when session_token below is absent (see
-  // ensureAuthCredential in auth.ts and app/server/src/worker-auth.ts's dual-mode
-  // authenticateWorker).
-  worker_shared_token?: string;
-  // This worker's own per-worker session, normally obtained once via
-  // device-code enrolment (see ensureAuthCredential) and persisted back
-  // here so a restart doesn't re-enrol. Takes priority over
-  // worker_shared_token when both happen to be present.
+  // This worker's own per-worker session, obtained once via device-code
+  // enrolment (see ensureAuthCredential) and persisted back here so a
+  // restart doesn't re-enrol.
   session_token?: string;
   // Rotates alongside session_token (see refreshWorkerSession) -- presented
   // only to POST /api/auth/refresh, never to any other route.
@@ -87,7 +78,7 @@ export type PersistConfig = (patch: Partial<WorkerConfig>) => void;
 export function openConfig(configPath: string): { config: WorkerConfig; persistConfig: PersistConfig } {
   function loadConfig(): WorkerConfig {
     const raw = readFileSync(configPath, "utf8");
-    const parsed = JSON.parse(raw) as WorkerConfig & { vps_url?: string };
+    const parsed = JSON.parse(raw) as WorkerConfig & { vps_url?: string; worker_shared_token?: string };
     // Back-compat for a config.json written before the vps_url -> url rename --
     // persistConfig below re-serializes under the new key on next write, so
     // this only ever matters for the very first load after upgrading.
@@ -95,6 +86,13 @@ export function openConfig(configPath: string): { config: WorkerConfig; persistC
       parsed.url = parsed.vps_url;
     }
     delete parsed.vps_url;
+    // The old shared worker token, which servers no longer accept. Dropped
+    // here, so the next persistConfig (enrolment saves its session at once)
+    // writes the file without it.
+    if (parsed.worker_shared_token !== undefined) {
+      log.info("config.json's worker_shared_token is no longer used -- this machine connects with an approval code");
+      delete parsed.worker_shared_token;
+    }
     return parsed;
   }
 
@@ -104,9 +102,7 @@ export function openConfig(configPath: string): { config: WorkerConfig; persistC
   // platform, not checked here directly) for the POSIX mode bits used, but the
   // call itself doesn't throw for a plain 0o600, so this stays safe to call
   // unconditionally on every platform. config.json holds a 90-day bearer
-  // credential once session_token is populated, same
-  // as the shared secret it replaces, so this runs regardless of which auth
-  // mode is active.
+  // credential once session_token is populated.
   function secureConfigFile(): void {
     try {
       chmodSync(configPath, 0o600);
@@ -143,10 +139,10 @@ export function openConfig(configPath: string): { config: WorkerConfig; persistC
     persistConfig({ machine_public_key: key.publicKeyPem, machine_private_key: key.privateKeyPem });
     log.info("generated new machine key");
   }
-  // No hard requirement on worker_shared_token/session_token here --
+  // No hard requirement on session_token here --
   // see ensureAuthCredential, called once hardware detection has run
-  // (device enrolment needs platform/arch): neither being set is the normal
-  // state for a fresh install and triggers enrolment rather than failing.
+  // (device enrolment needs platform/arch): no session is the normal state
+  // for a fresh install and triggers enrolment rather than failing.
 
   return { config, persistConfig };
 }

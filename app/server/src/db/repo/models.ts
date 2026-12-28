@@ -326,7 +326,7 @@ export const modelRepo = {
   },
 
   // A model deleted while a run against it is still in flight would let the
-  // worker's eventual per-item terminal report (POST /api/runs/:id/items/:idx,
+  // worker's eventual per-item terminal report (POST /api/tests/:id/items/:idx,
   // see routes/tests/reportItem.ts) hit the same FK constraint above once it tries to
   // insert a `results` row for a model that's already gone -- that insert
   // would fail, the worker's safeItemTerminal would retry and give up, and

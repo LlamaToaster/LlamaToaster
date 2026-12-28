@@ -7,13 +7,15 @@ import Fastify, { type FastifyInstance } from "fastify";
 
 const tmpDir = mkdtempSync(join(tmpdir(), "llamatoaster-daemon-route-test-"));
 process.env.DB_PATH = join(tmpDir, "test.db");
-process.env.WORKER_SHARED_TOKEN = "route-test-secret";
 
 let sweepLiveState: (typeof import("./daemon.js"))["sweepLiveState"];
 let liveStateSizes: (typeof import("./daemon.js"))["liveStateSizes"];
 let app: FastifyInstance;
 let baseUrl: string;
 let repo: (typeof import("../db/repo.js"))["repo"];
+let createTestWorker: (typeof import("../test-workers.js"))["createTestWorker"];
+let workerToken: (typeof import("../test-workers.js"))["workerToken"];
+let machineToken: string;
 let daemonRepo: (typeof import("../db/daemonRepo.js"))["daemonRepo"];
 let getDb: (typeof import("../db/migrate.js"))["getDb"];
 
@@ -48,7 +50,7 @@ function telemetry(extra: Record<string, unknown> = {}) {
     "POST",
     "/api/worker/daemon/telemetry",
     { machine_id: MACHINE, hostname: MACHINE, config_version: 0, ...extra },
-    "route-test-secret"
+    machineToken
   );
 }
 
@@ -101,6 +103,7 @@ let workerId: string;
 
 beforeAll(async () => {
   ({ repo } = await import("../db/repo.js"));
+  ({ createTestWorker, workerToken } = await import("../test-workers.js"));
   ({ daemonRepo } = await import("../db/daemonRepo.js"));
   ({ getDb } = await import("../db/migrate.js"));
   const { queueRoutes } = await import("./queue.js");
@@ -116,8 +119,9 @@ beforeAll(async () => {
   const addr = app.server.address();
   baseUrl = `http://127.0.0.1:${typeof addr === "object" && addr ? addr.port : 0}`;
 
-  // A first heartbeat creates the machine, same as a real worker.
-  const res = await send("POST", "/api/worker/heartbeat", workerState(), "route-test-secret");
+  // An approved machine's first heartbeat, same as a real worker.
+  machineToken = workerToken(MACHINE);
+  const res = await send("POST", "/api/worker/heartbeat", workerState(), machineToken);
   workerId = ((await res.json()) as { worker_id: string }).worker_id;
 
   repo.registerModel({
@@ -215,7 +219,7 @@ describe("load and unload", () => {
       sampling: { values: { temperature: 0.4 } },
     });
     expect(res.status).toBe(202);
-    const claimed = await send("POST", "/api/worker/queue", workerState(), "route-test-secret");
+    const claimed = await send("POST", "/api/worker/queue", workerState(), machineToken);
     const job = (await claimed.json()) as {
       type: string;
       job_id: string;
@@ -243,7 +247,7 @@ describe("load and unload", () => {
         "POST",
         "/api/worker/heartbeat",
         { ...workerState(), active_job: { job_id: job.job_id, phase: "loading" } },
-        "route-test-secret"
+        machineToken
       )
     ).json()) as { control: { cancel_job_ids: string[] } };
     expect(hb.control.cancel_job_ids).toContain(job.job_id);
@@ -251,7 +255,7 @@ describe("load and unload", () => {
       "POST",
       `/api/worker/jobs/${job.job_id}/complete`,
       { ok: false, error: "load cancelled", machine_id: MACHINE },
-      "route-test-secret"
+      machineToken
     );
   });
 
@@ -265,15 +269,10 @@ describe("load and unload", () => {
       )
       .all(workerId) as { job_type: string }[];
     expect(pending.map((p) => p.job_type)).toEqual(["daemon_unload"]);
-    const claimed = (await (await send("POST", "/api/worker/queue", workerState(), "route-test-secret")).json()) as {
+    const claimed = (await (await send("POST", "/api/worker/queue", workerState(), machineToken)).json()) as {
       job_id: string;
     };
-    await send(
-      "POST",
-      `/api/worker/jobs/${claimed.job_id}/complete`,
-      { ok: true, machine_id: MACHINE },
-      "route-test-secret"
-    );
+    await send("POST", `/api/worker/jobs/${claimed.job_id}/complete`, { ok: true, machine_id: MACHINE }, machineToken);
   });
 
   it("delivers config once the worker is behind, with hashes and live sampling", async () => {
@@ -447,6 +446,10 @@ describe("usage", () => {
 // The load hash comes from the worker, and each new one used to
 // add a row that nothing charged, capped or pruned.
 describe("load history stays bounded", () => {
+  // The machine was deleted above, and its session with it: approve it again.
+  beforeAll(() => {
+    machineToken = workerToken(MACHINE);
+  });
   const loadRows = (workerId: string) =>
     getDb().prepare(`SELECT load_hash FROM daemon_loads WHERE worker_id = ?`).all(workerId) as { load_hash: string }[];
   const workerId = () => repo.workerRepo.getByMachineId(MACHINE)!.id;
@@ -485,7 +488,7 @@ describe("load history stays bounded", () => {
 
   it("keeps the newest loads per machine", async () => {
     const { MAX_LOADS_PER_WORKER } = await import("../db/daemonRepo.js");
-    const id = repo.workerRepo.getOrCreateByMachineId("e6-cap", "e6-cap").id;
+    const id = createTestWorker("e6-cap", "e6-cap").id;
     const load = (hash: string) => ({
       load_hash: hash,
       model_id: "m",
@@ -501,7 +504,7 @@ describe("load history stays bounded", () => {
   });
 
   it("prunes old loads nothing refers to, and only those", () => {
-    const id = repo.workerRepo.getOrCreateByMachineId("e6-prune", "e6-prune").id;
+    const id = createTestWorker("e6-prune", "e6-prune").id;
     const load = (hash: string) => ({
       load_hash: hash,
       model_id: "m",

@@ -11,6 +11,7 @@ process.env.DB_PATH = join(tmpDir, "test.db");
 let app: FastifyInstance;
 let baseUrl: string;
 let repo: (typeof import("../db/repo.js"))["repo"];
+let createTestWorker: (typeof import("../test-workers.js"))["createTestWorker"];
 let workerId: string;
 
 const sweep = {
@@ -111,6 +112,7 @@ function makeRun(id: string, kind: string | null, items: ReturnType<typeof item>
 
 beforeAll(async () => {
   ({ repo } = await import("../db/repo.js"));
+  ({ createTestWorker } = await import("../test-workers.js"));
   const { curveRoutes } = await import("./curves.js");
   app = Fastify({ logger: false });
   app.setErrorHandler((error: { statusCode?: number; message: string }, _req, reply) => {
@@ -122,7 +124,7 @@ beforeAll(async () => {
   if (address === null || typeof address === "string") throw new Error("expected a bound TCP address");
   baseUrl = `http://127.0.0.1:${address.port}`;
 
-  workerId = repo.workerRepo.getOrCreateByMachineId("toaster-01", "toaster-01").id;
+  workerId = createTestWorker("toaster-01", "toaster-01").id;
   repo.registerModel({
     id: "m1",
     filename: "model.gguf",
@@ -231,7 +233,7 @@ describe("GET /api/models/:id/rates", () => {
   });
 });
 
-describe("GET /api/runs/:id/knee (N5)", () => {
+describe("GET /api/tests/:id/knee (N5)", () => {
   it("derives the knee from stored rows rather than reading a stored verdict", async () => {
     makeRun(
       "knee-run",
@@ -258,7 +260,7 @@ describe("GET /api/runs/:id/knee (N5)", () => {
       });
     });
 
-    const body = (await (await fetch(`${baseUrl}/api/runs/knee-run/knee`)).json()) as {
+    const body = (await (await fetch(`${baseUrl}/api/tests/knee-run/knee`)).json()) as {
       knee: number | null;
       thresholdMs: number;
       summary: string;

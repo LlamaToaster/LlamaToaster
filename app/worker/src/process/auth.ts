@@ -33,17 +33,11 @@ export function createWorkerAuth({
   // the very next call without restarting anything.
   let authToken!: string;
   let refreshToken: string | undefined;
-  // True once this worker is authenticating via a per-worker session
-  // rather than the legacy shared secret -- only a session can be
-  // refreshed; a 401 under the shared-secret path just means static
-  // misconfiguration (wrong/rotated WORKER_SHARED_TOKEN), nothing to retry.
-  let sessionAuth = false;
 
-  // Device-code enrolment -- called
-  // only when this worker holds neither a session nor the legacy shared
-  // secret, i.e. a genuinely fresh install. Blocks until a human approves the
-  // printed code (or it expires), since there is nothing useful this worker
-  // can do before it has a credential.
+  // Device-code enrolment -- called only when this worker holds no session,
+  // i.e. a genuinely fresh install. Blocks until a human approves the printed
+  // code (or it expires), since there is nothing useful this worker can do
+  // before it has a credential.
   // Starts a device enrolment, signing a fresh server challenge with this
   // machine's key so an owned machine is approved without a human.
   // A machine the server doesn't know yet, or whose key the owner
@@ -74,7 +68,6 @@ export function createWorkerAuth({
     persistConfig({ session_token: sessionToken, refresh_token: refresh });
     authToken = sessionToken;
     refreshToken = refresh;
-    sessionAuth = true;
   }
 
   // Called when the refresh token itself is dead (long offline, or revoked).
@@ -103,7 +96,7 @@ export function createWorkerAuth({
   // before keys existed (trust on first use). Harmless to repeat: the server
   // keeps the first key it gets and reports anything else as a conflict.
   async function ensureMachineKeyRegistered(): Promise<void> {
-    if (!sessionAuth || !config.machine_public_key) return;
+    if (!config.machine_public_key) return;
     try {
       const result = await withAuth((token) => registerMachineKey(config.url, token, config.machine_public_key!));
       if (result === "registered") log.info(`[worker ${config.worker_name}] machine key registered with the server`);
@@ -181,23 +174,12 @@ export function createWorkerAuth({
     throw new Error("device enrolment timed out waiting for approval -- restart the worker to try again");
   }
 
-  // Resolves which credential this worker authenticates with, preferring an
-  // existing per-worker session, falling back to the legacy shared secret for
-  // an already-deployed shared-token worker, and only running the interactive
-  // enrolment flow above when neither is configured at all (a fresh install).
+  // The saved per-worker session, or -- on a fresh install -- the
+  // interactive enrolment flow above.
   async function ensureAuthCredential(): Promise<void> {
     if (config.session_token) {
       authToken = config.session_token;
       refreshToken = config.refresh_token;
-      sessionAuth = true;
-      return;
-    }
-    if (config.worker_shared_token) {
-      authToken = config.worker_shared_token;
-      sessionAuth = false;
-      log.info(
-        `[worker ${config.worker_name}] using legacy worker_shared_token auth -- remove it from config.json and restart to switch to per-worker device enrolment`
-      );
       return;
     }
     await enrolDevice();
@@ -223,7 +205,7 @@ export function createWorkerAuth({
   // routes/sessions.ts), so a crash between rotating here and persisting would
   // strand this worker on a refresh token the server no longer accepts.
   async function refreshAuth(): Promise<void> {
-    if (!sessionAuth || !refreshToken) throw new Error("session expired and no refresh token is available");
+    if (!refreshToken) throw new Error("session expired and no refresh token is available");
     if (refreshInFlight) return refreshInFlight;
     refreshInFlight = (async () => {
       let rotated;
@@ -252,13 +234,12 @@ export function createWorkerAuth({
   // retry after refreshing on a 401 -- so a session that went stale while this
   // process was asleep/offline (past its sliding-expiry window, see
   // refreshWorkerSession's doc comment) self-heals on the very next call
-  // instead of failing forever. A no-op passthrough under the
-  // shared-token path (sessionAuth false), where a 401 has nothing to refresh.
+  // instead of failing forever.
   async function withAuth<T>(fn: (token: string) => Promise<T>): Promise<T> {
     try {
       return await fn(authToken);
     } catch (err) {
-      if (sessionAuth && err instanceof HttpError && err.status === 401) {
+      if (err instanceof HttpError && err.status === 401) {
         await refreshAuth();
         return await fn(authToken);
       }

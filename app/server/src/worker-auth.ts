@@ -1,10 +1,9 @@
 import type { FastifyRequest } from "fastify";
-import { safeEqual, hashToken } from "./session.js";
-import { UnauthorizedError, BadRequestError } from "./errors.js";
+import { hashToken } from "./session.js";
+import { UnauthorizedError } from "./errors.js";
 import { repo } from "./db/repo.js";
 import type { SessionRecord } from "./db/repo.js";
 import { assertOwnerPassesAllowlist } from "./auth-middleware.js";
-import { noteLegacyUse } from "./legacy-use.js";
 import type { Worker } from "../../../shared/types.js";
 
 // The live worker session behind a bearer token, or null. Every route that
@@ -16,75 +15,30 @@ export function findWorkerSession(token: string): (SessionRecord & { workerId: s
   return { ...session, workerId: session.workerId };
 }
 
-// The enrolled-worker half of authenticateWorker on its own: a live worker
-// session's machine, or null. For routes that accept a worker OR a browser
-// user (POST /api/models/hash-lookup) and have no machine_id to feed the
-// shared-token fallback.
+// The machine behind the request's worker session, or null when there is no
+// bearer token or it is not a live worker session. For routes that accept a
+// worker OR a browser user (POST /api/models/hash-lookup).
 export function resolveWorkerSession(req: FastifyRequest): Worker | null {
   const auth = req.headers.authorization;
   const token = auth?.startsWith("Bearer ") ? auth.slice("Bearer ".length) : undefined;
   if (!token) return null;
   const session = findWorkerSession(token);
   if (!session) return null;
+  // A session can outlive its machine: sessions.worker_id has no FK cascade.
   const worker = repo.workerRepo.getWorker(session.workerId);
   if (!worker) return null;
   repo.sessionRepo.touch(session);
   return worker;
 }
 
-// Dual-mode: a worker enrolled through the device flow (routes/device.ts)
-// presents its own per-worker session token; a legacy worker presents
-// WORKER_SHARED_TOKEN plus a self-announced machine_id. The wire protocol and
-// every route handler stay identical either way -- only this function's
-// internals branch on which kind of token was presented.
-//
-// Tried in this order: a bearer token is first looked up as a worker
-// session (the real identity -- no machine_id needed, the session IS the
-// identity), and only falls back to the shared-secret+self-announce path if
-// that lookup doesn't resolve to a live worker session. A deployment with no
-// WORKER_SHARED_TOKEN configured at all works fine -- the env var is only
-// consulted inside the fallback branch, never up front.
+// The machine a worker-protocol request comes from. A worker presents the
+// per-worker session it got through device-flow enrolment (routes/device.ts);
+// anything else is a 401, which the worker answers by refreshing its session
+// or, failing that, enrolling again.
 export async function authenticateWorker(req: FastifyRequest): Promise<Worker> {
   const auth = req.headers.authorization;
-  const token = auth?.startsWith("Bearer ") ? auth.slice("Bearer ".length) : undefined;
-  if (!token) throw new UnauthorizedError("missing worker token");
-
-  const session = findWorkerSession(token);
-  if (session) {
-    const worker = repo.workerRepo.getWorker(session.workerId);
-    if (worker) {
-      repo.sessionRepo.touch(session);
-      return worker;
-    }
-    // Session points at a worker row that no longer exists (no FK cascade
-    // on sessions.worker_id) -- fall through to the shared-token path rather than
-    // failing outright; on a shared-secret deployment the same bearer value
-    // will just never match WORKER_SHARED_TOKEN either, so this doesn't
-    // widen what's accepted.
-  }
-
-  const expected = process.env.WORKER_SHARED_TOKEN;
-  if (!expected || !safeEqual(token, expected)) throw new UnauthorizedError("invalid worker token");
-
-  const body = req.body as { machine_id?: unknown; hostname?: unknown } | undefined;
-  const machineId = typeof body?.machine_id === "string" ? body.machine_id.trim().slice(0, 256) : "";
-  if (!machineId) throw new BadRequestError("machine_id is required");
-  const hostname =
-    typeof body?.hostname === "string" && body.hostname.trim() ? body.hostname.trim().slice(0, 256) : machineId;
-
-  const worker = repo.workerRepo.getOrCreateByMachineId(machineId, hostname);
-  assertSharedTokenMayActAs(worker.id);
-  noteLegacyUse(req.log, "shared-token", machineId, { machine_id: machineId, worker_id: worker.id });
+  if (!auth?.startsWith("Bearer ")) throw new UnauthorizedError("missing worker token");
+  const worker = resolveWorkerSession(req);
+  if (!worker) throw new UnauthorizedError("invalid worker token");
   return worker;
-}
-
-// The shared deployment secret only ever speaks for machines nobody owns
-// (self-announced rows). Anyone holding it could otherwise claim an
-// enrolled machine just by naming its machine_id or a run it executed --
-// the same impersonation the signed re-enrolment prevents.
-export function assertSharedTokenMayActAs(workerId: string): void {
-  const enrolment = repo.workerRepo.getEnrolmentById(workerId);
-  if (enrolment?.userId) {
-    throw new UnauthorizedError("this machine is enrolled -- the shared deployment secret can't act for it");
-  }
 }

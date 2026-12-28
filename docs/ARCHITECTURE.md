@@ -205,7 +205,9 @@ the dashboard. Set, everything below applies.
 **Sign-in** is GitHub OAuth. **Machine enrolment is worker-first**: the worker
 starts, calls `/api/device/start`, and shows a user code you approve from the
 browser while signed in. The worker never handles a password, and the
-approval binds the machine to the account that clicked it. If the hardware
+approval binds the machine to the account that clicked it. Without logins,
+whoever uses the dashboard approves the code, and the machine belongs to the
+server's local owner until a superadmin signs in. If the hardware
 fingerprint matches a machine you already have, approving *merges* into that
 row instead of creating a duplicate.
 
