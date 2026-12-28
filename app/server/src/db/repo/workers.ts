@@ -47,8 +47,7 @@ interface WorkerRow {
   // active job is a type with no run_id (install_build/download_model/delete_*).
   active_job_run_id?: string | null;
   active_job_progress_json?: string | null;
-  // Multi-user Stage 3 -- device-flow enrolment.
-  // Present on every row (SELECT workers.* below) but deliberately NEVER
+  // Device-flow enrolment. Present on every row (SELECT workers.* below) but deliberately NEVER
   // copied into the public Worker shape by mapWorker: enrolment_code_hash is
   // a lookup secret like a session token hash, and user_code/expiry/approval
   // timing have no reason to leak through the general GET /api/workers
@@ -269,7 +268,7 @@ const WORKER_SELECT_SQL = `
   LEFT JOIN worker_jobs wj ON wj.id = workers.active_job_id
 `;
 
-// --- Multi-user Stage 1: workers ---
+// --- Workers ---
 export const workerRepo = {
   getWorker(id: string): Worker | undefined {
     const row = getDb().prepare(`${WORKER_SELECT_SQL} WHERE workers.id = ?`).get(id) as WorkerRow | undefined;
@@ -319,8 +318,7 @@ export const workerRepo = {
     return this.getWorker(id);
   },
 
-  // Multi-user Stage 4 -- the caller's own
-  // machines only, for the AI context snapshot (routes/ai.ts's
+  // The caller's own machines only, for the AI context snapshot (routes/ai.ts's
   // hardwareSummary). A separate function rather than listWorkers(userId?)
   // so the common global-listing call site (the Workers page's own
   // GET /api/workers, still unscoped -- a user manages only their own
@@ -336,16 +334,14 @@ export const workerRepo = {
 
   // Searches every worker's cached model_files_json (from its last
   // heartbeat, see WorkerStatePush.model_files) for a matching filename --
-  // replaces the old live "ask every worker" fan-out (app/server/src/routes/
-  // models.ts's findGgufInfoFromWorkers) now that there's no outbound HTTP
-  // to workers at all. The stored JSON is the richer WorkerStatePush shape
+  // the server never makes outbound HTTP calls to workers, so the cached copy
+  // is all it has. The stored JSON is the richer WorkerStatePush shape
   // (path + size_bytes + n_layer/mtp_layers), even though the public
   // Worker.modelFiles type only promises plain ModelDirFile -- this is the
   // one place that reads the extra fields back out, so the cast stays
   // contained here rather than leaking into route code.
-  // Multi-user Stage 4: scoped to the caller's own
-  // machines once authenticated -- every machine in single-tenant mode
-  // (userId undefined), unchanged from before this scoping existed.
+  // Scoped to the caller's own machines once authenticated -- every machine
+  // in single-tenant mode (userId undefined).
   findModelFileMeta(
     userId: string | undefined,
     filename: string
@@ -379,10 +375,10 @@ export const workerRepo = {
   // Self-announce: a worker identifies itself purely by the machine_id it
   // persists locally -- the FIRST heartbeat/queue-poll from a machine_id
   // the server has never seen creates its `workers` row.
-  // Stage 3 replaces this shared-secret-plus-self-announce identity
-  // with real enrolment; this function's `getByMachineId` reuse is exactly
-  // what lets that later transition happen with no migration of existing
-  // rows.
+  // Only shared-token workers still arrive this way; device-flow enrolment
+  // gives a machine a real identity, and this function's `getByMachineId`
+  // reuse is exactly what lets a self-announced row move to it with no
+  // migration.
   getOrCreateByMachineId(machineId: string, hostname: string): Worker {
     const existing = this.getByMachineId(machineId);
     if (existing) return existing;
@@ -472,7 +468,7 @@ export const workerRepo = {
     return row?.pause_requested === 1;
   },
 
-  // --- Multi-user Stage 3: device-flow enrolment ---
+  // --- Device-flow enrolment ---
 
   getEnrolmentById(id: string): WorkerEnrolment | undefined {
     const row = getDb().prepare(`SELECT * FROM workers WHERE id = ?`).get(id) as WorkerRow | undefined;
@@ -546,7 +542,7 @@ export const workerRepo = {
   },
 
   // Re-enrolment of a known machine that NOBODY OWNS yet -- a pending
-  // first enrolment retrying after an abandoned attempt, or a Stage 1
+  // first enrolment retrying after an abandoned attempt, or a
   // shared-token machine moving to device enrolment. It still needs a
   // human's approval afterwards. An OWNED machine never comes through
   // here: reusing its row once kept approved_at and
@@ -755,8 +751,8 @@ export const workerRepo = {
   // nothing to lose, and is deleted. That route is public, so keeping these
   // let anyone with no account grow this table forever.
   //
-  // Any other expired enrolment only has its code fields cleared. A Stage 1
-  // legacy machine upgrading to device-flow enrolment reuses its existing
+  // Any other expired enrolment only has its code fields cleared. A legacy
+  // shared-token machine upgrading to device-flow enrolment reuses its existing
   // (historied) row via reissueEnrolment, and if that attempt expires
   // unapproved, deleting the row would destroy a real machine's identity.
   // Clearing frees the idx_workers_user_code_pending unique-index slot and

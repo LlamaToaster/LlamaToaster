@@ -374,7 +374,7 @@ export function buildProgressUnits(items: TestItem[], repeats: number): StatusCi
   return units;
 }
 
-// Builds a single sweep item's repeat-progress strip (used by RunDetail's
+// Builds a single sweep item's repeat-progress strip (used by TestDetail's
 // per-item table, rendered under that specific row's live detail text --
 // not as a whole-run summary). Returns null when there's nothing
 // repeat-level to show: the item isn't currently running, or repeats <= 1.
@@ -405,7 +405,7 @@ function deriveTestType(nPrompt: number, nGen: number): "pp" | "tg" | "pg" {
 
 // Builds a single sweep item's repeat-progress strip for every status, not
 // just while running -- unlike buildRepeatUnits (which returns null outside
-// the running state, so RunDetail's per-item table always has *a* strip to
+// the running state, so TestDetail's per-item table always has *a* strip to
 // show: queued items render every dot grey, done renders every dot solid,
 // failed/failed_oom render every dot red, cancelled render every dot in its
 // own tone, and a running item shows the same live per-repeat progress as

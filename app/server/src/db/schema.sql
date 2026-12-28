@@ -208,11 +208,12 @@ CREATE TABLE IF NOT EXISTS run_items (
 
 CREATE INDEX IF NOT EXISTS idx_run_items_run ON run_items(run_id);
 
--- Multi-user Stage 1: pull queue.
+-- Pull queue.
 
--- One row per machine. In Stage 1 rows are created by the worker's first
--- heartbeat (self-announce, keyed on the machine_id it persists locally).
--- Stage 3 adds enrolment columns; Stage 4 adds user_id.
+-- One row per machine: created by device-flow enrolment, or for a legacy
+-- shared-token worker by its first heartbeat (self-announce, keyed on the
+-- machine_id it persists locally). The enrolment columns and user_id come
+-- from migrate.ts's COLUMN_MIGRATIONS.
 CREATE TABLE IF NOT EXISTS workers (
   id TEXT PRIMARY KEY,                       -- UUID, server-assigned
   machine_id TEXT UNIQUE NOT NULL,           -- stable id the worker persists in its config
@@ -313,10 +314,10 @@ CREATE INDEX IF NOT EXISTS idx_worker_jobs_lease   ON worker_jobs(status, lease_
 CREATE INDEX IF NOT EXISTS idx_worker_jobs_run     ON worker_jobs(run_id, status);
 CREATE INDEX IF NOT EXISTS idx_workers_machine     ON workers(machine_id);
 
--- Multi-user Stage 2: auth.
+-- Auth.
 
--- THE account. Provider-independent -- every other table (sessions, workers
--- once Stage 4 adds user_id, ...) references users.id, never a provider's own
+-- THE account. Provider-independent -- every other table (sessions,
+-- workers.user_id, ...) references users.id, never a provider's own
 -- id directly. No is_superadmin column here: evaluated per
 -- request from env + linked identities, never a stored/cacheable flag.
 CREATE TABLE IF NOT EXISTS users (
@@ -424,9 +425,9 @@ CREATE TABLE IF NOT EXISTS catalog_row_budget (
   PRIMARY KEY (scope, hour)
 );
 
--- Multi-user Stage 4: tiny key-value store for
+-- Tiny key-value store for
 -- one-shot migration flags -- currently just "has the pre-auth legacy
--- history been claimed by the first superadmin yet" (see migrate.ts's
+-- history been claimed by the first superadmin yet" (see db/repo/users.ts's
 -- claimLegacyHistory, run from routes/auth.ts on that user's login, not at
 -- boot -- the user row has to exist first). Not meant for anything else.
 CREATE TABLE IF NOT EXISTS meta (

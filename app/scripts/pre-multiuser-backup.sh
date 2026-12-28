@@ -2,12 +2,12 @@
 # Pre-migration safety check for the Multi-User Transformation Plan.
 #
 # Run this against the REAL VPS DB, by hand, before deploying any build that
-# contains Stage 1+ schema changes (new workers/worker_jobs tables, the
+# contains the multi-user schema changes (new workers/worker_jobs tables, the
 # idx_results_item unique index, runs.worker_id). It is read-only except for
 # the .backup call, which only ever writes a new file.
 #
 # Usage (on the VPS, as whichever user owns the DB file):
-#   DB_PATH=/data/llamatoaster.db BACKUP_DIR=/backups ./scripts/pre-multiuser-backup.sh
+#   DB_PATH=/data/llamatoaster.db BACKUP_DIR=/backups app/scripts/pre-multiuser-backup.sh
 #
 # Exits non-zero and prints a clear reason if anything looks unsafe to
 # proceed on -- do not deploy the migration until this passes clean.
@@ -55,7 +55,7 @@ sqlite3 -header -column "$DB_PATH" \
   "SELECT worker_name, COUNT(*) AS runs FROM runs GROUP BY worker_name;"
 
 echo "==> 5/5  Checking for duplicate (run_id, idx, test_type) result rows"
-echo "         (Stage 1's idx_results_item UNIQUE INDEX will fail to create if any exist)"
+echo "         (the idx_results_item UNIQUE INDEX will fail to create if any exist)"
 DUPES="$(sqlite3 "$DB_PATH" \
   "SELECT run_id, idx, test_type, COUNT(*) c FROM results GROUP BY 1,2,3 HAVING c > 1;")"
 if [ -n "$DUPES" ]; then
@@ -68,4 +68,4 @@ echo "    ok -- no duplicate result rows"
 
 echo
 echo "All checks passed. Backup at: $BACKUP_PATH"
-echo "Safe to deploy the Stage 1 schema migration."
+echo "Safe to deploy the multi-user schema migration."

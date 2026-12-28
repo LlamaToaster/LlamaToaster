@@ -20,7 +20,7 @@ import {
   type AppSettings,
 } from "../../../../shared/types.js";
 
-// Multi-user Stage 5: the ONLY cross-tenant read
+// The admin console: the ONLY cross-tenant read
 // surface in this app, reachable exclusively from its own origin --
 // ADMIN_PUBLIC_URL, e.g. "https://supervise.llamatoaster.com" -- never as a
 // route inside the main SPA. Unset (the common case for a single-tenant or

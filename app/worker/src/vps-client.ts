@@ -51,15 +51,13 @@ export function writeRawJson(runDir: string, name: string, data: unknown): strin
 
 // Single endpoint for both tiers of per-item reporting (see shared/types.ts's
 // TestItemTickInput/TestItemTerminalInput) -- the caller decides how to treat
-// failures: app/worker/src/index.ts awaits-and-swallows for ticks, and wraps
-// this in its own retry-with-backoff for terminal outcomes.
+// failures: process/serverReports.ts sends ticks best-effort and swallows a
+// failure, and wraps terminal outcomes in its own retry-with-backoff
+// (safeItemTerminal).
 //
-// Multi-user Stage 4: now Bearer-authenticated like
-// every other pull-queue call below -- this route used to accept an
-// unauthenticated POST at all (a real gap the server-side fix closes; see
-// app/server/src/routes/tests/reportItem.ts's own comment on it), so app/worker/src/index.ts's
-// callers now route through withAuth the same way postHeartbeat/pollQueue
-// already do.
+// Bearer-authenticated like every other pull-queue call below (see
+// app/server/src/routes/tests/reportItem.ts), so callers go through withAuth
+// the same way postHeartbeat/pollQueue do.
 export async function postTestItemUpdate(
   url: string,
   token: string,
@@ -258,9 +256,9 @@ export async function postModelDownloadResult(
 }
 
 // --- Pull queue -- all Bearer-authenticated,
-// either with a per-worker session token (Stage 3, the default for a newly
+// either with a per-worker session token (the default for a newly
 // enrolled worker) or the legacy shared secret (config.worker_shared_token,
-// still supported for an already-deployed Stage 1 worker -- see
+// still supported for an already-deployed worker -- see
 // app/server/src/worker-auth.ts's dual-mode authenticateWorker). The wire shape
 // is identical either way; only which token app/worker/src/process/auth.ts passes in
 // changes. ---

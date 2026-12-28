@@ -21,7 +21,7 @@ import { assertWorkerSupports, resolveModels, validateRunBlocks, validateRunOpti
 export const triggerTestHandler = async (request: FastifyRequest<{ Body: TriggerPayload }>, reply: FastifyReply) => {
   const reject = (error: string) => reply.code(400).send({ error });
 
-  // Multi-user Stage 4: the run's owner. undefined
+  // The run's owner. undefined
   // in single-tenant mode (AUTH_ENABLED off), matching every other
   // scoped call in this route.
   const authed = resolveAuthUser(request);

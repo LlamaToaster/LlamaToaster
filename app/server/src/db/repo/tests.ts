@@ -9,7 +9,7 @@ export interface TestRow {
   root_run_id?: string | null;
   kind?: string | null;
   comparison_id?: string | null;
-  // Multi-user Stage 4/5: present on every real row (COLUMN_MIGRATIONS)
+  // Present on every real row (COLUMN_MIGRATIONS)
   // but deliberately absent from the public Test type mapTest produces
   // (same "DB-internal only" posture as models.created_by) -- declared here
   // only because adminRepo.listTests is the one place that reads it
@@ -139,8 +139,8 @@ export function isFinishedTest(test: Test): boolean {
 }
 
 export const testRepo = {
-  // Multi-user Stage 4: userId undefined means
-  // "single-tenant mode" -- either AUTH_ENABLED is off (authMiddleware never
+  // userId undefined means "single-tenant mode" -- either AUTH_ENABLED is
+  // off (authMiddleware never
   // runs, so no route ever has a real req.user to pass) or the caller is
   // system code with no request/user context at all (the reaper, a worker's
   // own heartbeat-driven reconciliation). Both cases correctly mean "operate

@@ -365,7 +365,7 @@ export async function measurementRoutes(app: FastifyInstance): Promise<void> {
   app.post("/api/runs/:id/probe-result", postProbeResultHandler);
 
   // N2 live progress -- posted once per rung AS the ladder runs (see
-  // app/worker/src/jobs/probe.ts), so RunDetail's Context-tests
+  // app/worker/src/jobs/probe.ts), so TestDetail's Context-tests
   // panel can show rows appearing as they happen instead of the whole ladder
   // landing at once when probe-result finally posts at the very end. Purely
   // additive: probe-result's own replaceForTest call is unchanged and stays

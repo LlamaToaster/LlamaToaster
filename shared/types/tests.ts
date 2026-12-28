@@ -327,7 +327,7 @@ export function isTerminalTestItemInput(input: TestItemUpdateInput): input is Te
 export interface TriggerPayload {
   model_id: string;
   // The `workers.id` (UUID) to run against -- machines are identified by id,
-  // not name, from Stage 1 onward. A machine's
+  // not name. A machine's
   // display name can be renamed without breaking anything that referenced it.
   worker_id: string;
   // See TestConfig.mtp_model_id -- same field, forwarded through the trigger

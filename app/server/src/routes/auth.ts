@@ -9,8 +9,8 @@ import { isAdminHost } from "./admin.js";
 import type { AuthStatus, AuthUser } from "../../../../shared/types.js";
 
 // Same-origin decision: secure is DERIVED, never
-// hardcoded, so login still works on plain http://localhost in dev --
-// v3.3's hardcoded `secure: true` made that impossible.
+// hardcoded, so login still works on plain http://localhost in dev (a
+// browser never sends a `secure` cookie over plain http).
 function cookiesSecure(): boolean {
   const publicUrl = process.env.PUBLIC_URL;
   if (!publicUrl) return false;
@@ -26,7 +26,7 @@ function cookiesSecure(): boolean {
 // socket lives; the user gets a clean oauth_exchange/oauth_profile error instead.
 const PROVIDER_TIMEOUT_MS = 15_000;
 
-// Multi-user Stage 5: which base URL a given
+// Which base URL a given
 // request's OAuth round trip belongs to -- ADMIN_PUBLIC_URL when the request
 // came in on the admin hostname, PUBLIC_URL otherwise. Used identically by
 // the start handler (building the redirect_uri sent to the provider) and the
@@ -123,8 +123,8 @@ export async function authRoutes(app: FastifyInstance): Promise<void> {
   // Always registered, whether or not AUTH_ENABLED -- this is the SPA's own
   // boot check, and it needs to answer "is there even a login gate right
   // now" as much as "who is logged in", since AUTH_ENABLED can be off with
-  // these routes still present (the
-  // independently-deployable Stage 1/Stage 2 split).
+  // these routes still present (a single-tenant server with no login at
+  // all).
   app.get("/api/auth/status", async (req): Promise<AuthStatus> => {
     const authEnabled = isAuthEnabled();
     const appSettings = repo.appSettingsRepo.get();
@@ -258,7 +258,7 @@ export async function authRoutes(app: FastifyInstance): Promise<void> {
       }
       if (!mapped) return reply.redirect("/app/login?error=oauth_profile");
 
-      // Multi-user Stage 5: the admin origin's own
+      // The admin origin's own
       // branch, checked before the normal login/link path below and always
       // returning here regardless of outcome -- signing in on this hostname
       // must never fall through to upsertByIdentity (which would silently
@@ -350,7 +350,7 @@ export async function authRoutes(app: FastifyInstance): Promise<void> {
         };
       }
 
-      // Multi-user Stage 4: one-shot claim of every
+      // One-shot claim of every
       // pre-auth (or pre-this-user) run/result/run_item/worker row, so the
       // operator's own history doesn't become invisible in the normal UI the
       // moment they log in as a brand-new user. Checked on EVERY login of a

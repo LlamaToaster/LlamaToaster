@@ -118,11 +118,10 @@ export function useDownloads({
 
   // Reads progress off the owning worker's activeDownloads (one
   // GET /api/workers read per tick, not one call per file) instead of a
-  // dedicated per-file progress endpoint -- that endpoint doesn't exist
-  // anymore (workers push progress via their
-  // heartbeat, roughly every 10s, not continuously). Polling faster than
+  // dedicated per-file progress endpoint -- workers push progress via their
+  // heartbeat, roughly every 10s, not continuously. Polling faster than
   // that heartbeat cadence wouldn't see any new data, so this ticks every 2s
-  // (matching RunDetail's own live-poll interval) rather than the old 750ms.
+  // (matching TestDetail's own live-poll interval).
   //
   // Each entry is matched by jobId now (app/worker/src/process/downloads.ts's pool
   // reports every concurrently-active download's own progress, keyed by its

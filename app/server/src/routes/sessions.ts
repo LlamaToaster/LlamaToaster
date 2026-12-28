@@ -28,7 +28,7 @@ function bearerToken(req: FastifyRequest): string | undefined {
 // auth middleware itself) -- every route here reads req.user/req.session,
 // which only the middleware ever populates; registering these with the
 // middleware off would crash on the first request. Wire responses use
-// the plan's own snake_case (session_token/refresh_token/expires_at) since
+// snake_case (session_token/refresh_token/expires_at) since
 // this is a worker-facing endpoint mirroring the existing worker wire
 // convention (e.g. HeartbeatResponse), not a browser/client.ts-facing one.
 export async function sessionRoutes(app: FastifyInstance): Promise<void> {
@@ -77,7 +77,7 @@ export async function sessionRoutes(app: FastifyInstance): Promise<void> {
     repo.sessionRepo.touch(session);
 
     // sessions.id is STABLE across rotation -- a caller that stored it
-    // earlier (Stage 3's workers.session_id) is never orphaned by a refresh.
+    // earlier (workers.session_id) is never orphaned by a refresh.
     const rotated = repo.sessionRepo.rotate(session.id);
     return { session_token: rotated.token, refresh_token: rotated.refresh, expires_at: rotated.expiresAt };
   });

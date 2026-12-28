@@ -235,18 +235,17 @@ const COLUMN_MIGRATIONS: ColumnSpec[] = [
   // already treats as "don't offload the draft model".
   { table: "run_items", column: "n_gpu_layers_draft", ddlType: "INTEGER DEFAULT 0" },
   { table: "results", column: "n_gpu_layers_draft", ddlType: "INTEGER DEFAULT 0" },
-  // Multi-user Stage 1 -- which `workers` row
-  // dispatched this run. Nullable: legacy rows predating the workers table,
+  // Which `workers` row dispatched this run. Nullable: legacy rows
+  // predating the workers table,
   // and any run whose worker was later deleted (ON DELETE SET NULL), simply
   // have no worker_id -- runs.worker_name stays the point-in-time snapshot
   // the export reads directly, so those rows remain fully readable.
   { table: "runs", column: "worker_id", ddlType: "TEXT REFERENCES workers(id) ON DELETE SET NULL" },
-  // Multi-user Stage 3 -- device-flow machine
-  // enrolment. NULL until approved (user_id) / not currently mid-enrolment
-  // (the other four) -- a Stage 1 worker created via the shared secret has
-  // all five NULL and is indistinguishable from any other not-yet-enrolled
-  // machine, which is exactly what lets it adopt Stage 3 enrolment later
-  // with no separate migration path.
+  // Device-flow machine enrolment. NULL until approved (user_id) / not
+  // currently mid-enrolment (the other four) -- a worker created via the
+  // shared secret has all five NULL and is indistinguishable from any other
+  // not-yet-enrolled machine, which is exactly what lets it enrol through
+  // the device flow later with no separate migration path.
   { table: "workers", column: "user_id", ddlType: "TEXT REFERENCES users(id) ON DELETE CASCADE" },
   // When the current pause started (NULL when not paused) -- the reaper ends
   // a pause left for PAUSE_TIMEOUT_MS, and the UI shows "paused since".
@@ -268,20 +267,18 @@ const COLUMN_MIGRATIONS: ColumnSpec[] = [
   // POST /api/worker/register-key for a machine enrolled before keys existed.
   { table: "workers", column: "public_key", ddlType: "TEXT" },
   { table: "workers", column: "key_registered_at", ddlType: "INTEGER" },
-  // Multi-user Stage 4 -- nullable: a run/result/
-  // item predating auth (or created while AUTH_ENABLED is off) simply has no
-  // owner, same "no migration forces a value" posture as runs.worker_id
-  // above. The legacy migration backfills these to the first superadmin's
+  // The owner. Nullable: a run/result/item predating auth (or created while
+  // AUTH_ENABLED is off) simply has no owner, same "no migration forces a
+  // value" posture as runs.worker_id above. The legacy migration backfills these to the first superadmin's
   // id once one exists; until then NULL correctly reads as single-tenant.
   { table: "runs", column: "user_id", ddlType: "TEXT REFERENCES users(id) ON DELETE CASCADE" },
   { table: "results", column: "user_id", ddlType: "TEXT REFERENCES users(id) ON DELETE CASCADE" },
   { table: "run_items", column: "user_id", ddlType: "TEXT REFERENCES users(id) ON DELETE CASCADE" },
-  // No ON DELETE clause (unlike the three above) -- matches the plan's own
-  // DDL exactly: the model catalog is global, so a deleted user's
-  // created_by attribution on a model nobody else has touched should block
-  // that user's deletion rather than silently orphaning/cascading a shared
-  // catalog row. No user-deletion feature exists yet, so this is currently
-  // untested in practice, just faithful to the plan.
+  // No ON DELETE clause (unlike the three above): the model catalog is
+  // global, so a deleted user's created_by attribution on a model nobody
+  // else has touched should block that user's deletion rather than silently
+  // orphaning/cascading a shared catalog row. No user-deletion feature
+  // exists yet, so this is untested in practice.
   { table: "models", column: "created_by", ddlType: "TEXT REFERENCES users(id)" },
   // True once an actual in-app download has established this model's
   // hf_repo/hf_file (workers.ts's download-callback route only) -- see
@@ -560,11 +557,10 @@ function backfillResultIdx(database: Database.Database): void {
   tx();
 }
 
-// Multi-user Stage 1: guards against a retried
-// terminal item report (safeItemTerminal, app/worker/src/process/serverReports.ts) inserting a
-// SECOND set of results rows for the same (run_id, idx, test_type) -- which
-// stops being theoretical once a worker talks to the server over the public
-// internet instead of a trusted tailnet.
+// Guards against a retried terminal item report (safeItemTerminal,
+// app/worker/src/process/serverReports.ts) inserting a SECOND set of results
+// rows for the same (run_id, idx, test_type) -- a real risk once a worker
+// talks to the server over the public internet instead of a trusted tailnet.
 //
 // Must run AFTER applyColumnMigrations/backfillResultIdx above: results.idx
 // only exists as a column once that migration has applied, so creating this
@@ -634,7 +630,7 @@ function createResultsItemUniqueIndex(database: Database.Database): void {
   database.exec(`CREATE UNIQUE INDEX IF NOT EXISTS idx_results_item ON results(${RESULTS_ITEM_KEY})`);
 }
 
-// Multi-user Stage 3: must run AFTER
+// Device-flow enrolment indexes. Must run AFTER
 // applyColumnMigrations above -- these all reference columns that only exist
 // once that migration has applied, same "no such column" ordering issue
 // createResultsItemUniqueIndex's own comment already explains for
@@ -707,12 +703,11 @@ function createHfGgufIndexDeletedAtIndex(database: Database.Database): void {
   database.exec(`CREATE INDEX IF NOT EXISTS idx_hf_gguf_index_deleted_at ON hf_gguf_index(deleted_at)`);
 }
 
-// Multi-user Stage 4 -- same "must run after
+// Per-user ownership indexes, under the same "must run after
 // applyColumnMigrations" ordering rule as the two index functions above:
 // user_id/created_by only exist as columns once that migration has applied.
-// idx_runs_worker was always missing (an oversight from Stage 1 -- runs.worker_id
-// itself was added via COLUMN_MIGRATIONS, but no index ever followed it),
-// added here rather than left for another stage to rediscover.
+// idx_runs_worker lives here too: runs.worker_id is added via
+// COLUMN_MIGRATIONS, so its index has the same ordering constraint.
 function createMultiTenancyIndexes(database: Database.Database): void {
   database.exec(`CREATE INDEX IF NOT EXISTS idx_runs_user ON runs(user_id)`);
   database.exec(`CREATE INDEX IF NOT EXISTS idx_runs_worker ON runs(worker_id)`);

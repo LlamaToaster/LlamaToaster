@@ -344,8 +344,8 @@ export async function lookupHashesWithFailures(
       const data = (await res.json()) as {
         // replaced_by_sha256 is optional here (not just nullable) because an
         // older server's response won't include the key at all -- see
-        // lookupHashes' doc comment / the version-skew note in the plan this
-        // came from. Normalized to a real null below, never left undefined.
+        // lookupHashes' doc comment. Normalized to a real null below, never
+        // left undefined.
         results: Array<{
           sha256: string;
           repo_id: string;

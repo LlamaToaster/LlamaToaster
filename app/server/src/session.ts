@@ -30,7 +30,7 @@ export function safeEqual(a: string, b: string): boolean {
 }
 
 // Human-typeable short code, ONLY ever a display hint scoped to one user's
-// pending enrolments (see Stage 3.3) -- never a standalone credential.
+// pending enrolments -- never a standalone credential.
 // Alphabet excludes 0/O/1/I/L to survive being read off a screen.
 const CODE_ALPHABET = "ABCDEFGHJKMNPQRSTUVWXYZ23456789"; // 31 chars
 export function generateUserCode(): string {

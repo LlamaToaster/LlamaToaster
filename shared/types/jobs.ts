@@ -70,12 +70,9 @@ export interface KneeSpec {
   slots?: number[];
 }
 
-// activate_build/delete_build aren't in the plan's own Appendix A QueueJob
-// union, but WorkerCard.tsx's Activate/Delete build buttons are real,
-// actively-used functionality (not a minor edge feature) -- the worker's
-// inbound HTTP server (the old /llama-cpp/activate, DELETE /llama-cpp/:tag)
-// is gone under the pull model, so these have to become queue jobs like
-// everything else, or the feature silently breaks. Kept minimal on purpose:
+// activate_build/delete_build back WorkerCard.tsx's Activate/Delete build
+// buttons. The worker has no inbound HTTP server under the pull model, so
+// these are queue jobs like everything else. Kept minimal on purpose:
 // both payloads are just the tag the worker already knows how to resolve
 // against its own installed-build registry (app/worker/src/llama-builds.ts).
 export interface ActivateBuildJobPayload {

@@ -1,4 +1,4 @@
-// Multi-user Stage 2/5: superadmin is evaluated PER REQUEST from env, never a
+// Superadmin is evaluated PER REQUEST from env, never a
 // stored/cached DB column -- removing an entry from
 // SUPERADMIN_IDENTITIES + restarting the process is instant, complete
 // revocation, including every live session, unlike a `users.is_superadmin`

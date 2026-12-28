@@ -128,7 +128,7 @@ export function isSharedMemoryGpu(
 // meaningful for pre-flight fit-checking, and avoids a second concurrent
 // readGpuMemory call alongside MemorySampler's own). Server persists it on
 // the worker row (workers.vram_json) and GET /api/workers/:id/vram just
-// serves that cached value -- no server->worker proxy exists post-Stage-1,
+// serves that cached value -- the server never calls workers directly,
 // so this can be a poll-cycle stale (up to
 // HEARTBEAT_INTERVAL_MS) rather than truly live. Consumed by CustomTest.tsx's
 // pre-flight VRAM-fit banner (see shared/vramEstimate.ts). Deliberately NOT
