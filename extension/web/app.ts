@@ -15,11 +15,13 @@ import { evaluateFit, loadsTablesWhole, memoryScale, deviceBudget } from "../src
 import { detectGpu, looksUnified, memoryPicture, type MemoryPicture } from "../src/hardware";
 import { ctxRoller } from "../src/ctxTween";
 import { keepRow } from "../src/keepRow";
-import { CTX_SLIDER_MAX, thinTicks, DEFAULT_SETTINGS, ctxFromSlider, ctxLabel, sliderFromCtx, ticksHtml, type GpuInfo, type Settings } from "../src/settings";
+import { CTX_SLIDER_MAX, thinTicks, DEFAULT_SETTINGS, ctxFromSlider, ctxLabel, sliderFromCtx, ticksNodes, type GpuInfo, type Settings } from "../src/settings";
 import { formatBytes, formatRelativeTime, groupHfFilesByTier, HF_PAGE_SIZE, HF_SORT_OPTIONS, listHfGgufFiles, PARAMS_LABELS, PARAMS_STOPS, paramsBFromText, paramsInRange, searchHfGgufModels, type HfFileEntry, type HfQuantChip, type HfSearchPage, type HfSearchResult, type HfSortField } from "./hfSearch";
-import { gradeSvg, uncheckedSvg } from "../../shared/breadMarks";
+import { gradeNode, uncheckedNode } from "../../shared/breadMarks";
 import { fitGradeLegendLabel, fitGrades } from "../../shared/fitGrade";
-import { setHtml } from "../src/trustedHtml";
+import { h, type MarkupNode } from "../../shared/markup";
+import { render as fill } from "../src/dom";
+import { THEME_ICONS } from "../src/themeIcons";
 import { drawWhatIf, whatIfModel, wireWhatIfTrack, type WhatIfModel } from "../src/whatIfSlider";
 import type { HfHardwareItem } from "../src/hfProfile";
 
@@ -157,7 +159,7 @@ function repoToaster(repo: string, reading: boolean): HTMLElement {
   if (!t) {
     t = el("span", `lt-toaster${reading ? "" : " lt-fire"}`);
     t.setAttribute("aria-hidden", "true");
-    setHtml(t, toasterSvg);
+    fill(t, toasterSvg);
     toasters.set(repo, t);
   }
   if (reading && !t.classList.contains("lt-spin")) {
@@ -347,7 +349,7 @@ const hfRepoUrl = (repo: string) => `https://huggingface.co/${repo}`;
 const hfFileUrl = (repo: string, file: string) => `https://huggingface.co/${repo}/blob/main/${file.split("/").map(encodeURIComponent).join("/")}`;
 
 interface FitView {
-  mark: string;
+  mark: MarkupNode;
   headline: string;
   lines: string[];
   facts?: ModelFacts;
@@ -355,8 +357,8 @@ interface FitView {
 }
 
 /** The "not checked yet" mark in this theme's colours: a faint outline, a stronger question mark. */
-function uncheckedMark(): string {
-  return readTheme() === "dark" ? uncheckedSvg(14, "#ab9f8d", "#d2c8b9") : uncheckedSvg(14, "#8a7d6a", "#6b5f50");
+function uncheckedMark(): MarkupNode {
+  return readTheme() === "dark" ? uncheckedNode(14, "#ab9f8d", "#d2c8b9") : uncheckedNode(14, "#8a7d6a", "#6b5f50");
 }
 
 function chipFit(repo: string, chip: HfQuantChip): FitView {
@@ -368,7 +370,7 @@ function chipFit(repo: string, chip: HfQuantChip): FitView {
   const s = settings();
   const a = evaluateFit(f.facts, mem, s, deviceBudget(mem, s, null));
   return {
-    mark: a.grade != null ? gradeSvg(a.scale, a.grade, { px: 14, dark: readTheme() === "dark" }) : uncheckedMark(),
+    mark: a.grade != null ? gradeNode(a.scale, a.grade, { px: 14, dark: readTheme() === "dark" }) : uncheckedMark(),
     headline: a.headline,
     lines: a.details,
     facts: f.facts,
@@ -385,7 +387,7 @@ function renderChip(repo: string, chip: HfQuantChip): HTMLElement {
     mark.type = "button";
     mark.title = fit.headline;
     mark.setAttribute("aria-label", `${chip.label}: ${fit.headline}`);
-    setHtml(mark, fit.mark);
+    fill(mark, fit.mark);
     mark.addEventListener("click", () => {
       if (chipFits.get(fitKey(repo, chip.file))?.long) {
         openChip.set(repo, chip.file);
@@ -463,7 +465,7 @@ function renderRepoBody(repo: string): HTMLElement {
     const d = el("div", "verdict");
     const h = el("div", "verdict-head");
     const m = el("span", "mark");
-    setHtml(m, fit.mark);
+    fill(m, fit.mark);
     h.append(m, el("span", "q", c.label), el("span", undefined, fit.headline));
     d.append(h);
     if (fit.lines.length) {
@@ -620,9 +622,8 @@ function render() {
   renderKeep("vram");
   showCtx(prefs.ctx);
   renderRepos();
-  setHtml($("legend"), fitGrades(scale, loadsTablesWhole(mem))
-    .map((g) => `<span class="mark">${gradeSvg(scale, g, { px: 14, dark: readTheme() === "dark" })}</span><span>${fitGradeLegendLabel(scale, g)}</span>`)
-    .join(""));
+  fill($("legend"), ...fitGrades(scale, loadsTablesWhole(mem))
+    .flatMap((g) => [h("span", { class: "mark" }, gradeNode(scale, g, { px: 14, dark: readTheme() === "dark" })), h("span", null, fitGradeLegendLabel(scale, g))]));
 }
 
 /** The marks legend folds as in the popup: open by default, remembered. */
@@ -856,16 +857,12 @@ async function wireHfLogin() {
 
 /* ---------- theme (as the popup's) ---------- */
 
-const THEME_ICONS: Record<Theme, string> = {
-  light: '<svg viewBox="0 0 16 16" width="16" height="16" aria-hidden="true"><circle cx="8" cy="8" r="3" fill="currentColor"/><path d="M8 1v2M8 13v2M1 8h2M13 8h2M3.05 3.05l1.4 1.4M11.55 11.55l1.4 1.4M3.05 12.95l1.4-1.4M11.55 4.45l1.4-1.4" stroke="currentColor" stroke-width="1.5" stroke-linecap="round"/></svg>',
-  dark: '<svg viewBox="0 0 16 16" width="16" height="16" aria-hidden="true"><path d="M13.6 10.4A6 6 0 0 1 5.6 2.4a6 6 0 1 0 8 8z" fill="currentColor"/></svg>',
-};
 function renderTheme() {
   const theme = readTheme();
   applyTheme(theme);
   const next: Theme = theme === "dark" ? "light" : "dark";
   const b = $("theme");
-  setHtml(b, THEME_ICONS[next]);
+  fill(b, THEME_ICONS[next]);
   const label = next === "light" ? "Switch to day mode" : "Switch to night mode";
   b.title = label;
   b.setAttribute("aria-label", label);
@@ -1037,7 +1034,7 @@ function init() {
   const slider = $<HTMLInputElement>("ctx");
   slider.max = String(CTX_SLIDER_MAX);
   slider.value = String(sliderFromCtx(prefs.ctx));
-  setHtml($("ticks"), ticksHtml());
+  fill($("ticks"), ...ticksNodes());
   // A narrow window: labels that would run together hide, their dots stay.
   new ResizeObserver(() => thinTicks($("ticks"), "quiet")).observe($("ticks"));
   const frac = () => slider.style.setProperty("--frac", String(Number(slider.value) / CTX_SLIDER_MAX));

@@ -1,6 +1,8 @@
 // The context slider's scale and tick labels. Pure arithmetic with no chrome.*
 // access, so its tests (ctxSlider.test.ts) run under plain vitest.
 
+import { h, type MarkupElement } from "../../shared/markup";
+
 /** Labelled anchor points (tokens); the slider itself is continuous between them. */
 export const CTX_STOPS = [1024, 2048, 4096, 8192, 16384, 32768, 65536, 131072, 262144, 524288, 1048576, 10485760];
 export const CTX_MIN = CTX_STOPS[0];
@@ -63,13 +65,12 @@ export function ctxLabel(ctx: number): string {
 /** Tick labels placed where the slider thumb actually sits (22px thumb inside a
  * 1px track border: its centre travels from 12px to W-12). Up to maxPos only
  * (a slider capped at a model's maximum shows the ticks it can reach). */
-export function ticksHtml(maxPos = CTX_SLIDER_MAX): string {
+export function ticksNodes(maxPos = CTX_SLIDER_MAX): MarkupElement[] {
   const pos = stopPositions();
   return CTX_STOPS.map((c, i) => [c, pos[i]] as const)
     .filter(([, p]) => p <= maxPos)
     // The last two anchors sit close together: the 10M label hangs right of its tick.
-    .map(([c, p]) => `<span class="${c === CTX_MAX ? "tail" : ""}" data-ctx="${c}" style="left: calc(12px + (100% - 24px) * ${p / maxPos})">${ctxLabel(c)}</span>`)
-    .join("");
+    .map(([c, p]) => h("span", { class: c === CTX_MAX ? "tail" : "", "data-ctx": c, style: `left: calc(12px + (100% - 24px) * ${p / maxPos})` }, ctxLabel(c)));
 }
 
 /** On a narrow scale the labels run into each other ("64k128k256k"): hide (with `cls`) every label

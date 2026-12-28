@@ -11,6 +11,7 @@ import { createServer } from "node:http";
 import { readFileSync, existsSync } from "node:fs";
 import { dirname, extname, join, normalize } from "node:path";
 import { fileURLToPath } from "node:url";
+import { svgTree } from "../svgTree.mjs";
 
 const here = dirname(fileURLToPath(import.meta.url));
 const root = join(here, "..");
@@ -42,7 +43,7 @@ const toasterPlugin = {
   setup(b) {
     b.onResolve({ filter: /^virtual:toaster-svg$/ }, (a) => ({ path: a.path, namespace: "lt-virtual" }));
     b.onLoad({ filter: /.*/, namespace: "lt-virtual" }, () => {
-      const svg = readFileSync(join(root, "icons", "toaster.svg"), "utf8").replace(/<!--[\s\S]*?-->/g, "").replace(/\s*\n\s*/g, " ").trim();
+      const svg = svgTree(readFileSync(join(root, "icons", "toaster.svg"), "utf8"));
       return { contents: `export default ${JSON.stringify(svg)};`, loader: "js" };
     });
   },

@@ -23,7 +23,7 @@
     "default_path": "panel.html"
   },
   "content_security_policy": {
-    "extension_pages": "script-src 'self'; object-src 'self'; require-trusted-types-for 'script'; trusted-types lt-html"
+    "extension_pages": "script-src 'self'; object-src 'self'; require-trusted-types-for 'script'; trusted-types 'none'"
   },
   "background": {
     "service_worker": "background.js"

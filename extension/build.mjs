@@ -14,6 +14,7 @@ import * as esbuild from "esbuild";
 import { cpSync, mkdirSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import { dirname, join } from "node:path";
 import { fileURLToPath } from "node:url";
+import { svgTree } from "./svgTree.mjs";
 
 const here = dirname(fileURLToPath(import.meta.url));
 const firefox = process.argv.includes("--firefox");
@@ -74,7 +75,7 @@ for (const [name, src] of Object.entries(fonts)) cpSync(join(fontDir, src), join
 function toasterSvg() {
   const svg = readFileSync(join(here, "icons", "toaster.svg"), "utf8");
   if (!svg.includes('class="lt-knob"')) throw new Error("toaster.svg: the dial must be a <g class=\"lt-knob\">");
-  return svg.replace(/\s*\n\s*/g, " ").trim();
+  return svgTree(svg);
 }
 const virtualPlugin = {
   name: "lt-virtual",

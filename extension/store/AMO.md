@@ -99,7 +99,7 @@ NATIVE MESSAGING is optional. The host com.llamatoaster.vram is an open-source, 
 
 VALIDATOR WARNINGS
 - system.memory, system.cpu and sidePanel are Chrome's: the same code runs in both browsers. They are not used in Firefox (src/platform.ts, and readRam/readCpu in src/hardware.ts, which fall back when they are missing).
-- innerHTML is assigned in one place, setHtml() in src/trustedHtml.ts. Its strings are built from the add-on's own constants and numbers; text from a page or a file goes through textContent or escapeHtml() in the same file.
+- No innerHTML: the popup, the side panel and the content script build their DOM with createElement, createElementNS and textContent (shared/markup.ts). The extension pages also run under require-trusted-types-for 'script' with no policy, so any markup sink throws.
 - The Android warning: the add-on is offered for desktop only.
 ```
 
