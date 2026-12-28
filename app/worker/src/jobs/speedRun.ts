@@ -16,7 +16,7 @@ import { log, setRunLogFile } from "../log.js";
 import { spawnRuntimeServer, executeCurvePoint, toBenchResult, RuntimeServerStartupError } from "../runtimeBench.js";
 import { MemorySampler, captureFreeMemoryBaseline } from "../sampler.js";
 import { TICK_INTERVAL_MS, type WorkerServices } from "./services.js";
-import { finalizeSweepItemResult } from "./sweepItem.js";
+import { finalizeSweepItemResult } from "./sweepItemResult.js";
 
 // --- Optimization flow ------------
 

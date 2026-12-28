@@ -14,7 +14,7 @@ import { spawnRuntimeServer, executeFillCurve, toBenchResult, RuntimeServerStart
 import { MemorySampler, captureFreeMemoryBaseline } from "../sampler.js";
 import { readGpuMemory } from "../vram.js";
 import { TICK_INTERVAL_MS, type WorkerServices } from "./services.js";
-import { finalizeSweepItemResult } from "./sweepItem.js";
+import { finalizeSweepItemResult } from "./sweepItemResult.js";
 
 // The Benchmark chain's sweep stage -- prefill speed along one context's fill
 // (shared/fillCurve.ts). One llama-server per sweep item, started with
