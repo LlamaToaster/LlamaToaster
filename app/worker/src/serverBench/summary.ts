@@ -29,11 +29,10 @@ interface PhaseSummary {
   warning?: string;
 }
 
-// Prefers averaging only the clean (non-suspect) readings, same protective
-// behavior the old sanitizeRate-based filtering had -- a single garbage
-// reading (e.g. the observed 1,000,000 tok/s MTP timer glitch) can't skew
-// the reported avg_tps. But unlike the old behavior, this never just
-// vanishes a test_type: if every reading this item got was suspect, it
+// Prefers averaging only the clean (non-suspect) readings, so a single
+// garbage reading (e.g. the observed 1,000,000 tok/s MTP timer glitch) can't
+// skew the reported avg_tps. But it never drops a test_type: if every
+// reading this item got was suspect, it
 // falls back to averaging those anyway so a real (if flagged) number is
 // still reported instead of the row being silently omitted. Returns
 // undefined only when there is truly nothing at all to average.

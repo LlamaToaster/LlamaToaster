@@ -121,8 +121,8 @@ export function validateTag(tag: string): void {
 // The download URL comes from the orchestrator's cached GitHub API response,
 // but this process will download, extract and later exec whatever's at it, so
 // it checks for itself that this is a llama.cpp release asset for the tag being
-// installed. Any github.com URL used to pass, which made a compromised server
-// (or a bug there) code execution on every enrolled machine.
+// installed. Accepting any github.com URL would make a compromised server (or
+// a bug there) code execution on every enrolled machine.
 // The redirect to GitHub's CDN is GitHub's own to follow.
 export function assertAllowedDownloadUrl(url: string, tag: string): void {
   let parsed: URL;

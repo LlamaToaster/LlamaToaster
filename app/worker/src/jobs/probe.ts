@@ -380,10 +380,9 @@ export async function executeRunProbeJob(
       attempts.push(attempt);
       worker.sendProbeAttemptTick(payload.run_id, attempts.length - 1, toProbeAttemptReport(attempt));
       // Measured figures alongside the "estimated need" line logged before
-      // this load started, on EVERY rung, pass or fail. The per-process split
-      // used to surface only inside a failure's explanation, so the rung that
-      // became a verdict was the one rung whose real placement no log reader
-      // could see.
+      // this load started, on EVERY rung, pass or fail -- not only inside a
+      // failure's explanation, or the rung that becomes the verdict would be
+      // the one rung whose real placement no log reader could see.
       const actualNote = ` (${describeProbePeak(attempt)})`;
       log.info(
         `${label}: candidate ${rung.ctx}/${rung.ngl} -> ` +

@@ -242,8 +242,8 @@ export async function executeDownloadModelJob(
     // integrity (state) are recorded independently: this file came from
     // payload.hf_repo/payload.hf_file by construction, so that provenance is
     // stamped even when the hash couldn't be verified against anything yet
-    // (no expected SHA + not indexed) -- previously an "unknown"-state
-    // download lost its identity until a much later scan re-derived it. GGUF
+    // (no expected SHA + not indexed), so an "unknown"-state download keeps
+    // its identity instead of waiting for a much later scan to re-derive it. GGUF
     // header metadata is stamped here too (with gguf_checked_at so a later
     // reconciliation's backfillGgufMetadata doesn't re-read it) -- the same
     // fields go to the server's catalog via the callback below, and keeping

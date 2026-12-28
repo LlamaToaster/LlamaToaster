@@ -63,16 +63,15 @@ interface RateReading {
   suspect: boolean;
 }
 
-// Previously named sanitizeRate and returned undefined for an implausible
-// value, silently discarding it -- a repeat whose *only* readings were all
-// implausible (observed live: every tg repeat hitting the timer bug
-// described above) then produced literally zero data for that test_type,
-// with the item still reporting "done" (see finalizeSweepItemResult in
-// app/worker/src/jobs/sweepItem.ts, which only checks results.length > 0). Now always
-// returns the computed value when one exists at all, flagged suspect
+// Always returns the computed value when one exists at all, flagged suspect
 // instead of erased, so the caller can still show a real number -- labeled
-// as questionable -- instead of a silent gap. Returns undefined only when
-// no value is computable at all (missing/non-finite fields).
+// as questionable -- instead of a silent gap. Discarding implausible values
+// would leave a repeat whose *only* readings are all implausible (observed
+// live: every tg repeat hitting the timer bug described above) with zero data
+// for that test_type, while the item still reports "done" (see
+// finalizeSweepItemResult in app/worker/src/jobs/sweepItemResult.ts, which only
+// checks results.length > 0). Returns undefined only when no value is
+// computable at all (missing/non-finite fields).
 export function evaluateRate(
   n: number | undefined,
   ms: number | undefined,

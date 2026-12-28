@@ -1,6 +1,6 @@
 // One long-lived powershell.exe that runs short scripts on request, so the
 // sampler's VRAM probe (every ~6s for the whole test) does not start a fresh
-// powershell.exe each time. Measured on this machine: a fresh spawn costs
+// powershell.exe each time. Measured on a Windows worker: a fresh spawn costs
 // ~1.4s wall, ~430ms CPU and a ~63MB process per probe, all of it landing on
 // the box while the benchmark is being timed.
 //
@@ -11,7 +11,7 @@
 // does not keep a PowerShell resident between tests.
 //
 // Any failure (no spawn, a crash, a timeout) rejects; callers fall back to a
-// one-shot powershell.exe, which is exactly the old behaviour.
+// one-shot powershell.exe per probe.
 
 import { spawn, type ChildProcess } from "node:child_process";
 
@@ -145,7 +145,7 @@ export async function runPowerShell(
   timeoutMs: number,
   fallback: () => Promise<{ stdout: string }>
 ): Promise<string> {
-  // LLAMATOASTER_PS_SESSION=0 forces the old one-shot path (A/B, escape hatch).
+  // LLAMATOASTER_PS_SESSION=0 forces the one-shot path (A/B, escape hatch).
   if (process.env.LLAMATOASTER_PS_SESSION === "0") return (await fallback()).stdout;
   try {
     return await runInPowerShellSession(script, timeoutMs);

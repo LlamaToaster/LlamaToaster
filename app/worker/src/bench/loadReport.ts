@@ -9,7 +9,7 @@
 // transformer layer count + 1 (the output layer), not the same number as
 // models.metadata.n_layer, so this is the only correct source for either
 // value. Requires -v (llama-bench, see ../bench.ts's supportsVerboseFlag) or -lv 4+
-// (llama-server -- both server buildArgs functions now pass 5, but this
+// (llama-server -- both server buildArgs functions pass 5, but this
 // summary line was already present at 4, confirmed live against b10405) --
 // absent at default verbosity on both binaries. `g` flag so parseOffloadLayers
 // below can collect every occurrence, not just the first -- an MTP item
@@ -43,14 +43,11 @@ export interface OffloadResult {
 // model, so a single "offloaded X/Y" line is unambiguous. An MTP item run
 // through llama-server (serverBench.ts's path, hasMtpDraft true) loads two:
 // the base model and its --model-draft companion, each printing its own
-// line. Simply taking the first match here (a previous behavior) silently
-// reported whichever model's line happened to print first as if it were the
-// base model's -- confirmed live against real MTP run output that this is
-// actually the *draft* model's line, not the base model's, so
-// gpu_layers_loaded/total_model_layers on every MTP row previously showed
-// the tiny draft head's own e.g. "5/5" instead of the real base model's e.g.
-// "43/43". Disambiguated here by total layer count instead of match
-// position, which is robust regardless of which model's line prints first:
+// line. The first match is not the base model's: confirmed live against real
+// MTP run output that it is the *draft* model's line, so taking it would show
+// the tiny draft head's own e.g. "5/5" on every MTP row instead of the real
+// base model's e.g. "43/43". Disambiguated here by total layer count instead
+// of match position, which is robust regardless of which model's line prints first:
 // an MTP draft/companion model is, by definition and by how much smaller
 // speculative-decoding heads are than the base models they're paired with,
 // always the one with far fewer transformer layers -- so of at most two
@@ -146,7 +143,7 @@ export interface ModelBufferSizes {
   cpuMib: number;
   // EXACT number of layers this model's own loader assigned to a GPU device,
   // counted from the per-layer "assigned to device" lines above -- not a
-  // proportional split of buffer bytes like the old estimate. Null when this
+  // proportional split of buffer bytes. Null when this
   // build/item produced no layer lines at all (pre-DEBUG builds, or the item
   // died before tensor creation started): callers then fall back to the
   // byte-ratio estimate instead of inventing precision.
@@ -170,10 +167,9 @@ export interface ModelBufferSizesByModel {
 
 // Parses the whole stderr, grouping each run of buffer-size lines under the
 // "offloaded X/Y" line that precedes it -- so an MTP item's base-model
-// buffers and draft-model buffers are reported separately instead of the old
-// aggregated-together behavior (which the draft's tiny footprint made only
-// mildly wrong for the base model but impossible to report at all for the
-// draft itself -- see estimateResidentGpuLayersFromBufferSizes). Null (not
+// buffers and draft-model buffers are reported separately (added together,
+// they would be only mildly wrong for the base model but leave nothing to
+// report for the draft itself -- see estimateResidentGpuLayersFromBufferSizes). Null (not
 // zero) when no buffer line was ever seen -- an older build without
 // -v/-lv 4 support, or an item that failed before tensor loading finished --
 // so callers can tell "no GPU buffer, confirmed" apart from "we have no

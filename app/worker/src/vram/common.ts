@@ -5,15 +5,15 @@ import { promisify } from "node:util";
 import type { GpuMemoryAccuracyLevel, GpuMemoryMeasurementSource } from "../../../../shared/types.js";
 
 export const execFileAsync = promisify(execFile);
-// 5000 previously -- raised for headroom around Windows' Get-Counter path
+// Headroom around Windows' Get-Counter path
 // (readWindowsUsedMib in windows.ts), whose cold-start cost (spawning powershell.exe
 // + the "GPU Adapter Memory" performance-counter provider's own first-use
 // init) was confirmed live to occasionally exceed 5s on a freshly started
-// worker process, silently reporting vram_free_before as "unavailable" for
-// that one call. app/worker/src/index.ts now also fires a warm-up call at
-// startup so this mostly shouldn't matter in practice, but a wider margin
+// worker process, which would report vram_free_before as "unavailable" for
+// that one call. app/worker/src/index.ts also fires a warm-up call at
+// startup so this mostly shouldn't matter in practice, but a wide margin
 // here is a cheap second line of defense (every other exec call using this
-// constant normally completes in well under 1s either way, so raising it
+// constant normally completes in well under 1s either way, so the margin
 // doesn't meaningfully slow down a genuine "tool isn't installed" failure).
 export const EXEC_TIMEOUT_MS = 10_000;
 export const BYTES_PER_MIB = 1024 * 1024;
@@ -47,13 +47,13 @@ export interface GpuMemoryReading {
   process?: GpuMemoryValue;
   // The same process's SYSTEM-RAM-backed GPU allocation -- Windows' WDDM
   // "GPU Process Memory \ Shared Usage" counter (a distinct PDH category from
-  // Dedicated Usage above, confirmed live on this machine's Radeon RX 6600 XT
+  // Dedicated Usage above, confirmed live on a Radeon RX 6600 XT
   // -- see the comment on readWindowsUsedMib), or Linux amdgpu's GTT domain
   // via /proc/<pid>/fdinfo's drm-memory-gtt entries -- the same DRM
   // accounting `process` above reads for the VRAM domain. This is the
   // measured answer to "how much did the OS silently spill into system RAM
   // instead of erroring" -- shared/vramEstimate.ts's isVramDiscrepancy only
-  // ever INFERRED that from a needed-vs-peak gap; a `processShared` reading
+  // INFERS that from a needed-vs-peak gap; a `processShared` reading
   // sees it directly. Absent (not a measured 0) wherever no such counter/file
   // exists at all: CUDA-on-Linux has no OS-level silent-paging mechanism to
   // read here (an oversubscribed cudaMalloc there fails outright rather than

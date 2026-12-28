@@ -48,11 +48,10 @@ export class LlamaServerOutputError extends Error {
 // the generated text (ggml-org/llama.cpp#25072 -- see fillerPrompt.ts for the
 // mechanism and why no server flag or request field makes it tolerant).
 //
-// The usual cause was our OWN filler prompt, which used to be built from raw
-// single-byte token ids and reliably provoked byte-fragment output; that is
-// fixed at the source in fillerPrompt.ts. This stays as the guard for the
-// residual case (a model that emits an invalid byte anyway -- observed on MTP
-// builds), and anything that is not this signature gets a plainer fallback
+// A filler prompt built from raw single-byte token ids reliably provokes
+// byte-fragment output; fillerPrompt.ts avoids that at the source. This is
+// the guard for the residual case (a model that emits an invalid byte anyway
+// -- observed on MTP builds), and anything that is not this signature gets a plainer fallback
 // rather than falsely claiming this diagnosis.
 function describeLlamaServerError(rawMessage: string): string {
   if (/does not match the expected .*format/i.test(rawMessage)) {
@@ -68,11 +67,10 @@ function describeLlamaServerError(rawMessage: string): string {
 // --- Recovering from the parser failure -------------------------------------
 //
 // Three attempts, each with a different prompt, then one grammar-constrained
-// attempt as a last resort. Mirrors the MTP path's ladder (serverBench.ts) --
-// which the context tests never had: before this, a single
-// LlamaServerOutputError propagated straight out and jobs/probe.ts marked the whole
-// probe ladder fatal, so one unlucky request abandoned every remaining
-// placement.
+// attempt as a last resort. Mirrors the MTP path's ladder (serverBench.ts):
+// without it, a single LlamaServerOutputError would propagate straight out and
+// jobs/probe.ts would mark the whole probe ladder fatal, so one unlucky
+// request would abandon every remaining placement.
 //
 // Retrying with a DIFFERENT prompt is the whole point: sampling is greedy
 // (temperature 0), so a byte-for-byte identical retry provably fails

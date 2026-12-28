@@ -24,7 +24,7 @@
 // --skip-chat-parsing and --reasoning-budget all still hit it (upstream
 // ggml-org/llama.cpp#25072).
 //
-// The filler used to be an arithmetic range of ids starting at 100. In a
+// An arithmetic range of ids (say, starting at 100) does not work. In a
 // byte-BPE vocabulary (gpt2-style pre-tokenizer: Qwen, Llama 3 and friends) ids
 // ~94-255 are the RAW SINGLE BYTE tokens, including the 0x80-0xFF ones that are
 // not valid UTF-8 alone -- /detokenize returns nothing but U+FFFD for that

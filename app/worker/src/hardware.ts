@@ -19,9 +19,9 @@ export interface HardwareInfo {
   cpu: { manufacturer: string; brand: string; flags: string[]; cores: number };
   // vram_mb is si.graphics().controllers[].vram (MB), null when the driver
   // doesn't report it at all (confirmed happens on some setups) -- optional
-  // (rather than always-present-but-nullable) so a worker process still
-  // running old code (hasn't been restarted since this field was added)
-  // keeps reporting a valid snapshot, same reasoning as mem_total_bytes
+  // (rather than always-present-but-nullable) so a worker process started
+  // before this field existed keeps reporting a valid snapshot, same
+  // reasoning as mem_total_bytes
   // below. vram_dynamic is true only for shared/unified memory (typically
   // an iGPU, e.g. Intel UHD 620) where vram_mb is an estimate/allocation
   // rather than a fixed dedicated pool, so callers should label it as such

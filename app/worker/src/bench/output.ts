@@ -63,8 +63,8 @@ export function extractCudaDiagnosticLines(stderr: string): string[] {
 // alone is >900 near-identical lines. Harmless noise on a successful run
 // (nothing here reads it), but on a *failed* one this raw stderr becomes
 // the item's stored `error` verbatim (see app/worker/src/jobs/sweepItem.ts's
-// runSweepItem), so it previously buried the one line that actually
-// explained the failure underneath a tensor-by-tensor transcript. Collapses
+// runSweepItem), where it would bury the one line that actually explains the
+// failure underneath a tensor-by-tensor transcript. Collapses
 // each contiguous run of 2+ matching lines into a single count-bearing
 // summary line; a lone match, anything else, and the useful diagnostic
 // lines around them (offload counts, the actual llama.cpp error) all pass

@@ -153,7 +153,7 @@ export async function captureFreeMemoryBaseline(backend: Backend): Promise<FreeM
 }
 
 // How many RAM ticks to let pass between VRAM probes. Windows' generic path
-// in vram.ts costs ~1-1.5s per call (confirmed live -- a real PDH subsystem
+// in vram.ts costs ~1-1.5s per Get-Counter call (confirmed live -- a real PDH subsystem
 // cost, not just process-spawn overhead), which is too slow to run on every
 // 2s RAM tick without risking sample() calls piling up on each other; the
 // other platforms'/backends' probes are much cheaper but there's no reason

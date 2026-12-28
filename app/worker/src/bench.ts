@@ -89,14 +89,12 @@ export interface BenchRunInput {
   extraArgs?: string[];
 }
 
-// Idle-activity budget, not a total-runtime cap -- see runBench's timer
-// below for why. Same 30-minute number as before this distinction existed,
-// just reinterpreted: previously the whole spawn-to-exit lifetime had to fit
-// inside it (so a sweep item with enough repeats, or slow enough ones, was
-// always eventually killed regardless of whether it was still making
-// progress -- confirmed live: a batch of otherwise-healthy 10-repeat items
-// died on their final repeat, every time, right at this many ms after
-// spawn). Now it's the longest gap allowed between two progress markers.
+// Idle-activity budget, not a total-runtime cap: the longest gap allowed
+// between two progress markers (see runBench's timer below). As a cap on the
+// whole spawn-to-exit lifetime it would kill a sweep item with enough repeats,
+// or slow enough ones, while it was still making progress -- confirmed live: a
+// batch of otherwise-healthy 10-repeat items died on their final repeat, every
+// time, right at this many ms after spawn.
 const DEFAULT_TIMEOUT_MS = 30 * 60 * 1000;
 
 // Common prefix of every progress line llama-bench's --progress flag prints
@@ -143,7 +141,7 @@ export async function supportsProgressFlag(llamaBenchPath: string): Promise<bool
 // Whether -v/--verbose is understood, probed the same way as --progress
 // above and for the same reason: passing an unrecognized flag would fail
 // argument parsing and break every run on that build. -v is what unlocks
-// the "load_tensors: offloaded X/Y layers to GPU" line this app now reads
+// the "load_tensors: offloaded X/Y layers to GPU" line this app reads
 // for gpu_layers_loaded/total_model_layers (see
 // parseOffloadLayers) -- confirmed live that llama-bench prints none of
 // that detail at default verbosity at all.
@@ -287,8 +285,8 @@ export async function runBench(input: BenchRunInput): Promise<BenchResult> {
     // Spawn the executable directly (no manual `cmd /c` wrapping): Node's own
     // child_process already knows how to invoke .bat/.cmd targets safely on
     // Windows, with proper argument escaping. Re-implementing that by hand
-    // here previously meant cmd.exe re-parsed the full command line itself,
-    // letting shell metacharacters in any sweep value break out of argv.
+    // would have cmd.exe re-parse the full command line itself, letting shell
+    // metacharacters in any sweep value break out of argv.
     const proc: ChildProcess = (input.spawnFn ?? defaultSpawn)(input.llamaBenchPath, args);
     input.onSpawn?.(proc);
     let stdout = "";

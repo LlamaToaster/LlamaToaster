@@ -28,10 +28,10 @@ export interface ResidentLayers {
 // The always-on "how many of the claimed layers actually landed in a GPU
 // buffer" figure for one model. Two tiers, best available first:
 //   1. EXACT -- counted from llama.cpp's own per-layer "assigned to device"
-//      DEBUG lines (bench.ts's parseModelBufferSizes now carries it as
+//      DEBUG lines (bench.ts's parseModelBufferSizes carries it as
 //      gpu_layers_exact). llama-bench always emits these under its own -v;
 //      both llama-server paths (serverBench.ts's MTP path and loadDriver.ts's
-//      probe/{engine:"server"} path) now run at --verbosity 5 specifically to
+//      probe/{engine:"server"} path) run at --verbosity 5 specifically to
 //      get them too (see those files' buildArgs). This is where the
 //      MX150-class "claimed 49/49, driver never saw a CUDA device" case
 //      resolves to an exact 0 instead of a guess.
@@ -44,10 +44,10 @@ export interface ResidentLayers {
 export function computeResidentLayers(
   info: OffloadInfo | null | undefined,
   buffers: ModelBufferSizes | null,
-  // The N2 probe's own "resident" column (ProbeAttempts.tsx) dropped the
-  // byte-ratio tier entirely -- a coarse guess sitting next to real measured
-  // columns (VRAM peak, shared) read as a fact, and every probe load now runs
-  // at verbosity 5 anyway (see above), so tier 2 firing there would mean the
+  // The N2 probe's own "resident" column (ProbeAttempts.tsx) has no
+  // byte-ratio tier -- a coarse guess sitting next to real measured columns
+  // (VRAM peak, shared) would read as a fact, and every probe load runs at
+  // verbosity 5 anyway (see above), so tier 2 firing there would mean the
   // exact tier failed to parse rather than an old build being probed. true
   // makes that failure surface as "--" instead of a silently-approximate
   // number. The sweep path's own callers leave this false: an older/unusual
@@ -77,8 +77,8 @@ export function computeResidentLayers(
 // is always saved in full to the per-item raw JSON dump (vps-client.ts's writeRawJson)
 // regardless of log level, so nothing is lost by keeping it out of the
 // worker's own info-level text log -- confirmed live that mirroring it there
-// unfiltered (the previous behavior) buried the structured
-// params/offload/per-run/summary lines this file now logs for every test
+// unfiltered buries the structured
+// params/offload/per-run/summary lines this file logs for every test
 // (see formatItemParams and friends above) under tens of thousands of
 // characters of tensor-by-tensor noise for a single MTP item alone.
 // logDiagnosticOutput below still mirrors it into the log file, just at
@@ -86,12 +86,12 @@ export function computeResidentLayers(
 // without being what a normal `pm2 logs`/daily-log read has to scroll past.
 // Filtered defensively regardless of level: both llama-server paths (the MTP
 // path in serverBench/args.ts's buildArgs, and the {engine:"server"} path in
-// loadDriver.ts's buildServerArgs) now run at the max level 5 ("debug")
+// loadDriver.ts's buildServerArgs) run at the max level 5 ("debug")
 // rather than 4 ("trace"), specifically to also get the per-layer "assigned
 // to device" lines bench/loadReport.ts's LAYER_DEVICE_LINE_RE reads for an exact
 // resident-GPU-layer count -- a byte-ratio guess at level 4. The tradeoff
 // is level 5's own per-token/per-draft-candidate trace, which bench.ts's
-// appendBoundedOutput now caps at the live-capture stage so it can't grow
+// appendBoundedOutput caps at the live-capture stage so it can't grow
 // the per-item raw JSON dump unbounded. That extra verbosity is also why a
 // request/response body -- including this app's own synthetic filler-token
 // prompts and the model's generated text -- could plausibly appear verbatim
@@ -249,7 +249,7 @@ export function formatItemParams(item: SweepItem): string {
 // still be showing the Tier-1 estimate. Flags an out-of-range mainGpu
 // explicitly (rather than letting -mg fail silently downstream in
 // llama-bench/llama-server) since that's exactly the failure mode a raw,
-// unfiltered hardware.gpu index used to produce -- see shared/types.ts's
+// unfiltered hardware.gpu index produces -- see shared/types.ts's
 // backendVisibleGpus.
 // backend is a parameter (not read from the module-level const) so a
 // backend-override job (see executeBenchmarkJob's effectiveBackend) logs its

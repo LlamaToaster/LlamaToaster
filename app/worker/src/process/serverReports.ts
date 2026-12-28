@@ -121,8 +121,8 @@ export function createServerReports({
   // server-side, so losing it silently would leave a fully downloaded file on
   // disk the app never learns about. Returns whether delivery ultimately
   // succeeded so callers can distinguish that from a silently-swallowed
-  // failure -- see executeDownloadModelJob's success path, which used to
-  // report the job as complete even when this returned false.
+  // failure -- see executeDownloadModelJob's success path, which must not
+  // report the job as complete when this returns false.
   async function safeReportDownloadResult(payload: ModelDownloadCallbackInput): Promise<boolean> {
     const key = `${payload.hf_repo}/${payload.hf_file}`;
     for (let attempt = 0; ; attempt++) {

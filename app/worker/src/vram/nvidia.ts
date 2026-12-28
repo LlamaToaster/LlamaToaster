@@ -45,8 +45,8 @@ export async function readNvidiaSmiVram(): Promise<VramSample | null> {
 // reading falls back to WDDM's own per-process Dedicated Usage -- see
 // windowsCudaProcessMemoryCommand for how that was verified. `used` stays the
 // whole-adapter reading (reported separately from `process` below -- the two
-// are different numbers, and collapsing them into one hybrid field is what
-// made the old "vram_peak" mean different things on different backends).
+// are different numbers, and collapsing them into one hybrid field would make
+// a single "vram_peak" mean different things on different backends).
 export async function readCudaGpuMemory(pid: number | undefined): Promise<GpuMemoryReading> {
   const wholeAdapter = await readNvidiaSmiWholeAdapter();
   const totalReading = reading(wholeAdapter?.totalMib ?? null, "exact", "driver_reported_memory");

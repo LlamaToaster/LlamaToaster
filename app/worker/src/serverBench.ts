@@ -46,8 +46,8 @@ const DEFAULT_TIMEOUT_MS = 30 * 60 * 1000;
 // The synthetic filler prompt itself lives in fillerPrompt.ts -- including
 // the long-form explanation of the invalid-UTF-8 parser failure below, and
 // why the prompt is built from server-tokenized real text rather than a raw
-// range of token ids (the old scheme's ids landed in the vocabulary's raw
-// single-byte region and provoked exactly this failure).
+// range of token ids (such ids land in the vocabulary's raw single-byte region
+// and provoke exactly this failure).
 
 // A single /completion call, retried this many times total before the repeat
 // is allowed to fail the whole item -- see isRetryableServerParseFailure.
@@ -63,9 +63,9 @@ const MAX_COMPLETION_ATTEMPTS = 3;
 // unlike the INCOMPLETE case, this path does not check the parser's lenient
 // flag at all. So there is no request field or server flag that makes this
 // tolerant: ONE invalid byte anywhere in a generation fails the entire
-// response, even under the simplest possible chat format. The dominant source
-// of such a byte was our own filler prompt (raw single-byte token ids -- now
-// fixed at the source, see fillerPrompt.ts); what remains is MTP/speculative
+// response, even under the simplest possible chat format. A filler prompt of
+// raw single-byte token ids is the dominant source of such a byte (avoided at
+// the source, see fillerPrompt.ts); what remains is MTP/speculative
 // decoding occasionally emitting one (observed live: a short run of
 // invalid-UTF-8 characters, followed by otherwise-clean, coherent generated
 // text -- consistent with the accept/reject boundary landing mid-way through
@@ -123,9 +123,9 @@ function formatOffloadForLog(
 // Per-(model, draft-model) "working" prompt offset, persisted across items,
 // runs, and worker restarts -- observed live that offset 0 deterministically
 // hits the upstream parser bug for some models under greedy sampling, so
-// every repeat/item/run was re-paying the full retry ladder from scratch
-// even though the *same* later offset (e.g. 274) had already been proven to
-// work moments earlier. Once any offset succeeds for a given model, it's
+// without it every repeat/item/run would re-pay the full retry ladder from
+// scratch even though the *same* later offset (e.g. 274) had already been
+// proven to work moments earlier. Once any offset succeeds for a given model, it's
 // tried first from then on; the 0/137/274/... ladder is only used as a
 // fallback if that remembered offset itself stops working (e.g. a different
 // prompt length or a different model reusing this worker). The path is worked
@@ -280,15 +280,13 @@ export async function runServerBench(input: ServerBenchRunInput): Promise<BenchR
     // between -- effectively a single network-RTT-wide window a client
     // polling every few seconds will almost never land on). A single
     // /completion call measures pp and tg together, so there's no genuine
-    // sub-request signal to report live either way; earlier this always
-    // gave the long observable slot to "processing" (whenever n_prompt>0),
-    // which is why live PP tok/s reliably showed in the UI but live TG
-    // tok/s never did -- confirmed live (production log showed real pp/tg
-    // numbers being computed and sent every repeat, but the UI only ever
-    // rendered PP). Alternating it every repeat instead means each phase
-    // gets a full repeat's worth of observable time in turn, which also
-    // reproduces the "1 processing, then 1 generation" per-run cadence
-    // this item's phase-labeling fix originally asked for.
+    // sub-request signal to report live either way. Always giving the long
+    // observable slot to "processing" (whenever n_prompt>0) means live PP
+    // tok/s shows in the UI but live TG tok/s never does -- confirmed live
+    // (the log showed real pp/tg numbers computed and sent every repeat, but
+    // the UI only ever rendered PP). Alternating it every repeat means each
+    // phase gets a full repeat's worth of observable time in turn, the
+    // "1 processing, then 1 generation" per-run cadence.
     let waitPhase: "processing" | "generating" = item.n_prompt > 0 ? "processing" : "generating";
     const bothPhasesPresent = item.n_prompt > 0 && item.n_gen > 0;
     for (let rep = 1; rep <= input.repeats; rep++) {
@@ -573,10 +571,10 @@ export async function runServerBench(input: ServerBenchRunInput): Promise<BenchR
     // server on *every* caught error as normal cleanup, so blindly
     // reporting SIGKILL here would make app/worker/src/jobs/sweepItem.ts's
     // classifyFailure (signal === SIGKILL => "failed_oom") misfire on every
-    // single MTP failure regardless of actual cause. Confirmed live: a
-    // llama-server 500 ("model produced output that does not match the
-    // expected Content-only format" -- nothing to do with memory) was
-    // reported as failed_oom before this fix.
+    // single MTP failure regardless of actual cause. Confirmed live: without
+    // this check a llama-server 500 ("model produced output that does not
+    // match the expected Content-only format" -- nothing to do with memory)
+    // is reported as failed_oom.
     const diedOnItsOwn = proc.exitCode !== null || proc.signalCode !== null;
     proc.kill("SIGKILL");
     const exitResult = await Promise.race([
