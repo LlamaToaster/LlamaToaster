@@ -127,7 +127,7 @@ export async function getSettings(): Promise<Settings> {
       // sync unavailable: defaults
     }
   }
-  const out = { ...DEFAULT_SETTINGS, ...(saved ?? {}) } as Settings & { customMarginMib?: number };
+  const out = { ...DEFAULT_SETTINGS, ...saved } as Settings & { customMarginMib?: number };
   // The typed-amount mode became the lever's free value.
   if ((out.marginMode as string) === "custom") {
     out.marginMode = "preset";

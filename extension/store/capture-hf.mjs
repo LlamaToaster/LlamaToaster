@@ -45,7 +45,7 @@ async function json(path) {
 function connect(wsUrl) {
   const ws = new WebSocket(wsUrl);
   let id = 0; const pending = new Map();
-  ws.onmessage = (m) => { const d = JSON.parse(m.data); if (process.env.DEBUG_CDP && (d.method === 'Runtime.exceptionThrown' || d.method === 'Runtime.executionContextCreated' || d.method === 'Runtime.consoleAPICalled')) console.log(d.method, JSON.stringify(d.params).slice(0, 700)); if (d.id && pending.has(d.id)) { const { res, rej } = pending.get(d.id); pending.delete(d.id); d.error ? rej(new Error(JSON.stringify(d.error))) : res(d.result); } };
+  ws.onmessage = (m) => { const d = JSON.parse(m.data); if (process.env.DEBUG_CDP && (d.method === 'Runtime.exceptionThrown' || d.method === 'Runtime.executionContextCreated' || d.method === 'Runtime.consoleAPICalled')) console.log(d.method, JSON.stringify(d.params).slice(0, 700)); if (d.id && pending.has(d.id)) { const { res, rej } = pending.get(d.id); pending.delete(d.id); if (d.error) rej(new Error(JSON.stringify(d.error))); else res(d.result); } };
   const ready = new Promise((r) => (ws.onopen = r));
   return { ready, close: () => ws.close(), send: (method, params = {}) => new Promise((res, rej) => { const i = ++id; pending.set(i, { res, rej }); ws.send(JSON.stringify({ id: i, method, params })); }) };
 }
