@@ -3,7 +3,7 @@ import type { GpuMemoryReading } from "./vram.js";
 
 // sampler.ts's own field comment on vram_peak_mib claims it's "per-process
 // when the backend could read it that tick, whole-adapter otherwise" -- but
-// every readGpuMemory backend implementation (vram.ts's readCudaGpuMemory /
+// every readGpuMemory backend implementation (vram/nvidia.ts's readCudaGpuMemory /
 // readGenericGpuMemory / readRocmGpuMemory) returns `used` (whole-adapter,
 // GpuMemoryReading's own doc comment: "every process on the GPU combined...
 // never process-isolated") and `process` (this benchmark's own pid) as two

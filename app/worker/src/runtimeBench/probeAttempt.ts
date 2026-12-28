@@ -39,7 +39,7 @@ export interface ProbeAttemptOutcome {
    * whole-adapter reading. */
   ramTotalPeakMib?: number | null;
   /** The probe's own peak system-RAM-backed GPU allocation (MemorySampler's
-   * vram_process_shared_peak_mib -- vram.ts's GpuMemoryReading.processShared:
+   * vram_process_shared_peak_mib -- vram/common.ts's GpuMemoryReading.processShared:
    * Windows WDDM "Shared Usage" or Linux amdgpu GTT). The DIRECT measured
    * answer to "how much silently spilled into system RAM instead of erroring"
    * -- vramDiscrepancy above only ever INFERS that from a needed-vs-peak gap.

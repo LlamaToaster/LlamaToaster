@@ -137,7 +137,7 @@ export function shortItemErrorLabel(status: TestItemStatus): string {
     default:
       // "done" with a non-empty `error` is a warning on an otherwise-
       // successful item (e.g. a suspect MTP reading), not a failure -- see
-      // finalizeSweepItemResult in app/worker/src/jobs/sweepItem.ts, which stores
+      // finalizeSweepItemResult in app/worker/src/jobs/sweepItemResult.ts, which stores
       // bench.warning as `error` regardless of status.
       return "done — warning";
   }

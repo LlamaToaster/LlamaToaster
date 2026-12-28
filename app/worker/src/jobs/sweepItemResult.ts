@@ -432,7 +432,7 @@ export async function finalizeSweepItemResult(
   return { status };
 }
 
-// nvidia-smi's driver/CUDA-version banner (see vram.ts's readNvidiaDriverInfo),
+// nvidia-smi's driver/CUDA-version banner (see vram/nvidia.ts's readNvidiaDriverInfo),
 // fetched once per worker process and reused for every item-start log line --
 // the installed driver can't meaningfully change underneath a running worker,
 // and re-spawning nvidia-smi per item would just repay its cold-start cost for

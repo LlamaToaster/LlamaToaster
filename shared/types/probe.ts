@@ -45,7 +45,7 @@ export interface ProbeAttemptReport {
   // as context, so a row is only interpretable alongside the ngl it used.
   ngl?: number | null;
   // MemorySampler's used.mib stream -- WHOLE-ADAPTER usage (every process on
-  // the GPU combined, app/worker/src/vram.ts's GpuMemoryReading.used doc
+  // the GPU combined, app/worker/src/vram/common.ts's GpuMemoryReading.used doc
   // comment: "never process-isolated"), despite the name. Kept as-is for
   // back-compat with every existing consumer (CSV columns, the
   // vram_discrepancy heuristic); vram_process_peak_mib below is the
@@ -73,7 +73,7 @@ export interface ProbeAttemptReport {
   ram_total_peak_mib?: number | null;
   // MemorySampler's vram_process_shared_peak_mib -- this same process's peak
   // system-RAM-backed GPU allocation (Windows WDDM "Shared Usage" or Linux
-  // amdgpu GTT, see app/worker/src/vram.ts's GpuMemoryReading.processShared). The
+  // amdgpu GTT, see app/worker/src/vram/common.ts's GpuMemoryReading.processShared). The
   // DIRECT measured answer to "how much silently spilled into system RAM
   // instead of erroring" -- vram_discrepancy below only ever INFERS that from
   // a needed-vs-peak gap. Null wherever no such counter/file exists at all
@@ -135,7 +135,7 @@ export interface ProbeAttemptReport {
   // that is not memory, so it decides nothing about the claim. Absent = "full".
   load_kind?: "full" | "claim_stop" | "claim_only" | "error";
   // Target 2's verdict recorded at load time, per device where possible (see
-  // shared/probeLadder.ts claimFitsFreeByDevice). Absent from older workers,
+  // shared/probeLadder/vocabulary.ts claimFitsFreeByDevice). Absent from older workers,
   // whose rows fall back to comparing the totals.
   claim_fits_free?: boolean | null;
   // Spill by phase. With spill_method set (shared/gpuSpill.ts
