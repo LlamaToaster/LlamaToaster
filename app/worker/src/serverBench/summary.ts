@@ -37,7 +37,12 @@ interface PhaseSummary {
 // falls back to averaging those anyway so a real (if flagged) number is
 // still reported instead of the row being silently omitted. Returns
 // undefined only when there is truly nothing at all to average.
-export function buildPhaseSummary(phase: "pp" | "tg", clean: number[], suspect: number[], ceiling: number): PhaseSummary | undefined {
+export function buildPhaseSummary(
+  phase: "pp" | "tg",
+  clean: number[],
+  suspect: number[],
+  ceiling: number
+): PhaseSummary | undefined {
   const usable = clean.length > 0 ? clean : suspect;
   if (usable.length === 0) return undefined;
   const { avg, stddev } = average(usable);

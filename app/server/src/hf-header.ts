@@ -64,7 +64,11 @@ export async function fetchHfHeader(
   let current = url;
   for (let hop = 0; ; hop++) {
     try {
-      res = await hfFetch(current, { redirect: "manual" }, { bucket: "resolvers", timeoutMs: RESOLVE_TIMEOUT_MS, reason: "hf-header" });
+      res = await hfFetch(
+        current,
+        { redirect: "manual" },
+        { bucket: "resolvers", timeoutMs: RESOLVE_TIMEOUT_MS, reason: "hf-header" }
+      );
     } catch (err) {
       return { status: "failed", reason: `resolve: ${err instanceof Error ? err.message : String(err)}` };
     }

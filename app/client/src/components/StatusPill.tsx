@@ -459,7 +459,11 @@ export function buildItemRepeatUnits(item: TestItem, repeats: number): RepeatUni
 
 export function WorkerStatusPill({ inaccessible, loading }: { inaccessible: boolean; loading?: boolean }) {
   if (loading) return <StatusPill label="checking…" tone="muted" />;
-  return inaccessible ? <StatusPill label="Inaccessible" tone="danger" /> : <StatusPill label="Online" tone="success" />;
+  return inaccessible ? (
+    <StatusPill label="Inaccessible" tone="danger" />
+  ) : (
+    <StatusPill label="Online" tone="success" />
+  );
 }
 
 // Ticks on its own from a fixed started_at timestamp, so callers get a live

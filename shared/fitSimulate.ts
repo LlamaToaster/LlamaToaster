@@ -221,7 +221,13 @@ function swaCells(window: number, ctx: number): number {
 
 /** Per-block cache bytes at `ctx`, and which blocks are full attention.
  * Rows without `kinds` spread the totals evenly over the blocks. */
-export function blockCaches(layout: KvLayout, nLayer: number, ctx: number, bytesK = 2, bytesV = 2): { bytes: number[]; full: boolean[] } {
+export function blockCaches(
+  layout: KvLayout,
+  nLayer: number,
+  ctx: number,
+  bytesK = 2,
+  bytesV = 2
+): { bytes: number[]; full: boolean[] } {
   if (layout.no_cache) return { bytes: new Array(nLayer).fill(0), full: new Array(nLayer).fill(false) };
   const full = (layout.full_k * bytesK + layout.full_v * bytesV) * ctx;
   const swa = (layout.swa_k * bytesK + layout.swa_v * bytesV) * swaCells(layout.window, ctx);
@@ -254,7 +260,11 @@ type SimModel = {
 // block's device weights (and so the search) but stay in the RAM total.
 // Amazon-Ergo 313 GB on an RX 6600 XT (Vulkan, 2 GiB): 196 544 MiB of q3_K /
 // iq2_xxs experts and the output head in RAM, none on ROCm.
-function pinLargeTensors(b: TensorLayerBreakdown, maxTensorMib: number | undefined, noTernary = false): TensorLayerBreakdown {
+function pinLargeTensors(
+  b: TensorLayerBreakdown,
+  maxTensorMib: number | undefined,
+  noTernary = false
+): TensorLayerBreakdown {
   const limit = maxTensorMib ? maxTensorMib * MIB : Infinity;
   const pinned = [
     ...(maxTensorMib ? (b.large_tensors ?? []).filter(([, bytes]) => bytes > limit) : []),
@@ -281,9 +291,10 @@ function buildModel(input: FitSimInput): SimModel | null {
   if (n <= 0 || input.breakdown.dense.length !== n || input.breakdown.moe.length !== n) return null;
   // With MTP drafting on, the MTP blocks load as part of the last block.
   const mtpBytes = input.breakdown.mtp ?? 0;
-  const withMtp: TensorLayerBreakdown = input.mtp && mtpBytes > 0
-    ? { ...input.breakdown, dense: input.breakdown.dense.map((x, i) => (i === n - 1 ? x + mtpBytes : x)) }
-    : input.breakdown;
+  const withMtp: TensorLayerBreakdown =
+    input.mtp && mtpBytes > 0
+      ? { ...input.breakdown, dense: input.breakdown.dense.map((x, i) => (i === n - 1 ? x + mtpBytes : x)) }
+      : input.breakdown;
   const b = pinLargeTensors(withMtp, input.maxTensorMib, input.noTernaryOnGpu);
   const rowTables = b.row_tables ?? 0;
   // The weights are memory-mapped, so of a lookup table only the rows read
@@ -295,7 +306,8 @@ function buildModel(input: FitSimInput): SimModel | null {
   const hasRowTables = rowTables > 0 || !!b.row_tables_external;
   const rowTablesWhole = rowTables > 0 && !!input.noMmap && !(input.lazyOn && b.row_tables_lazy);
   const rowTableMib = (rowTablesWhole ? rowTables : rowTablesMinBytes(b)) / MIB;
-  const rowTableCacheMib = Math.min(rowTables || Infinity, ctx * rowTableTokenRows(b) * ROW_TABLE_CACHE_BYTES_PER_ROW) / MIB;
+  const rowTableCacheMib =
+    Math.min(rowTables || Infinity, ctx * rowTableTokenRows(b) * ROW_TABLE_CACHE_BYTES_PER_ROW) / MIB;
   const bK = input.bytesK ?? 2;
   const bV = input.bytesV ?? 2;
   const caches = blockCaches(layout, n, ctx, bK, bV);
@@ -304,7 +316,8 @@ function buildModel(input: FitSimInput): SimModel | null {
   // A model that computes no vocabulary logits (embedding, classifier) has no
   // output head, so no tied copy of the embedding goes to the device beside it.
   const headless = !!layout.no_cache && !layout.no_cache_logits && !layout.no_cache_head;
-  const tied = !headless && hasTiedOutput(withMtp) && !(input.maxTensorMib && (b.max_embed ?? b.embed) > input.maxTensorMib * MIB);
+  const tied =
+    !headless && hasTiedOutput(withMtp) && !(input.maxTensorMib && (b.max_embed ?? b.embed) > input.maxTensorMib * MIB);
   // The output layer's weights: output.weight, or the tied copy of the token
   // embedding that lands on the GPU beside it.
   const outputBytes = b.output + (tied ? b.embed : 0);
@@ -318,7 +331,8 @@ function buildModel(input: FitSimInput): SimModel | null {
   // maple-preview TQ1_0 on ROCm b12977 holds 312 MiB of compute at 32k and at
   // 128k (Vulkan, weights on the GPU: 345 / 441), its host compute growing
   // instead. The host total already counts the mask.
-  const blockWeightsOnCpu = !!input.noTernaryOnGpu && (b.ternary_tensors ?? []).some(([block, , isMoe]) => block >= 0 && !isMoe);
+  const blockWeightsOnCpu =
+    !!input.noTernaryOnGpu && (b.ternary_tensors ?? []).some(([block, , isMoe]) => block >= 0 && !isMoe);
   const devMaskMib = blockWeightsOnCpu ? 0 : maskMib;
   // Pooled sparse attention, mask path: scoring every block for each ubatch
   // token, about 20 bytes per (block, token) -- f32 scores, their sort, the
@@ -331,31 +345,44 @@ function buildModel(input: FitSimInput): SimModel | null {
   // RTX 3090 / 3080 b13171: 575 / 643 / 990 MiB at 256k / 512k / 1M.
   const kvRows = input.pooledAttention === "kv_rows";
   const cudaMask = input.pooledAttention === "cuda_mask";
-  const indexerStageMib = pool <= 0
-    ? 0
-    : kvRows
-      ? ((ctx / pool) * (UBATCH * KV_ROWS_BYTES_PER_ENTRY + KV_ROWS_KEY_BYTES)) / MIB + KV_ROWS_BASE_MIB
-      : (ctx * UBATCH * (cudaMask ? CUDA_MASK_INDEXER_BYTES_PER_PAIR : INDEXER_BYTES_PER_PAIR)) / pool / MIB;
+  const indexerStageMib =
+    pool <= 0
+      ? 0
+      : kvRows
+        ? ((ctx / pool) * (UBATCH * KV_ROWS_BYTES_PER_ENTRY + KV_ROWS_KEY_BYTES)) / MIB + KV_ROWS_BASE_MIB
+        : (ctx * UBATCH * (cudaMask ? CUDA_MASK_INDEXER_BYTES_PER_PAIR : INDEXER_BYTES_PER_PAIR)) / pool / MIB;
   // Lightning indexer (DSA family): mask + index scores per (cell, token),
   // plus the measured base of the architecture (shared/gguf.ts).
-  const lightningStageMib = layout.indexer_bpp ? (ctx * UBATCH * layout.indexer_bpp) / MIB + (layout.indexer_base ?? 0) : 0;
+  const lightningStageMib = layout.indexer_bpp
+    ? (ctx * UBATCH * layout.indexer_bpp) / MIB + (layout.indexer_base ?? 0)
+    : 0;
   const logitsMib = (layout.vocab ? (layout.vocab * UBATCH * 4) / MIB : 0) + LOGITS_SCRATCH_MIB;
-  const fullMaxElems = layout.full_max ?? (layout.full_k + layout.full_v) / Math.max(1, caches.full.filter(Boolean).length);
+  const fullMaxElems =
+    layout.full_max ?? (layout.full_k + layout.full_v) / Math.max(1, caches.full.filter(Boolean).length);
   const fullMaxBytes = fullMaxElems * Math.max(bK, bV);
   const fullF16Bytes = fullMaxElems * 2;
   // What the experts stage copies in: the largest expert tensor, or on rows
   // read before max_moe existed, the whole block's experts.
-  const expertCopyMib = b.max_moe != null && b.max_moe > 0 ? b.max_moe / MIB + EXPERT_COPY_SCRATCH_MIB : Math.max(0, ...b.moe) / MIB;
+  const expertCopyMib =
+    b.max_moe != null && b.max_moe > 0 ? b.max_moe / MIB + EXPERT_COPY_SCRATCH_MIB : Math.max(0, ...b.moe) / MIB;
   const moeModel = b.moe.some((x) => x > 0);
   const hybridMoe = moeModel && (layout.kinds ?? "").includes("r");
-  const totalWeights = withMtp.dense.reduce((a, x) => a + x, 0) + withMtp.moe.reduce((a, x) => a + x, 0) + withMtp.embed + withMtp.output + withMtp.other;
+  const totalWeights =
+    withMtp.dense.reduce((a, x) => a + x, 0) +
+    withMtp.moe.reduce((a, x) => a + x, 0) +
+    withMtp.embed +
+    withMtp.output +
+    withMtp.other;
   const totalCacheMib = caches.bytes.reduce((a, x) => a + x, 0) / MIB;
   const budget = input.freeMib - input.marginMib;
 
   const computeMib = (p: Placement): number => {
     const from = n - p.blocks;
     if (layout.no_cache) {
-      const base = layout.no_cache_logits && layout.vocab ? (UBATCH * layout.vocab * 4) / MIB + NO_CACHE_LOGITS_SCRATCH_MIB : NO_CACHE_COMPUTE_MIB;
+      const base =
+        layout.no_cache_logits && layout.vocab
+          ? (UBATCH * layout.vocab * 4) / MIB + NO_CACHE_LOGITS_SCRATCH_MIB
+          : NO_CACHE_COMPUTE_MIB;
       return base + (p.output ? 0 : outputWeightMib);
     }
     const attentionScratch = Math.min(ATTENTION_SCRATCH_MIB, (logitsMib - LOGITS_SCRATCH_MIB) / 2);
@@ -370,12 +397,18 @@ function buildModel(input: FitSimInput): SimModel | null {
     let stage = Math.max(
       indexerStageMib,
       lightningStageMib,
-      devMaskMib + (logitsReuseMask ? Math.max(attentionScratch, logitsStage - logitsMib + LOGITS_SCRATCH_MIB) : Math.max(logitsStage, attentionScratch)),
+      devMaskMib +
+        (logitsReuseMask
+          ? Math.max(attentionScratch, logitsStage - logitsMib + LOGITS_SCRATCH_MIB)
+          : Math.max(logitsStage, attentionScratch))
     );
     // Metal: the largest full-attention layer on the GPU holds an F16 copy of
     // its K and V for the whole context beside the mask (see faKvF16).
     if (input.faKvF16 && devMaskMib > 0 && caches.full.some((f, i) => f && i >= from)) {
-      stage = Math.max(stage, devMaskMib + (ctx * fullF16Bytes) / MIB + Math.min(FA_KV_F16_SCRATCH_MIB, attentionScratch));
+      stage = Math.max(
+        stage,
+        devMaskMib + (ctx * fullF16Bytes) / MIB + Math.min(FA_KV_F16_SCRATCH_MIB, attentionScratch)
+      );
     }
     const cpuFull = caches.full.reduce((a, f, i) => a + (f && i < from ? 1 : 0), 0);
     // CUDA's mask path selects the pooled cells on the CPU (indexer_sel in
@@ -402,7 +435,10 @@ function buildModel(input: FitSimInput): SimModel | null {
       // GLM-5.3-Flash at 512k with every block on the CPU: 2 695 MiB vs
       // 1 491 at full offload; Hy4-flash 3 100 vs 1 877, Kimi-K3.1 4 076 vs
       // 2 870 -- the difference is the copied latent + mask per token.
-      stage = Math.max(stage, lightningStageMib > 0 ? lightningStageMib + cpuCacheMib - CPU_CACHE_SCRATCH_MIB : cpuCacheMib);
+      stage = Math.max(
+        stage,
+        lightningStageMib > 0 ? lightningStageMib + cpuCacheMib - CPU_CACHE_SCRATCH_MIB : cpuCacheMib
+      );
     }
     // Expert tensors on the CPU are copied in one at a time for prompt
     // processing, whether their block's attention is on the GPU (moved
@@ -416,7 +452,8 @@ function buildModel(input: FitSimInput): SimModel | null {
     if (!moeModel && from > 0 && b.ffn_pair_max && b.ffn_rows) {
       stage = Math.max(stage, devMaskMib + b.ffn_pair_max / MIB + (2 * UBATCH * b.ffn_rows * 4) / MIB);
     }
-    if (p.movedBlocks > 0 || (p.movedBytes ?? 0) > 0 || (moeModel && b.moe.some((x, i) => x > 0 && i < from))) stage = Math.max(stage, expertCopyMib + devMaskMib);
+    if (p.movedBlocks > 0 || (p.movedBytes ?? 0) > 0 || (moeModel && b.moe.some((x, i) => x > 0 && i < from)))
+      stage = Math.max(stage, expertCopyMib + devMaskMib);
     return stage;
   };
 
@@ -469,16 +506,24 @@ function buildModel(input: FitSimInput): SimModel | null {
       layers_total: n + 1,
       overflow_layers: overflow,
       dev_used_mib: Math.round(ev.devMib),
-      host_used_mib: Math.round(hostWeights / MIB + rowTableMib + (totalCacheMib - ev.cacheMib) + (layout.no_cache ? 0 : maskMib) + HOST_COMPUTE_MIB),
+      host_used_mib: Math.round(
+        hostWeights / MIB +
+          rowTableMib +
+          (totalCacheMib - ev.cacheMib) +
+          (layout.no_cache ? 0 : maskMib) +
+          HOST_COMPUTE_MIB
+      ),
       kv_mib: Math.round(totalCacheMib),
       compute_mib: Math.round(ev.compute),
-      ...(hasRowTables ? {
-        row_tables_mib: Math.round(rowTableMib),
-        ...(rowTables > 0 ? { row_tables_file_mib: Math.round(rowTables / MIB) } : {}),
-        ...(rowTablesWhole ? {} : { row_tables_on_ssd: true, row_tables_cache_mib: Math.round(rowTableCacheMib) }),
-        ...(b.row_tables_kind ? { row_tables_kind: b.row_tables_kind } : {}),
-        ...(b.row_tables_external ? { row_tables_external: true } : {}),
-      } : {}),
+      ...(hasRowTables
+        ? {
+            row_tables_mib: Math.round(rowTableMib),
+            ...(rowTables > 0 ? { row_tables_file_mib: Math.round(rowTables / MIB) } : {}),
+            ...(rowTablesWhole ? {} : { row_tables_on_ssd: true, row_tables_cache_mib: Math.round(rowTableCacheMib) }),
+            ...(b.row_tables_kind ? { row_tables_kind: b.row_tables_kind } : {}),
+            ...(b.row_tables_external ? { row_tables_external: true } : {}),
+          }
+        : {}),
       ...(mtpBytes > 0 ? { mtp_mib: Math.round(mtpBytes / MIB), mtp_loaded: !!input.mtp } : {}),
       ...(ev.kept > 0 ? { kept_in_ram_mib: Math.round(ev.kept / MIB) } : {}),
     };
@@ -494,7 +539,11 @@ export function simulateFit(input: FitSimInput): FitSimPoint | null {
   const b = input.breakdown;
   const fits = (p: Placement) => evaluate(p).devMib <= budget;
   // -ngl k: the output layer once k >= 1, then k - 1 blocks.
-  const plain = (k: number, movedBlocks = 0): Placement => ({ output: k >= 1, blocks: Math.max(0, Math.min(n, k - 1)), movedBlocks: Math.min(movedBlocks, Math.max(0, k - 1)) });
+  const plain = (k: number, movedBlocks = 0): Placement => ({
+    output: k >= 1,
+    blocks: Math.max(0, Math.min(n, k - 1)),
+    movedBlocks: Math.min(movedBlocks, Math.max(0, k - 1)),
+  });
 
   if (input.mode === "plain") {
     for (let k = n + 1; k >= 0; k--) if (fits(plain(k))) return finish(plain(k));
@@ -548,7 +597,10 @@ export function simulateFit(input: FitSimInput): FitSimPoint | null {
 
 /** The memory picture of one fixed placement (no search) -- what
  * llama-fit-params reports for an explicit -ngl / -ncmoe. */
-export function simulateFitAt(input: Omit<FitSimInput, "freeMib" | "marginMib" | "mode">, p: Placement): FitSimPoint | null {
+export function simulateFitAt(
+  input: Omit<FitSimInput, "freeMib" | "marginMib" | "mode">,
+  p: Placement
+): FitSimPoint | null {
   const m = buildModel({ ...input, freeMib: 0, marginMib: 0 });
   return m ? m.finish(p) : null;
 }

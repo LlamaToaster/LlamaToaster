@@ -9,7 +9,9 @@
 // trim or fold them. A plain number stays as is.
 export function neutralizeFormula(value: string): string {
   if (/^-?\d+(\.\d+)?$/.test(value)) return value;
-  return /^[\s\u0000-\u001f]*[=+\-@\uFF1D\uFF0B\uFF0D\uFF20]/.test(value) || /^[\t\r\n]/.test(value) ? `'${value}` : value;
+  return /^[\s\u0000-\u001f]*[=+\-@\uFF1D\uFF0B\uFF0D\uFF20]/.test(value) || /^[\t\r\n]/.test(value)
+    ? `'${value}`
+    : value;
 }
 
 // One RFC 4180 cell: always quoted, so a comma, quote or line break in the

@@ -116,7 +116,6 @@ export interface ResultExportRow {
   created_at: number;
 }
 
-
 // A Markdown table cell: a pipe or a newline in a filename would otherwise
 // start a new column or row.
 function mdCell(value: string): string {
@@ -319,21 +318,21 @@ export function formatResultsExport(
 }
 
 export async function resultsRoutes(app: FastifyInstance): Promise<void> {
-  app.get<{ Querystring: { format?: string; tests?: string } }>(
-    "/api/results/export",
-    async (request, reply) => {
-      const format = (request.query.format ?? "json").toLowerCase();
-      const runIds = request.query.tests
-        ? request.query.tests.split(",").map((s) => s.trim()).filter(Boolean)
-        : undefined;
-      // Scoped to the caller's own results once authenticated;
-      // resolveAuthUser returns null (no scoping) with AUTH_ENABLED off.
-      const authed = resolveAuthUser(request);
-      const rows = loadExportRows(authed?.user.id, runIds);
-      const { contentType, filename, body } = formatResultsExport(rows, format);
-      reply.header("content-type", contentType);
-      reply.header("content-disposition", `attachment; filename="${filename}"`);
-      return body;
-    }
-  );
+  app.get<{ Querystring: { format?: string; tests?: string } }>("/api/results/export", async (request, reply) => {
+    const format = (request.query.format ?? "json").toLowerCase();
+    const runIds = request.query.tests
+      ? request.query.tests
+          .split(",")
+          .map((s) => s.trim())
+          .filter(Boolean)
+      : undefined;
+    // Scoped to the caller's own results once authenticated;
+    // resolveAuthUser returns null (no scoping) with AUTH_ENABLED off.
+    const authed = resolveAuthUser(request);
+    const rows = loadExportRows(authed?.user.id, runIds);
+    const { contentType, filename, body } = formatResultsExport(rows, format);
+    reply.header("content-type", contentType);
+    reply.header("content-disposition", `attachment; filename="${filename}"`);
+    return body;
+  });
 }

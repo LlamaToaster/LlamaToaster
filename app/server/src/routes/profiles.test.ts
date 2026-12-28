@@ -147,11 +147,7 @@ function makeScoredRun(
     status: "running",
     started_at: Date.now(),
   });
-  repo.createTestItems(
-    undefined,
-    runId,
-    configs.map((c, i) => item(i, { n_gpu_layers: c.ngl })) as never
-  );
+  repo.createTestItems(undefined, runId, configs.map((c, i) => item(i, { n_gpu_layers: c.ngl })) as never);
   configs.forEach((c, i) => {
     repo.recordTestItemTerminal(runId, i, {
       status: "done",
@@ -203,9 +199,7 @@ describe("GET /api/runs/:id/profiles (M3)", () => {
     expect(body.goals.goal).toBe("max_context");
     expect(body.scoring.weights).toEqual({ wPP: 0.25, wTG: 0.75 });
     expect(body.scoring.profiles.map((p) => p.id)).toContain("max_context");
-    expect(body.scoring.profiles.find((p) => p.id === "max_context")!.basis).toContain(
-      "not measured at your target"
-    );
+    expect(body.scoring.profiles.find((p) => p.id === "max_context")!.basis).toContain("not measured at your target");
     // The stored run is untouched: the default read still answers as before.
     const after = await (await fetch(`${baseUrl}/api/runs/run-basic/profiles`)).json();
     expect(after).toEqual(before);
@@ -224,16 +218,30 @@ describe("GET /api/runs/:id/profiles (M3)", () => {
   it("sizes against the run machine's own reading of the file, not the shared catalog row", async () => {
     const sha = "a6".repeat(32);
     repo.registerModel({
-      id: sha, filename: "a6.gguf", size_bytes: 1, source: "local",
+      id: sha,
+      filename: "a6.gguf",
+      size_bytes: 1,
+      source: "local",
       metadata: { trained_ctx: 32_768, n_layer: 48, n_head_kv: 4, head_dim_k: 128, head_dim_v: 128 },
     });
     const worker = repo.workerRepo.getOrCreateByMachineId("a6-machine", "a6-box");
     getDb()
       .prepare(`UPDATE workers SET model_files_json = ? WHERE id = ?`)
-      .run(JSON.stringify([{ path: "a6.gguf", size_bytes: 1, sha256: sha, state: "verified", trained_ctx: 8192 }]), worker.id);
+      .run(
+        JSON.stringify([{ path: "a6.gguf", size_bytes: 1, sha256: sha, state: "verified", trained_ctx: 8192 }]),
+        worker.id
+      );
     repo.createTest(undefined, {
-      id: "run-a6", kind: "sweep", worker_id: worker.id, worker_name: "w", llama_cpp_build: "b1", llama_cpp_backend: "cpu",
-      model_id: sha, config: { model_id: sha, sweep } as never, status: "running", started_at: Date.now(),
+      id: "run-a6",
+      kind: "sweep",
+      worker_id: worker.id,
+      worker_name: "w",
+      llama_cpp_build: "b1",
+      llama_cpp_backend: "cpu",
+      model_id: sha,
+      config: { model_id: sha, sweep } as never,
+      status: "running",
+      started_at: Date.now(),
     });
     const res = await fetch(`${baseUrl}/api/runs/run-a6/profiles?goal=max_context&target_ctx=16384`);
     const body = (await res.json()) as { goals: { target_ctx: number }; target_ctx_clamped: boolean };
@@ -248,7 +256,15 @@ describe("GET /api/runs/:id/profiles (M3)", () => {
         { ngl: 99, pp: 1400, tg: 41, vramPeak: 7000 },
         { ngl: 50, pp: 1200, tg: 39, vramPeak: 4200 },
       ],
-      { goals: { goal: "max_context", target_ctx: 16_384, workload: "chat", speed_floor_frac: 0.5, kv_preset: "extended" } }
+      {
+        goals: {
+          goal: "max_context",
+          target_ctx: 16_384,
+          workload: "chat",
+          speed_floor_frac: 0.5,
+          kv_preset: "extended",
+        },
+      }
     );
     const body = (await (await fetch(`${baseUrl}/api/runs/run-goals/profiles`)).json()) as {
       goals: { goal: string; target_ctx: number };

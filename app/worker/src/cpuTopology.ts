@@ -60,7 +60,14 @@ export function synthesizeWindowsTopology(c: WindowsCpuCounts): CpuTopology | nu
   const cores: CpuCore[] = [];
   let next = 0;
   for (let i = 0; i < p; i++) {
-    cores.push({ id: i, logical: Array.from({ length: perP }, (_, k) => next + k), l3: 0, die: null, effClass: e > 0 ? 1 : 0, group: Math.floor(next / 64) });
+    cores.push({
+      id: i,
+      logical: Array.from({ length: perP }, (_, k) => next + k),
+      l3: 0,
+      die: null,
+      effClass: e > 0 ? 1 : 0,
+      group: Math.floor(next / 64),
+    });
     next += perP;
   }
   for (let i = 0; i < e; i++) {

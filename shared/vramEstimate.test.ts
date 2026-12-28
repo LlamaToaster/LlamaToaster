@@ -369,7 +369,12 @@ describe("estimateSafeNgl with a real tensorBreakdown", () => {
       output: 0,
       other: 0,
     };
-    const safe = estimateSafeNgl(2000, 4, (1100 + VRAM_ESTIMATE_FIXED_OVERHEAD_MIB * BYTES_PER_MIB) / BYTES_PER_MIB, breakdown);
+    const safe = estimateSafeNgl(
+      2000,
+      4,
+      (1100 + VRAM_ESTIMATE_FIXED_OVERHEAD_MIB * BYTES_PER_MIB) / BYTES_PER_MIB,
+      breakdown
+    );
     const { gpuBytes } = placeWeightBytes(breakdown, 3, safe);
     expect(gpuBytes).toBeLessThanOrEqual(1100);
   });

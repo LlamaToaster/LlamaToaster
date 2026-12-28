@@ -17,7 +17,12 @@ export const HF_SORT_OPTIONS: { value: HfSortField; label: string }[] = [
   { value: "newest", label: "Newest" },
   { value: "updated", label: "Recently updated" },
 ];
-const HF_SORT_SERVER_FIELD: Partial<Record<HfSortField, string>> = { downloads: "downloads", likes: "likes", newest: "createdAt", updated: "lastModified" };
+const HF_SORT_SERVER_FIELD: Partial<Record<HfSortField, string>> = {
+  downloads: "downloads",
+  likes: "likes",
+  newest: "createdAt",
+  updated: "lastModified",
+};
 const PAGE_SIZE = 15;
 
 export interface HfSearchResult {
@@ -44,7 +49,13 @@ export function parseNextLink(linkHeader: string | null): string | null {
 }
 
 /** One page of GGUF repos. An empty query lists them all (the app's default listing). */
-export async function searchHfGgufModels(query: string, sort: HfSortField, dir: "asc" | "desc", cursor: string | null, signal?: AbortSignal): Promise<HfSearchPage> {
+export async function searchHfGgufModels(
+  query: string,
+  sort: HfSortField,
+  dir: "asc" | "desc",
+  cursor: string | null,
+  signal?: AbortSignal
+): Promise<HfSearchPage> {
   const params = new URLSearchParams({ filter: "gguf", limit: String(PAGE_SIZE) });
   if (query.trim()) params.set("search", query.trim());
   const field = HF_SORT_SERVER_FIELD[sort];
@@ -57,7 +68,13 @@ export async function searchHfGgufModels(query: string, sort: HfSortField, dir: 
   const res = await hfFetch(`https://huggingface.co/api/models?${params}`, { signal });
   if (res.status === 429) throw new Error(rateLimitError(res.headers));
   if (!res.ok) throw new Error(`HF search failed: ${res.status}`);
-  const data = (await res.json()) as { id: string; downloads?: number; likes?: number; createdAt?: string; lastModified?: string }[];
+  const data = (await res.json()) as {
+    id: string;
+    downloads?: number;
+    likes?: number;
+    createdAt?: string;
+    lastModified?: string;
+  }[];
   const next = parseNextLink(res.headers.get("link"));
   return {
     results: data.map((m) => ({
@@ -83,12 +100,17 @@ export async function listHfGgufFiles(repoId: string, signal?: AbortSignal): Pro
   const files: HfFileEntry[] = [];
   for (let pages = 0; url && pages < 50; pages++) {
     const res: Response = await hfFetch(url, { signal });
-    if (res.status === 401 || res.status === 403) throw new Error("This repository is gated or private. The Chrome extension can read it with your Hugging Face session; a web page can't.");
+    if (res.status === 401 || res.status === 403)
+      throw new Error(
+        "This repository is gated or private. The Chrome extension can read it with your Hugging Face session; a web page can't."
+      );
     if (res.status === 404) throw new Error("Repository not found.");
     if (res.status === 429) throw new Error(rateLimitError(res.headers));
     if (!res.ok) throw new Error(`HF tree fetch failed: ${res.status}`);
     const data = (await res.json()) as { type: string; path: string; size?: number; lfs?: { size?: number } }[];
-    for (const e of data) if (e.type === "file" && e.path.toLowerCase().endsWith(".gguf")) files.push({ path: e.path, size_bytes: e.lfs?.size ?? e.size ?? 0 });
+    for (const e of data)
+      if (e.type === "file" && e.path.toLowerCase().endsWith(".gguf"))
+        files.push({ path: e.path, size_bytes: e.lfs?.size ?? e.size ?? 0 });
     url = parseNextLink(res.headers.get("link"));
   }
   return files;
@@ -148,7 +170,10 @@ export function groupHfFilesByTier(files: HfFileEntry[]): HfQuantTier[] {
       sizeBytes: f.size_bytes,
     });
   }
-  const rankOf = (chip: HfQuantChip) => (chip.kind === "mmproj" || chip.kind === "imatrix" ? Infinity : quantBitRank(extractQuant(chip.file.split("/").pop() ?? chip.file)));
+  const rankOf = (chip: HfQuantChip) =>
+    chip.kind === "mmproj" || chip.kind === "imatrix"
+      ? Infinity
+      : quantBitRank(extractQuant(chip.file.split("/").pop() ?? chip.file));
   const table = [...chips.values()].filter((c) => c.kind === "quant" || c.kind === "aux");
   const tags = auxTags(table.map((c) => ({ path: c.file, sizeBytes: c.sizeBytes, level: String(rankOf(c)) })));
   const tables = new Set(tableFiles(files.map((f) => ({ path: f.path, size: f.size_bytes }))));
@@ -163,7 +188,10 @@ export function groupHfFilesByTier(files: HfFileEntry[]): HfQuantTier[] {
   }
   return [...tiers.entries()]
     .sort(([a], [b]) => a - b)
-    .map(([rank, list]) => ({ label: Number.isFinite(rank) ? `${rank}-bit` : "Other", chips: list.sort((a, b) => a.sizeBytes - b.sizeBytes) }));
+    .map(([rank, list]) => ({
+      label: Number.isFinite(rank) ? `${rank}-bit` : "Other",
+      chips: list.sort((a, b) => a.sizeBytes - b.sizeBytes),
+    }));
 }
 
 export function formatRelativeTime(iso: string | null): string | null {
@@ -171,7 +199,14 @@ export function formatRelativeTime(iso: string | null): string | null {
   const t = Date.parse(iso);
   if (!Number.isFinite(t)) return null;
   const s = Math.max(0, (Date.now() - t) / 1000);
-  const units: [number, string][] = [[31536000, "year"], [2592000, "month"], [604800, "week"], [86400, "day"], [3600, "hour"], [60, "minute"]];
+  const units: [number, string][] = [
+    [31536000, "year"],
+    [2592000, "month"],
+    [604800, "week"],
+    [86400, "day"],
+    [3600, "hour"],
+    [60, "minute"],
+  ];
   for (const [sec, name] of units) {
     const n = Math.floor(s / sec);
     if (n >= 1) return `${n} ${name}${n === 1 ? "" : "s"} ago`;

@@ -3,7 +3,15 @@ import { isKnownSpaPath, robotsTxt, sitemapXml } from "./seo.js";
 
 describe("seo", () => {
   it("recognises client routes under /app", () => {
-    for (const p of ["/app", "/app/", "/app/models", "/app/models/", "/app/tests/abc", "/app/serve?x=1", "/app/login"]) {
+    for (const p of [
+      "/app",
+      "/app/",
+      "/app/models",
+      "/app/models/",
+      "/app/tests/abc",
+      "/app/serve?x=1",
+      "/app/login",
+    ]) {
       expect(isKnownSpaPath(p)).toBe(true);
     }
   });

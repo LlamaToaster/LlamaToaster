@@ -16,19 +16,19 @@ export function validateRunBlocks(body: TriggerPayload): string | null {
     return "probe runs require a probe block";
   }
   if (body.probe && body.kind !== "probe") {
-    return "the probe block requires kind \"probe\"";
+    return 'the probe block requires kind "probe"';
   }
   if (body.kind === "quality" && !body.quality) {
     return "quality runs require a quality block";
   }
   if (body.quality && body.kind !== "quality") {
-    return "the quality block requires kind \"quality\"";
+    return 'the quality block requires kind "quality"';
   }
   if (body.curve_point && body.kind !== "runtime") {
-    return "the curve_point block requires kind \"runtime\"";
+    return 'the curve_point block requires kind "runtime"';
   }
   if (body.knee && body.kind !== "runtime") {
-    return "the knee block requires kind \"runtime\"";
+    return 'the knee block requires kind "runtime"';
   }
   if (body.kind === "fit" && !body.fit_map) {
     return "fit runs require a fit_map block";
@@ -40,7 +40,9 @@ export function validateRunBlocks(body: TriggerPayload): string | null {
     return 'the speed_run and thread_sweep blocks require kind "runtime"';
   }
   {
-    const runtimeBlocks = [body.curve_point, body.knee, body.speed_run, body.thread_sweep, body.fill_curve].filter(Boolean).length;
+    const runtimeBlocks = [body.curve_point, body.knee, body.speed_run, body.thread_sweep, body.fill_curve].filter(
+      Boolean
+    ).length;
     if (runtimeBlocks > 1) {
       return "a run carries at most one of curve_point, knee, fill_curve, speed_run or thread_sweep";
     }
@@ -58,7 +60,7 @@ export function validateRunBlocks(body: TriggerPayload): string | null {
     return "a runtime run measures either a curve point or a concurrency ladder, not both";
   }
   if (body.fill_curve && body.kind !== "sweep") {
-    return "the fill_curve block requires kind \"sweep\"";
+    return 'the fill_curve block requires kind "sweep"';
   }
   return null;
 }
@@ -77,7 +79,10 @@ export function validateRunOptions(body: TriggerPayload): string | null {
   if (body.main_gpu !== undefined && (!Number.isInteger(body.main_gpu) || body.main_gpu < 0)) {
     return "main_gpu must be a non-negative integer";
   }
-  if (body.main_gpu_backend !== undefined && (typeof body.main_gpu_backend !== "string" || !isResultLabel(body.main_gpu_backend))) {
+  if (
+    body.main_gpu_backend !== undefined &&
+    (typeof body.main_gpu_backend !== "string" || !isResultLabel(body.main_gpu_backend))
+  ) {
     return "main_gpu_backend must be a backend name";
   }
   if (
@@ -95,7 +100,9 @@ export function resolveModels(
 ): { error: string } | { model: Model; mtpModel: Model | undefined } {
   // As the target machine sees it (its own reading of its own file), not
   // the shared catalog copy -- see repo.getModelForWorker.
-  const model = repo.isModelVisibleTo(userId, body.model_id) ? repo.getModelForWorker(body.model_id, body.worker_id) : undefined;
+  const model = repo.isModelVisibleTo(userId, body.model_id)
+    ? repo.getModelForWorker(body.model_id, body.worker_id)
+    : undefined;
   if (!model) {
     return { error: "unknown model_id" };
   }
@@ -122,12 +129,17 @@ export function resolveModels(
     const modelMtpCapable = typeof model.metadata.mtp_layers === "number" && model.metadata.mtp_layers > 0;
     if (!modelMtpCapable) {
       if (!body.mtp_model_id) {
-        return { error: 'sweep includes mtp:"on" but this model has no built-in MTP head -- pick an MTP/draft companion model first' };
+        return {
+          error:
+            'sweep includes mtp:"on" but this model has no built-in MTP head -- pick an MTP/draft companion model first',
+        };
       }
       if (typeof body.mtp_model_id !== "string") {
         return { error: "mtp_model_id must be a string" };
       }
-      mtpModel = repo.isModelVisibleTo(userId, body.mtp_model_id) ? repo.getModelForWorker(body.mtp_model_id, body.worker_id) : undefined;
+      mtpModel = repo.isModelVisibleTo(userId, body.mtp_model_id)
+        ? repo.getModelForWorker(body.mtp_model_id, body.worker_id)
+        : undefined;
       if (!mtpModel) {
         return { error: "unknown mtp_model_id" };
       }
@@ -144,9 +156,7 @@ export function resolveModels(
 export function assertWorkerSupports(body: TriggerPayload, worker: Worker): void {
   const capabilities = new Set(worker.capabilities ?? []);
   if (body.kind === "probe" && !capabilities.has("probe-v1")) {
-    throw new ConflictError(
-      "that machine runs an older worker build — update it to probe on this model."
-    );
+    throw new ConflictError("that machine runs an older worker build — update it to probe on this model.");
   }
   // The frontier mode measures one boundary per context stop rather than a
   // single placement; a worker that never heard of it would run no rungs at
@@ -157,9 +167,7 @@ export function assertWorkerSupports(body: TriggerPayload, worker: Worker): void
     );
   }
   if (body.kind === "quality" && !capabilities.has("quality-v1")) {
-    throw new ConflictError(
-      "that machine runs an older worker build — update it to measure quality on this model."
-    );
+    throw new ConflictError("that machine runs an older worker build — update it to measure quality on this model.");
   }
   if (body.curve_point && !capabilities.has("curve-v1")) {
     throw new ConflictError(
@@ -177,7 +185,9 @@ export function assertWorkerSupports(body: TriggerPayload, worker: Worker): void
     );
   }
   if (body.speed_run && !capabilities.has("speed-run-v1")) {
-    throw new ConflictError("that machine runs an older worker build — update it to run the baseline and confirm speed tests.");
+    throw new ConflictError(
+      "that machine runs an older worker build — update it to run the baseline and confirm speed tests."
+    );
   }
   // An older worker would silently measure -b 2048 -ub 512 for every
   // candidate, so batch sizes are refused rather than mislabelled.

@@ -36,7 +36,9 @@ describe("resolveMailFrom", () => {
 
 // A plain-TCP SMTP server that never offers STARTTLS (as one with the line
 // stripped by a man in the middle looks), recording every command it gets.
-async function plainSmtpServer(opts: { silent?: boolean } = {}): Promise<{ port: number; commands: string[]; close: () => Promise<void> }> {
+async function plainSmtpServer(
+  opts: { silent?: boolean } = {}
+): Promise<{ port: number; commands: string[]; close: () => Promise<void> }> {
   const commands: string[] = [];
   const sockets = new Set<Socket>();
   const server = createServer((socket) => {
@@ -96,7 +98,10 @@ describe("SMTP transport", () => {
       vi.stubEnv("SMTP_HOST", "127.0.0.1");
       vi.stubEnv("SMTP_PORT", String(smtp.port));
       vi.stubEnv("SMTP_SECURE", "false");
-      await expect(sendMail({ to: "a@example.com", subject: "s", text: "t" })).resolves.toEqual({ delivered: true, transport: "smtp" });
+      await expect(sendMail({ to: "a@example.com", subject: "s", text: "t" })).resolves.toEqual({
+        delivered: true,
+        transport: "smtp",
+      });
       expect(smtp.commands).toContain("RCPT TO:<a@example.com>");
     } finally {
       await smtp.close();

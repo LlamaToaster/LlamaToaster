@@ -3,10 +3,22 @@ import { createPublicKey, randomBytes, verify } from "node:crypto";
 import { repo } from "../db/repo.js";
 import type { WorkerEnrolment } from "../db/repo.js";
 import { generateEnrolmentCode, generateUserCode, hashToken } from "../session.js";
-import { parseDeviceStart, parseDeviceToken, parseDeviceChallenge, parseRegisterKey } from "../validate-worker-state.js";
+import {
+  parseDeviceStart,
+  parseDeviceToken,
+  parseDeviceChallenge,
+  parseRegisterKey,
+} from "../validate-worker-state.js";
 import { resolveWorkerSession } from "../worker-auth.js";
 import type { DeviceStartInput } from "../validate-worker-state.js";
-import { NotFoundError, ConflictError, BadRequestError, ForbiddenError, HttpError, UnauthorizedError } from "../errors.js";
+import {
+  NotFoundError,
+  ConflictError,
+  BadRequestError,
+  ForbiddenError,
+  HttpError,
+  UnauthorizedError,
+} from "../errors.js";
 import { reenrolMessage } from "../../../../shared/machineKey.js";
 import type { AuthenticatedRequest } from "../auth-middleware.js";
 import { userOrIpKeyGenerator, assertOwnsWorker, assertOwnerPassesAllowlist } from "../auth-middleware.js";
@@ -96,11 +108,30 @@ export async function deviceRoutes(app: FastifyInstance): Promise<void> {
         if (repo.workerRepo.countPendingEnrolments() >= MAX_PENDING_ENROLMENTS) {
           throw new HttpError("too many machines are waiting for approval -- try again in a few minutes", 429);
         }
-        repo.workerRepo.createPending({ machineId: machine_id, hostname, platform, arch, deviceCode, userCode, expiresAt, hardware, publicKey });
+        repo.workerRepo.createPending({
+          machineId: machine_id,
+          hostname,
+          platform,
+          arch,
+          deviceCode,
+          userCode,
+          expiresAt,
+          hardware,
+          publicKey,
+        });
       } else if (!enrolment.userId) {
         // Nobody owns it yet (a retried first enrolment, or a
         // shared-token machine moving over) -- still needs a human's approval.
-        repo.workerRepo.reissueEnrolment(enrolment.id, { hostname, platform, arch, deviceCode, userCode, expiresAt, hardware, publicKey });
+        repo.workerRepo.reissueEnrolment(enrolment.id, {
+          hostname,
+          platform,
+          arch,
+          deviceCode,
+          userCode,
+          expiresAt,
+          hardware,
+          publicKey,
+        });
       } else {
         // An OWNED machine reconnecting. This used to
         // reuse the approved row, so knowing a machine_id was enough to mint
@@ -241,49 +272,49 @@ export async function deviceApprovalRoutes(app: FastifyInstance): Promise<void> 
     "/api/device/status",
     { config: { rateLimit: { max: 60, timeWindow: "1 minute", keyGenerator: userOrIpKeyGenerator } } },
     async (req): Promise<DeviceStatusResponse> => {
-    const userCode = req.query.user_code ?? "";
-    const worker = repo.workerRepo.getByUserCode(userCode);
-    if (!worker) {
-      // A reconnect of an owned machine. Only its owner sees it at all.
-      const attempt = repo.workerRepo.getReenrolmentByUserCode(userCode);
-      const target = attempt ? repo.workerRepo.getEnrolmentById(attempt.workerId) : undefined;
-      if (!attempt || !target || target.userId !== (req as AuthenticatedRequest).user.id) {
+      const userCode = req.query.user_code ?? "";
+      const worker = repo.workerRepo.getByUserCode(userCode);
+      if (!worker) {
+        // A reconnect of an owned machine. Only its owner sees it at all.
+        const attempt = repo.workerRepo.getReenrolmentByUserCode(userCode);
+        const target = attempt ? repo.workerRepo.getEnrolmentById(attempt.workerId) : undefined;
+        if (!attempt || !target || target.userId !== (req as AuthenticatedRequest).user.id) {
+          return { state: "not_found" as const };
+        }
+        if (attempt.approvedAt) return { state: "approved" as const };
+        if (attempt.expiresAt < Date.now()) return { state: "not_found" as const };
+        return {
+          state: "pending" as const,
+          machine: {
+            hostname: attempt.hostname,
+            platform: attempt.platform,
+            arch: attempt.arch,
+            gpu: gpuFromHardwareJson(attempt.hardwareJson),
+          },
+          possibleDuplicate: null,
+          reconnectOf: { id: target.id, displayName: target.displayName },
+        };
+      }
+      // Checked BEFORE expiry deliberately -- an approved code that's since
+      // aged past its original 15-minute TTL (the worker hasn't redeemed it
+      // yet, e.g. it's briefly offline) is still meaningfully "approved" to
+      // the browser waiting on this status, not "not found". Expiry only
+      // matters for a code that's STILL pending.
+      if (worker.approvedAt) return { state: "approved" as const };
+      if (worker.enrolmentExpiresAt == null || worker.enrolmentExpiresAt < Date.now()) {
         return { state: "not_found" as const };
       }
-      if (attempt.approvedAt) return { state: "approved" as const };
-      if (attempt.expiresAt < Date.now()) return { state: "not_found" as const };
+      // Surfaced here (not just at approve time) so the approval card can show
+      // the "looks like a machine you already have" warning up front, before
+      // the human even reaches for the Approve button -- see
+      // workerRepo.findPossibleDuplicate's own doc comment for why this exists.
+      const userId = (req as AuthenticatedRequest).user.id;
+      const possibleDuplicate = repo.workerRepo.findPossibleDuplicate(userId, worker.id) ?? null;
       return {
         state: "pending" as const,
-        machine: {
-          hostname: attempt.hostname,
-          platform: attempt.platform,
-          arch: attempt.arch,
-          gpu: gpuFromHardwareJson(attempt.hardwareJson),
-        },
-        possibleDuplicate: null,
-        reconnectOf: { id: target.id, displayName: target.displayName },
+        machine: { hostname: worker.hostname, platform: worker.platform, arch: worker.arch, gpu: worker.gpuModel },
+        possibleDuplicate,
       };
-    }
-    // Checked BEFORE expiry deliberately -- an approved code that's since
-    // aged past its original 15-minute TTL (the worker hasn't redeemed it
-    // yet, e.g. it's briefly offline) is still meaningfully "approved" to
-    // the browser waiting on this status, not "not found". Expiry only
-    // matters for a code that's STILL pending.
-    if (worker.approvedAt) return { state: "approved" as const };
-    if (worker.enrolmentExpiresAt == null || worker.enrolmentExpiresAt < Date.now()) {
-      return { state: "not_found" as const };
-    }
-    // Surfaced here (not just at approve time) so the approval card can show
-    // the "looks like a machine you already have" warning up front, before
-    // the human even reaches for the Approve button -- see
-    // workerRepo.findPossibleDuplicate's own doc comment for why this exists.
-    const userId = (req as AuthenticatedRequest).user.id;
-    const possibleDuplicate = repo.workerRepo.findPossibleDuplicate(userId, worker.id) ?? null;
-    return {
-      state: "pending" as const,
-      machine: { hostname: worker.hostname, platform: worker.platform, arch: worker.arch, gpu: worker.gpuModel },
-      possibleDuplicate,
-    };
     }
   );
 

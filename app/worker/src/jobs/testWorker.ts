@@ -1,7 +1,12 @@
 import { mkdtempSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
-import type { ActiveJobReport, BenchmarkJob, IngestResultInput, TestItemTerminalInput } from "../../../../shared/types.js";
+import type {
+  ActiveJobReport,
+  BenchmarkJob,
+  IngestResultInput,
+  TestItemTerminalInput,
+} from "../../../../shared/types.js";
 import type { FreeMemoryBaseline, SampleStats } from "../sampler.js";
 import type { WorkerServices } from "./services.js";
 
@@ -17,7 +22,12 @@ export function testWorker(over: Partial<WorkerServices> = {}) {
     url: "http://server",
     machineId: "machine",
     workerName: "test",
-    hardware: { platform: "linux", arch: "x64", cpu: { manufacturer: "", brand: "" }, gpu: [] } as unknown as WorkerServices["hardware"],
+    hardware: {
+      platform: "linux",
+      arch: "x64",
+      cpu: { manufacturer: "", brand: "" },
+      gpu: [],
+    } as unknown as WorkerServices["hardware"],
     buildsDir: dir,
     modelDir: dir,
     rawJsonDir: join(dir, "raw"),
@@ -61,7 +71,10 @@ export const MODEL = {
   metadata: { n_layer: 28 },
 } as unknown as BenchmarkJob["model"];
 
-export function benchmarkJob(over: Partial<BenchmarkJob> = {}, sweep: Partial<BenchmarkJob["sweep"]> = {}): BenchmarkJob {
+export function benchmarkJob(
+  over: Partial<BenchmarkJob> = {},
+  sweep: Partial<BenchmarkJob["sweep"]> = {}
+): BenchmarkJob {
   return {
     run_id: "run",
     model: MODEL,
@@ -88,7 +101,16 @@ export function benchmarkJob(over: Partial<BenchmarkJob> = {}, sweep: Partial<Be
 }
 
 export const row = (test_type: "pp" | "tg", avg_tps = 100) =>
-  ({ test_type, avg_tps, stddev_tps: 1, n_prompt: 512, n_gen: 128, cache_type_k: "q8_0", cache_type_v: "f16", flash_attn: "on" }) as IngestResultInput;
+  ({
+    test_type,
+    avg_tps,
+    stddev_tps: 1,
+    n_prompt: 512,
+    n_gen: 128,
+    cache_type_k: "q8_0",
+    cache_type_v: "f16",
+    flash_attn: "on",
+  }) as IngestResultInput;
 
 // --- module fakes, for vi.mock factories -------------------------------------
 
@@ -114,7 +136,15 @@ export const fakeSampler = {
 
 export const fakeBuilds = {
   getInstalledBuild: (_dir: string, tag: string) =>
-    tag === "b1" ? { tag, asset_name: "a", server_path: "llama-server", bench_path: "llama-bench", fit_params_path: "llama-fit-params" } : null,
+    tag === "b1"
+      ? {
+          tag,
+          asset_name: "a",
+          server_path: "llama-server",
+          bench_path: "llama-bench",
+          fit_params_path: "llama-fit-params",
+        }
+      : null,
 };
 
 export const fakeLocalHeader = { applyLocalHeader: async (model: unknown) => model };

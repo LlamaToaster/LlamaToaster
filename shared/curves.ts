@@ -101,7 +101,13 @@ export function buildCurve(rows: CurveSourceRow[]): CurvePoint[] {
   // (created_at, id) is a TOTAL order -- second-resolution timestamps can
   // collide, and "the greatest wins" has to mean something even then.
   const order = (a: CurvePoint, b: CurvePoint): number =>
-    a.createdAt !== b.createdAt ? a.createdAt - b.createdAt : a.pointId < b.pointId ? -1 : a.pointId > b.pointId ? 1 : 0;
+    a.createdAt !== b.createdAt
+      ? a.createdAt - b.createdAt
+      : a.pointId < b.pointId
+        ? -1
+        : a.pointId > b.pointId
+          ? 1
+          : 0;
   points.sort((a, b) => (a.effectiveCtx !== b.effectiveCtx ? a.effectiveCtx - b.effectiveCtx : order(a, b)));
 
   // Every point but the greatest at each effective context is superseded:
@@ -138,7 +144,11 @@ export function buildLadder(
     let unavailableReason: string | null = null;
     if (limits.trainedCtx != null && effectiveCtx > limits.trainedCtx) {
       unavailableReason = `unavailable — max ctx ${limits.trainedCtx}`;
-    } else if (limits.affordableTokens != null && limits.affordableTokens > 0 && effectiveCtx > limits.affordableTokens) {
+    } else if (
+      limits.affordableTokens != null &&
+      limits.affordableTokens > 0 &&
+      effectiveCtx > limits.affordableTokens
+    ) {
       unavailableReason = `unavailable — this placement affords about ${limits.affordableTokens} tokens`;
     }
     return {

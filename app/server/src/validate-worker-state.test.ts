@@ -1,7 +1,12 @@
 import { describe, expect, it } from "vitest";
 import type { KvLayout } from "../../../shared/kvCache.js";
 import type { TensorLayerBreakdown } from "../../../shared/weightPlacement.js";
-import { parseWorkerState, parseActiveJobReport, parseDeviceStart, parseHeaderFields } from "./validate-worker-state.js";
+import {
+  parseWorkerState,
+  parseActiveJobReport,
+  parseDeviceStart,
+  parseHeaderFields,
+} from "./validate-worker-state.js";
 import { BadRequestError } from "./errors.js";
 
 function validBody(overrides: Record<string, unknown> = {}) {
@@ -32,7 +37,9 @@ describe("parseWorkerState", () => {
       ...body,
       hardware: {
         ...hw,
-        gpu: [{ vendor: "NVIDIA", model: "RTX 4090", vram_mb: 24576, vram_usable_mb: 22000, vram_listed_total_mb: 24564 }],
+        gpu: [
+          { vendor: "NVIDIA", model: "RTX 4090", vram_mb: 24576, vram_usable_mb: 22000, vram_listed_total_mb: 24564 },
+        ],
         os: { family: "Windows", name: "Windows 10 Pro N (10.0.19045)" },
         mem_type: "DDR4-3200",
         unified_memory: false,
@@ -168,7 +175,7 @@ describe("parseWorkerState", () => {
 
   it("caps gpu array to maxGpus", () => {
     const gpu = Array.from({ length: 50 }, () => ({ vendor: "NVIDIA", model: "RTX 4090" }));
-    const state = parseWorkerState(validBody({ hardware: { ...validBody().hardware as object, gpu } }));
+    const state = parseWorkerState(validBody({ hardware: { ...(validBody().hardware as object), gpu } }));
     expect(state.hardware.gpu).toHaveLength(16);
   });
 
@@ -252,7 +259,18 @@ describe("parseWorkerState", () => {
   });
 
   it("rejects an unrecognized vram accuracy level rather than coercing it", () => {
-    const vram = { ok: true, backend: "cuda", ram_free_before_mib: 1000, vram_free_before_mib: 1000, vram_free_before_accuracy: "guess", vram_free_before_source: null, system_memory_total_mib: null, gpu_memory_total_mib: null, gpu_memory_total_accuracy: "unavailable", gpu_memory_total_source: null };
+    const vram = {
+      ok: true,
+      backend: "cuda",
+      ram_free_before_mib: 1000,
+      vram_free_before_mib: 1000,
+      vram_free_before_accuracy: "guess",
+      vram_free_before_source: null,
+      system_memory_total_mib: null,
+      gpu_memory_total_mib: null,
+      gpu_memory_total_accuracy: "unavailable",
+      gpu_memory_total_source: null,
+    };
     expect(() => parseWorkerState(validBody({ vram }))).toThrow(BadRequestError);
   });
 
@@ -292,9 +310,7 @@ describe("parseActiveJobReport", () => {
   });
 
   it("rejects an invalid phase", () => {
-    expect(() => parseActiveJobReport({ active_job: { job_id: "job-1", phase: "sleeping" } })).toThrow(
-      BadRequestError
-    );
+    expect(() => parseActiveJobReport({ active_job: { job_id: "job-1", phase: "sleeping" } })).toThrow(BadRequestError);
   });
 });
 
@@ -350,7 +366,11 @@ describe("parseWorkerState model_files header fields", () => {
 
   it("keeps a plausible reading as reported", () => {
     const state = parseWorkerState(validBody({ model_files: [good] }));
-    expect(state.model_files[0]).toMatchObject({ n_layer: 2, quant: "Q4_K_M", tensor_layer_bytes: { dense: [10, 10] } });
+    expect(state.model_files[0]).toMatchObject({
+      n_layer: 2,
+      quant: "Q4_K_M",
+      tensor_layer_bytes: { dense: [10, 10] },
+    });
   });
 
   // Required<>: a field added to either type fails the typecheck here until it is
@@ -402,14 +422,25 @@ describe("parseWorkerState model_files header fields", () => {
       no_cache_logits: true,
       no_cache_head: true,
     };
-    expect(parseHeaderFields({ n_layer: 2, tensor_layer_bytes, kv_layout }, "body")).toEqual({ n_layer: 2, tensor_layer_bytes, kv_layout });
+    expect(parseHeaderFields({ n_layer: 2, tensor_layer_bytes, kv_layout }, "body")).toEqual({
+      n_layer: 2,
+      tensor_layer_bytes,
+      kv_layout,
+    });
   });
 
   it("drops every header field of a file with an implausible layer count, and keeps the other files", () => {
     const state = parseWorkerState(
       validBody({
         model_files: [
-          { path: "bad.gguf", size_bytes: 5, sha256: "a".repeat(64), n_layer: 1_000_000_000, quant: "Q8_0", n_head_kv: 8 },
+          {
+            path: "bad.gguf",
+            size_bytes: 5,
+            sha256: "a".repeat(64),
+            n_layer: 1_000_000_000,
+            quant: "Q8_0",
+            n_head_kv: 8,
+          },
           good,
         ],
       })
@@ -419,7 +450,13 @@ describe("parseWorkerState model_files header fields", () => {
   });
 
   it("drops a malformed or mismatched per-layer breakdown instead of rejecting the push", () => {
-    const longBreakdown = { dense: new Array(5000).fill(1), moe: new Array(5000).fill(0), embed: 0, output: 0, other: 0 };
+    const longBreakdown = {
+      dense: new Array(5000).fill(1),
+      moe: new Array(5000).fill(0),
+      embed: 0,
+      output: 0,
+      other: 0,
+    };
     const state = parseWorkerState(
       validBody({
         model_files: [

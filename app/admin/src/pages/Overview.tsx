@@ -30,7 +30,15 @@ function StatCard({ label, value }: { label: string; value: string | number }) {
 // Same visual pattern as the main app's own Settings.tsx toggle -- kept as a
 // separate copy rather than a shared component since admin/ and client/ are
 // two independently-built SPAs with no shared component module between them.
-export function Toggle({ checked, onChange, disabled }: { checked: boolean; onChange: () => void; disabled?: boolean }) {
+export function Toggle({
+  checked,
+  onChange,
+  disabled,
+}: {
+  checked: boolean;
+  onChange: () => void;
+  disabled?: boolean;
+}) {
   return (
     <button
       type="button"
@@ -331,9 +339,9 @@ export function Overview() {
             <div>
               <div className="text-sm font-medium text-fg">Closed beta (GitHub allowlist only)</div>
               <div className="text-xs text-muted">
-                When on, only SUPERADMIN_IDENTITIES and GitHub accounts listed in the allowlist below can
-                sign in to /app. Unapproved accounts are redirected to /app/login?error=closed_beta without
-                creating a user row or session.
+                When on, only SUPERADMIN_IDENTITIES and GitHub accounts listed in the allowlist below can sign in to
+                /app. Unapproved accounts are redirected to /app/login?error=closed_beta without creating a user row or
+                session.
               </div>
             </div>
             <Toggle
@@ -346,9 +354,8 @@ export function Overview() {
             <div>
               <div className="text-sm font-medium text-fg">Allow community benchmark sharing</div>
               <div className="text-xs text-muted">
-                Master switch for the whole feature. When off, the "Community benchmark data" section
-                disappears from every user's Settings page entirely, and the AI assistant's community
-                tools refuse to run.
+                Master switch for the whole feature. When off, the "Community benchmark data" section disappears from
+                every user's Settings page entirely, and the AI assistant's community tools refuse to run.
               </div>
             </div>
             <Toggle
@@ -361,9 +368,9 @@ export function Overview() {
             <div>
               <div className="text-sm font-medium text-fg">Allow users to turn sharing back on</div>
               <div className="text-xs text-muted">
-                Sharing is on by default for every user, and anyone can turn it off in Settings. When this
-                is on, they can also turn it back on. When off, opting out is final for them. Only takes
-                effect while "Allow community benchmark sharing" above is also on.
+                Sharing is on by default for every user, and anyone can turn it off in Settings. When this is on, they
+                can also turn it back on. When off, opting out is final for them. Only takes effect while "Allow
+                community benchmark sharing" above is also on.
               </div>
             </div>
             <Toggle
@@ -376,8 +383,8 @@ export function Overview() {
             <div>
               <div className="text-sm font-medium text-fg">Allow self-service account deletion</div>
               <div className="text-xs text-muted">
-                When off, the Danger zone section (and "Delete my account") disappears from every user's
-                Settings page entirely, and the delete endpoint refuses server-side too.
+                When off, the Danger zone section (and "Delete my account") disappears from every user's Settings page
+                entirely, and the delete endpoint refuses server-side too.
               </div>
             </div>
             <Toggle
@@ -390,8 +397,8 @@ export function Overview() {
             <div>
               <div className="text-sm font-medium text-fg">Bread fit marks on the Models page</div>
               <div className="text-xs text-muted">
-                Draw "Will it fit?" answers as stacks of toast, from pale to golden (and burnt), instead of the
-                older check marks. The top grade (5, or 2 on a CPU-only machine) needs a worker that reports the
+                Draw "Will it fit?" answers as stacks of toast, from pale to golden (and burnt), instead of the older
+                check marks. The top grade (5, or 2 on a CPU-only machine) needs a worker that reports the
                 maximum-context check; answers from older workers stop one below it.{" "}
                 <Link to="/bread-marks" className="text-accent hover:underline">
                   Bread mark style
@@ -408,11 +415,11 @@ export function Overview() {
             <div>
               <div className="text-sm font-medium text-fg">Worker VRAM fallback policy</div>
               <div className="text-xs text-muted">
-                What machines do when a benchmark claims full GPU offload but provably ran from system RAM
-                (claimed X/Y layers, ~0 actually resident). warn: record results with a warning (default).
-                retry_once_then_fail: one silent re-run to rule out transient VRAM contention, then fail —
-                later items in the same run skip straight to failed. fail: never record such results.
-                Delivered to workers via their ~10s heartbeat; applies from the next item onward.
+                What machines do when a benchmark claims full GPU offload but provably ran from system RAM (claimed X/Y
+                layers, ~0 actually resident). warn: record results with a warning (default). retry_once_then_fail: one
+                silent re-run to rule out transient VRAM contention, then fail — later items in the same run skip
+                straight to failed. fail: never record such results. Delivered to workers via their ~10s heartbeat;
+                applies from the next item onward.
               </div>
             </div>
             <select
@@ -430,9 +437,9 @@ export function Overview() {
             <div>
               <div className="text-sm font-medium text-fg">Probe max loads</div>
               <div className="text-xs text-muted">
-                Hard cap on how many real model loads a single N2 probe run may perform, across every search
-                phase. Default 24. Delivered to workers via their ~10s heartbeat; also enforced server-side
-                when a worker reports probe results, so a stale or misbehaving worker can't exceed it.
+                Hard cap on how many real model loads a single N2 probe run may perform, across every search phase.
+                Default 24. Delivered to workers via their ~10s heartbeat; also enforced server-side when a worker
+                reports probe results, so a stale or misbehaving worker can't exceed it.
               </div>
             </div>
             <input
@@ -502,13 +509,9 @@ export function Overview() {
                   <tr key={entry.id} className="border-t border-border">
                     <td className="px-2.5 py-1.5 font-mono text-fg">
                       {entry.providerLogin ? `@${entry.providerLogin}` : ""}
-                      {entry.providerUserId ? (
-                        <span className="ml-1 text-muted">#{entry.providerUserId}</span>
-                      ) : null}
+                      {entry.providerUserId ? <span className="ml-1 text-muted">#{entry.providerUserId}</span> : null}
                     </td>
-                    <td className="px-2.5 py-1.5 text-muted">
-                      {entry.claimedAt ? "active" : "approved"}
-                    </td>
+                    <td className="px-2.5 py-1.5 text-muted">{entry.claimedAt ? "active" : "approved"}</td>
                     <td className="px-2.5 py-1.5 text-muted">{entry.note ?? "—"}</td>
                     <td className="px-2.5 py-1.5 text-right">
                       <button
@@ -534,9 +537,7 @@ export function Overview() {
 
           <div className="mt-5 border-t border-border pt-4">
             <div className="flex items-center justify-between gap-2">
-              <h3 className="text-sm font-semibold text-fg">
-                Pending sign-in attempts ({accessRequests.length})
-              </h3>
+              <h3 className="text-sm font-semibold text-fg">Pending sign-in attempts ({accessRequests.length})</h3>
               <span className="text-xs text-muted">1-click approve</span>
             </div>
             <div className="mt-2 max-h-56 overflow-y-auto rounded-lg border border-border">
@@ -557,9 +558,7 @@ export function Overview() {
                         <span className="ml-1 text-muted">#{req.providerUserId}</span>
                       </td>
                       <td className="px-2.5 py-1.5 text-muted">{req.attempts}</td>
-                      <td className="px-2.5 py-1.5 text-muted">
-                        {new Date(req.lastSeenAt).toLocaleDateString()}
-                      </td>
+                      <td className="px-2.5 py-1.5 text-muted">{new Date(req.lastSeenAt).toLocaleDateString()}</td>
                       <td className="px-2.5 py-1.5 text-right">
                         <button
                           type="button"

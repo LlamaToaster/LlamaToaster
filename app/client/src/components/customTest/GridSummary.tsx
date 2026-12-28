@@ -14,10 +14,10 @@ export function GridSummary({ goals, price: { expandedItems, priced } }: { goals
         </span>
       </div>
       <p className="mt-2 text-xs leading-relaxed text-muted">
-        <b className="text-fg">Held fields keep their reasons.</b> Threads are held at the machine default:
-        Test A targets fully offloaded configurations where <span className="font-mono">-t</span> barely
-        bites. On CPU-bound rows it is the dominant variable and stays an Expert-mode axis, with the running
-        build’s own ISA dispatch recorded alongside those rows.
+        <b className="text-fg">Held fields keep their reasons.</b> Threads are held at the machine default: Test A
+        targets fully offloaded configurations where <span className="font-mono">-t</span> barely bites. On CPU-bound
+        rows it is the dominant variable and stays an Expert-mode axis, with the running build’s own ISA dispatch
+        recorded alongside those rows.
         {goals.target_ctx != null && (
           <>
             {" "}
@@ -34,8 +34,7 @@ export function GridSummary({ goals, price: { expandedItems, priced } }: { goals
             : goals.goal === "max_speed"
               ? "Max tok/s"
               : "Balanced"}
-          {goals.target_ctx != null ? ` · ${goals.target_ctx.toLocaleString()}` : ""} ·{" "}
-          {goals.workload}
+          {goals.target_ctx != null ? ` · ${goals.target_ctx.toLocaleString()}` : ""} · {goals.workload}
         </b>
         . Changing the goal later re-scores instantly over stored results — never re-measurement.
       </p>

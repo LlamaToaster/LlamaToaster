@@ -1,10 +1,25 @@
 import { describe, expect, it } from "vitest";
-import { fitGrade, fitGrades, fitGradeLabel, fitGradeLegendLabel, fitScale, isFastUnified, type FitGradeInput } from "./fitGrade";
+import {
+  fitGrade,
+  fitGrades,
+  fitGradeLabel,
+  fitGradeLegendLabel,
+  fitScale,
+  isFastUnified,
+  type FitGradeInput,
+} from "./fitGrade";
 import { isBreadMarkStyle, DEFAULT_BREAD_MARK_STYLE, sliceOffsets, stackShades, gradeSvg } from "./breadMarks";
 
-const point = (gpu: number, total: number, overflow = 0) => ({ layers_gpu: gpu, layers_total: total, overflow_layers: overflow });
-const grade = (level: FitGradeInput["level"], scale: FitGradeInput["scale"], p: FitGradeInput["point"] = point(10, 10)) =>
-  fitGrade({ level, scale, point: p });
+const point = (gpu: number, total: number, overflow = 0) => ({
+  layers_gpu: gpu,
+  layers_total: total,
+  overflow_layers: overflow,
+});
+const grade = (
+  level: FitGradeInput["level"],
+  scale: FitGradeInput["scale"],
+  p: FitGradeInput["point"] = point(10, 10)
+) => fitGrade({ level, scale, point: p });
 
 describe("fitGrade, gpu scale", () => {
   it("4 when every layer fits on the GPU", () => {
@@ -48,7 +63,8 @@ describe("fitGrade, the other scales", () => {
     expect(fitGrades("cpu")).toEqual([2, 0]);
   });
   it("a table that does not fit whole is a grade of its own, where the GPU shares RAM", () => {
-    const g = (scale: "gpu" | "unified" | "ddr" | "cpu", level: "fits" | "no_fit" = "fits") => fitGrade({ level, scale, point: point(10, 10), tableOnDisk: true });
+    const g = (scale: "gpu" | "unified" | "ddr" | "cpu", level: "fits" | "no_fit" = "fits") =>
+      fitGrade({ level, scale, point: point(10, 10), tableOnDisk: true });
     expect([g("unified"), g("ddr"), g("cpu"), g("gpu")]).toEqual([1, 1, 2, 4]);
     expect(g("ddr", "no_fit")).toBe(0);
     expect(fitGrades("unified", true)).toEqual([4, 2, 1, 0]);
@@ -68,7 +84,8 @@ describe("fitGrade, the other scales", () => {
 describe("fitScale", () => {
   const dev = (name: string, description: string) => ({ name, description, total_mib: 8192, free_mib: 8000 });
   it("cpu with no GPU", () => expect(fitScale({ devices: [], unified: false })).toBe("cpu"));
-  it("gpu for dedicated VRAM", () => expect(fitScale({ devices: [dev("Vulkan0", "AMD Radeon RX 6600 XT")], unified: false })).toBe("gpu"));
+  it("gpu for dedicated VRAM", () =>
+    expect(fitScale({ devices: [dev("Vulkan0", "AMD Radeon RX 6600 XT")], unified: false })).toBe("gpu"));
   it("unified for fast unified memory", () => {
     expect(fitScale({ devices: [dev("MTL0", "Apple M2 Max")], unified: true })).toBe("unified");
     expect(fitScale({ devices: [dev("Vulkan0", "AMD Radeon(TM) 8060S Graphics")], unified: true })).toBe("unified");

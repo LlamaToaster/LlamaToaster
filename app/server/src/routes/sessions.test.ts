@@ -10,7 +10,7 @@ process.env.DB_PATH = join(tmpDir, "test.db");
 
 let app: FastifyInstance;
 let baseUrl: string;
-let repo: typeof import("../db/repo.js")["repo"];
+let repo: (typeof import("../db/repo.js"))["repo"];
 let hashToken: (t: string) => string;
 
 beforeAll(async () => {
@@ -52,14 +52,22 @@ describe("POST /api/auth/refresh", () => {
   });
 
   it("rejects a non-worker session's access token (it has no refresh_hash to match)", async () => {
-    const user = repo.userRepo.upsertByIdentity("github", { providerUserId: "refresh-1", login: "browser-user", avatarUrl: null });
+    const user = repo.userRepo.upsertByIdentity("github", {
+      providerUserId: "refresh-1",
+      login: "browser-user",
+      avatarUrl: null,
+    });
     const { token } = repo.sessionRepo.create(user.id, { label: "browser" });
     const res = await fetch(`${baseUrl}/api/auth/refresh`, { method: "POST", headers: authed(token) });
     expect(res.status).toBe(401);
   });
 
   it("rotates a worker session's token+refresh and keeps the session usable", async () => {
-    const user = repo.userRepo.upsertByIdentity("github", { providerUserId: "refresh-2", login: "worker-owner", avatarUrl: null });
+    const user = repo.userRepo.upsertByIdentity("github", {
+      providerUserId: "refresh-2",
+      login: "worker-owner",
+      avatarUrl: null,
+    });
     const created = repo.sessionRepo.create(user.id, { isWorker: true, workerId: "w-1", label: "GPU box" });
 
     const res = await fetch(`${baseUrl}/api/auth/refresh`, { method: "POST", headers: authed(created.refresh!) });
@@ -78,7 +86,11 @@ describe("POST /api/auth/refresh", () => {
   });
 
   it("detects refresh-token replay (presenting the OLD refresh after rotation) and revokes the session", async () => {
-    const user = repo.userRepo.upsertByIdentity("github", { providerUserId: "refresh-3", login: "worker-replay", avatarUrl: null });
+    const user = repo.userRepo.upsertByIdentity("github", {
+      providerUserId: "refresh-3",
+      login: "worker-replay",
+      avatarUrl: null,
+    });
     const created = repo.sessionRepo.create(user.id, { isWorker: true, workerId: "w-2" });
 
     const rotateRes = await fetch(`${baseUrl}/api/auth/refresh`, { method: "POST", headers: authed(created.refresh!) });
@@ -87,7 +99,10 @@ describe("POST /api/auth/refresh", () => {
 
     // Present the ORIGINAL (now-stale) refresh token again, past the
     // lost-response grace window -- a captured/replayed token.
-    (await import("../db/migrate.js")).getDb().prepare(`UPDATE sessions SET rotated_at = ? WHERE user_id = ?`).run(Date.now() - 120_000, user.id);
+    (await import("../db/migrate.js"))
+      .getDb()
+      .prepare(`UPDATE sessions SET rotated_at = ? WHERE user_id = ?`)
+      .run(Date.now() - 120_000, user.id);
     const replayRes = await fetch(`${baseUrl}/api/auth/refresh`, { method: "POST", headers: authed(created.refresh!) });
     expect(replayRes.status).toBe(401);
 
@@ -111,8 +126,16 @@ describe("GET /api/sessions", () => {
   });
 
   it("lists only the caller's own sessions, flags the current one", async () => {
-    const userA = repo.userRepo.upsertByIdentity("github", { providerUserId: "list-a", login: "list-a-user", avatarUrl: null });
-    const userB = repo.userRepo.upsertByIdentity("github", { providerUserId: "list-b", login: "list-b-user", avatarUrl: null });
+    const userA = repo.userRepo.upsertByIdentity("github", {
+      providerUserId: "list-a",
+      login: "list-a-user",
+      avatarUrl: null,
+    });
+    const userB = repo.userRepo.upsertByIdentity("github", {
+      providerUserId: "list-b",
+      login: "list-b-user",
+      avatarUrl: null,
+    });
     const sessionA1 = repo.sessionRepo.create(userA.id, { label: "a1" });
     repo.sessionRepo.create(userA.id, { label: "a2" });
     repo.sessionRepo.create(userB.id, { label: "b1" });
@@ -127,7 +150,11 @@ describe("GET /api/sessions", () => {
 
 describe("DELETE /api/sessions/:id", () => {
   it("revokes the caller's own session", async () => {
-    const user = repo.userRepo.upsertByIdentity("github", { providerUserId: "del-1", login: "del-user", avatarUrl: null });
+    const user = repo.userRepo.upsertByIdentity("github", {
+      providerUserId: "del-1",
+      login: "del-user",
+      avatarUrl: null,
+    });
     const primary = repo.sessionRepo.create(user.id, { label: "primary" });
     const other = repo.sessionRepo.create(user.id, { label: "other" });
     const otherId = (
@@ -146,13 +173,24 @@ describe("DELETE /api/sessions/:id", () => {
   });
 
   it("refuses to revoke another user's session (404, not a cross-tenant 200)", async () => {
-    const userA = repo.userRepo.upsertByIdentity("github", { providerUserId: "del-a", login: "del-a-user", avatarUrl: null });
-    const userB = repo.userRepo.upsertByIdentity("github", { providerUserId: "del-b", login: "del-b-user", avatarUrl: null });
+    const userA = repo.userRepo.upsertByIdentity("github", {
+      providerUserId: "del-a",
+      login: "del-a-user",
+      avatarUrl: null,
+    });
+    const userB = repo.userRepo.upsertByIdentity("github", {
+      providerUserId: "del-b",
+      login: "del-b-user",
+      avatarUrl: null,
+    });
     const sessionA = repo.sessionRepo.create(userA.id, { label: "a" });
     const sessionB = repo.sessionRepo.create(userB.id, { label: "b" });
     const sessionBId = repo.sessionRepo.listForUser(userB.id)[0]!.id;
 
-    const res = await fetch(`${baseUrl}/api/sessions/${sessionBId}`, { method: "DELETE", headers: authed(sessionA.token) });
+    const res = await fetch(`${baseUrl}/api/sessions/${sessionBId}`, {
+      method: "DELETE",
+      headers: authed(sessionA.token),
+    });
     expect(res.status).toBe(404);
 
     // B's session must still be alive -- the delete must not have gone through.
@@ -163,7 +201,11 @@ describe("DELETE /api/sessions/:id", () => {
 
 describe("POST /api/sessions/revoke-all", () => {
   it("revokes every OTHER session but keeps the caller's own alive", async () => {
-    const user = repo.userRepo.upsertByIdentity("github", { providerUserId: "revoke-all-1", login: "revoke-all-user", avatarUrl: null });
+    const user = repo.userRepo.upsertByIdentity("github", {
+      providerUserId: "revoke-all-1",
+      login: "revoke-all-user",
+      avatarUrl: null,
+    });
     const current = repo.sessionRepo.create(user.id, { label: "current" });
     repo.sessionRepo.create(user.id, { label: "elsewhere-1" });
     repo.sessionRepo.create(user.id, { label: "elsewhere-2" });
@@ -184,8 +226,16 @@ describe("GET /api/auth/identities", () => {
   });
 
   it("lists only the caller's own linked identities, never another user's", async () => {
-    const userA = repo.userRepo.upsertByIdentity("github", { providerUserId: "ident-a", login: "ident-a-login", avatarUrl: null });
-    repo.userRepo.linkIdentity(userA.id, "google", { providerUserId: "ident-a-google", login: "ident-a-google-login", avatarUrl: null });
+    const userA = repo.userRepo.upsertByIdentity("github", {
+      providerUserId: "ident-a",
+      login: "ident-a-login",
+      avatarUrl: null,
+    });
+    repo.userRepo.linkIdentity(userA.id, "google", {
+      providerUserId: "ident-a-google",
+      login: "ident-a-google-login",
+      avatarUrl: null,
+    });
     repo.userRepo.upsertByIdentity("github", { providerUserId: "ident-b", login: "ident-b-login", avatarUrl: null });
     const { token } = repo.sessionRepo.create(userA.id, { label: "ident-test" });
 
@@ -209,7 +259,11 @@ describe("POST /api/auth/share-benchmarks", () => {
   });
 
   it("flips the caller's own flag and persists it", async () => {
-    const user = repo.userRepo.upsertByIdentity("github", { providerUserId: "share-route-1", login: "share-route-user", avatarUrl: null });
+    const user = repo.userRepo.upsertByIdentity("github", {
+      providerUserId: "share-route-1",
+      login: "share-route-user",
+      avatarUrl: null,
+    });
     expect(repo.userRepo.getUser(user.id)!.shareBenchmarks).toBe(true); // default-on
 
     const { token } = repo.sessionRepo.create(user.id, { label: "share" });
@@ -225,7 +279,11 @@ describe("POST /api/auth/share-benchmarks", () => {
   });
 
   it("400s a non-boolean body instead of silently coercing it", async () => {
-    const user = repo.userRepo.upsertByIdentity("github", { providerUserId: "share-route-2", login: "share-route-user-2", avatarUrl: null });
+    const user = repo.userRepo.upsertByIdentity("github", {
+      providerUserId: "share-route-2",
+      login: "share-route-user-2",
+      avatarUrl: null,
+    });
     const { token } = repo.sessionRepo.create(user.id, { label: "share-bad" });
     const res = await fetch(`${baseUrl}/api/auth/share-benchmarks`, {
       method: "POST",
@@ -237,7 +295,11 @@ describe("POST /api/auth/share-benchmarks", () => {
 
   it("403s turning it ON while the operator has communitySharingAllowed off (the default) -- turning it OFF is always allowed", async () => {
     expect(repo.appSettingsRepo.get().communitySharingAllowed).toBe(false); // documented default
-    const user = repo.userRepo.upsertByIdentity("github", { providerUserId: "share-route-3", login: "share-route-user-3", avatarUrl: null });
+    const user = repo.userRepo.upsertByIdentity("github", {
+      providerUserId: "share-route-3",
+      login: "share-route-user-3",
+      avatarUrl: null,
+    });
     const { token } = repo.sessionRepo.create(user.id, { label: "share-disallowed" });
 
     const onRes = await fetch(`${baseUrl}/api/auth/share-benchmarks`, {
@@ -258,7 +320,11 @@ describe("POST /api/auth/share-benchmarks", () => {
 
   it("allows turning it ON once the operator sets communitySharingAllowed", async () => {
     repo.appSettingsRepo.setCommunitySharingAllowed(true);
-    const user = repo.userRepo.upsertByIdentity("github", { providerUserId: "share-route-4", login: "share-route-user-4", avatarUrl: null });
+    const user = repo.userRepo.upsertByIdentity("github", {
+      providerUserId: "share-route-4",
+      login: "share-route-user-4",
+      avatarUrl: null,
+    });
     const { token } = repo.sessionRepo.create(user.id, { label: "share-allowed" });
 
     const res = await fetch(`${baseUrl}/api/auth/share-benchmarks`, {
@@ -273,7 +339,11 @@ describe("POST /api/auth/share-benchmarks", () => {
   it("403s turning it ON while communitySharingAllowed is on but communityUserChoiceAllowed is off -- turning it OFF is still always allowed", async () => {
     repo.appSettingsRepo.setCommunitySharingAllowed(true);
     repo.appSettingsRepo.setCommunityUserChoiceAllowed(false);
-    const user = repo.userRepo.upsertByIdentity("github", { providerUserId: "share-route-5", login: "share-route-user-5", avatarUrl: null });
+    const user = repo.userRepo.upsertByIdentity("github", {
+      providerUserId: "share-route-5",
+      login: "share-route-user-5",
+      avatarUrl: null,
+    });
     const { token } = repo.sessionRepo.create(user.id, { label: "share-no-user-choice" });
 
     const onRes = await fetch(`${baseUrl}/api/auth/share-benchmarks`, {
@@ -299,7 +369,11 @@ describe("POST /api/auth/share-benchmarks", () => {
   it("allows turning it ON once both communitySharingAllowed and communityUserChoiceAllowed are set", async () => {
     repo.appSettingsRepo.setCommunitySharingAllowed(true);
     repo.appSettingsRepo.setCommunityUserChoiceAllowed(true);
-    const user = repo.userRepo.upsertByIdentity("github", { providerUserId: "share-route-6", login: "share-route-user-6", avatarUrl: null });
+    const user = repo.userRepo.upsertByIdentity("github", {
+      providerUserId: "share-route-6",
+      login: "share-route-user-6",
+      avatarUrl: null,
+    });
     const { token } = repo.sessionRepo.create(user.id, { label: "share-both-allowed" });
 
     const res = await fetch(`${baseUrl}/api/auth/share-benchmarks`, {
@@ -324,7 +398,11 @@ describe("DELETE /api/auth/account", () => {
   });
 
   it("400s without an explicit confirm:true -- a bare DELETE must never delete anything", async () => {
-    const user = repo.userRepo.upsertByIdentity("github", { providerUserId: "delete-route-noconfirm", login: "no-confirm", avatarUrl: null });
+    const user = repo.userRepo.upsertByIdentity("github", {
+      providerUserId: "delete-route-noconfirm",
+      login: "no-confirm",
+      avatarUrl: null,
+    });
     const { token } = repo.sessionRepo.create(user.id, { label: "no-confirm" });
 
     const bareRes = await fetch(`${baseUrl}/api/auth/account`, { method: "DELETE", headers: authed(token) });
@@ -342,7 +420,11 @@ describe("DELETE /api/auth/account", () => {
   });
 
   it("deletes the caller's own account, clears the session cookie, and the old token stops working", async () => {
-    const user = repo.userRepo.upsertByIdentity("github", { providerUserId: "delete-route-confirm", login: "confirmed", avatarUrl: null });
+    const user = repo.userRepo.upsertByIdentity("github", {
+      providerUserId: "delete-route-confirm",
+      login: "confirmed",
+      avatarUrl: null,
+    });
     const { token } = repo.sessionRepo.create(user.id, { label: "confirmed" });
 
     const res = await fetch(`${baseUrl}/api/auth/account`, {
@@ -362,7 +444,11 @@ describe("DELETE /api/auth/account", () => {
 
   it("403s the whole request (before even checking confirm) when the operator has disabled account deletion", async () => {
     repo.appSettingsRepo.setAccountDeletionAllowed(false);
-    const user = repo.userRepo.upsertByIdentity("github", { providerUserId: "delete-route-disabled", login: "disabled", avatarUrl: null });
+    const user = repo.userRepo.upsertByIdentity("github", {
+      providerUserId: "delete-route-disabled",
+      login: "disabled",
+      avatarUrl: null,
+    });
     const { token } = repo.sessionRepo.create(user.id, { label: "delete-disabled" });
 
     const res = await fetch(`${baseUrl}/api/auth/account`, {

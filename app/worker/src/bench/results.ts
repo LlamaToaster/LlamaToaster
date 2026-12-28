@@ -96,7 +96,9 @@ export function parseLlamaBench(stdout: string, nCpuMoe: number, repeats?: numbe
       // shared/rowStats.ts for why not samples_ts). llama-bench either runs
       // every repetition or fails the process, so these are all clean;
       // absent on a build whose JSON has no samples_ns.
-      ...(samples ? { clean_samples: samples, repeat_samples: samples, sample_count: samples.length, suspect_count: 0 } : {}),
+      ...(samples
+        ? { clean_samples: samples, repeat_samples: samples, sample_count: samples.length, suspect_count: 0 }
+        : {}),
       ...(repeats !== undefined ? { repeats_requested: repeats } : {}),
     };
   });

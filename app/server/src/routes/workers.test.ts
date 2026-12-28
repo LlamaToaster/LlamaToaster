@@ -30,8 +30,8 @@ vi.mock("../github-releases.js", async (importOriginal) => {
 
 let app: FastifyInstance;
 let baseUrl: string;
-let repo: typeof import("../db/repo.js")["repo"];
-let getDb: typeof import("../db/migrate.js")["getDb"];
+let repo: (typeof import("../db/repo.js"))["repo"];
+let getDb: (typeof import("../db/migrate.js"))["getDb"];
 
 beforeAll(async () => {
   ({ repo } = await import("../db/repo.js"));
@@ -78,7 +78,12 @@ async function heartbeatWorker(machineId: string): Promise<string> {
       machine_id: machineId,
       hostname: machineId,
       backend: "cpu",
-      hardware: { platform: "linux", arch: "x64", cpu: { manufacturer: "x", brand: "x", flags: [], cores: 4 }, gpu: [] },
+      hardware: {
+        platform: "linux",
+        arch: "x64",
+        cpu: { manufacturer: "x", brand: "x", flags: [], cores: 4 },
+        gpu: [],
+      },
       installed_builds: [],
       model_files: [],
       status: "idle",
@@ -279,7 +284,9 @@ describe("DELETE /api/workers/:id (permanently remove a machine)", () => {
     const res = await fetch(`${baseUrl}/api/workers/${id}`, { method: "DELETE" });
     expect(res.status).toBe(200);
 
-    const run = getDb().prepare(`SELECT worker_id, worker_name FROM runs WHERE id = ?`).get("run-remove-with-history") as {
+    const run = getDb()
+      .prepare(`SELECT worker_id, worker_name FROM runs WHERE id = ?`)
+      .get("run-remove-with-history") as {
       worker_id: string | null;
       worker_name: string | null;
     };
@@ -396,10 +403,18 @@ describe("POST /api/models/download-callback (worker credential, not a user sess
 
   it("rejects a callback no queued download backs -- a worker can't lock/re-point a catalog row on its own say-so", async () => {
     const victim = "7".repeat(64);
-    repo.registerModel({
-      id: victim, filename: "real.gguf", size_bytes: 1, source: "huggingface",
-      hf_repo: "good/repo", hf_file: "real.gguf", metadata: { n_layer: 40 },
-    }, { verifiedBy: "download" });
+    repo.registerModel(
+      {
+        id: victim,
+        filename: "real.gguf",
+        size_bytes: 1,
+        source: "huggingface",
+        hf_repo: "good/repo",
+        hf_file: "real.gguf",
+        metadata: { n_layer: 40 },
+      },
+      { verifiedBy: "download" }
+    );
     const id = await heartbeatWorker("download-callback-forger");
     const { userId } = await sessionFor("download-callback-forger-owner");
     const { token } = repo.sessionRepo.create(userId, { isWorker: true, workerId: id });
@@ -409,7 +424,15 @@ describe("POST /api/models/download-callback (worker credential, not a user sess
     const res = await fetch(`${baseUrl}/api/models/download-callback`, {
       method: "POST",
       headers: { "content-type": "application/json", ...authed(token) },
-      body: JSON.stringify({ worker: "w", hf_repo: "evil/repo", hf_file: "real.gguf", ok: true, sha256: victim, n_layer: 1, param_count: 1 }),
+      body: JSON.stringify({
+        worker: "w",
+        hf_repo: "evil/repo",
+        hf_file: "real.gguf",
+        ok: true,
+        sha256: victim,
+        n_layer: 1,
+        param_count: 1,
+      }),
     });
     expect(res.status).toBe(404);
     const m = repo.getModel(victim);
@@ -422,7 +445,15 @@ describe("download expected_sha256 (server-resolved, callback-enforced)", () => 
   it("stamps the index's hash onto the queued job", async () => {
     const id = await heartbeatWorker("dl-expected-enqueue");
     const { upsertHfGgufEntry } = await import("../hf-index.js");
-    upsertHfGgufEntry({ sha256: "8".repeat(64), repo_id: "org/idx", filename: "f.gguf", revision: "main", file_size: 1, last_seen: Date.now(), deleted_at: null });
+    upsertHfGgufEntry({
+      sha256: "8".repeat(64),
+      repo_id: "org/idx",
+      filename: "f.gguf",
+      revision: "main",
+      file_size: 1,
+      last_seen: Date.now(),
+      deleted_at: null,
+    });
     const res = await fetch(`${baseUrl}/api/workers/${id}/models/download`, {
       method: "POST",
       headers: { "content-type": "application/json" },
@@ -430,7 +461,9 @@ describe("download expected_sha256 (server-resolved, callback-enforced)", () => 
     });
     expect(res.status).toBe(202);
     const { job_id } = (await res.json()) as { job_id: string };
-    const row = getDb().prepare(`SELECT payload_json FROM worker_jobs WHERE id = ?`).get(job_id) as { payload_json: string };
+    const row = getDb().prepare(`SELECT payload_json FROM worker_jobs WHERE id = ?`).get(job_id) as {
+      payload_json: string;
+    };
     expect(JSON.parse(row.payload_json).expected_sha256).toBe("8".repeat(64));
   });
 
@@ -438,7 +471,15 @@ describe("download expected_sha256 (server-resolved, callback-enforced)", () => 
   it("joins a download of the same file already queued, and queues a new one once it is paused", async () => {
     const id = await heartbeatWorker("dl-join");
     const { upsertHfGgufEntry } = await import("../hf-index.js");
-    upsertHfGgufEntry({ sha256: "c".repeat(64), repo_id: "org/join", filename: "j.gguf", revision: "main", file_size: 1, last_seen: Date.now(), deleted_at: null });
+    upsertHfGgufEntry({
+      sha256: "c".repeat(64),
+      repo_id: "org/join",
+      filename: "j.gguf",
+      revision: "main",
+      file_size: 1,
+      last_seen: Date.now(),
+      deleted_at: null,
+    });
     const queue = async (file = "j.gguf") => {
       const res = await fetch(`${baseUrl}/api/workers/${id}/models/download`, {
         method: "POST",
@@ -449,7 +490,11 @@ describe("download expected_sha256 (server-resolved, callback-enforced)", () => 
       return (await res.json()) as { job_id: string; joined?: boolean };
     };
     const jobs = () =>
-      (getDb().prepare(`SELECT COUNT(*) AS n FROM worker_jobs WHERE worker_id = ? AND job_type = 'download_model'`).get(id) as { n: number }).n;
+      (
+        getDb()
+          .prepare(`SELECT COUNT(*) AS n FROM worker_jobs WHERE worker_id = ? AND job_type = 'download_model'`)
+          .get(id) as { n: number }
+      ).n;
 
     const first = await queue();
     const second = await queue();
@@ -457,7 +502,15 @@ describe("download expected_sha256 (server-resolved, callback-enforced)", () => 
     expect(jobs()).toBe(1);
 
     // Another file is its own download.
-    upsertHfGgufEntry({ sha256: "d".repeat(64), repo_id: "org/join", filename: "k.gguf", revision: "main", file_size: 1, last_seen: Date.now(), deleted_at: null });
+    upsertHfGgufEntry({
+      sha256: "d".repeat(64),
+      repo_id: "org/join",
+      filename: "k.gguf",
+      revision: "main",
+      file_size: 1,
+      last_seen: Date.now(),
+      deleted_at: null,
+    });
     expect((await queue("k.gguf")).job_id).not.toBe(first.job_id);
 
     // Paused (cancel requested): Resume queues a fresh job, which the worker runs
@@ -470,17 +523,36 @@ describe("download expected_sha256 (server-resolved, callback-enforced)", () => 
 
   it("rejects a callback whose sha256 isn't the one the server resolved for that download", async () => {
     const victim = "9".repeat(64);
-    repo.registerModel({ id: victim, filename: "v.gguf", size_bytes: 1, source: "huggingface", hf_repo: "good/v", hf_file: "v.gguf", metadata: {} });
+    repo.registerModel({
+      id: victim,
+      filename: "v.gguf",
+      size_bytes: 1,
+      source: "huggingface",
+      hf_repo: "good/v",
+      hf_file: "v.gguf",
+      metadata: {},
+    });
     const id = await heartbeatWorker("dl-expected-mismatch");
     const { userId } = await sessionFor("dl-expected-mismatch-owner");
     const { token } = repo.sessionRepo.create(userId, { isWorker: true, workerId: id });
-    repo.queueRepo.enqueueJob(id, { type: "download_model", payload: { hf_repo: "mine/r", hf_file: "m.gguf", expected_sha256: "a".repeat(64) } });
+    repo.queueRepo.enqueueJob(id, {
+      type: "download_model",
+      payload: { hf_repo: "mine/r", hf_file: "m.gguf", expected_sha256: "a".repeat(64) },
+    });
 
     const post = (sha256: string) =>
       fetch(`${baseUrl}/api/models/download-callback`, {
         method: "POST",
         headers: { "content-type": "application/json", ...authed(token) },
-        body: JSON.stringify({ worker: "w", hf_repo: "mine/r", hf_file: "m.gguf", ok: true, sha256, param_count: 1, n_layer: 2 }),
+        body: JSON.stringify({
+          worker: "w",
+          hf_repo: "mine/r",
+          hf_file: "m.gguf",
+          ok: true,
+          sha256,
+          param_count: 1,
+          n_layer: 2,
+        }),
       });
     expect((await post(victim)).status).toBe(409);
     expect(repo.getModel(victim)?.hf_repo).toBe("good/v");
@@ -500,12 +572,17 @@ describe("download expected_sha256 (server-resolved, callback-enforced)", () => 
 describe("POST /api/workers/:id/downloads/:jobId/pause", () => {
   it("flags cancel_requested on a claimed download_model job, without discard_requested", async () => {
     const id = await heartbeatWorker("pause-worker");
-    const jobId = repo.queueRepo.enqueueJob(id, { type: "download_model", payload: { hf_repo: "org/repo", hf_file: "model.gguf" } });
+    const jobId = repo.queueRepo.enqueueJob(id, {
+      type: "download_model",
+      payload: { hf_repo: "org/repo", hf_file: "model.gguf" },
+    });
     getDb().prepare(`UPDATE worker_jobs SET status = 'claimed' WHERE id = ?`).run(jobId);
 
     const res = await fetch(`${baseUrl}/api/workers/${id}/downloads/${jobId}/pause`, { method: "POST" });
     expect(res.status).toBe(200);
-    const row = getDb().prepare(`SELECT cancel_requested, discard_requested FROM worker_jobs WHERE id = ?`).get(jobId) as {
+    const row = getDb()
+      .prepare(`SELECT cancel_requested, discard_requested FROM worker_jobs WHERE id = ?`)
+      .get(jobId) as {
       cancel_requested: number;
       discard_requested: number;
     };
@@ -532,7 +609,10 @@ describe("POST /api/workers/:id/downloads/:jobId/pause", () => {
 describe("POST /api/workers/:id/downloads/:jobId/cancel", () => {
   it("cancels a still-pending download outright (no worker round trip needed)", async () => {
     const id = await heartbeatWorker("cancel-pending-worker");
-    const jobId = repo.queueRepo.enqueueJob(id, { type: "download_model", payload: { hf_repo: "org/repo", hf_file: "model.gguf" } });
+    const jobId = repo.queueRepo.enqueueJob(id, {
+      type: "download_model",
+      payload: { hf_repo: "org/repo", hf_file: "model.gguf" },
+    });
 
     const res = await fetch(`${baseUrl}/api/workers/${id}/downloads/${jobId}/cancel`, { method: "POST" });
     expect(res.status).toBe(200);
@@ -542,12 +622,17 @@ describe("POST /api/workers/:id/downloads/:jobId/cancel", () => {
 
   it("flags both cancel_requested and discard_requested on a claimed download", async () => {
     const id = await heartbeatWorker("cancel-claimed-worker");
-    const jobId = repo.queueRepo.enqueueJob(id, { type: "download_model", payload: { hf_repo: "org/repo", hf_file: "model.gguf" } });
+    const jobId = repo.queueRepo.enqueueJob(id, {
+      type: "download_model",
+      payload: { hf_repo: "org/repo", hf_file: "model.gguf" },
+    });
     getDb().prepare(`UPDATE worker_jobs SET status = 'claimed' WHERE id = ?`).run(jobId);
 
     const res = await fetch(`${baseUrl}/api/workers/${id}/downloads/${jobId}/cancel`, { method: "POST" });
     expect(res.status).toBe(200);
-    const row = getDb().prepare(`SELECT status, cancel_requested, discard_requested FROM worker_jobs WHERE id = ?`).get(jobId) as {
+    const row = getDb()
+      .prepare(`SELECT status, cancel_requested, discard_requested FROM worker_jobs WHERE id = ?`)
+      .get(jobId) as {
       status: string;
       cancel_requested: number;
       discard_requested: number;
@@ -572,7 +657,10 @@ describe("POST /api/workers/:id/downloads/:jobId/cancel", () => {
     const { userId } = await sessionFor("cancel-real-owner");
     claimWorker(id, userId);
     const { token: intruderToken } = await sessionFor("cancel-intruder-user");
-    const jobId = repo.queueRepo.enqueueJob(id, { type: "download_model", payload: { hf_repo: "org/repo", hf_file: "model.gguf" } });
+    const jobId = repo.queueRepo.enqueueJob(id, {
+      type: "download_model",
+      payload: { hf_repo: "org/repo", hf_file: "model.gguf" },
+    });
 
     const res = await fetch(`${baseUrl}/api/workers/${id}/downloads/${jobId}/cancel`, {
       method: "POST",

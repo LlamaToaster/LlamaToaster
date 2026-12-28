@@ -84,7 +84,9 @@ describe("KeyedLock", () => {
   it("doesn't start a task whose signal is already aborted", async () => {
     const lock = new KeyedLock();
     let ran = false;
-    await expect(lock.run("f", async () => void (ran = true), { signal: AbortSignal.abort(new Error("gone")) })).rejects.toThrow("gone");
+    await expect(
+      lock.run("f", async () => void (ran = true), { signal: AbortSignal.abort(new Error("gone")) })
+    ).rejects.toThrow("gone");
     expect(ran).toBe(false);
     expect(lock.busy("f")).toBe(false);
   });

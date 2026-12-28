@@ -80,7 +80,9 @@ export function resolveDuplicateFactInBackground(repoId: string): void {
     });
   })()
     .catch((err) => {
-      log.warn(`[hf-index] duplicate-fact resolve failed for ${repoId}: ${err instanceof Error ? err.message : String(err)}`);
+      log.warn(
+        `[hf-index] duplicate-fact resolve failed for ${repoId}: ${err instanceof Error ? err.message : String(err)}`
+      );
     })
     .finally(() => {
       resolvingDuplicateFacts.delete(repoId);

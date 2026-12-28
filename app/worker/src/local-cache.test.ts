@@ -65,9 +65,7 @@ describe("LocalModelCache", () => {
     const cache = new LocalModelCache("/test/model/dir");
     await cache.init();
 
-    expect(mockDb.exec).toHaveBeenCalledWith(
-      expect.stringContaining("CREATE TABLE IF NOT EXISTS local_model_cache")
-    );
+    expect(mockDb.exec).toHaveBeenCalledWith(expect.stringContaining("CREATE TABLE IF NOT EXISTS local_model_cache"));
     expect(mockDb.exec).toHaveBeenCalledWith(
       expect.stringContaining("CREATE INDEX IF NOT EXISTS idx_local_model_cache_sha256")
     );
@@ -79,9 +77,7 @@ describe("LocalModelCache", () => {
     const cache = new LocalModelCache("/test/model/dir");
     await cache.init();
 
-    expect(mockDb.exec).toHaveBeenCalledWith(
-      `ALTER TABLE local_model_cache ADD COLUMN hf_replaced_by_sha256 TEXT`
-    );
+    expect(mockDb.exec).toHaveBeenCalledWith(`ALTER TABLE local_model_cache ADD COLUMN hf_replaced_by_sha256 TEXT`);
 
     await cache.close();
   });
@@ -99,12 +95,8 @@ describe("LocalModelCache", () => {
     const cache = new LocalModelCache("/test/model/dir");
     await cache.init();
 
-    expect(mockDb.exec).toHaveBeenCalledWith(
-      `ALTER TABLE local_model_cache ADD COLUMN trained_ctx INTEGER`
-    );
-    expect(mockDb.exec).toHaveBeenCalledWith(
-      `UPDATE local_model_cache SET gguf_checked_at = NULL`
-    );
+    expect(mockDb.exec).toHaveBeenCalledWith(`ALTER TABLE local_model_cache ADD COLUMN trained_ctx INTEGER`);
+    expect(mockDb.exec).toHaveBeenCalledWith(`UPDATE local_model_cache SET gguf_checked_at = NULL`);
 
     await cache.close();
   });
@@ -330,8 +322,24 @@ describe("LocalModelCache", () => {
     await cache.init();
 
     const mockEntries = [
-      { path: "model1.gguf", size: 1000, mtime: 1, sha256: "abc", hf_model_id: null, last_verified: 1, state: "detected" },
-      { path: "model2.gguf", size: 2000, mtime: 2, sha256: "def", hf_model_id: "user/repo/model2.gguf", last_verified: 2, state: "verified" },
+      {
+        path: "model1.gguf",
+        size: 1000,
+        mtime: 1,
+        sha256: "abc",
+        hf_model_id: null,
+        last_verified: 1,
+        state: "detected",
+      },
+      {
+        path: "model2.gguf",
+        size: 2000,
+        mtime: 2,
+        sha256: "def",
+        hf_model_id: "user/repo/model2.gguf",
+        last_verified: 2,
+        state: "verified",
+      },
     ];
     mockStatement.all.mockReturnValueOnce(mockEntries);
 

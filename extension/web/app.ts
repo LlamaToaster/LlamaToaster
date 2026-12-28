@@ -35,7 +35,13 @@ function render() {
   const mem = machine();
   const scale = memoryScale(mem);
   // Only what the bars can't show.
-  $("machineNote").textContent = prefs.hideNotices ? "" : mem.kind === "cpu" ? "CPU only: the model runs from RAM." : mem.vramUnknown ? "Type the VRAM size to check models." : "";
+  $("machineNote").textContent = prefs.hideNotices
+    ? ""
+    : mem.kind === "cpu"
+      ? "CPU only: the model runs from RAM."
+      : mem.vramUnknown
+        ? "Type the VRAM size to check models."
+        : "";
   // What if goes first: it shows or hides the real-memory block, and Keep free
   // places its value by measuring that block (all zeros while it is hidden).
   renderWhatIf();
@@ -43,9 +49,15 @@ function render() {
   renderKeep("vram");
   showCtx(prefs.ctx);
   renderRepos();
-  setHtml($("legend"), fitGrades(scale, loadsTablesWhole(mem))
-    .map((g) => `<span class="mark">${gradeSvg(scale, g, { px: 14, dark: readTheme() === "dark" })}</span><span>${fitGradeLegendLabel(scale, g)}</span>`)
-    .join(""));
+  setHtml(
+    $("legend"),
+    fitGrades(scale, loadsTablesWhole(mem))
+      .map(
+        (g) =>
+          `<span class="mark">${gradeSvg(scale, g, { px: 14, dark: readTheme() === "dark" })}</span><span>${fitGradeLegendLabel(scale, g)}</span>`
+      )
+      .join("")
+  );
 }
 
 /** The marks legend folds as in the popup: open by default, remembered. */
@@ -124,7 +136,9 @@ function init() {
     setDetectedGpu(g);
     prefs.gpuName = g.name ?? "";
     gpu.textContent = g.name ?? "Not reported by your browser";
-    $("detected").textContent = g.noGpu ? "Your browser renders in software: no real GPU is in use. Pick the memory type yourself." : "";
+    $("detected").textContent = g.noGpu
+      ? "Your browser renders in software: no real GPU is in use. Pick the memory type yourself."
+      : "";
     render();
   });
 }

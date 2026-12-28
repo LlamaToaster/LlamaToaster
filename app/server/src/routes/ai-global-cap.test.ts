@@ -18,7 +18,7 @@ process.env.AI_GLOBAL_DAILY_CAP = "5"; // read once at ai.js's module load, belo
 
 let app: FastifyInstance;
 let baseUrl: string;
-let repo: typeof import("../db/repo.js")["repo"];
+let repo: (typeof import("../db/repo.js"))["repo"];
 
 const originalFetch = global.fetch;
 
@@ -71,7 +71,11 @@ describe("POST /api/ai/chat -- global circuit breaker", () => {
     // 5 successive AUTHENTICATED calls (each records usage) exactly reach
     // the cap -- a fresh user each time so no per-user limit interferes.
     for (let i = 0; i < 5; i++) {
-      const user = repo.userRepo.upsertByIdentity("github", { providerUserId: `cap-${i}`, login: `cap-${i}`, avatarUrl: null });
+      const user = repo.userRepo.upsertByIdentity("github", {
+        providerUserId: `cap-${i}`,
+        login: `cap-${i}`,
+        avatarUrl: null,
+      });
       const { token } = repo.sessionRepo.create(user.id, { label: `cap-${i}` });
       const res = await chat({ authorization: `Bearer ${token}` });
       expect(res.status).toBe(200);
@@ -82,9 +86,15 @@ describe("POST /api/ai/chat -- global circuit breaker", () => {
     // whether they have a session at all.
     const anonRes = await chat();
     expect(anonRes.status).toBe(503);
-    expect((await anonRes.json()) as { error: string }).toMatchObject({ error: expect.stringContaining("daily budget") });
+    expect((await anonRes.json()) as { error: string }).toMatchObject({
+      error: expect.stringContaining("daily budget"),
+    });
 
-    const freshUser = repo.userRepo.upsertByIdentity("github", { providerUserId: "cap-victim", login: "victim", avatarUrl: null });
+    const freshUser = repo.userRepo.upsertByIdentity("github", {
+      providerUserId: "cap-victim",
+      login: "victim",
+      avatarUrl: null,
+    });
     const { token } = repo.sessionRepo.create(freshUser.id, { label: "victim" });
     const authedRes = await chat({ authorization: `Bearer ${token}` });
     expect(authedRes.status).toBe(503);

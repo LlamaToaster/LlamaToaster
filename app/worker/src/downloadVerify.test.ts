@@ -3,7 +3,14 @@ import { existsSync, mkdirSync, mkdtempSync, readFileSync, writeFileSync } from 
 import { createHash } from "node:crypto";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
-import { dropSetAside, finishPart, keepExistingTarget, restoreSetAside, setAsidePath, settleSetAsides } from "./downloadVerify.js";
+import {
+  dropSetAside,
+  finishPart,
+  keepExistingTarget,
+  restoreSetAside,
+  setAsidePath,
+  settleSetAsides,
+} from "./downloadVerify.js";
 
 const dir = mkdtempSync(join(tmpdir(), "llamatoaster-download-test-"));
 let seq = 0;
@@ -171,6 +178,10 @@ describe("settleSetAsides", () => {
   });
 
   it("is a no-op for a missing directory", () => {
-    expect(settleSetAsides(join(tmpdir(), "llamatoaster-no-such-dir-xyz"))).toEqual({ restored: [], dropped: [], failed: [] });
+    expect(settleSetAsides(join(tmpdir(), "llamatoaster-no-such-dir-xyz"))).toEqual({
+      restored: [],
+      dropped: [],
+      failed: [],
+    });
   });
 });

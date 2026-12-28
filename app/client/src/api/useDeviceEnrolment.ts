@@ -87,7 +87,9 @@ export function useDeviceEnrolment() {
         // Race: the duplicate was only detected server-side just now (this
         // poll hadn't caught up yet) -- the next poll tick will pick up
         // possibleDuplicate and relabel the buttons; nothing was approved.
-        setError('This machine looks like one you already have -- pick "Merge" or "Add as new machine" once it appears below.');
+        setError(
+          'This machine looks like one you already have -- pick "Merge" or "Add as new machine" once it appears below.'
+        );
         return;
       }
       setApproved({ hostname: res.machine.hostname ?? "This machine", merged: res.merged === true });

@@ -37,7 +37,9 @@ export interface RuntimeServerHandle {
  * "...pinned memory: unspecified launch failure" trace is not a refusal.
  */
 export function diedAfterPinnedRefusal(stderr: string): boolean {
-  return /failed to allocate [\d.]+ MiB of pinned memory: out of memory|ggml_vulkan: Failed to allocate pinned memory/i.test(stderr);
+  return /failed to allocate [\d.]+ MiB of pinned memory: out of memory|ggml_vulkan: Failed to allocate pinned memory/i.test(
+    stderr
+  );
 }
 
 /** Pause before the --no-host load: a dead load's locked host memory is not returned at once (a second 19 GB load
@@ -99,7 +101,8 @@ export async function spawnRuntimeServer(input: SpawnRuntimeServerInput): Promis
   } catch (err) {
     if (!(err instanceof RuntimeServerStartupError) || !diedAfterPinnedRefusal(err.stderr)) throw err;
     if (input.extraArgs?.includes("--no-host")) throw err;
-    const supported = input.noHostSupported ?? (await supportsFlag(input.llamaServerPath, "--no-host").catch(() => false));
+    const supported =
+      input.noHostSupported ?? (await supportsFlag(input.llamaServerPath, "--no-host").catch(() => false));
     if (!supported) throw err;
     const why =
       "the first load did not come up after pinned host memory was refused (the weights kept in RAM outgrew the " +
@@ -111,7 +114,10 @@ export async function spawnRuntimeServer(input: SpawnRuntimeServerInput): Promis
   }
 }
 
-async function spawnRuntimeServerOnce(input: SpawnRuntimeServerInput, extraArgs: string[] | undefined): Promise<RuntimeServerHandle> {
+async function spawnRuntimeServerOnce(
+  input: SpawnRuntimeServerInput,
+  extraArgs: string[] | undefined
+): Promise<RuntimeServerHandle> {
   // Probed once per binary identity. An unsupported flag disables its
   // behavior rather than failing the item.
   const supportsNoContextShift = await supportsFlag(input.llamaServerPath, "--no-context-shift").catch(() => false);

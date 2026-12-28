@@ -277,8 +277,7 @@ export function probeSucceeded(input: {
   // process's share of it. It never fires under Windows WDDM, whose whole
   // behaviour is to back oversubscription with shared memory rather than push
   // dedicated past the adapter total -- which is why the measured rule exists.
-  const spill =
-    input.vramPeakMib != null && input.gpuTotalMib != null && input.vramPeakMib > input.gpuTotalMib;
+  const spill = input.vramPeakMib != null && input.gpuTotalMib != null && input.vramPeakMib > input.gpuTotalMib;
   if (spill) {
     return {
       ok: false,
@@ -289,12 +288,14 @@ export function probeSucceeded(input: {
       reason: "the allocation spilled past this adapter's VRAM total",
     };
   }
-  const gpuSpill = input.gpuSpillOverride ?? measureGpuSpill({
-    buffers: input.gpuBuffers ?? null,
-    dedicatedMib: input.loadedDedicatedMib ?? null,
-    dedicatedJitterMib: input.loadedDedicatedJitterMib ?? null,
-    atSmallestContext: input.atSmallestContext,
-  });
+  const gpuSpill =
+    input.gpuSpillOverride ??
+    measureGpuSpill({
+      buffers: input.gpuBuffers ?? null,
+      dedicatedMib: input.loadedDedicatedMib ?? null,
+      dedicatedJitterMib: input.loadedDedicatedJitterMib ?? null,
+      atSmallestContext: input.atSmallestContext,
+    });
   // A measurement decides whenever one exists; the inference is strictly worse
   // evidence of the same fact. Per-process where available -- the whole-adapter
   // reading credits the rung with every other process's VRAM.
@@ -320,11 +321,14 @@ export function probeSucceeded(input: {
   if (gpuSpill.spilled && gpuSpill.inSystemRamMib != null && input.gpuBuffers) {
     // Judged as growth over the anchor, what a smaller context can take back is
     // what this context ADDS in KV cache and compute buffer over the anchor's.
-    const growth = (gpuSpill as Partial<GrowthSpillVerdict>).unlandedGrowthMib != null ? (gpuSpill as GrowthSpillVerdict) : null;
+    const growth =
+      (gpuSpill as Partial<GrowthSpillVerdict>).unlandedGrowthMib != null ? (gpuSpill as GrowthSpillVerdict) : null;
     const contextBuffersMib = growth?.contextGrowthMib ?? input.gpuBuffers.contextMib;
     const contextMib = Math.round(contextBuffersMib);
     const beyondContext = gpuSpill.inSystemRamMib - (gpuSpill.jitterMib ?? 0) > contextBuffersMib;
-    const contextWords = growth ? "what this context adds in KV cache and compute buffer over the anchor" : "this context's entire KV cache and compute buffer";
+    const contextWords = growth
+      ? "what this context adds in KV cache and compute buffer over the anchor"
+      : "this context's entire KV cache and compute buffer";
     const consequence =
       gpuSpill.cause === "cache"
         ? `no more than ${contextWords} (${contextMib}MiB), so a smaller context can bring it back into VRAM`

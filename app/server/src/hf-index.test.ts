@@ -612,7 +612,10 @@ describe("recent sweep catch-up", () => {
     const { getDb } = await import("./db/migrate.js");
     const day = (n: number) => Date.UTC(2026, 0, n);
     // Newest first, as HF lists them; "r1" is where the last finished sweep got to.
-    const catalog = [6, 5, 4, 3, 2, 1, 0].map((n) => ({ id: `catchup/r${n}`, createdAt: new Date(day(n + 1)).toISOString() }));
+    const catalog = [6, 5, 4, 3, 2, 1, 0].map((n) => ({
+      id: `catchup/r${n}`,
+      createdAt: new Date(day(n + 1)).toISOString(),
+    }));
     const setMeta = getDb().prepare(
       `INSERT INTO meta (key, value) VALUES (?, ?) ON CONFLICT(key) DO UPDATE SET value = excluded.value`
     );
@@ -669,10 +672,14 @@ describe("renamed repo (redirected tree request)", () => {
   // What fetch returns: `finalName` set = HF redirected the request there.
   function stubTree(files: [string, string][], finalName?: string) {
     vi.stubGlobal("fetch", async () => {
-      const res = new Response(JSON.stringify(files.map(([path, oid]) => ({ type: "file", path, size: 1, lfs: { oid, size: 1 } }))));
+      const res = new Response(
+        JSON.stringify(files.map(([path, oid]) => ({ type: "file", path, size: 1, lfs: { oid, size: 1 } })))
+      );
       if (finalName) {
         Object.defineProperty(res, "redirected", { value: true });
-        Object.defineProperty(res, "url", { value: `https://huggingface.co/api/models/${finalName}/tree/main?recursive=true` });
+        Object.defineProperty(res, "url", {
+          value: `https://huggingface.co/api/models/${finalName}/tree/main?recursive=true`,
+        });
       }
       return res;
     });
@@ -703,7 +710,12 @@ describe("renamed repo (redirected tree request)", () => {
     await scan("fact/old", [["m.gguf", sha("2")]]);
     await scan("fact/mirror", [["m.gguf", sha("2")]]);
     hfIndex.upsertRepoDuplicateFact({ repo_id: "fact/old", duplicated_from: null, created_at: 1000, checked_at: 1 });
-    hfIndex.upsertRepoDuplicateFact({ repo_id: "fact/mirror", duplicated_from: "fact/old", created_at: 2000, checked_at: 1 });
+    hfIndex.upsertRepoDuplicateFact({
+      repo_id: "fact/mirror",
+      duplicated_from: "fact/old",
+      created_at: 2000,
+      checked_at: 1,
+    });
     await scan("fact/old", [["m.gguf", sha("2")]], "fact/new");
     await new Promise((r) => setTimeout(r, 5));
     await scan("fact/mirror", [["m.gguf", sha("2")]]);
@@ -711,7 +723,10 @@ describe("renamed repo (redirected tree request)", () => {
   });
 
   it("treats a file dropped at rename time as today: old row soft-deleted", async () => {
-    await scan("drop/old", [["a.gguf", sha("3")], ["b.gguf", sha("4")]]);
+    await scan("drop/old", [
+      ["a.gguf", sha("3")],
+      ["b.gguf", sha("4")],
+    ]);
     await scan("drop/old", [["a.gguf", sha("3")]], "drop/new");
     expect(winner(sha("4")).repo_id).toBe("drop/old");
     expect(winner(sha("4")).deleted_at).not.toBeNull();

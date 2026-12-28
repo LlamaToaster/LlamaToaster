@@ -111,7 +111,11 @@ export function ModelPicker({
         ) : (
           <span className="text-muted">select…</span>
         )}
-        <IconChevronDown width={16} height={16} className={`shrink-0 transition-transform ${open ? "rotate-180" : ""}`} />
+        <IconChevronDown
+          width={16}
+          height={16}
+          className={`shrink-0 transition-transform ${open ? "rotate-180" : ""}`}
+        />
       </button>
 
       {open && (

@@ -53,11 +53,7 @@ export interface ScanResult {
 // (same 401 either way, anonymously) -- accepted, since either way an
 // anonymous worker can no longer fetch the file from that repo, which is the
 // thing hash-lookup actually promises callers.
-export async function scanHfRepo(
-  repoId: string,
-  timeoutMs: number,
-  reason: string
-): Promise<ScanResult> {
+export async function scanHfRepo(repoId: string, timeoutMs: number, reason: string): Promise<ScanResult> {
   let files: HfFileEntry[];
   let revision = "main";
   let movedTo: string | null = null;
@@ -98,7 +94,9 @@ export async function scanHfRepo(
         // The default-revision probe itself failed (transient/network) -- we
         // can't confirm the repo is gone, so leave rows intact.
         const msg2 = err2 instanceof Error ? err2.message : String(err2);
-        log.warn(`[hf-index] scanHfRepo not-found + default-revision probe failed for ${repoId}: ${msg2} - leaving rows`);
+        log.warn(
+          `[hf-index] scanHfRepo not-found + default-revision probe failed for ${repoId}: ${msg2} - leaving rows`
+        );
         return { indexed: 0, removed: 0, outcome: "failed", detail: msg2 };
       }
     } else if (isRateLimited) {
@@ -108,7 +106,9 @@ export async function scanHfRepo(
       const tMatch = msg.match(/t\s*=\s*(\d+)/i);
       const waitSec = tMatch ? Number(tMatch[1]) : 30;
       const waitMs = Number.isFinite(waitSec) && waitSec > 0 && waitSec <= 300 ? waitSec * 1000 : 30000;
-      log.warn(`[hf-index] scanHfRepo rate-limited for ${repoId}: ${msg} - backing off ${Math.ceil(waitMs / 1000)}s (from RateLimit t=)`);
+      log.warn(
+        `[hf-index] scanHfRepo rate-limited for ${repoId}: ${msg} - backing off ${Math.ceil(waitMs / 1000)}s (from RateLimit t=)`
+      );
       await sleep(waitMs);
       return { indexed: 0, removed: 0, outcome: "rate_limited", detail: msg };
     } else {

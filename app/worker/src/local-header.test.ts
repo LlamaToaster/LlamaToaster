@@ -42,14 +42,18 @@ describe("applyLocalHeader", () => {
   it("says nothing when the server's copy only lists the same fields in another order", async () => {
     const local = { own_head: true, dense: [1, 2], moe: [0, 0], embed: 3, output: 4, other: 0 };
     const server = { dense: [1, 2], moe: [0, 0], other: 0, output: 4, embed: 3, own_head: true };
-    await applyLocalHeader(model({ tensor_layer_bytes: server }), "x.gguf", async () => info({ tensor_layer_bytes: local }));
+    await applyLocalHeader(model({ tensor_layer_bytes: server }), "x.gguf", async () =>
+      info({ tensor_layer_bytes: local })
+    );
     expect(warn).not.toHaveBeenCalled();
   });
 
   it("names a field that really differs", async () => {
     const local = { dense: [1, 2], moe: [0, 0], embed: 3, output: 4, other: 0 };
     const server = { ...local, dense: [2, 1] };
-    await applyLocalHeader(model({ n_layer: 3, tensor_layer_bytes: server }), "x.gguf", async () => info({ n_layer: 2, tensor_layer_bytes: local }));
+    await applyLocalHeader(model({ n_layer: 3, tensor_layer_bytes: server }), "x.gguf", async () =>
+      info({ n_layer: 2, tensor_layer_bytes: local })
+    );
     expect(warn).toHaveBeenCalledOnce();
     expect(warn.mock.calls[0][0]).toMatch(/n_layer 3→2, tensor_layer_bytes$/);
   });
@@ -65,7 +69,9 @@ describe("applyLocalHeader", () => {
   });
 
   it("keeps the server's value for anything the local read couldn't produce", async () => {
-    const out = await applyLocalHeader(model({ n_layer: 16, quant: "Q4_K_M" }), "x.gguf", async () => info({ n_layer: 16 }));
+    const out = await applyLocalHeader(model({ n_layer: 16, quant: "Q4_K_M" }), "x.gguf", async () =>
+      info({ n_layer: 16 })
+    );
     expect(out.metadata.quant).toBe("Q4_K_M");
   });
 

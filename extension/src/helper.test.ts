@@ -115,7 +115,11 @@ describe("readHelper: one long-lived port", () => {
     const pending = helper.readHelper();
     Object.assign(ports()[0], { error: { message: "No such native application com.llamatoaster.vram" } });
     ports()[0].dropSilently();
-    expect(await pending).toEqual({ ok: false, missing: true, error: "No such native application com.llamatoaster.vram" });
+    expect(await pending).toEqual({
+      ok: false,
+      missing: true,
+      error: "No such native application com.llamatoaster.vram",
+    });
   });
 
   it("fails a request whose host stays silent, drops the port, and reconnects for the next one", async () => {
@@ -157,8 +161,29 @@ describe("readHelper: one long-lived port", () => {
 });
 
 describe("keepAppsFrom", () => {
-  const gpu = (apps?: HelperGpu["apps"]): HelperGpu => ({ name: "GPU", vendor: "AMD", vendorId: 1, deviceId: 2, integrated: false, dedicatedTotalMib: 8192, sharedTotalMib: null, dedicatedUsedMib: 100, sharedUsedMib: null, apps });
-  const reading = (over: Partial<HelperReading>): HelperReading => ({ os: "windows", gpus: [gpu()], ram: null, memory: null, llamaRamMib: 0, topRam: null, kvRows: null, readAt: 0, ...over });
+  const gpu = (apps?: HelperGpu["apps"]): HelperGpu => ({
+    name: "GPU",
+    vendor: "AMD",
+    vendorId: 1,
+    deviceId: 2,
+    integrated: false,
+    dedicatedTotalMib: 8192,
+    sharedTotalMib: null,
+    dedicatedUsedMib: 100,
+    sharedUsedMib: null,
+    apps,
+  });
+  const reading = (over: Partial<HelperReading>): HelperReading => ({
+    os: "windows",
+    gpus: [gpu()],
+    ram: null,
+    memory: null,
+    llamaRamMib: 0,
+    topRam: null,
+    kvRows: null,
+    readAt: 0,
+    ...over,
+  });
 
   it("keeps the last apps lists when this poll did not ask for them", () => {
     const prev = reading({ topRam: [{ name: "Chrome", mib: 400 }], gpus: [gpu([{ name: "Blender", mib: 900 }])] });
@@ -204,7 +229,17 @@ describe("toResult: the machine's RAM", () => {
 });
 
 describe("toResult: the worker's K/V row-list answer", () => {
-  const gpu = { name: "NVIDIA GeForce RTX 3080", vendor: "NVIDIA", vendorId: 0x10de, deviceId: 0, integrated: false, dedicatedTotalMib: 10240, sharedTotalMib: null, dedicatedUsedMib: 0, sharedUsedMib: null };
+  const gpu = {
+    name: "NVIDIA GeForce RTX 3080",
+    vendor: "NVIDIA",
+    vendorId: 0x10de,
+    deviceId: 0,
+    integrated: false,
+    dedicatedTotalMib: 10240,
+    sharedTotalMib: null,
+    dedicatedUsedMib: 0,
+    sharedUsedMib: null,
+  };
   it("passes it to the reading and every GPU", () => {
     const r = helper.toResult({ ok: true, gpus: [gpu], kvRows: { build: "b13171", backend: "cuda", kvRows: false } });
     expect(r.ok && r.reading.kvRows).toEqual({ build: "b13171", backend: "cuda", kvRows: false });

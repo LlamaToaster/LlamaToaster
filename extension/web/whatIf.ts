@@ -21,11 +21,15 @@ export function wireChecks() {
   check("whatIfOn", "whatIf");
   for (const id of ["ram", "vram"] as const) {
     const key = id === "ram" ? "whatIfRamGb" : "whatIfVramGb";
-    wireWhatIfTrack($(`whatIf_${id}`), () => ({ model: whatIfModels[id], value: whatIfValue(id) }), (mib) => {
-      prefs[key] = mib / 1024;
-      savePrefs();
-      render();
-    });
+    wireWhatIfTrack(
+      $(`whatIf_${id}`),
+      () => ({ model: whatIfModels[id], value: whatIfValue(id) }),
+      (mib) => {
+        prefs[key] = mib / 1024;
+        savePrefs();
+        render();
+      }
+    );
   }
   renderWhatIf();
 }
@@ -52,7 +56,11 @@ export function renderWhatIf() {
     // A page can't see what is in use: your own size is all free.
     $(`whatIfReal_${id}`).classList.toggle("empty", whatIfModels[id].own <= 0);
     const track = $(`whatIf_${id}`);
-    drawWhatIf({ notches: $(`whatIfNotches_${id}`), track, value: $(`whatIfVal_${id}`) }, whatIfModels[id], whatIfValue(id));
+    drawWhatIf(
+      { notches: $(`whatIfNotches_${id}`), track, value: $(`whatIfVal_${id}`) },
+      whatIfModels[id],
+      whatIfValue(id)
+    );
     track.title = `Imagined ${id === "ram" ? "RAM" : "VRAM"} size`;
   }
 }

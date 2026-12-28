@@ -24,7 +24,15 @@ describe("buildKvLayout", () => {
   // The three below: llama.cpp b12977 `llama_kv_cache: size =` lines at 64k
   // (llama-fit-params on sparse placeholders of the real Hugging Face files).
   it("gpt-oss without a pattern key: every second layer is full (load_swa_pattern(ml, 2))", () => {
-    const layout = buildKvLayout({ ...base, architecture: "gpt-oss", nLayer: 24, headCountKv: [8], keyLength: [64], valueLength: [64], slidingWindow: 128 })!;
+    const layout = buildKvLayout({
+      ...base,
+      architecture: "gpt-oss",
+      nLayer: 24,
+      headCountKv: [8],
+      keyLength: [64],
+      valueLength: [64],
+      slidingWindow: 128,
+    })!;
     expect(layout.kinds).toBe("sf".repeat(12));
     expect(estimateKvLayoutMib(layout, { tokens: 65536, ...f16 })).toBeCloseTo(1536 + 18, -1);
   });
@@ -32,7 +40,16 @@ describe("buildKvLayout", () => {
   it("a sparse-attention indexer adds one key per full layer, doubled when pooled (Qwen4-35B-A3B)", () => {
     const recurrent = Array.from({ length: 41 }, (_, i) => (i % 4 === 3 || i === 40 ? 0 : 1));
     const ratios = Array.from({ length: 41 }, (_, i) => (i % 4 === 3 || i === 40 ? 4 : 0));
-    const h = { ...base, architecture: "qwen4exp", nLayer: 41, nextnLayers: 1, headCountKv: [2], keyLength: [256], valueLength: [256], recurrentLayers: recurrent };
+    const h = {
+      ...base,
+      architecture: "qwen4exp",
+      nLayer: 41,
+      nextnLayers: 1,
+      headCountKv: [2],
+      keyLength: [256],
+      valueLength: [256],
+      recurrentLayers: recurrent,
+    };
     const plain = buildKvLayout(h)!;
     const idx = buildKvLayout({ ...h, indexerKeyLength: 128, compressRatios: ratios })!;
     expect(estimateKvLayoutMib(plain, { tokens: 65536, ...f16 })).toBe(1280);
@@ -44,20 +61,50 @@ describe("buildKvLayout", () => {
 
   it("DeepSeek-V4.1's compressed cache: window keys everywhere, kv source layers keep 1/ratio rows of key + indexer key", () => {
     const ratios = [0, 0, ...Array(18).fill(2), ...Array(20).fill(1), 0, 0, 0];
-    const layout = buildKvLayout({ ...base, architecture: "deepseek41", nLayer: 43, nextnLayers: 3, headCountKv: [1], keyLength: [512], slidingWindow: 128, indexerKeyLength: 128, compressRatios: ratios, kvSourceLayers: [2, 8, 14, 20] })!;
+    const layout = buildKvLayout({
+      ...base,
+      architecture: "deepseek41",
+      nLayer: 43,
+      nextnLayers: 3,
+      headCountKv: [1],
+      keyLength: [512],
+      slidingWindow: 128,
+      indexerKeyLength: 128,
+      compressRatios: ratios,
+      kvSourceLayers: [2, 8, 14, 20],
+    })!;
     // llama.cpp at 256k: 30 (window) + 480 (CSA, 3 layers / 2) + 320 (HCA, 1 layer) = 830 MiB
     expect(estimateKvLayoutMib(layout, { tokens: 262144, ...f16 })).toBeCloseTo(830, -1);
   });
 
   it("looped blocks get a cache slot per pass (inkling2_loop: blocks 6-17 run 3 times)", () => {
     const pattern = Array.from({ length: 24 }, (_, i) => (i % 6 === 5 ? 0 : 1));
-    const layout = buildKvLayout({ ...base, architecture: "inkling2_loop", nLayer: 24, headCountKv: [8], keyLength: [128], valueLength: [128], slidingWindow: 1024, swaPatternArray: pattern, loopStart: 6, loopEnd: 18, loopCount: 3 })!;
+    const layout = buildKvLayout({
+      ...base,
+      architecture: "inkling2_loop",
+      nLayer: 24,
+      headCountKv: [8],
+      keyLength: [128],
+      valueLength: [128],
+      slidingWindow: 1024,
+      swaPatternArray: pattern,
+      loopStart: 6,
+      loopEnd: 18,
+      loopCount: 3,
+    })!;
     // full layers 5, 11, 17, 23 -- 11 and 17 three times: 8 slots of 8 x 128 x 2 x f16
     expect(layout.full_k + layout.full_v).toBe(8 * 8 * 128 * 2);
   });
 
   it("counts only every 4th layer of a Qwen3.5 hybrid (interval defaulted)", () => {
-    const layout = buildKvLayout({ ...base, architecture: "qwen35", nLayer: 32, headCountKv: [4], keyLength: [256], valueLength: [256] })!;
+    const layout = buildKvLayout({
+      ...base,
+      architecture: "qwen35",
+      nLayer: 32,
+      headCountKv: [4],
+      keyLength: [256],
+      valueLength: [256],
+    })!;
     expect(layout).toEqual({
       full_k: 8 * 4 * 256,
       full_v: 8 * 4 * 256,
@@ -71,12 +118,27 @@ describe("buildKvLayout", () => {
   });
 
   it("honours an explicit full_attention_interval", () => {
-    const layout = buildKvLayout({ ...base, architecture: "x", nLayer: 40, headCountKv: [2], keyLength: [256], valueLength: [256], fullAttentionInterval: 4 })!;
+    const layout = buildKvLayout({
+      ...base,
+      architecture: "x",
+      nLayer: 40,
+      headCountKv: [2],
+      keyLength: [256],
+      valueLength: [256],
+      fullAttentionInterval: 4,
+    })!;
     expect(estimateKvLayoutMib(layout, { tokens: 262144, ...f16 })).toBe(5120);
   });
 
   it("skips zero-head (recurrent) layers in a per-layer array", () => {
-    const layout = buildKvLayout({ ...base, architecture: "lfm2", nLayer: 4, headCountKv: [0, 8, 0, 8], keyLength: [64], valueLength: [64] })!;
+    const layout = buildKvLayout({
+      ...base,
+      architecture: "lfm2",
+      nLayer: 4,
+      headCountKv: [0, 8, 0, 8],
+      keyLength: [64],
+      valueLength: [64],
+    })!;
     expect(layout.full_k).toBe(2 * 8 * 64);
   });
 
@@ -110,7 +172,16 @@ describe("buildKvLayout", () => {
   });
 
   it("uses the scalar SWA period like llama.cpp set_swa_pattern", () => {
-    const layout = buildKvLayout({ ...base, architecture: "gemma3", nLayer: 12, headCountKv: [4], keyLength: [128], valueLength: [128], slidingWindow: 512, swaPatternScalar: 6 })!;
+    const layout = buildKvLayout({
+      ...base,
+      architecture: "gemma3",
+      nLayer: 12,
+      headCountKv: [4],
+      keyLength: [128],
+      valueLength: [128],
+      slidingWindow: 512,
+      swaPatternScalar: 6,
+    })!;
     expect(layout.full_k).toBe(2 * 4 * 128); // layers 5 and 11
     expect(layout.swa_k).toBe(10 * 4 * 128);
   });
@@ -120,7 +191,15 @@ describe("buildKvLayout", () => {
   // llama-fit-params reports 13 full layers (K+V 4096 B per token and layer =
   // 1664 MiB) plus 13 window layers of 4608 cells (234 MiB) = 1898 MiB.
   it("alternates local and global layers for gemma2 when the file has no pattern key", () => {
-    const layout = buildKvLayout({ ...base, architecture: "gemma2", nLayer: 26, headCountKv: [4], keyLength: [256], valueLength: [256], slidingWindow: 4096 })!;
+    const layout = buildKvLayout({
+      ...base,
+      architecture: "gemma2",
+      nLayer: 26,
+      headCountKv: [4],
+      keyLength: [256],
+      valueLength: [256],
+      slidingWindow: 4096,
+    })!;
     expect(layout.kinds).toBe("sf".repeat(13));
     expect(layout.full_k).toBe(13 * 4 * 256);
     expect(layout.swa_k).toBe(13 * 4 * 256);
@@ -129,19 +208,44 @@ describe("buildKvLayout", () => {
   });
 
   it("lets a declared pattern override the per-architecture default", () => {
-    const layout = buildKvLayout({ ...base, architecture: "gemma2", nLayer: 12, headCountKv: [4], keyLength: [128], valueLength: [128], slidingWindow: 512, swaPatternScalar: 6 })!;
+    const layout = buildKvLayout({
+      ...base,
+      architecture: "gemma2",
+      nLayer: 12,
+      headCountKv: [4],
+      keyLength: [128],
+      valueLength: [128],
+      slidingWindow: 512,
+      swaPatternScalar: 6,
+    })!;
     expect(layout.full_k).toBe(2 * 4 * 128);
   });
 
   it("keeps the period-6 fallback for architectures without a known default", () => {
-    const layout = buildKvLayout({ ...base, architecture: "someunknownarch", nLayer: 12, headCountKv: [4], keyLength: [128], valueLength: [128], slidingWindow: 512 })!;
+    const layout = buildKvLayout({
+      ...base,
+      architecture: "someunknownarch",
+      nLayer: 12,
+      headCountKv: [4],
+      keyLength: [128],
+      valueLength: [128],
+      slidingWindow: 512,
+    })!;
     expect(layout.kinds).toBe("sssssf".repeat(2));
   });
 
   // Phi-3-mini-4k declares sliding_window 2047 but llama.cpp disables Phi SWA:
   // 32 layers x 8192 cells x 2 x 3072 x 2 B = 3072 MiB at ctx 8192 (fit-params).
   it("caches every phi3 layer in full despite a declared sliding window", () => {
-    const layout = buildKvLayout({ ...base, architecture: "phi3", nLayer: 32, headCountKv: [32], keyLength: [96], valueLength: [96], slidingWindow: 2047 })!;
+    const layout = buildKvLayout({
+      ...base,
+      architecture: "phi3",
+      nLayer: 32,
+      headCountKv: [32],
+      keyLength: [96],
+      valueLength: [96],
+      slidingWindow: 2047,
+    })!;
     expect(layout.kinds).toBe("f".repeat(32));
     expect(layout.swa_k).toBe(0);
     expect(layout.window).toBe(0);
@@ -154,7 +258,14 @@ describe("buildKvLayout", () => {
   });
 
   it("MLA caches the latent as K only, no V (GigaChat3.1-10B, deepseek2: 1 872 MiB at 64k)", () => {
-    const h = { ...base, architecture: "deepseek2", nLayer: 26, headCountKv: [1], keyLength: [576], valueLength: [512] };
+    const h = {
+      ...base,
+      architecture: "deepseek2",
+      nLayer: 26,
+      headCountKv: [1],
+      keyLength: [576],
+      valueLength: [512],
+    };
     expect(estimateKvLayoutMib(buildKvLayout({ ...h, mla: true })!, { tokens: 65536, ...f16 })).toBe(1872);
     // a header without key_length_mla / value_length_mla keeps V
     expect(estimateKvLayoutMib(buildKvLayout(h)!, { tokens: 65536, ...f16 })).toBe(3536);
@@ -163,16 +274,39 @@ describe("buildKvLayout", () => {
   it("indexer keys only on indexer.types layers, k-pool rows of 2 (DSA) or 3 (hybrid) keys", () => {
     const mla = { ...base, mla: true, keyLength: [576], valueLength: [512], indexerKeyLength: 128 };
     // Hy4-flash style: 4 MLA layers, indexer on 2, value + gate per row
-    const hy = buildKvLayout({ ...mla, architecture: "hy_v4_flash", nLayer: 4, headCountKv: [1], indexerTypes: [1, 0, 1, 0], indexerKpool: 4 })!;
+    const hy = buildKvLayout({
+      ...mla,
+      architecture: "hy_v4_flash",
+      nLayer: 4,
+      headCountKv: [1],
+      indexerTypes: [1, 0, 1, 0],
+      indexerKpool: 4,
+    })!;
     expect(estimateKvLayoutMib(hy, { tokens: 65536, ...f16 })).toBe(((4 * 576 + 2 * 256) * 2 * 65536) / 1048576);
     // GLM-5.3-Flash style: recurrent hybrid, llama_memory_hybrid_idx rows of 3
-    const g = buildKvLayout({ ...mla, architecture: "glm5-next", nLayer: 8, keyLength: [512], headCountKv: [0, 0, 0, 1, 0, 0, 0, 1], indexerKpool: 4 })!;
+    const g = buildKvLayout({
+      ...mla,
+      architecture: "glm5-next",
+      nLayer: 8,
+      keyLength: [512],
+      headCountKv: [0, 0, 0, 1, 0, 0, 0, 1],
+      indexerKpool: 4,
+    })!;
     expect(g.full_k).toBe(2 * (512 + 384));
     expect(g.full_v).toBe(0);
   });
 
   it("GLM-DSA without indexer.types: every layer before 5.2, 1-1-then-every-4th from 5.2 on", () => {
-    const h = { ...base, architecture: "glm-dsa", nLayer: 10, headCountKv: [1], keyLength: [576], valueLength: [512], mla: true, indexerKeyLength: 128 };
+    const h = {
+      ...base,
+      architecture: "glm-dsa",
+      nLayer: 10,
+      headCountKv: [1],
+      keyLength: [576],
+      valueLength: [512],
+      mla: true,
+      indexerKeyLength: 128,
+    };
     expect(buildKvLayout({ ...h, trainedCtx: 202752 })!.full_k).toBe(10 * 576 + 10 * 128);
     // layers 0, 1, 2, 6
     expect(buildKvLayout({ ...h, trainedCtx: 1048576 })!.full_k).toBe(10 * 576 + 4 * 128);
@@ -231,14 +365,29 @@ describe("placeWeightPools", () => {
     expect(placeWeightPools(b, 2, 2).gpuBytes).toBe(200 * MiB);
   });
   it("counts a lookup table for one micro-batch's pages, or whole when asked", () => {
-    const b = { ...blocks, embed: 50 * MiB, output: 50 * MiB, row_tables: 8000 * MiB, row_tables_token_rows: 16, row_tables_row_bytes: 0 };
+    const b = {
+      ...blocks,
+      embed: 50 * MiB,
+      output: 50 * MiB,
+      row_tables: 8000 * MiB,
+      row_tables_token_rows: 16,
+      row_tables_row_bytes: 0,
+    };
     expect(placeWeightPools(b, 2, 3).cpuBytes).toBe(52 * MiB + 32 * MiB);
     expect(placeWeightPools(b, 2, 3, 0, true).cpuBytes).toBe(52 * MiB + 8000 * MiB);
   });
 });
 
 describe("buildKvLayout -- llama.cpp's own per-layer and no-cache keys", () => {
-  const qwen = { ...base, architecture: "qwen35", nLayer: 8, headCountKv: [2], keyLength: [256], valueLength: [256], fullAttentionInterval: 4 };
+  const qwen = {
+    ...base,
+    architecture: "qwen35",
+    nLayer: 8,
+    headCountKv: [2],
+    keyLength: [256],
+    valueLength: [256],
+    fullAttentionInterval: 4,
+  };
 
   it("explicit recurrent_layers flags override full_attention_interval", () => {
     // Qwen3.5-2B "Longbook2": interval 4 in the header, every layer flagged recurrent.
@@ -262,7 +411,15 @@ describe("buildKvLayout -- llama.cpp's own per-layer and no-cache keys", () => {
 
 describe("buildKvLayout: a head narrower than the vocabulary", () => {
   it("doubles the logits rows when vocab_size_out pads back to the vocabulary (Apertus)", () => {
-    const h = { ...base, architecture: "apertus", nLayer: 32, headCountKv: [8], keyLength: [128], valueLength: [128], vocab: 266752 };
+    const h = {
+      ...base,
+      architecture: "apertus",
+      nLayer: 32,
+      headCountKv: [8],
+      keyLength: [128],
+      valueLength: [128],
+      vocab: 266752,
+    };
     expect(buildKvLayout(h)!.vocab).toBe(266752);
     expect(buildKvLayout({ ...h, vocabOut: 131072 })!.vocab).toBe(2 * 266752);
     // a head as wide as the vocabulary is no padding
@@ -272,7 +429,14 @@ describe("buildKvLayout: a head narrower than the vocabulary", () => {
 
 describe("buildKvLayout: facts from llama.cpp b13171", () => {
   it("a layer that reads another layer's cache owns none (Mistral Large 4, attention.kv_source_map)", () => {
-    const h = { ...base, architecture: "mistral-large4", nLayer: 4, headCountKv: [8], keyLength: [128], valueLength: [128] };
+    const h = {
+      ...base,
+      architecture: "mistral-large4",
+      nLayer: 4,
+      headCountKv: [8],
+      keyLength: [128],
+      valueLength: [128],
+    };
     const own = buildKvLayout(h)!;
     const shared = buildKvLayout({ ...h, kvSourceMap: [0, 1, 2, 1] })!;
     expect(shared.kinds).toBe("fffn");
@@ -280,12 +444,28 @@ describe("buildKvLayout: facts from llama.cpp b13171", () => {
   });
 
   it("qwen3tts pads its small head to the vocabulary: two vocabulary-sized tensors", () => {
-    const h = { ...base, architecture: "qwen3tts", nLayer: 2, headCountKv: [2], keyLength: [128], valueLength: [128], vocab: 155008 };
+    const h = {
+      ...base,
+      architecture: "qwen3tts",
+      nLayer: 2,
+      headCountKv: [2],
+      keyLength: [128],
+      valueLength: [128],
+      vocab: 155008,
+    };
     expect(buildKvLayout(h)!.vocab).toBe(310016);
   });
 
   it("MiniMax Sparse Attention caches a K and a V for its indexer head (b13171)", () => {
-    const h = { ...base, architecture: "minimax-m3", nLayer: 60, headCountKv: [8], keyLength: [128], valueLength: [128], indexerKeyLength: 128 };
+    const h = {
+      ...base,
+      architecture: "minimax-m3",
+      nLayer: 60,
+      headCountKv: [8],
+      keyLength: [128],
+      valueLength: [128],
+      indexerKeyLength: 128,
+    };
     const layout = buildKvLayout(h)!;
     expect(layout.full_k).toBe(60 * (8 * 128 + 2 * 128));
   });

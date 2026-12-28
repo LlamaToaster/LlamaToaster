@@ -42,55 +42,57 @@ async function fetchReleases(): Promise<LlamaCppRelease[]> {
     throw new Error(`GitHub releases fetch failed: ${res.status} ${res.statusText}`);
   }
   const data = (await res.json()) as GithubReleaseApi[];
-  return data
-    // NOT filtering out prerelease here: verified live against the real repo
-    // (checked 2026-08-23) that ggml-org/llama.cpp marks *every* one of its
-    // per-commit build releases (the only kind it publishes -- there's no
-    // separate "stable" GitHub release for this repo) as prerelease=true.
-    // Excluding those excluded every release that exists, for every
-    // platform/backend, which is exactly the "nothing available to install"
-    // bug this comment is here to prevent regressing. Actual drafts (r.draft)
-    // are still excluded -- those are genuinely unfinished/unpublished.
-    .filter((r) => !r.draft)
-    .map((r) => {
-      // First pass: bucket cudart zips by their "-bin-" suffix so the second
-      // pass can pair each CUDA binary with its runtime by exact key lookup.
-      const cudartBySuffix = new Map<string, LlamaCppAsset>();
-      for (const a of r.assets) {
-        if (!isCudartAsset(a.name)) continue;
-        const suffix = assetBinSuffix(a.name);
-        if (suffix) {
-          cudartBySuffix.set(suffix, {
+  return (
+    data
+      // NOT filtering out prerelease here: verified live against the real repo
+      // (checked 2026-08-23) that ggml-org/llama.cpp marks *every* one of its
+      // per-commit build releases (the only kind it publishes -- there's no
+      // separate "stable" GitHub release for this repo) as prerelease=true.
+      // Excluding those excluded every release that exists, for every
+      // platform/backend, which is exactly the "nothing available to install"
+      // bug this comment is here to prevent regressing. Actual drafts (r.draft)
+      // are still excluded -- those are genuinely unfinished/unpublished.
+      .filter((r) => !r.draft)
+      .map((r) => {
+        // First pass: bucket cudart zips by their "-bin-" suffix so the second
+        // pass can pair each CUDA binary with its runtime by exact key lookup.
+        const cudartBySuffix = new Map<string, LlamaCppAsset>();
+        for (const a of r.assets) {
+          if (!isCudartAsset(a.name)) continue;
+          const suffix = assetBinSuffix(a.name);
+          if (suffix) {
+            cudartBySuffix.set(suffix, {
+              name: a.name,
+              download_url: a.browser_download_url,
+              size_bytes: a.size,
+            });
+          }
+        }
+        const assets: LlamaCppAsset[] = [];
+        const cudartAssets: Record<string, LlamaCppAsset> = {};
+        for (const a of r.assets) {
+          if (isCudartAsset(a.name)) continue; // handled above -- never an installable binary itself
+          if (!isBinaryAsset(a.name)) continue;
+          const mapped: LlamaCppAsset = {
             name: a.name,
             download_url: a.browser_download_url,
             size_bytes: a.size,
-          });
+          };
+          assets.push(mapped);
+          const suffix = assetBinSuffix(a.name);
+          const cudart = suffix ? cudartBySuffix.get(suffix) : undefined;
+          // Keyed by the BINARY's name -- that's what the install flow starts
+          // from ("install this cuda zip" -> "+ its cudart zip"), not vice versa.
+          if (cudart) cudartAssets[a.name] = cudart;
         }
-      }
-      const assets: LlamaCppAsset[] = [];
-      const cudartAssets: Record<string, LlamaCppAsset> = {};
-      for (const a of r.assets) {
-        if (isCudartAsset(a.name)) continue; // handled above -- never an installable binary itself
-        if (!isBinaryAsset(a.name)) continue;
-        const mapped: LlamaCppAsset = {
-          name: a.name,
-          download_url: a.browser_download_url,
-          size_bytes: a.size,
+        return {
+          tag: r.tag_name,
+          published_at: r.published_at,
+          assets,
+          ...(Object.keys(cudartAssets).length > 0 ? { cudart_assets: cudartAssets } : {}),
         };
-        assets.push(mapped);
-        const suffix = assetBinSuffix(a.name);
-        const cudart = suffix ? cudartBySuffix.get(suffix) : undefined;
-        // Keyed by the BINARY's name -- that's what the install flow starts
-        // from ("install this cuda zip" -> "+ its cudart zip"), not vice versa.
-        if (cudart) cudartAssets[a.name] = cudart;
-      }
-      return {
-        tag: r.tag_name,
-        published_at: r.published_at,
-        assets,
-        ...(Object.keys(cudartAssets).length > 0 ? { cudart_assets: cudartAssets } : {}),
-      };
-    });
+      })
+  );
 }
 
 // Verified against the actual ggml-org/llama.cpp release assets (checked
@@ -106,12 +108,7 @@ async function fetchReleases(): Promise<LlamaCppRelease[]> {
 //   - android/s390x are platforms this app's Node-based worker doesn't
 //     realistically ever run on, unlike openvino/opencl which are real
 //     selectable backends now (see assetMatchesWorker's generic matching)
-const NON_BINARY_ASSET_MARKERS = [
-  "-ui.tar.gz",
-  "xcframework",
-  "android",
-  "s390x",
-];
+const NON_BINARY_ASSET_MARKERS = ["-ui.tar.gz", "xcframework", "android", "s390x"];
 
 function isBinaryAsset(name: string): boolean {
   const lower = name.toLowerCase();
@@ -206,12 +203,7 @@ function backendToken(backend: Backend): string {
 // the UI falls back to the unfiltered list, same as the "naming changed"
 // case above. See shared/types.ts's KNOWN_BACKENDS for the values this is
 // actually expected to work well for.
-export function assetMatchesWorker(
-  assetName: string,
-  platform: string,
-  arch: string,
-  backend: Backend
-): boolean {
+export function assetMatchesWorker(assetName: string, platform: string, arch: string, backend: Backend): boolean {
   if (!matchesPlatformAndArch(assetName, platform, arch)) return false;
   const name = assetName.toLowerCase();
   if (backend === "cpu") {

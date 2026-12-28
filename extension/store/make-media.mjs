@@ -191,7 +191,10 @@ function buildPopupHtml({ whatIf, firefox = false }) {
   </script>`;
   return rawHtml
     .replace("<head>", `<head>\n    ${mockScript}`)
-    .replace("</head>", `<style>html,body{overflow:hidden !important}footer{display:none !important}.logo-rule{display:none !important}#legendSec{display:none !important}#memory{border-bottom:0 !important}</style>\n  </head>`);
+    .replace(
+      "</head>",
+      `<style>html,body{overflow:hidden !important}footer{display:none !important}.logo-rule{display:none !important}#legendSec{display:none !important}#memory{border-bottom:0 !important}</style>\n  </head>`
+    );
 }
 
 const srv = await startDistServer({
@@ -276,14 +279,21 @@ function crop(file, pageWidth, { x, y, w, h, scale, radius = 18, style = "" }) {
   const px = (n) => round(n * scale) + "px";
   return `<div class="shot" style="width:${px(w)};height:${px(h)};border-radius:${radius}px;${style}"><img src="${src(file)}" style="width:${px(pageWidth)};margin:${px(-y)} 0 0 ${px(-x)}"></div>`;
 }
-const panels = Object.fromEntries(["hf-panel", "hf-panel-moe", "hf-panel-whatif", "hf-panel-8k", "hf-panel-128k"].map((n) => [n, JSON.parse(readFileSync(join(sourceDir, n + ".json"), "utf8"))]));
+const panels = Object.fromEntries(
+  ["hf-panel", "hf-panel-moe", "hf-panel-whatif", "hf-panel-8k", "hf-panel-128k"].map((n) => [
+    n,
+    JSON.parse(readFileSync(join(sourceDir, n + ".json"), "utf8")),
+  ])
+);
 /** The rows from 4-bit to 8-bit: the same files on both machines, whichever way their chips wrap. */
 function quants(panel) {
   const at = (q) => panels[panel].chips.find((c) => c.text.startsWith(q + " "));
-  const y = at("IQ4_XS").y - 7, last = at("Q8_0");
+  const y = at("IQ4_XS").y - 7,
+    last = at("Q8_0");
   return crop(panel + ".png", panels[panel].width, { x: 9, y, w: 480, h: last.y + last.h + 6 - y, scale: 568 / 480 });
 }
-const popup = (file, y, h, scale = 2.92) => crop(file, 400, { x: 0, y, w: 400, h, scale, style: "background:#14110d;border:0;outline:2px solid #4c3b27" });
+const popup = (file, y, h, scale = 2.92) =>
+  crop(file, 400, { x: 0, y, w: 400, h, scale, style: "background:#14110d;border:0;outline:2px solid #4c3b27" });
 
 // ---------------------------------------------------------------------------
 // 3. Shared CSS & Chrome Web Store slide layouts (1280x800, 440x280, 1400x560)
@@ -361,7 +371,10 @@ const jobs = {
         [[1], "Under half on the GPU", "Mostly in RAM, slower"],
         [[0], "Not enough memory", "Known before you download"],
       ]
-        .map(([shades, text, note]) => `<div class="row"><div class="m">${breadSvg(shades, 46)}</div><div><b>${text}</b><p>${note}</p></div></div>`)
+        .map(
+          ([shades, text, note]) =>
+            `<div class="row"><div class="m">${breadSvg(shades, 46)}</div><div><b>${text}</b><p>${note}</p></div></div>`
+        )
         .join("")}
       </div>
     </div></div>`
@@ -407,8 +420,14 @@ const jobs = {
     `How well it fits <b>at your context</b>`,
     `<p class="sub">Move the slider and the marks update on the spot.</p>
      <div class="fill"><div class="cols ba">
-      ${[["hf-panel-8k", "8k"], ["hf-panel-128k", "128k"]]
-        .map(([panel, ctx]) => `<div><p>8 GiB card, <b>${ctx} tokens</b></p>${crop(panel + ".png", panels[panel].width, { x: 9, y: 47, w: 480, h: 390, scale: 568 / 480 })}</div>`)
+      ${[
+        ["hf-panel-8k", "8k"],
+        ["hf-panel-128k", "128k"],
+      ]
+        .map(
+          ([panel, ctx]) =>
+            `<div><p>8 GiB card, <b>${ctx} tokens</b></p>${crop(panel + ".png", panels[panel].width, { x: 9, y: 47, w: 480, h: 390, scale: 568 / 480 })}</div>`
+        )
         .join("")}
     </div></div>`
   ),
@@ -432,8 +451,14 @@ const jobs = {
   "spare-before-after": slide(
     `The same page, <b>with the answer</b>`,
     `<div class="fill"><div class="cols ba" style="align-items:flex-start">
-      ${[["hf-panel-before", 356, "Hugging Face as usual: <span>names and sizes</span>"], ["hf-panel-after", 475, "<b>With LlamaToaster: what runs, and how</b>"]]
-        .map(([name, h, text]) => `<div><p>${text}</p>${crop(name + ".png", 481, { x: 0, y: 0, w: 481, h, scale: 568 / 481 })}</div>`)
+      ${[
+        ["hf-panel-before", 356, "Hugging Face as usual: <span>names and sizes</span>"],
+        ["hf-panel-after", 475, "<b>With LlamaToaster: what runs, and how</b>"],
+      ]
+        .map(
+          ([name, h, text]) =>
+            `<div><p>${text}</p>${crop(name + ".png", 481, { x: 0, y: 0, w: 481, h, scale: 568 / 481 })}</div>`
+        )
         .join("")}
     </div></div>`
   ),
@@ -485,7 +510,7 @@ const jobs = {
 
 const queue = Object.entries(jobs);
 async function renderNext() {
-  for (let job; (job = queue.shift()); ) {
+  for (let job; (job = queue.shift());) {
     const [name, [w, h, html]] = job;
     const f = join(tmp, name + ".html");
     writeFileSync(f, html);

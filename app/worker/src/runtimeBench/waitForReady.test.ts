@@ -16,7 +16,9 @@ describe("waitForReady", () => {
     const port = (server.address() as AddressInfo).port;
     const started = Date.now();
     try {
-      await expect(waitForReady(port, Date.now() + 500, new Promise(() => undefined))).rejects.toThrow(/did not become ready/);
+      await expect(waitForReady(port, Date.now() + 500, new Promise(() => undefined))).rejects.toThrow(
+        /did not become ready/
+      );
       expect(Date.now() - started).toBeLessThan(4_000);
     } finally {
       for (const s of sockets) s.destroy();

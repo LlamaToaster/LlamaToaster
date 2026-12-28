@@ -4,7 +4,8 @@ import { join } from "node:path";
 import { describePlacement, detectMoe, fromFit, ladderIndex, placementLadder, toArgs } from "./moePlacement.js";
 import { parseFitArgs } from "./fitParams.js";
 
-const fit = (name: string) => parseFitArgs(readFileSync(join(__dirname, "__fixtures__", "fit", `${name}.stdout`), "utf8"));
+const fit = (name: string) =>
+  parseFitArgs(readFileSync(join(__dirname, "__fixtures__", "fit", `${name}.stdout`), "utf8"));
 const tlb = (nBlocks: number, moe: (i: number) => number) => ({
   dense: Array.from({ length: nBlocks }, () => 30 * 2 ** 20),
   moe: Array.from({ length: nBlocks }, (_, i) => moe(i)),
@@ -58,8 +59,15 @@ describe("toArgs / fromFit", () => {
   it("maps fit's own expert-phase answer exactly (boundary block 8 = GATE)", () => {
     const s = fromFit(fit("moe35b"), qwen35b);
     expect(s).toEqual({ phase: "expert", ngl: 41, expertsGpu: 8, boundary: "GATE" });
-    expect(describePlacement(s!, qwen35b)).toBe("all 41 layers on GPU · experts of layers 8–39 on CPU (layer 8: up+gate on GPU)");
-    expect(fromFit(fit("moe-gemma26b"), gemma26b)).toEqual({ phase: "expert", ngl: 31, expertsGpu: 8, boundary: "GATE" });
+    expect(describePlacement(s!, qwen35b)).toBe(
+      "all 41 layers on GPU · experts of layers 8–39 on CPU (layer 8: up+gate on GPU)"
+    );
+    expect(fromFit(fit("moe-gemma26b"), gemma26b)).toEqual({
+      phase: "expert",
+      ngl: 31,
+      expertsGpu: 8,
+      boundary: "GATE",
+    });
   });
   it("maps fit's dense-phase answer", () => {
     const s = fromFit(fit("moe35b-dense-phase"), qwen35b);
@@ -67,7 +75,17 @@ describe("toArgs / fromFit", () => {
     expect(describePlacement(s!, qwen35b)).toBe("5 layers on GPU, all experts on CPU");
   });
   it("whole-model answers", () => {
-    expect(fromFit({ ngl: -1, ot: null }, qwen35b)).toEqual({ phase: "expert", ngl: 41, expertsGpu: 40, boundary: "none" });
-    expect(fromFit({ ngl: 16, ot: null }, detectMoe(tlb(64, () => 0)))).toEqual({ phase: "dense", ngl: 16, expertsGpu: 0, boundary: "none" });
+    expect(fromFit({ ngl: -1, ot: null }, qwen35b)).toEqual({
+      phase: "expert",
+      ngl: 41,
+      expertsGpu: 40,
+      boundary: "none",
+    });
+    expect(fromFit({ ngl: 16, ot: null }, detectMoe(tlb(64, () => 0)))).toEqual({
+      phase: "dense",
+      ngl: 16,
+      expertsGpu: 0,
+      boundary: "none",
+    });
   });
 });

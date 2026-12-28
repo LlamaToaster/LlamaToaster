@@ -4,7 +4,14 @@ import { subscriberRepo } from "../db/betaRepo.js";
 import { hashToken } from "../session.js";
 import { confirmEmail } from "../confirmEmail.js";
 import { escapeHtml } from "../escapeHtml.js";
-import { DailyCounter, EMAILS_PER_ADDRESS, SIGNUPS_PER_NETWORK, emailsTotal, isOwnOrigin, networkKey } from "../signup-limits.js";
+import {
+  DailyCounter,
+  EMAILS_PER_ADDRESS,
+  SIGNUPS_PER_NETWORK,
+  emailsTotal,
+  isOwnOrigin,
+  networkKey,
+} from "../signup-limits.js";
 import { sendMail, syncBrevoSubscribe, syncBrevoUnsubscribe } from "../mailer.js";
 
 const CONFIRM_TTL_MS = 24 * 60 * 60 * 1000;
@@ -20,7 +27,13 @@ function emailDomain(email: string): string {
 function isLocalOrigin(origin: string): boolean {
   try {
     const host = new URL(origin).hostname;
-    return host === "localhost" || host === "127.0.0.1" || host === "[::1]" || host.endsWith(".localhost") || host.endsWith(".test");
+    return (
+      host === "localhost" ||
+      host === "127.0.0.1" ||
+      host === "[::1]" ||
+      host.endsWith(".localhost") ||
+      host.endsWith(".test")
+    );
   } catch {
     return false;
   }
@@ -90,9 +103,13 @@ export async function subscribeRoutes(app: FastifyInstance): Promise<void> {
   // Form posts: the confirm/unsubscribe buttons and RFC 8058 one-click
   // unsubscribe (a mail client sends "List-Unsubscribe=One-Click"). Registered
   // inside this plugin only, so no other route takes a form body.
-  app.addContentTypeParser("application/x-www-form-urlencoded", { parseAs: "string", bodyLimit: 4096 }, (_req, body, done) => {
-    done(null, Object.fromEntries(new URLSearchParams(body as string)));
-  });
+  app.addContentTypeParser(
+    "application/x-www-form-urlencoded",
+    { parseAs: "string", bodyLimit: 4096 },
+    (_req, body, done) => {
+      done(null, Object.fromEntries(new URLSearchParams(body as string)));
+    }
+  );
 
   const byNetwork = new DailyCounter();
   const byAddress = new DailyCounter();
@@ -124,7 +141,9 @@ export async function subscribeRoutes(app: FastifyInstance): Promise<void> {
 
       // Checked before the address is looked up, so that a limit tells nothing about it.
       if (byNetwork.add(networkKey(req.ip)) > SIGNUPS_PER_NETWORK) {
-        return reply.code(429).send({ ok: false, error: "Too many signups from your network today. Please try again tomorrow." });
+        return reply
+          .code(429)
+          .send({ ok: false, error: "Too many signups from your network today. Please try again tomorrow." });
       }
       if (total.get("all") >= emailsTotal()) {
         req.log.warn({ limit: emailsTotal() }, "daily signup email limit reached (SUBSCRIBE_DAILY_MAX)");
@@ -136,9 +155,7 @@ export async function subscribeRoutes(app: FastifyInstance): Promise<void> {
       }
 
       const source =
-        typeof body.source === "string" && body.source.trim().length > 0
-          ? body.source.trim().slice(0, 64)
-          : "landing";
+        typeof body.source === "string" && body.source.trim().length > 0 ? body.source.trim().slice(0, 64) : "landing";
 
       const confirmToken = randomBytes(32).toString("base64url");
       const unsubscribeToken = randomBytes(32).toString("base64url");
@@ -198,15 +215,20 @@ export async function subscribeRoutes(app: FastifyInstance): Promise<void> {
     async (req, reply) => {
       const token = typeof req.query.token === "string" ? req.query.token.trim() : "";
       if (!token) return missingConfirmToken(reply);
-      return reply
-        .type("text/html; charset=utf-8")
-        .send(
-          renderStatusPage("Confirm your email", "Confirm your email", "Press the button to confirm your email address for LlamaToaster release updates.", "/", "", {
+      return reply.type("text/html; charset=utf-8").send(
+        renderStatusPage(
+          "Confirm your email",
+          "Confirm your email",
+          "Press the button to confirm your email address for LlamaToaster release updates.",
+          "/",
+          "",
+          {
             action: "/api/subscribe/confirm",
             token,
             label: "Confirm my email",
-          })
-        );
+          }
+        )
+      );
     }
   );
 
@@ -214,7 +236,14 @@ export async function subscribeRoutes(app: FastifyInstance): Promise<void> {
     reply.code(400);
     return reply
       .type("text/html; charset=utf-8")
-      .send(renderStatusPage("Invalid link", "Missing confirmation link", "This confirmation link is incomplete. Please submit your email again on the home page.", "/#family"));
+      .send(
+        renderStatusPage(
+          "Invalid link",
+          "Missing confirmation link",
+          "This confirmation link is incomplete. Please submit your email again on the home page.",
+          "/#family"
+        )
+      );
   };
 
   app.post<{ Querystring: { token?: string } }>(
@@ -226,7 +255,14 @@ export async function subscribeRoutes(app: FastifyInstance): Promise<void> {
         reply.code(400);
         return reply
           .type("text/html; charset=utf-8")
-          .send(renderStatusPage("Invalid link", "Missing confirmation link", "This confirmation link is incomplete. Please submit your email again on the home page.", "/#family"));
+          .send(
+            renderStatusPage(
+              "Invalid link",
+              "Missing confirmation link",
+              "This confirmation link is incomplete. Please submit your email again on the home page.",
+              "/#family"
+            )
+          );
       }
       const res = subscriberRepo.confirmByTokenHash(hashToken(token));
       if (!res.ok) {
@@ -236,9 +272,7 @@ export async function subscribeRoutes(app: FastifyInstance): Promise<void> {
           res.reason === "expired"
             ? "This link expired after 24 hours. Enter your email again on llamatoaster.com to receive a fresh confirmation link."
             : "This confirmation link is no longer valid — you may already be confirmed. You can always re-enter your email on the home page.";
-        return reply
-          .type("text/html; charset=utf-8")
-          .send(renderStatusPage(heading, heading, body, "/#family"));
+        return reply.type("text/html; charset=utf-8").send(renderStatusPage(heading, heading, body, "/#family"));
       }
       // Best-effort sync to Brevo Contacts list: SQLite is already confirmed, so a
       // transient Brevo API outage must not fail the user's confirmation page.
@@ -294,15 +328,20 @@ export async function subscribeRoutes(app: FastifyInstance): Promise<void> {
     { config: { rateLimit: { max: 20, timeWindow: "1 minute" } } },
     async (req, reply) => {
       const token = typeof req.query.token === "string" ? req.query.token.trim() : "";
-      return reply
-        .type("text/html; charset=utf-8")
-        .send(
-          renderStatusPage("Unsubscribe", "Unsubscribe from LlamaToaster emails?", "Press the button and we won’t send you any more update emails.", "/", "", {
+      return reply.type("text/html; charset=utf-8").send(
+        renderStatusPage(
+          "Unsubscribe",
+          "Unsubscribe from LlamaToaster emails?",
+          "Press the button and we won’t send you any more update emails.",
+          "/",
+          "",
+          {
             action: "/api/subscribe/unsubscribe",
             token,
             label: "Unsubscribe",
-          })
-        );
+          }
+        )
+      );
     }
   );
 

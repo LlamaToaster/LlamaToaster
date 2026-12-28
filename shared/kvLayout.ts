@@ -142,11 +142,13 @@ export interface KvLayerEntry {
 export function kvLayerWalk(h: KvHeaderInputs): KvLayerEntry[] | null {
   if (!h.headCountKv || h.headCountKv.length === 0) return null;
   if (!isPlausibleLayerCount(h.nLayer)) return null;
-  if (DSV4_MEMORY_ARCHES.has(h.architecture) && h.compressRatios && h.compressRatios.length > 0) return dsv4LayerWalk(h);
+  if (DSV4_MEMORY_ARCHES.has(h.architecture) && h.compressRatios && h.compressRatios.length > 0)
+    return dsv4LayerWalk(h);
   const at = (arr: number[] | null, i: number): number | null =>
     arr == null || arr.length === 0 ? null : arr.length === 1 ? arr[0] : (arr[i] ?? null);
   const fallbackDim = h.nEmbd != null && h.nHead != null && h.nHead > 0 ? h.nEmbd / h.nHead : null;
-  const window = h.slidingWindow != null && h.slidingWindow > 0 && !NO_SWA_ARCHES.has(h.architecture) ? h.slidingWindow : 0;
+  const window =
+    h.slidingWindow != null && h.slidingWindow > 0 && !NO_SWA_ARCHES.has(h.architecture) ? h.slidingWindow : 0;
   const interval =
     h.fullAttentionInterval != null && h.fullAttentionInterval > 0
       ? h.fullAttentionInterval
@@ -169,7 +171,14 @@ export function kvLayerWalk(h: KvHeaderInputs): KvLayerEntry[] | null {
   const hybrid = (h.headCountKv ?? []).some((x) => x === 0) || (h.recurrentLayers ?? []).some((x) => x !== 0);
   // MiniMax Sparse Attention (llama_kv_cache_msa) keeps a K and a V for its
   // indexer head (b13171: 3 840 + 3 840 MiB at 256k over 60 layers).
-  const indexerRow = h.compressRatios?.some((r) => r > 0) || h.architecture === "minimax-m3" ? 2 : (h.indexerKpool ?? 0) > 0 ? (hybrid ? 3 : 2) : 1;
+  const indexerRow =
+    h.compressRatios?.some((r) => r > 0) || h.architecture === "minimax-m3"
+      ? 2
+      : (h.indexerKpool ?? 0) > 0
+        ? hybrid
+          ? 3
+          : 2
+        : 1;
   const out: KvLayerEntry[] = [];
   for (let il = 0; il < h.nLayer; il++) {
     if (il >= kvLayers) {
@@ -204,21 +213,47 @@ export function kvLayerWalk(h: KvHeaderInputs): KvLayerEntry[] | null {
     // K only; llama_kv_cache allocates no V tensor (has_v = !is_mla).
     if ((h.kvSourceMap?.[il] ?? il) !== il) {
       // Reads another layer's cache; a full indexer still has its own.
-      out.push(indexerK ? { kind: "full", kElems: indexerK, vElems: 0, stateBytes: 0, indexerElems: indexerK } : { kind: "none", kElems: 0, vElems: 0, stateBytes: 0 });
+      out.push(
+        indexerK
+          ? { kind: "full", kElems: indexerK, vElems: 0, stateBytes: 0, indexerElems: indexerK }
+          : { kind: "none", kElems: 0, vElems: 0, stateBytes: 0 }
+      );
       continue;
     }
-    out.push({ kind: isSwa ? "swa" : "full", kElems: heads * dK + indexerK, vElems: h.mla ? 0 : heads * dV, stateBytes: 0, ...(indexerK ? { indexerElems: indexerK } : {}) });
+    out.push({
+      kind: isSwa ? "swa" : "full",
+      kElems: heads * dK + indexerK,
+      vElems: h.mla ? 0 : heads * dV,
+      stateBytes: 0,
+      ...(indexerK ? { indexerElems: indexerK } : {}),
+    });
   }
   // Looped blocks get a cache slot per pass (llama.cpp expands n_layer_all):
   // their cache counts once per pass, on the block's own device.
   const passes = (il: number): number => {
     if (h.numLoops != null && h.numLoops > 1) return h.numLoops;
-    if (h.loopCount != null && h.loopCount > 1 && h.loopStart != null && h.loopEnd != null && il >= h.loopStart && il < h.loopEnd) return h.loopCount;
+    if (
+      h.loopCount != null &&
+      h.loopCount > 1 &&
+      h.loopStart != null &&
+      h.loopEnd != null &&
+      il >= h.loopStart &&
+      il < h.loopEnd
+    )
+      return h.loopCount;
     return 1;
   };
   return out.map((e, il) => {
     const k = passes(il);
-    return k === 1 ? e : { ...e, kElems: e.kElems * k, vElems: e.vElems * k, stateBytes: e.stateBytes * k, ...(e.indexerElems ? { indexerElems: e.indexerElems * k } : {}) };
+    return k === 1
+      ? e
+      : {
+          ...e,
+          kElems: e.kElems * k,
+          vElems: e.vElems * k,
+          stateBytes: e.stateBytes * k,
+          ...(e.indexerElems ? { indexerElems: e.indexerElems * k } : {}),
+        };
   });
 }
 
@@ -226,7 +261,8 @@ export function kvLayerWalk(h: KvHeaderInputs): KvLayerEntry[] | null {
 // (the others reuse a full layer's selection), else every layer -- except
 // GLM-DSA from 5.2 on, which defaults to 1-1-then-every-4th.
 function indexerFull(h: KvHeaderInputs, il: number): boolean {
-  if (h.indexerTypes && h.indexerTypes.length > 0) return (h.indexerTypes[il] ?? h.indexerTypes[h.indexerTypes.length - 1]) !== 0;
+  if (h.indexerTypes && h.indexerTypes.length > 0)
+    return (h.indexerTypes[il] ?? h.indexerTypes[h.indexerTypes.length - 1]) !== 0;
   if (h.architecture !== "glm-dsa" || (h.trainedCtx ?? 0) < 1048576) return true;
   return il < 2 || (il - 2) % 4 === 0;
 }
@@ -290,14 +326,18 @@ export function buildKvLayout(h: KvHeaderInputs): KvLayout | null {
   // of compute at 64k, 266 752-token vocabulary, 131 072-row head).
   // qwen3tts pads its head the same way (REPEAT + CONCAT to the vocabulary,
   // llama.cpp b13171: 615 MiB of compute at 155 008 tokens).
-  if (out.vocab && ((h.vocabOut != null && h.vocabOut > 0 && h.vocabOut < out.vocab) || h.architecture === "qwen3tts")) out.vocab *= 2;
+  if (out.vocab && ((h.vocabOut != null && h.vocabOut > 0 && h.vocabOut < out.vocab) || h.architecture === "qwen3tts"))
+    out.vocab *= 2;
   if (h.noCache) out.no_cache = true;
   if (h.noCache && h.noCacheLogits) out.no_cache_logits = true;
   if (h.noCache && h.architecture === "gemma-embedding") out.no_cache_head = true;
-  out.kinds = walk.map((e) => (e.kind === "full" ? "f" : e.kind === "swa" ? "s" : e.kind === "recurrent" ? "r" : "n")).join("");
+  out.kinds = walk
+    .map((e) => (e.kind === "full" ? "f" : e.kind === "swa" ? "s" : e.kind === "recurrent" ? "r" : "n"))
+    .join("");
   out.full_max = fullMax;
   const pools = (h.compressRatios ?? []).filter((r) => r > 0);
-  if ((h.indexerKeyLength ?? 0) > 0 && pools.length > 0 && !DSV4_MEMORY_ARCHES.has(h.architecture)) out.indexer_pool = Math.min(...pools);
+  if ((h.indexerKeyLength ?? 0) > 0 && pools.length > 0 && !DSV4_MEMORY_ARCHES.has(h.architecture))
+    out.indexer_pool = Math.min(...pools);
   const lightning = SPARSE_INDEXER_STAGE[h.architecture];
   if (lightning) {
     out.indexer_bpp = lightning[0];
@@ -313,10 +353,17 @@ export function buildKvLayout(h: KvHeaderInputs): KvLayout | null {
 // b12977 compute at 512k and 1M context (every model of an architecture
 // agrees to a few MiB).
 const SPARSE_INDEXER_STAGE: Record<string, [bytes: number, baseMib: number]> = {
-  "deepseek32": [6, 368], "mistral-large4": [6, 345], "hy_v4": [6, 264],
-  "inkling2": [6, 348], "inkling2_loop": [6, 250], "glm5-next": [5.56, 67],
-  "hy_v4_flash": [7.05, 78], "glm-dsa": [10, 224], "kimi-k31": [10, 310],
-  "deepseek4": [3.5, 0], "deepseek41": [15, 13],
+  deepseek32: [6, 368],
+  "mistral-large4": [6, 345],
+  hy_v4: [6, 264],
+  inkling2: [6, 348],
+  inkling2_loop: [6, 250],
+  "glm5-next": [5.56, 67],
+  hy_v4_flash: [7.05, 78],
+  "glm-dsa": [10, 224],
+  "kimi-k31": [10, 310],
+  deepseek4: [3.5, 0],
+  deepseek41: [15, 13],
 };
 
 // Architectures llama_model::create_memory gives no memory at all (b11609,
@@ -324,9 +371,22 @@ const SPARSE_INDEXER_STAGE: Record<string, [bytes: number, baseMib: number]> = {
 // Clef classifier. Pooling or non-causal attention alone does not mean this --
 // Qwen3-VL-Embedding and the LFM2.5 encoders keep a KV cache.
 export const NO_MEMORY_ARCHES = new Set([
-  "bert", "jina-bert-v2", "jina-bert-v3", "nomic-bert", "nomic-bert-moe", "neo-bert", "eurobert",
-  "wavtokenizer-dec", "modern-bert", "gemma-embedding", "gemma-embedding2",
-  "dream", "llada", "llada-moe", "rnd1", "clef",
+  "bert",
+  "jina-bert-v2",
+  "jina-bert-v3",
+  "nomic-bert",
+  "nomic-bert-moe",
+  "neo-bert",
+  "eurobert",
+  "wavtokenizer-dec",
+  "modern-bert",
+  "gemma-embedding",
+  "gemma-embedding2",
+  "dream",
+  "llada",
+  "llada-moe",
+  "rnd1",
+  "clef",
 ]);
 
 /** llama_model::create_memory returns no memory: NO_MEMORY_ARCHES, a non-causal

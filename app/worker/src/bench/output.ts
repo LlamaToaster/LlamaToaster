@@ -133,7 +133,7 @@ export function appendBoundedOutput(current: string, chunk: string, maxChars: nu
   const next = current + chunk;
   if (next.length <= maxChars) return next;
   const half = Math.floor(maxChars / 2);
-  const elidedChars = next.length - (half * 2);
+  const elidedChars = next.length - half * 2;
   return `${next.slice(0, half)}\n...[${elidedChars} chars elided to bound captured output]...\n${next.slice(next.length - half)}`;
 }
 

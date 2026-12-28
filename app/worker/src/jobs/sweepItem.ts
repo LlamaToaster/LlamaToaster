@@ -229,7 +229,11 @@ export async function finalizeSweepItemResult(
           source: "llama_cpp_buffer",
         };
       }
-    } else if (estimatedMib != null && stats.vram_peak_mib != null && isVramDiscrepancy(estimatedMib, stats.vram_peak_mib)) {
+    } else if (
+      estimatedMib != null &&
+      stats.vram_peak_mib != null &&
+      isVramDiscrepancy(estimatedMib, stats.vram_peak_mib)
+    ) {
       vramDiscrepancyWarning =
         `claimed offload ${offload.main.gpu_layers_loaded}/${offload.main.total_model_layers} layers to GPU ` +
         `(~${estimatedMib}MiB expected) but observed VRAM peaked at only ${stats.vram_peak_mib}MiB -- likely ` +
@@ -246,21 +250,22 @@ export async function finalizeSweepItemResult(
       });
       // The exact figure, when the layer lines exist, outranks the VRAM-sample
       // estimate even in this branch -- same ground truth as above.
-      offloadDiscrepancy = mainResident.layers != null
-        ? {
-            estimatedMib,
-            observedMib: stats.vram_peak_mib,
-            residentEst: mainResident.layers,
-            residentExact: mainResident.exact,
-            source: "vram_sample",
-          }
-        : {
-            estimatedMib,
-            observedMib: stats.vram_peak_mib,
-            residentEst: sampled,
-            residentExact: false,
-            source: "vram_sample",
-          };
+      offloadDiscrepancy =
+        mainResident.layers != null
+          ? {
+              estimatedMib,
+              observedMib: stats.vram_peak_mib,
+              residentEst: mainResident.layers,
+              residentExact: mainResident.exact,
+              source: "vram_sample",
+            }
+          : {
+              estimatedMib,
+              observedMib: stats.vram_peak_mib,
+              residentEst: sampled,
+              residentExact: false,
+              source: "vram_sample",
+            };
     }
   }
   const gpuBuffers = parseGpuBufferReport(bench.stderr);
@@ -343,7 +348,12 @@ export async function finalizeSweepItemResult(
     // plus which engine produced it -- see the format* helpers in benchOutput.ts. This
     // replaces the previous single-line "done: pp=...tok/s ram_peak=..."
     // summary, which dropped most of that detail on the floor.
-    const summaryLines = [`${label}: TEST SUMMARY -- engine=${processName} status=done`, `  params: ${formatItemParams(item)}`, `  ${formatOffloadLine(offload, mainResident, draftResident, offloadDiscrepancy)}`, `  results: ${formatResultsLine(results)}`];
+    const summaryLines = [
+      `${label}: TEST SUMMARY -- engine=${processName} status=done`,
+      `  params: ${formatItemParams(item)}`,
+      `  ${formatOffloadLine(offload, mainResident, draftResident, offloadDiscrepancy)}`,
+      `  results: ${formatResultsLine(results)}`,
+    ];
     const ttftLine = formatTtftLine(results);
     if (ttftLine) summaryLines.push(`  ${ttftLine}`);
     for (const line of formatMemoryLines(stats, baseline)) summaryLines.push(`  ${line}`);
@@ -516,7 +526,11 @@ interface SweepItemOutcome {
 // its progress live, and always resolves (never throws) regardless of
 // outcome -- so the caller's loop over every item in the sweep can continue
 // unconditionally instead of one bad combination aborting the rest.
-export async function runSweepItem(worker: WorkerServices, job: JobControl, input: TestSweepItemInput): Promise<SweepItemOutcome> {
+export async function runSweepItem(
+  worker: WorkerServices,
+  job: JobControl,
+  input: TestSweepItemInput
+): Promise<SweepItemOutcome> {
   const { runId, item, backend } = input;
   const label = `run ${runId} item ${item.idx}`;
   const itemStartedAt = Date.now();
@@ -736,7 +750,9 @@ export async function runSweepItem(worker: WorkerServices, job: JobControl, inpu
     const stats = sampler.stop();
     const message = err instanceof Error ? err.message : String(err);
     const end = job.unfinished("failed", message);
-    log.error(`${label}: TEST SUMMARY -- engine=llama-bench status=${end.status}\n  params: ${formatItemParams(item)}\n  error: ${message}`);
+    log.error(
+      `${label}: TEST SUMMARY -- engine=llama-bench status=${end.status}\n  params: ${formatItemParams(item)}\n  error: ${message}`
+    );
     await worker.safeItemTerminal(runId, item.idx, {
       ...end,
       ram_peak_mib: stats.ram_peak_mib,
@@ -780,7 +796,11 @@ interface TestSweepItemViaServerInput {
 // reporting is simpler here: serverBench.ts drives its own repeat loop
 // directly, so ticks come from a plain callback rather than regex-scraped
 // subprocess stderr.
-export async function runSweepItemViaServer(worker: WorkerServices, job: JobControl, input: TestSweepItemViaServerInput): Promise<SweepItemOutcome> {
+export async function runSweepItemViaServer(
+  worker: WorkerServices,
+  job: JobControl,
+  input: TestSweepItemViaServerInput
+): Promise<SweepItemOutcome> {
   const { runId, item, backend } = input;
   const label = `run ${runId} item ${item.idx} (mtp)`;
   const attempt = input.attempt ?? 0;
@@ -895,7 +915,9 @@ export async function runSweepItemViaServer(worker: WorkerServices, job: JobCont
     const stats = sampler.stop();
     const message = err instanceof Error ? err.message : String(err);
     const end = job.unfinished("failed", message);
-    log.error(`${label}: TEST SUMMARY -- engine=llama-server status=${end.status}\n  params: ${formatItemParams(item)}\n  error: ${message}`);
+    log.error(
+      `${label}: TEST SUMMARY -- engine=llama-server status=${end.status}\n  params: ${formatItemParams(item)}\n  error: ${message}`
+    );
     await worker.safeItemTerminal(runId, item.idx, {
       ...end,
       ram_peak_mib: stats.ram_peak_mib,

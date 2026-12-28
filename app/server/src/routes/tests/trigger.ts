@@ -50,8 +50,7 @@ export const triggerTestHandler = async (request: FastifyRequest<{ Body: Trigger
 
   // M2 -- goals are intent stored as configuration; normalized once here
   // so the echo on the created root is exactly what scoring later reads.
-  const goals: GoalsConfig | undefined =
-    body.goals !== undefined ? normalizeGoals(body.goals) : undefined;
+  const goals: GoalsConfig | undefined = body.goals !== undefined ? normalizeGoals(body.goals) : undefined;
 
   const optionsError = validateRunOptions(body);
   if (optionsError) return reject(optionsError);
@@ -86,7 +85,7 @@ export const triggerTestHandler = async (request: FastifyRequest<{ Body: Trigger
     return reject("probe_batch_root_id must be a string");
   }
   if (body.probe_batch_root_id && kind !== "probe") {
-    return reject("probe_batch_root_id requires kind \"probe\"");
+    return reject('probe_batch_root_id requires kind "probe"');
   }
   let batchRoot: Test | undefined;
   if (body.probe_batch_root_id) {
@@ -164,7 +163,9 @@ export const triggerTestHandler = async (request: FastifyRequest<{ Body: Trigger
   // Fit maps are exempt like probes: no model load, minutes at most.
   if (kind !== "probe" && kind !== "fit") {
     const activeRoots = repo.countActiveRoots(userId);
-    const groupHasActiveMember = body.comparison_id ? repo.hasActiveComparisonMember(body.comparison_id, userId) : false;
+    const groupHasActiveMember = body.comparison_id
+      ? repo.hasActiveComparisonMember(body.comparison_id, userId)
+      : false;
     if (!groupHasActiveMember && activeRoots >= MAX_ACTIVE_ROOTS_PER_USER) {
       throw new ConflictError(
         `you already have ${activeRoots} active runs (limit ${MAX_ACTIVE_ROOTS_PER_USER} per account). Stop one first or wait for it to finish.`
@@ -173,7 +174,12 @@ export const triggerTestHandler = async (request: FastifyRequest<{ Body: Trigger
   }
 
   if (comparison.reference) {
-    const unfair = comparisonFairnessError(comparison.reference, body, { worker, resolved, targetBackend }, request.log);
+    const unfair = comparisonFairnessError(
+      comparison.reference,
+      body,
+      { worker, resolved, targetBackend },
+      request.log
+    );
     if (unfair) return reject(unfair);
   }
 
@@ -207,7 +213,10 @@ export const triggerTestHandler = async (request: FastifyRequest<{ Body: Trigger
     status: "scheduled",
     started_at: Date.now(),
   };
-  chargeIngest(userId ?? `worker:${worker.id}`, RUN_ITEM_ROW_BYTES * countSweepItemsForRun(body, curveContexts, expanded.length));
+  chargeIngest(
+    userId ?? `worker:${worker.id}`,
+    RUN_ITEM_ROW_BYTES * countSweepItemsForRun(body, curveContexts, expanded.length)
+  );
   repo.createTest(userId, run);
   const items = buildRunItems(body, curveContexts, expanded);
   repo.createTestItems(userId, run.id, items);

@@ -7,7 +7,7 @@ const tmpDir = mkdtempSync(join(tmpdir(), "llamatoaster-v8-ingest-test-"));
 process.env.DB_PATH = join(tmpDir, "test.db");
 process.env.WORKER_SHARED_TOKEN = "v8-ingest-secret";
 
-let repo: typeof import("../db/repo.js")["repo"];
+let repo: (typeof import("../db/repo.js"))["repo"];
 
 const baseResult = {
   test_type: "pp" as const,
@@ -163,7 +163,13 @@ describe("twin join and speedup statuses", () => {
   it("marks unverified for zero drafted/accepted spec counters and for suspect-only sides", () => {
     makeRun("twin-zero-spec");
     terminal("twin-zero-spec", 0, { method_version: 1, prompt_offset: 0 });
-    terminal("twin-zero-spec", 1, { avg_tps: 900, spec_drafted: 0, spec_accepted: 0, method_version: 1, prompt_offset: 0 });
+    terminal("twin-zero-spec", 1, {
+      avg_tps: 900,
+      spec_drafted: 0,
+      spec_accepted: 0,
+      method_version: 1,
+      prompt_offset: 0,
+    });
     expect(repo.getResultsForTest("twin-zero-spec").find((r) => r.mtp === "on")!.speedup_status).toBe("unverified");
 
     makeRun("twin-suspect");
@@ -202,14 +208,42 @@ describe("twin join and speedup statuses", () => {
       status: "running",
       started_at: Date.now(),
     });
-    repo.createTestItems(
-      undefined,
-      "twin-depth",
-      [
-        { idx: 0, n_prompt: 512, n_gen: 0, n_depth: 4096, concurrency: 1, threads: 8, n_gpu_layers: 99, batch_size: 2048, ubatch_size: 512, cache_type_k: "f16", cache_type_v: "f16", flash_attn: "on", mtp: "off", n_gpu_layers_draft: 0, n_cpu_moe: 0 },
-        { idx: 1, n_prompt: 512, n_gen: 0, n_depth: 0, concurrency: 1, threads: 8, n_gpu_layers: 99, batch_size: 2048, ubatch_size: 512, cache_type_k: "f16", cache_type_v: "f16", flash_attn: "on", mtp: "on", n_gpu_layers_draft: 0, n_cpu_moe: 0 },
-      ]
-    );
+    repo.createTestItems(undefined, "twin-depth", [
+      {
+        idx: 0,
+        n_prompt: 512,
+        n_gen: 0,
+        n_depth: 4096,
+        concurrency: 1,
+        threads: 8,
+        n_gpu_layers: 99,
+        batch_size: 2048,
+        ubatch_size: 512,
+        cache_type_k: "f16",
+        cache_type_v: "f16",
+        flash_attn: "on",
+        mtp: "off",
+        n_gpu_layers_draft: 0,
+        n_cpu_moe: 0,
+      },
+      {
+        idx: 1,
+        n_prompt: 512,
+        n_gen: 0,
+        n_depth: 0,
+        concurrency: 1,
+        threads: 8,
+        n_gpu_layers: 99,
+        batch_size: 2048,
+        ubatch_size: 512,
+        cache_type_k: "f16",
+        cache_type_v: "f16",
+        flash_attn: "on",
+        mtp: "on",
+        n_gpu_layers_draft: 0,
+        n_cpu_moe: 0,
+      },
+    ]);
     terminal("twin-depth", 0, { n_depth: 4096, method_version: 1, prompt_offset: 0 });
     terminal("twin-depth", 1, { n_depth: 0, avg_tps: 1400, method_version: 1, prompt_offset: 0 });
     const depthSpec = repo.getResultsForTest("twin-depth").find((r) => r.mtp === "on")!;
@@ -252,7 +286,10 @@ describe("skipped items", () => {
       }))
     );
     repo.recordTestItemTerminal("skip-run", 0, { status: "done" });
-    const run = repo.recordTestItemTerminal("skip-run", 1, { status: "skipped", error: "flag not supported by this build" })!;
+    const run = repo.recordTestItemTerminal("skip-run", 1, {
+      status: "skipped",
+      error: "flag not supported by this build",
+    })!;
     expect(run.status).toBe("done");
     expect(run.error).toContain("1 of 2 tests skipped");
     const items = repo.getTestItems("skip-run");
@@ -279,7 +316,12 @@ describe("stats recomputed at ingest", () => {
   it("stores the recomputed n-1 stddev when the worker sent a population stddev, keeping the worker's figure", () => {
     makeRun("p3-mismatch");
     // [10, 11, 12]: mean 11, sample stddev 1, population stddev sqrt(2/3)
-    terminal("p3-mismatch", 0, { avg_tps: 11, stddev_tps: Math.sqrt(2 / 3), clean_samples: [10, 11, 12], repeats_requested: 3 });
+    terminal("p3-mismatch", 0, {
+      avg_tps: 11,
+      stddev_tps: Math.sqrt(2 / 3),
+      clean_samples: [10, 11, 12],
+      repeats_requested: 3,
+    });
     const row = repo.getResultsForTest("p3-mismatch")[0];
     expect(row.stddev_tps).toBeCloseTo(1, 12);
     expect(row.avg_tps).toBeCloseTo(11, 12);

@@ -37,7 +37,9 @@ export async function testsRoutes(app: FastifyInstance): Promise<void> {
 
   // 30/hour, keyed on user (falls back to IP when AUTH_ENABLED is off /
   // caller has no session -- there's no user to attribute it to yet).
-  const triggerTestRouteOpts = { config: { rateLimit: { max: 30, timeWindow: "1 hour", keyGenerator: userOrIpKeyGenerator } } };
+  const triggerTestRouteOpts = {
+    config: { rateLimit: { max: 30, timeWindow: "1 hour", keyGenerator: userOrIpKeyGenerator } },
+  };
   app.post("/api/tests/trigger", triggerTestRouteOpts, triggerTestHandler);
   app.post("/api/runs/trigger", triggerTestRouteOpts, triggerTestHandler);
 

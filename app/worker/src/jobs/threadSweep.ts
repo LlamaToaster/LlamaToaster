@@ -18,7 +18,12 @@ import { runSweepItem } from "./sweepItem.js";
 // candidate -- "t" items are generation-only (-p 0 -n 128), "tb" items
 // prompt-only (-p 512 -n 0), where llama-bench's -t is the batch thread count.
 // One process per candidate with its own affinity mask.
-export async function executeThreadSweepJob(worker: WorkerServices, job: JobControl, payload: BenchmarkJob, spec: ThreadSweepSpec): Promise<void> {
+export async function executeThreadSweepJob(
+  worker: WorkerServices,
+  job: JobControl,
+  payload: BenchmarkJob,
+  spec: ThreadSweepSpec
+): Promise<void> {
   const modelPath = await worker.resolveModelPath(payload.model);
   if (!existsSync(modelPath)) throw new Error(`model file not found at ${modelPath}`);
   payload.model = await applyLocalHeader(payload.model, modelPath);

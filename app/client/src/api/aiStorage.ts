@@ -111,7 +111,11 @@ export function saveDialogues(dialogues: Dialogue[]): void {
   try {
     const trimmed = dialogues
       .slice(0, MAX_DIALOGUES)
-      .map((d) => (d.messages.length > MAX_MESSAGES_PER_DIALOGUE ? { ...d, messages: d.messages.slice(-MAX_MESSAGES_PER_DIALOGUE) } : d));
+      .map((d) =>
+        d.messages.length > MAX_MESSAGES_PER_DIALOGUE
+          ? { ...d, messages: d.messages.slice(-MAX_MESSAGES_PER_DIALOGUE) }
+          : d
+      );
     localStorage.setItem(DIALOGUES_KEY, JSON.stringify(trimmed));
   } catch {
     /* best-effort, e.g. quota exceeded */

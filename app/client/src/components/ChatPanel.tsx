@@ -17,7 +17,16 @@ import {
   writeStored,
 } from "../api/aiStorage";
 import { formatRelativeTime } from "../utils";
-import { IconBrain, IconChevronDown, IconHistory, IconMessageCircle, IconPlus, IconRefreshCw, IconTrash, IconX } from "./icons";
+import {
+  IconBrain,
+  IconChevronDown,
+  IconHistory,
+  IconMessageCircle,
+  IconPlus,
+  IconRefreshCw,
+  IconTrash,
+  IconX,
+} from "./icons";
 import { MarkdownMessage } from "./MarkdownMessage";
 
 const OPEN_KEY = "llamatoaster:ai-panel-open";
@@ -243,11 +252,15 @@ export function ChatPanel({ narrow = false }: { narrow?: boolean } = {}) {
         outgoing,
         (delta) => {
           acc += delta;
-          patchDialogueMessages(dialogueId, (msgs) => msgs.map((m) => (m.id === assistantId ? { ...m, content: acc } : m)));
+          patchDialogueMessages(dialogueId, (msgs) =>
+            msgs.map((m) => (m.id === assistantId ? { ...m, content: acc } : m))
+          );
         },
         controller.signal,
         (usedModel) => {
-          patchDialogueMessages(dialogueId, (msgs) => msgs.map((m) => (m.id === assistantId ? { ...m, model: usedModel } : m)));
+          patchDialogueMessages(dialogueId, (msgs) =>
+            msgs.map((m) => (m.id === assistantId ? { ...m, model: usedModel } : m))
+          );
         }
       );
     } catch (err) {
@@ -255,7 +268,9 @@ export function ChatPanel({ narrow = false }: { narrow?: boolean } = {}) {
         // user hit Stop -- keep whatever partial text streamed in, no error bubble
       } else {
         const message = err instanceof Error ? err.message : String(err);
-        patchDialogueMessages(dialogueId, (msgs) => msgs.map((m) => (m.id === assistantId ? { ...m, role: "error", content: message } : m)));
+        patchDialogueMessages(dialogueId, (msgs) =>
+          msgs.map((m) => (m.id === assistantId ? { ...m, role: "error", content: message } : m))
+        );
       }
     } finally {
       setStreaming(false);
@@ -314,7 +329,8 @@ export function ChatPanel({ narrow = false }: { narrow?: boolean } = {}) {
     setMemory((prev) => prev.filter((m) => m.id !== id));
   }
 
-  const iconBtnCls = "rounded-md p-1.5 text-muted hover:bg-white/5 hover:text-fg disabled:opacity-40 disabled:hover:bg-transparent disabled:hover:text-muted";
+  const iconBtnCls =
+    "rounded-md p-1.5 text-muted hover:bg-white/5 hover:text-fg disabled:opacity-40 disabled:hover:bg-transparent disabled:hover:text-muted";
   const sortedDialogues = [...dialogues].sort((a, b) => b.updatedAt - a.updatedAt);
 
   return (
@@ -345,7 +361,9 @@ export function ChatPanel({ narrow = false }: { narrow?: boolean } = {}) {
           aria-label="Open AI assistant"
         >
           <IconMessageCircle width={18} height={18} />
-          {!narrow && <span className="text-xs font-medium tracking-wide [writing-mode:vertical-rl]">AI Assistant</span>}
+          {!narrow && (
+            <span className="text-xs font-medium tracking-wide [writing-mode:vertical-rl]">AI Assistant</span>
+          )}
         </button>
       ) : (
         <>
@@ -407,8 +425,8 @@ export function ChatPanel({ narrow = false }: { narrow?: boolean } = {}) {
               <p>The AI Assistant isn't configured on this server yet.</p>
               <p>
                 Set <code className="text-fg">AI_API_KEY</code>, <code className="text-fg">AI_BASE_URL</code>, and{" "}
-                <code className="text-fg">AI_MODEL</code> in a <code className="text-fg">.env</code> file at the
-                repo root (see <code className="text-fg">.env.example</code>), then restart the server.
+                <code className="text-fg">AI_MODEL</code> in a <code className="text-fg">.env</code> file at the repo
+                root (see <code className="text-fg">.env.example</code>), then restart the server.
               </p>
               <button
                 type="button"
@@ -487,7 +505,10 @@ export function ChatPanel({ narrow = false }: { narrow?: boolean } = {}) {
                   ) : (
                     <div className="flex flex-col gap-1">
                       {memory.map((item) => (
-                        <div key={item.id} className="group flex items-start justify-between gap-2 rounded-lg px-2 py-1.5 hover:bg-white/5">
+                        <div
+                          key={item.id}
+                          className="group flex items-start justify-between gap-2 rounded-lg px-2 py-1.5 hover:bg-white/5"
+                        >
                           <span className="min-w-0 flex-1 whitespace-pre-wrap text-sm text-fg">{item.text}</span>
                           <button
                             type="button"
@@ -510,8 +531,8 @@ export function ChatPanel({ narrow = false }: { narrow?: boolean } = {}) {
                       {messages.length === 0 ? (
                         <div className="flex h-full flex-col justify-center gap-3">
                           <p className="text-center text-sm text-muted">
-                            Ask about model choices, llama.cpp parameters, or which config performs best
-                            on your hardware.
+                            Ask about model choices, llama.cpp parameters, or which config performs best on your
+                            hardware.
                           </p>
                           <div className="flex flex-col gap-1.5">
                             {EXAMPLE_PROMPTS.map((p) => (

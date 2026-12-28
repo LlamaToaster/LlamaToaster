@@ -40,12 +40,33 @@ export interface RocmSupportSnapshot {
 // platforms, matching what this app did before the list was fetched.
 const BUILTIN_SUPPORTED = [
   // RDNA3 / RDNA4 consumer (Radeon RX)
-  "rx 7600", "rx 7650 gre", "rx 7700 xt", "rx 7800 xt", "rx 7900 xt", "rx 7900 xtx",
-  "rx 9060", "rx 9070",
+  "rx 7600",
+  "rx 7650 gre",
+  "rx 7700 xt",
+  "rx 7800 xt",
+  "rx 7900 xt",
+  "rx 7900 xtx",
+  "rx 9060",
+  "rx 9070",
   // Radeon PRO / workstation
-  "pro w6800", "pro w7700", "pro w7800", "pro w7900", "pro v620", "pro v710", "ai pro r9700", "ai pro r9600d",
+  "pro w6800",
+  "pro w7700",
+  "pro w7800",
+  "pro w7900",
+  "pro v620",
+  "pro v710",
+  "ai pro r9700",
+  "ai pro r9600d",
   // Instinct (data center)
-  "mi100", "mi210", "mi250", "mi250x", "mi300x", "mi300a", "mi325x", "mi350x", "mi355x",
+  "mi100",
+  "mi210",
+  "mi250",
+  "mi250x",
+  "mi300x",
+  "mi300a",
+  "mi325x",
+  "mi350x",
+  "mi355x",
 ];
 
 export const BUILTIN_ROCM_SUPPORT: RocmSupportList = {
@@ -59,14 +80,16 @@ export const BUILTIN_ROCM_SUPPORT: RocmSupportList = {
 const NOISE_TOKENS = new Set(["amd", "radeon", "instinct", "graphics", "advanced", "micro", "devices", "inc"]);
 
 export function normalizeGpuName(name: string): string {
-  return name
-    .toLowerCase()
-    .replace(/[^a-z0-9]+/g, " ")
-    .split(" ")
-    .filter((t) => t !== "" && !NOISE_TOKENS.has(t))
-    // "(tm)" / "(r)" survive the punctuation strip as bare "tm" / "r" tokens.
-    .filter((t) => t !== "tm" && t !== "r")
-    .join(" ");
+  return (
+    name
+      .toLowerCase()
+      .replace(/[^a-z0-9]+/g, " ")
+      .split(" ")
+      .filter((t) => t !== "" && !NOISE_TOKENS.has(t))
+      // "(tm)" / "(r)" survive the punctuation strip as bare "tm" / "r" tokens.
+      .filter((t) => t !== "tm" && t !== "r")
+      .join(" ")
+  );
 }
 
 function containsRun(haystack: string[], needle: string[]): boolean {
@@ -88,7 +111,11 @@ function containsRun(haystack: string[], needle: string[]): boolean {
 // more general one ("rx 6600 xt" unsupported beats a hypothetical "rx 6600"
 // supported). Unmatched -> false: a GPU AMD doesn't list is treated as
 // unsupported, same as AMD's own "not listed = not officially supported".
-export function isRocmSupportedGpu(model: string, platform: string, list: RocmSupportList = BUILTIN_ROCM_SUPPORT): boolean {
+export function isRocmSupportedGpu(
+  model: string,
+  platform: string,
+  list: RocmSupportList = BUILTIN_ROCM_SUPPORT
+): boolean {
   const tokens = normalizeGpuName(model).split(" ").filter(Boolean);
   if (tokens.length === 0) return false;
   const p = platform === "win32" ? list.win32 : list.linux;
@@ -121,8 +148,15 @@ export function isRocmSupportedGpu(model: string, platform: string, list: RocmSu
 export const COMMUNITY_ROCM_GPUS: { win32: string[]; linux: string[] } = {
   win32: ["rx 6600", "rx 6600 xt", "rx 6650 xt", "rx 6700", "rx 6700 xt", "rx 6750 xt"],
   linux: [
-    "rx 6600", "rx 6600 xt", "rx 6650 xt", "rx 6700", "rx 6700 xt", "rx 6750 xt",
-    "rx 6500 xt", "rx 5700", "rx 5700 xt",
+    "rx 6600",
+    "rx 6600 xt",
+    "rx 6650 xt",
+    "rx 6700",
+    "rx 6700 xt",
+    "rx 6750 xt",
+    "rx 6500 xt",
+    "rx 5700",
+    "rx 5700 xt",
   ],
 };
 

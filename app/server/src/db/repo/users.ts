@@ -19,7 +19,12 @@ interface UserRow {
 // AuthUser gets this back from getUser with isSuperadmin hardcoded false and
 // is expected to override it with a `{ ...user, isSuperadmin }` spread (see
 // app/server/src/auth-middleware.ts).
-export type UserRecord = AuthUser & { shareBenchmarks: boolean; createdAt: number; updatedAt: number; lastLoginAt: number | null };
+export type UserRecord = AuthUser & {
+  shareBenchmarks: boolean;
+  createdAt: number;
+  updatedAt: number;
+  lastLoginAt: number | null;
+};
 
 interface IdentityRow {
   id: string;
@@ -179,7 +184,9 @@ export const userRepo = {
   // caller can write about themselves. Default is 1 (opt-in by default,
   // disclosed in Settings' own copy), so this only ever needs to flip it.
   setShareBenchmarks(userId: string, value: boolean): UserRecord {
-    getDb().prepare(`UPDATE users SET share_benchmarks = ?, updated_at = ? WHERE id = ?`).run(value ? 1 : 0, Date.now(), userId);
+    getDb()
+      .prepare(`UPDATE users SET share_benchmarks = ?, updated_at = ? WHERE id = ?`)
+      .run(value ? 1 : 0, Date.now(), userId);
     return this.getUser(userId)!;
   },
 

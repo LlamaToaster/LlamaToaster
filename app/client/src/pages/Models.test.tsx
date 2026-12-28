@@ -100,7 +100,9 @@ describe("Models", () => {
     expect(row().getByText("Queued")).toBeTruthy();
 
     mocks.listWorkers.mockResolvedValue([
-      worker("box", { activeDownloads: [{ job_id: "j", bytes: 250, total_bytes: 1000 }] } as unknown as Partial<Worker>),
+      worker("box", {
+        activeDownloads: [{ job_id: "j", bytes: 250, total_bytes: 1000 }],
+      } as unknown as Partial<Worker>),
     ]);
     await passes(2_000);
     expect(row().getByText(/^25% · /)).toBeTruthy();

@@ -48,7 +48,8 @@ function validateIngestResult(value: unknown): string | null {
     }
   }
   for (const field of ["avg_tps", "stddev_tps"] as const) {
-    if (!isTokensPerSecond(row[field])) return `${field} must be between 0 and ${MAX_TOKENS_PER_SECOND} tokens per second`;
+    if (!isTokensPerSecond(row[field]))
+      return `${field} must be between 0 and ${MAX_TOKENS_PER_SECOND} tokens per second`;
   }
   for (const field of ["vram_peak_mib", "vram_avg_mib", "ram_free_before_mib", "vram_free_before_mib"] as const) {
     if (row[field] !== null && (typeof row[field] !== "number" || !Number.isFinite(row[field] as number))) {
@@ -114,7 +115,8 @@ function validateIngestResult(value: unknown): string | null {
       return `${field} must be an array of numbers`;
     }
     if (v.length > MAX_SAMPLES_PER_ROW) return `${field} may hold at most ${MAX_SAMPLES_PER_ROW} readings`;
-    if (!v.every(isTokensPerSecond)) return `${field} readings must be between 0 and ${MAX_TOKENS_PER_SECOND} tokens per second`;
+    if (!v.every(isTokensPerSecond))
+      return `${field} readings must be between 0 and ${MAX_TOKENS_PER_SECOND} tokens per second`;
   }
   // Bounded like the sweep's own repeats: an unbounded count would let one
   // row claim completeness no other row can reach.
@@ -223,7 +225,10 @@ function validateIngestResult(value: unknown): string | null {
   ) {
     return "n_depth must be a non-negative integer";
   }
-  if (row.method_version !== undefined && (typeof row.method_version !== "number" || !Number.isInteger(row.method_version))) {
+  if (
+    row.method_version !== undefined &&
+    (typeof row.method_version !== "number" || !Number.isInteger(row.method_version))
+  ) {
     return "method_version must be an integer";
   }
   if (
@@ -239,7 +244,11 @@ function validateIngestResult(value: unknown): string | null {
     }
   }
   for (const field of ["spec_n_max", "spec_n_min", "concurrency", "gpu_temp_c_max", "gpu_clock_mhz_min"] as const) {
-    if (row[field] !== undefined && row[field] !== null && (typeof row[field] !== "number" || !Number.isFinite(row[field] as number))) {
+    if (
+      row[field] !== undefined &&
+      row[field] !== null &&
+      (typeof row[field] !== "number" || !Number.isFinite(row[field] as number))
+    ) {
       return `${field} must be a number or null`;
     }
   }
@@ -280,10 +289,7 @@ export function validateRunItemUpdate(payload: unknown): string | null {
   ) {
     return "vram_mib must be a number or null";
   }
-  if (
-    p.ram_peak_mib !== undefined &&
-    (typeof p.ram_peak_mib !== "number" || !Number.isFinite(p.ram_peak_mib))
-  ) {
+  if (p.ram_peak_mib !== undefined && (typeof p.ram_peak_mib !== "number" || !Number.isFinite(p.ram_peak_mib))) {
     return "ram_peak_mib must be a number";
   }
   if (
@@ -296,13 +302,12 @@ export function validateRunItemUpdate(payload: unknown): string | null {
   if (p.ram_avg_mib !== undefined && (typeof p.ram_avg_mib !== "number" || !Number.isFinite(p.ram_avg_mib))) {
     return "ram_avg_mib must be a number";
   }
-  for (const field of [
-    "vram_avg_mib",
-    "ram_free_before_mib",
-    "vram_free_before_mib",
-    "live_tps",
-  ] as const) {
-    if (p[field] !== undefined && p[field] !== null && (typeof p[field] !== "number" || !Number.isFinite(p[field] as number))) {
+  for (const field of ["vram_avg_mib", "ram_free_before_mib", "vram_free_before_mib", "live_tps"] as const) {
+    if (
+      p[field] !== undefined &&
+      p[field] !== null &&
+      (typeof p[field] !== "number" || !Number.isFinite(p[field] as number))
+    ) {
       return `${field} must be a number or null`;
     }
   }

@@ -31,9 +31,8 @@ export function Device() {
       <div>
         <h1 className="m-0 font-display text-[32px] font-semibold leading-tight text-fg">Add a machine</h1>
         <p className="mt-4 max-w-lg text-sm text-muted">
-          Device enrolment needs user accounts to be enabled on this deployment. Set up a new
-          worker with the shared worker token instead — see the setup commands on the Workers
-          page.
+          Device enrolment needs user accounts to be enabled on this deployment. Set up a new worker with the shared
+          worker token instead — see the setup commands on the Workers page.
         </p>
       </div>
     );

@@ -18,11 +18,25 @@ function status(sharing: boolean, choice: boolean, share: boolean | null) {
   mocks.getAuthStatus.mockResolvedValue({
     authEnabled: true,
     user: share === null ? null : { id: "u1", shareBenchmarks: share },
-    appSettings: { communitySharingAllowed: sharing, communityUserChoiceAllowed: choice, accountDeletionAllowed: false },
+    appSettings: {
+      communitySharingAllowed: sharing,
+      communityUserChoiceAllowed: choice,
+      accountDeletionAllowed: false,
+    },
   });
 }
-const showLogin = () => render(<MemoryRouter><Login /></MemoryRouter>);
-const showSettings = () => render(<MemoryRouter><Settings /></MemoryRouter>);
+const showLogin = () =>
+  render(
+    <MemoryRouter>
+      <Login />
+    </MemoryRouter>
+  );
+const showSettings = () =>
+  render(
+    <MemoryRouter>
+      <Settings />
+    </MemoryRouter>
+  );
 const findToggle = async () =>
   (await screen.findByRole("switch", { name: /community benchmark database/i })) as HTMLButtonElement;
 
@@ -38,7 +52,9 @@ describe("sharing notice on the sign-in page", () => {
   it("tells a visitor about sharing and where to turn it off", async () => {
     status(true, false, null);
     showLogin();
-    expect((await screen.findByText(/shared community benchmarks/i)).textContent).toMatch(/turn this off at any\s+time in Settings/i);
+    expect((await screen.findByText(/shared community benchmarks/i)).textContent).toMatch(
+      /turn this off at any\s+time in Settings/i
+    );
   });
 
   it("says nothing where the operator doesn't run the community database", async () => {

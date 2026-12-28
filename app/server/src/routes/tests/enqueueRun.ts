@@ -69,7 +69,12 @@ export function enqueueRun(
     // Steps 1 / 1' / 4 / 5 -- llama-fit-params only, its own job type.
     // KV support rows already known for this machine/build/model ride
     // along so the worker can skip the 128-call detection.
-    const kvKnown = fitRepo.listKv({ worker_id: worker.id, build: resolved.tag, backend: targetBackend, model_id: body.model_id });
+    const kvKnown = fitRepo.listKv({
+      worker_id: worker.id,
+      build: resolved.tag,
+      backend: targetBackend,
+      model_id: body.model_id,
+    });
     const memTotalMib = worker.hardware?.mem_total_bytes ? Math.floor(worker.hardware.mem_total_bytes / 1048576) : null;
     const fitPayload: FitMapJobPayload = {
       run_id: run.id,

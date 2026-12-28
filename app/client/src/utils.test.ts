@@ -64,7 +64,13 @@ describe("formatGpuLabel", () => {
 
   it("shows max usable / total VRAM, preferring llama.cpp's own total", () => {
     expect(
-      formatGpuLabel({ model: "RX 6600 XT", vendor: "AMD", vram_mb: 8192, vram_usable_mb: 7378, vram_listed_total_mb: 8176 })
+      formatGpuLabel({
+        model: "RX 6600 XT",
+        vendor: "AMD",
+        vram_mb: 8192,
+        vram_usable_mb: 7378,
+        vram_listed_total_mb: 8176,
+      })
     ).toBe("RX 6600 XT (7.2 / 8.0 GB)");
   });
 

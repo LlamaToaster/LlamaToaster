@@ -22,7 +22,10 @@ export function testTypeLabel(nPrompt: number, nGen: number): string {
 // counters at all); drafted: 0 renders as "0/0" with no percentage -- the
 // draft head loaded but drafted nothing, a distinct, worse condition than a
 // missing reading.
-export function fmtSpecDecode(drafted: number | null | undefined, accepted: number | null | undefined): string | undefined {
+export function fmtSpecDecode(
+  drafted: number | null | undefined,
+  accepted: number | null | undefined
+): string | undefined {
   if (drafted == null || accepted == null) return undefined;
   const rate = drafted > 0 ? ` (${((accepted / drafted) * 100).toFixed(1)}%)` : "";
   return `${accepted}/${drafted}${rate}`;
@@ -137,7 +140,7 @@ export function memoryCells(item: TestItem, result: ResultRow | undefined): Memo
   const ramFree = result?.ram_free_before_mib ?? item.ram_free_before_mib;
   // The proc avg/max columns keep the legacy per-process RAM behavior
   // (result rows, live ticks) exactly as before.
-  const ramProcAvg = terminal ? result?.ram_avg_mib ?? item.ram_avg_mib : item.ram_mib;
+  const ramProcAvg = terminal ? (result?.ram_avg_mib ?? item.ram_avg_mib) : item.ram_mib;
   const ramProcMax = result?.ram_peak_mib ?? item.ram_peak_mib;
   const ramUsedAvg = result?.ram_total_used_avg_mib;
   const ramUsedMax = result?.ram_total_used_peak_mib;

@@ -43,8 +43,7 @@ const LASTMODIFIED_RESUME_NEWEST_KEY = "hf_index_lastmodified_sweep_resume_newes
 // to the start" -- same as never having a cursor at all.
 export function getBacklogCursor(): string | undefined {
   const row = getDb().prepare(`SELECT value FROM meta WHERE key = ?`).get(BACKLOG_CURSOR_KEY) as
-    | { value: string }
-    | undefined;
+    { value: string } | undefined;
   return row?.value || undefined;
 }
 
@@ -59,8 +58,7 @@ export function setBacklogCursor(cursor: string | null): void {
 
 export function getRecentBookmark(): number | undefined {
   const row = getDb().prepare(`SELECT value FROM meta WHERE key = ?`).get(RECENT_BOOKMARK_KEY) as
-    | { value: string }
-    | undefined;
+    { value: string } | undefined;
   if (!row?.value) return undefined;
   const n = Number(row.value);
   return Number.isFinite(n) && n > 0 ? n : undefined;
@@ -77,15 +75,13 @@ export function setRecentBookmark(ms: number): void {
 
 export function getRecentResumeCursor(): string | undefined {
   const row = getDb().prepare(`SELECT value FROM meta WHERE key = ?`).get(RECENT_RESUME_CURSOR_KEY) as
-    | { value: string }
-    | undefined;
+    { value: string } | undefined;
   return row?.value || undefined;
 }
 
 export function getRecentResumeNewest(): number | undefined {
   const row = getDb().prepare(`SELECT value FROM meta WHERE key = ?`).get(RECENT_RESUME_NEWEST_KEY) as
-    | { value: string }
-    | undefined;
+    { value: string } | undefined;
   const n = Number(row?.value);
   return Number.isFinite(n) && n > 0 ? n : undefined;
 }
@@ -101,8 +97,7 @@ export function setRecentResume(cursor: string | null, newestMs: number | null):
 
 export function getLastModifiedBookmark(): number | undefined {
   const row = getDb().prepare(`SELECT value FROM meta WHERE key = ?`).get(LASTMODIFIED_BOOKMARK_KEY) as
-    | { value: string }
-    | undefined;
+    { value: string } | undefined;
   if (!row?.value) return undefined;
   const n = Number(row.value);
   return Number.isFinite(n) && n > 0 ? n : undefined;
@@ -123,8 +118,7 @@ export function setLastModifiedBookmark(ms: number): void {
 // completes.
 export function getLastModifiedResumeCursor(): string | undefined {
   const row = getDb().prepare(`SELECT value FROM meta WHERE key = ?`).get(LASTMODIFIED_RESUME_CURSOR_KEY) as
-    | { value: string }
-    | undefined;
+    { value: string } | undefined;
   return row?.value || undefined;
 }
 
@@ -139,8 +133,7 @@ export function setLastModifiedResumeCursor(cursor: string | null): void {
 
 export function getLastModifiedResumeNewest(): number | undefined {
   const row = getDb().prepare(`SELECT value FROM meta WHERE key = ?`).get(LASTMODIFIED_RESUME_NEWEST_KEY) as
-    | { value: string }
-    | undefined;
+    { value: string } | undefined;
   if (!row?.value) return undefined;
   const n = Number(row.value);
   return Number.isFinite(n) && n > 0 ? n : undefined;
@@ -157,8 +150,7 @@ export function setLastModifiedResumeNewest(ms: number | null): void {
 
 export function isBacklogComplete(): boolean {
   const row = getDb().prepare(`SELECT value FROM meta WHERE key = ?`).get(BACKLOG_COMPLETE_KEY) as
-    | { value: string }
-    | undefined;
+    { value: string } | undefined;
   return row?.value === "1";
 }
 

@@ -14,7 +14,11 @@ vi.mock("node:child_process", async (original) => ({
   ...(await original<typeof import("node:child_process")>()),
   spawn: (_path: string, args: string[]) => {
     spawned.push(args);
-    const proc = Object.assign(new EventEmitter(), { stdout: new EventEmitter(), stderr: new EventEmitter(), kill: () => proc.emit("close", null) });
+    const proc = Object.assign(new EventEmitter(), {
+      stdout: new EventEmitter(),
+      stderr: new EventEmitter(),
+      kill: () => proc.emit("close", null),
+    });
     setImmediate(() => run(proc));
     return proc;
   },
@@ -65,12 +69,16 @@ describe("a quality measurement", () => {
   it("runs the corpus whose hash was asked for and reports that hash with the number", async () => {
     await executeMeasureQualityJob(t.worker, job, payload());
     expect(spawned[0]).toContain(join(t.dir, "corpora", "corpus.txt"));
-    expect(posted).toMatchObject([{ ppl: 6.1234, dataset_hash: HASH, ctx_tokens: 512, cache_type_k: "q8_0", cache_type_v: "f16" }]);
+    expect(posted).toMatchObject([
+      { ppl: 6.1234, dataset_hash: HASH, ctx_tokens: 512, cache_type_k: "q8_0", cache_type_v: "f16" },
+    ]);
     expect(t.pushed).toEqual(["run"]);
   });
 
   it("starts nothing without that corpus", async () => {
-    await expect(executeMeasureQualityJob(t.worker, job, payload({ datasetHash: "sha256:0" }))).rejects.toThrow("no corpus");
+    await expect(executeMeasureQualityJob(t.worker, job, payload({ datasetHash: "sha256:0" }))).rejects.toThrow(
+      "no corpus"
+    );
     expect(spawned).toEqual([]);
   });
 

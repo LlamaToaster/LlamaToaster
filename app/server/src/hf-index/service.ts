@@ -132,7 +132,9 @@ export async function runIndexTick(): Promise<{ indexed: number; repos: number }
       if (complete && nextCursor === null) {
         pendingWrites.push(() => {
           setBacklogComplete(true);
-          log.info("[hf-index] backlog walk complete -- newest→oldest catalog fully covered, switching to recent-only top-up");
+          log.info(
+            "[hf-index] backlog walk complete -- newest→oldest catalog fully covered, switching to recent-only top-up"
+          );
         });
       }
     }
@@ -334,9 +336,13 @@ export function startHfIndexService(): void {
       ? `stale cap ${getMaxReposPerTick()}`
       : `stale refresh on-demand (HF_INDEX_STALENESS_REFRESH_MODE=on-demand -- background sweep disabled)`;
   if (isHfTokenConfigured()) {
-    log.info(`[hf-index] HF_TOKEN loaded -- using authenticated quotas (backlog batch ${getBacklogBatchSize()}, ${staleDesc})`);
+    log.info(
+      `[hf-index] HF_TOKEN loaded -- using authenticated quotas (backlog batch ${getBacklogBatchSize()}, ${staleDesc})`
+    );
   } else {
-    log.info(`[hf-index] HF_TOKEN not loaded -- using anonymous quotas (backlog batch ${getBacklogBatchSize()}, ${staleDesc})`);
+    log.info(
+      `[hf-index] HF_TOKEN not loaded -- using anonymous quotas (backlog batch ${getBacklogBatchSize()}, ${staleDesc})`
+    );
   }
 
   // Previously a plain setInterval(runTick, HF_INDEX_TICK_INTERVAL_MS): once
@@ -366,7 +372,9 @@ export function startHfIndexService(): void {
         // every quiet tick since the last one that scanned something.
         const requests = takeAdmittedSummary();
         if (result.repos > 0) {
-          log.info(`[hf-index] tick complete: ${result.indexed} files indexed from ${result.repos} repos; HF requests: ${requests}`);
+          log.info(
+            `[hf-index] tick complete: ${result.indexed} files indexed from ${result.repos} repos; HF requests: ${requests}`
+          );
         }
       })
       .catch((err) => {

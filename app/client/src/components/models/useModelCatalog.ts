@@ -70,9 +70,7 @@ export function useModelCatalog(downloadWorker: string) {
           if (job.status === "completed" || job.status === "failed" || job.status === "cancelled") {
             await Promise.all([loadModels(), loadLocations()]);
             setRefreshingModels(false);
-            setRefreshModelsMsg(
-              job.status === "completed" ? "Refresh complete" : `Refresh ended with: ${job.status}`
-            );
+            setRefreshModelsMsg(job.status === "completed" ? "Refresh complete" : `Refresh ended with: ${job.status}`);
             return;
           }
         } catch {

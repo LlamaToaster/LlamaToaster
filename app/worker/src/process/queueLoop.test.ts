@@ -11,7 +11,7 @@ import { createHeartbeat } from "./heartbeat.js";
 import { runQueueLoop } from "./queueLoop.js";
 
 const config = { worker_name: "test", url: "http://server", machine_id: "machine" } as WorkerConfig;
-const withAuth = <T,>(call: (token: string) => Promise<T>) => call("token");
+const withAuth = <T>(call: (token: string) => Promise<T>) => call("token");
 const collectState = async () => ({}) as WorkerStatePush;
 const job = (type: string, id: string = type) => ({ type, job_id: id, payload: {} }) as unknown as QueueJob;
 
@@ -56,7 +56,9 @@ function run(slots = 2) {
     },
     jobs: {
       executeJob: async (control, j) => {
-        events.push(`run ${j.type} busy=${activity.busy} phase=${activity.currentJobReport?.phase} own=${activity.currentJob === control}`);
+        events.push(
+          `run ${j.type} busy=${activity.busy} phase=${activity.currentJobReport?.phase} own=${activity.currentJob === control}`
+        );
         await execute(j.type);
       },
       exitAfterJob: () => exit,
@@ -115,7 +117,10 @@ describe("the queue loop", () => {
 });
 
 describe("the heartbeat", () => {
-  const answer = (over: object = {}) => ({ control: { cancel_job_ids: [], discard_job_ids: [], pause: false }, ...over });
+  const answer = (over: object = {}) => ({
+    control: { cancel_job_ids: [], discard_job_ids: [], pause: false },
+    ...over,
+  });
   const beat = async (heartbeat: ReturnType<typeof createHeartbeat>) => {
     heartbeat.startHeartbeatLoop();
     await vi.advanceTimersByTimeAsync(10_000);
@@ -129,7 +134,9 @@ describe("the heartbeat", () => {
     let marked: boolean | undefined;
     download.signal.addEventListener("abort", () => (marked = activity.discardRequestedJobIds.has("d")));
     activity.activeDownloadControllers.set("d", download);
-    server.postHeartbeat.mockResolvedValue({ control: { cancel_job_ids: ["j", "d", "gone"], discard_job_ids: ["d"], pause: true } });
+    server.postHeartbeat.mockResolvedValue({
+      control: { cancel_job_ids: ["j", "d", "gone"], discard_job_ids: ["d"], pause: true },
+    });
     await beat(createHeartbeat({ config, activity, collectState, withAuth }));
     expect(control.requestStop).toHaveBeenCalledTimes(1);
     expect(control.setPaused).toHaveBeenCalledWith(true);
@@ -140,9 +147,13 @@ describe("the heartbeat", () => {
     vi.useFakeTimers();
     const heartbeat = createHeartbeat({ config, activity, collectState, withAuth });
     expect(heartbeat.vramDiscrepancyPolicy()).toBe("warn");
-    server.postHeartbeat.mockResolvedValue(answer({ app_settings: { workerVramDiscrepancyPolicy: "fail", probeMaxLoads: 12 } }));
+    server.postHeartbeat.mockResolvedValue(
+      answer({ app_settings: { workerVramDiscrepancyPolicy: "fail", probeMaxLoads: 12 } })
+    );
     await beat(heartbeat);
-    server.postHeartbeat.mockResolvedValue(answer({ app_settings: { workerVramDiscrepancyPolicy: "odd", probeMaxLoads: -1 } }));
+    server.postHeartbeat.mockResolvedValue(
+      answer({ app_settings: { workerVramDiscrepancyPolicy: "odd", probeMaxLoads: -1 } })
+    );
     await vi.advanceTimersByTimeAsync(10_000);
     expect([heartbeat.vramDiscrepancyPolicy(), heartbeat.probeMaxLoads()]).toEqual(["fail", 12]);
   });

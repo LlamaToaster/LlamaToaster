@@ -2,7 +2,14 @@ import { useEffect, useRef, useState } from "react";
 import { api } from "../api/client";
 import { useRocmSupport } from "../api/useRocmSupport";
 import type { Worker, Test, LlamaCppRelease, ActiveJobReport } from "../types";
-import { backendOfAsset, detectBackend, extractCudaVariant, cudaDriverSupports, isRocmAssetName, findCommunityRocmGpu } from "../types";
+import {
+  backendOfAsset,
+  detectBackend,
+  extractCudaVariant,
+  cudaDriverSupports,
+  isRocmAssetName,
+  findCommunityRocmGpu,
+} from "../types";
 import { StatusPill, WorkerStatusPill, ElapsedSince } from "./StatusPill";
 import { IconCheck, IconChevronDown, IconDownload, IconPencil, IconTrash } from "./icons";
 import { Tooltip } from "./Tooltip";
@@ -249,9 +256,9 @@ const ROCM_COMMUNITY_TIP =
 function RocmUnofficialNotice({ gpuModel, platform }: { gpuModel: string; platform: string | null }) {
   return (
     <div className="mt-1 text-xs leading-relaxed text-warning">
-      <b>{gpuModel}</b> isn't officially supported by AMD's {platform === "win32" ? "HIP SDK" : "ROCm"}, but ROCm builds of llama.cpp are widely reported
-      to work on it. For setup tips and known issues, check the community — llama.cpp GitHub discussions,
-      r/LocalLLaMA, ROCm forums. Since it's unofficial, Vulkan builds are the safer choice.
+      <b>{gpuModel}</b> isn't officially supported by AMD's {platform === "win32" ? "HIP SDK" : "ROCm"}, but ROCm builds
+      of llama.cpp are widely reported to work on it. For setup tips and known issues, check the community — llama.cpp
+      GitHub discussions, r/LocalLLaMA, ROCm forums. Since it's unofficial, Vulkan builds are the safer choice.
     </div>
   );
 }
@@ -406,7 +413,9 @@ export function WorkerCard({ worker, onRefresh }: { worker: Worker; onRefresh: (
   // What this machine's hardware calls for, whatever it runs now: activating a
   // build of another backend changes worker.backend, so that is no longer it.
   const detectedBackend =
-    worker.platform && worker.hardware ? detectBackend(worker.platform, worker.hardware.gpu, rocmSupport) : worker.backend ?? null;
+    worker.platform && worker.hardware
+      ? detectBackend(worker.platform, worker.hardware.gpu, rocmSupport)
+      : (worker.backend ?? null);
   const shownBackend = browseBackend ?? worker.backend ?? null;
   const otherBackends = Array.from(
     new Set(otherToInstall.map(({ asset }) => backendOfAsset(asset.name)).filter((b): b is string => b != null))
@@ -689,7 +698,11 @@ export function WorkerCard({ worker, onRefresh }: { worker: Worker; onRefresh: (
             <h4 className="text-xs font-semibold text-muted">Hardware &amp; OS</h4>
             {/* One row per piece: OS, CPU, RAM, and every GPU (max usable / total VRAM). */}
             <div className="mt-1.5">
-              <HardwareSummary hardware={worker.hardware} platform={`${worker.platform} (${worker.arch})`} layout="lines" />
+              <HardwareSummary
+                hardware={worker.hardware}
+                platform={`${worker.platform} (${worker.arch})`}
+                layout="lines"
+              />
             </div>
             <dl className="mt-1.5 grid grid-cols-[auto_1fr] gap-x-3 gap-y-1 text-sm">
               {worker.hardware?.nvidia_driver && (
@@ -732,88 +745,88 @@ export function WorkerCard({ worker, onRefresh }: { worker: Worker; onRefresh: (
                   const variant = extractCudaVariant(b.asset_name);
                   const needsDriverUpdate = variant != null && !cudaDriverSupports(driverCudaVersion, variant);
                   return (
-                  <li
-                    key={b.tag}
-                    className={`flex flex-wrap items-center justify-between gap-2 rounded-lg border px-3 py-2 ${
-                      needsDriverUpdate ? "border-warning/40 bg-warning/5" : "border-border"
-                    } bg-surface-raised`}
-                  >
-                    <div className="flex items-center gap-2 text-sm">
-                      {b.active ? (
-                        <span className="flex items-center gap-1 text-success">
-                          <IconCheck width={14} height={14} /> {b.tag}
+                    <li
+                      key={b.tag}
+                      className={`flex flex-wrap items-center justify-between gap-2 rounded-lg border px-3 py-2 ${
+                        needsDriverUpdate ? "border-warning/40 bg-warning/5" : "border-border"
+                      } bg-surface-raised`}
+                    >
+                      <div className="flex items-center gap-2 text-sm">
+                        {b.active ? (
+                          <span className="flex items-center gap-1 text-success">
+                            <IconCheck width={14} height={14} /> {b.tag}
+                          </span>
+                        ) : (
+                          <span className="text-fg">{b.tag}</span>
+                        )}
+                        <span className="text-xs text-muted">
+                          {b.asset_name} · installed {formatDate(b.installed_at)}
+                          {b.cudart_name ? " · CUDA runtime DLLs included" : ""}
                         </span>
-                      ) : (
-                        <span className="text-fg">{b.tag}</span>
-                      )}
-                      <span className="text-xs text-muted">
-                        {b.asset_name} · installed {formatDate(b.installed_at)}
-                        {b.cudart_name ? " · CUDA runtime DLLs included" : ""}
-                      </span>
-                      {unofficialRocmGpu && isRocmAssetName(b.asset_name) && (
-                        <Tooltip
-                          text={ROCM_COMMUNITY_TIP}
-                        >
-                          <StatusPill label="unofficial ROCm" tone="warning" />
-                        </Tooltip>
-                      )}
-                      {backendRisk(backendOfAsset(b.asset_name)) && (
-                        <Tooltip text={backendRisk(backendOfAsset(b.asset_name))!}>
-                          <StatusPill label={`${backendOfAsset(b.asset_name)}: not detected`} tone="warning" />
-                        </Tooltip>
-                      )}
-                    </div>
-                    <div className="flex items-center gap-2">
-                      {needsDriverUpdate && (
-                        <span className="text-xs font-medium text-warning">
-                          GPU tests may fail — update NVIDIA driver
-                        </span>
-                      )}
-                      {b.active ? (
-                        <StatusPill label="active" tone="accent" />
-                      ) : (
-                        <>
-                          <button
-                            type="button"
-                            disabled={busyTag === b.tag}
-                            onClick={() => {
-                              const risk = backendRisk(backendOfAsset(b.asset_name));
-                              if (
-                                risk &&
-                                !window.confirm(`${risk}\n\nThis machine's tests will run on this build. Activate ${b.tag} anyway?`)
-                              ) {
-                                return;
-                              }
-                              void withBusy(
-                                b.tag,
-                                () => api.activateBuild(worker.id, b.tag).then(() => undefined),
-                                `Queued: activate ${b.tag}`
-                              );
-                            }}
-                            className="rounded-md bg-accent px-2.5 py-1 text-xs font-semibold text-accent-fg disabled:opacity-50"
-                          >
-                            Activate
-                          </button>
-                          <button
-                            type="button"
-                            disabled={busyTag === b.tag}
-                            onClick={() => {
-                              if (!window.confirm(`Delete build ${b.tag} from ${worker.displayName}?`)) return;
-                              void withBusy(
-                                b.tag,
-                                () => api.deleteBuild(worker.id, b.tag).then(() => undefined),
-                                `Queued: delete ${b.tag}`
-                              );
-                            }}
-                            className="rounded-md border border-border-strong p-1.5 text-muted hover:border-danger/40 hover:text-danger disabled:opacity-50"
-                            aria-label={`Delete ${b.tag}`}
-                          >
-                            <IconTrash width={14} height={14} />
-                          </button>
-                        </>
-                      )}
-                    </div>
-                  </li>
+                        {unofficialRocmGpu && isRocmAssetName(b.asset_name) && (
+                          <Tooltip text={ROCM_COMMUNITY_TIP}>
+                            <StatusPill label="unofficial ROCm" tone="warning" />
+                          </Tooltip>
+                        )}
+                        {backendRisk(backendOfAsset(b.asset_name)) && (
+                          <Tooltip text={backendRisk(backendOfAsset(b.asset_name))!}>
+                            <StatusPill label={`${backendOfAsset(b.asset_name)}: not detected`} tone="warning" />
+                          </Tooltip>
+                        )}
+                      </div>
+                      <div className="flex items-center gap-2">
+                        {needsDriverUpdate && (
+                          <span className="text-xs font-medium text-warning">
+                            GPU tests may fail — update NVIDIA driver
+                          </span>
+                        )}
+                        {b.active ? (
+                          <StatusPill label="active" tone="accent" />
+                        ) : (
+                          <>
+                            <button
+                              type="button"
+                              disabled={busyTag === b.tag}
+                              onClick={() => {
+                                const risk = backendRisk(backendOfAsset(b.asset_name));
+                                if (
+                                  risk &&
+                                  !window.confirm(
+                                    `${risk}\n\nThis machine's tests will run on this build. Activate ${b.tag} anyway?`
+                                  )
+                                ) {
+                                  return;
+                                }
+                                void withBusy(
+                                  b.tag,
+                                  () => api.activateBuild(worker.id, b.tag).then(() => undefined),
+                                  `Queued: activate ${b.tag}`
+                                );
+                              }}
+                              className="rounded-md bg-accent px-2.5 py-1 text-xs font-semibold text-accent-fg disabled:opacity-50"
+                            >
+                              Activate
+                            </button>
+                            <button
+                              type="button"
+                              disabled={busyTag === b.tag}
+                              onClick={() => {
+                                if (!window.confirm(`Delete build ${b.tag} from ${worker.displayName}?`)) return;
+                                void withBusy(
+                                  b.tag,
+                                  () => api.deleteBuild(worker.id, b.tag).then(() => undefined),
+                                  `Queued: delete ${b.tag}`
+                                );
+                              }}
+                              className="rounded-md border border-border-strong p-1.5 text-muted hover:border-danger/40 hover:text-danger disabled:opacity-50"
+                              aria-label={`Delete ${b.tag}`}
+                            >
+                              <IconTrash width={14} height={14} />
+                            </button>
+                          </>
+                        )}
+                      </div>
+                    </li>
                   );
                 })}
               </ul>
@@ -831,7 +844,9 @@ export function WorkerCard({ worker, onRefresh }: { worker: Worker; onRefresh: (
                     onChange={(e) => setBrowseBackend(e.target.value === worker.backend ? null : e.target.value)}
                     className="rounded border border-border-strong bg-surface px-1.5 py-0.5 text-xs text-fg outline-none focus:border-accent"
                   >
-                    {Array.from(new Set([worker.backend, ...otherBackends, ...(shownBackend ? [shownBackend] : [])])).map((b) => (
+                    {Array.from(
+                      new Set([worker.backend, ...otherBackends, ...(shownBackend ? [shownBackend] : [])])
+                    ).map((b) => (
                       <option key={b} value={b}>
                         {b}
                         {b === detectedBackend ? " (auto-detected)" : ""}
@@ -842,7 +857,10 @@ export function WorkerCard({ worker, onRefresh }: { worker: Worker; onRefresh: (
               )}
             </div>
             {backendRisk(shownBackend) && (
-              <p role="alert" className="mt-1.5 rounded-lg border border-warning/40 bg-warning/5 px-3 py-2 text-xs text-warning">
+              <p
+                role="alert"
+                className="mt-1.5 rounded-lg border border-warning/40 bg-warning/5 px-3 py-2 text-xs text-warning"
+              >
                 {backendRisk(shownBackend)}
               </p>
             )}

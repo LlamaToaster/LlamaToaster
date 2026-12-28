@@ -23,5 +23,18 @@ const out = join(here, "store", "build", `llamatoaster-${version}-source.zip`);
 mkdirSync(dirname(out), { recursive: true });
 // Line endings as committed (LF), and without the store images, which no build reads,
 // or shared/'s test fixtures. Paths keep their repository prefix (extension/, shared/).
-git("-c", "core.autocrlf=false", "archive", "--format=zip", "-o", out, "HEAD", "--", "extension", "shared", ":!extension/store/media", ":!shared/__fixtures__");
+git(
+  "-c",
+  "core.autocrlf=false",
+  "archive",
+  "--format=zip",
+  "-o",
+  out,
+  "HEAD",
+  "--",
+  "extension",
+  "shared",
+  ":!extension/store/media",
+  ":!shared/__fixtures__"
+);
 console.log(`${out}\n  from commit ${git("rev-parse", "--short", "HEAD").trim()}`);

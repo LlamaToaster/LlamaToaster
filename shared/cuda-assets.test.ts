@@ -5,7 +5,11 @@ import type { LlamaCppAsset } from "./types.js";
 // Real asset names from ggml-org/llama.cpp releases (verified live against
 // b10612): two CUDA toolkit variants per platform/arch plus the cudart
 // redistributables, alongside every other backend.
-const asset = (name: string, size = 100): LlamaCppAsset => ({ name, download_url: `https://x/${name}`, size_bytes: size });
+const asset = (name: string, size = 100): LlamaCppAsset => ({
+  name,
+  download_url: `https://x/${name}`,
+  size_bytes: size,
+});
 
 describe("extractCudaVariant", () => {
   it("parses major.minor out of real cuda asset names", () => {
@@ -48,10 +52,7 @@ describe("cudaDriverSupports", () => {
 });
 
 describe("sortAssetsForWorker", () => {
-  const win = [
-    asset("llama-b10612-bin-win-cuda-13.3-x64.zip"),
-    asset("llama-b10612-bin-win-cuda-12.4-x64.zip"),
-  ];
+  const win = [asset("llama-b10612-bin-win-cuda-13.3-x64.zip"), asset("llama-b10612-bin-win-cuda-12.4-x64.zip")];
 
   it("keeps newest compatible CUDA variant first", () => {
     const sorted = sortAssetsForWorker(win, "13.3");
@@ -83,10 +84,7 @@ describe("sortAssetsForWorker", () => {
 
   it("orders incompatible variants oldest-first among themselves", () => {
     const sorted = sortAssetsForWorker(
-      [
-        asset("llama-b10612-bin-win-cuda-13.4-x64.zip"),
-        asset("llama-b10612-bin-win-cuda-13.3-x64.zip"),
-      ],
+      [asset("llama-b10612-bin-win-cuda-13.4-x64.zip"), asset("llama-b10612-bin-win-cuda-13.3-x64.zip")],
       "12.7"
     );
     expect(sorted.map((a) => a.name)).toEqual([

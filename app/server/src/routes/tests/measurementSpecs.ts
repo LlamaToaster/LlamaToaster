@@ -3,7 +3,12 @@
 import { CACHE_TYPE_VALUES, isKnownCacheType } from "../../../../../shared/engineSpec.js";
 import { validateFillCurveSpec } from "../../../../../shared/fillCurve.js";
 import { validateFitMapSpec } from "../../../../../shared/optimizeFlow.js";
-import { isProbeGranularity, isProbeMode, PROBE_GRANULARITIES, PROBE_MODES } from "../../../../../shared/probeLadder.js";
+import {
+  isProbeGranularity,
+  isProbeMode,
+  PROBE_GRANULARITIES,
+  PROBE_MODES,
+} from "../../../../../shared/probeLadder.js";
 import { validateSpeedRunSpec, validateThreadSweepSpec } from "../../../../../shared/speedRun.js";
 import { MAX_AXIS_VALUES, MAX_REPEATS, MIN_REPEATS } from "../../../../../shared/types.js";
 import type { CurvePointSpec, Model, ProbeTriggerSpec, TriggerPayload } from "../../../../../shared/types.js";
@@ -40,16 +45,23 @@ function validateProbeLadderExtras(p: ProbeTriggerSpec): string | null {
     axisMax = p.ladder.length - 1;
   }
   if (p.ctx_stops !== undefined) {
-    if (!Array.isArray(p.ctx_stops) || p.ctx_stops.length === 0 || p.ctx_stops.length > 16) return "probe.ctx_stops must list 1..16 contexts";
-    if (!p.ctx_stops.every((c) => Number.isInteger(c) && c >= 1024 && c <= 4_194_304)) return "probe.ctx_stops must be integers in [1024, 4194304]";
+    if (!Array.isArray(p.ctx_stops) || p.ctx_stops.length === 0 || p.ctx_stops.length > 16)
+      return "probe.ctx_stops must list 1..16 contexts";
+    if (!p.ctx_stops.every((c) => Number.isInteger(c) && c >= 1024 && c <= 4_194_304))
+      return "probe.ctx_stops must be integers in [1024, 4194304]";
   }
-  for (const [name, map] of [["seed", p.seed], ["cap", p.cap]] as const) {
+  for (const [name, map] of [
+    ["seed", p.seed],
+    ["cap", p.cap],
+  ] as const) {
     if (map === undefined) continue;
-    if (!map || typeof map !== "object" || Array.isArray(map)) return `probe.${name} must be an object keyed by context`;
+    if (!map || typeof map !== "object" || Array.isArray(map))
+      return `probe.${name} must be an object keyed by context`;
     const entries = Object.entries(map);
     if (entries.length > 16) return `probe.${name} has too many entries`;
     for (const [k, v] of entries) {
-      if (!/^\d{3,7}$/.test(k) || !Number.isInteger(v) || v < 0 || v > axisMax) return `probe.${name} values must be integers in [0, ${axisMax}]`;
+      if (!/^\d{3,7}$/.test(k) || !Number.isInteger(v) || v < 0 || v > axisMax)
+        return `probe.${name} values must be integers in [0, ${axisMax}]`;
     }
   }
   if (p.fa !== undefined && p.fa !== "on" && p.fa !== "off") return "probe.fa must be on or off";
@@ -140,10 +152,7 @@ function validateKneeSpec(k: NonNullable<TriggerPayload["knee"]>): string | null
       return "knee.slots must be 1..64 integers, at most " + MAX_AXIS_VALUES;
     }
   }
-  if (
-    k.repeats !== undefined &&
-    (!Number.isInteger(k.repeats) || k.repeats < MIN_REPEATS || k.repeats > MAX_REPEATS)
-  ) {
+  if (k.repeats !== undefined && (!Number.isInteger(k.repeats) || k.repeats < MIN_REPEATS || k.repeats > MAX_REPEATS)) {
     return `knee.repeats must be an integer between ${MIN_REPEATS} and ${MAX_REPEATS}`;
   }
   return null;
@@ -185,10 +194,7 @@ function validateCurvePoint(c: CurvePointSpec, trainedCtx: number | null, expand
       "cannot inherit a prompt-only grid's n_gen of 0; set curve_point.n_gen explicitly"
     );
   }
-  if (
-    c.repeats !== undefined &&
-    (!Number.isInteger(c.repeats) || c.repeats < MIN_REPEATS || c.repeats > MAX_REPEATS)
-  ) {
+  if (c.repeats !== undefined && (!Number.isInteger(c.repeats) || c.repeats < MIN_REPEATS || c.repeats > MAX_REPEATS)) {
     return `curve_point.repeats must be an integer between ${MIN_REPEATS} and ${MAX_REPEATS}`;
   }
   const curveContexts = curvePointContexts(c);

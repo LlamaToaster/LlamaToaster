@@ -1,9 +1,18 @@
 import { describe, expect, it } from "vitest";
-import { baseUrl, formatMib, loadSummary, modelsOnMachine, projectorFiles, settingsDiffer, withRemainder } from "./serveData";
+import {
+  baseUrl,
+  formatMib,
+  loadSummary,
+  modelsOnMachine,
+  projectorFiles,
+  settingsDiffer,
+  withRemainder,
+} from "./serveData";
 import type { DaemonStatus } from "../../../../../shared/daemonTypes";
 import type { Model, Worker } from "../../types";
 
-const model = (over: Partial<Model>) => ({ id: "x", source: "huggingface", hf_file: "a.gguf", filename: "a.gguf", ...over }) as Model;
+const model = (over: Partial<Model>) =>
+  ({ id: "x", source: "huggingface", hf_file: "a.gguf", filename: "a.gguf", ...over }) as Model;
 const worker = (paths: { path: string; sha256?: string }[]) => ({ modelFiles: paths }) as unknown as Worker;
 
 describe("modelsOnMachine", () => {
@@ -16,7 +25,11 @@ describe("modelsOnMachine", () => {
       model({ id: "4", hf_file: "mmproj-x.gguf" }),
     ];
     const w = worker([{ path: "on-disk.gguf" }, { path: "local-name.gguf", sha256: sha }, { path: "mmproj-x.gguf" }]);
-    expect(modelsOnMachine(models, w).map((m) => m.id).sort()).toEqual(["1", sha].sort());
+    expect(
+      modelsOnMachine(models, w)
+        .map((m) => m.id)
+        .sort()
+    ).toEqual(["1", sha].sort());
     expect(projectorFiles(w)).toEqual(["mmproj-x.gguf"]);
   });
 
@@ -45,7 +58,17 @@ describe("settingsDiffer", () => {
 
 describe("withRemainder", () => {
   it("accounts for what llama.cpp did not itemize", () => {
-    expect(withRemainder([{ label: "weights", mib: 863 }, { label: "kv", mib: 192 }, { label: "x", mib: null }], 1110, "runtime")).toEqual([
+    expect(
+      withRemainder(
+        [
+          { label: "weights", mib: 863 },
+          { label: "kv", mib: 192 },
+          { label: "x", mib: null },
+        ],
+        1110,
+        "runtime"
+      )
+    ).toEqual([
       { label: "weights", mib: 863 },
       { label: "kv", mib: 192 },
       { label: "runtime", mib: 55 },
@@ -67,6 +90,13 @@ describe("formatting", () => {
   });
 
   it("summarizes a load", () => {
-    expect(loadSummary({ settings: { ctx_size: 8192 }, actual: { gpu_layers: 49, total_layers: 49, n_ctx: 8192, n_slots: 1 }, build_tag: "b11609", requests: 2 })).toBe("49/49 layers · ctx 8,192 · 1 slot · b11609 · 2 requests");
+    expect(
+      loadSummary({
+        settings: { ctx_size: 8192 },
+        actual: { gpu_layers: 49, total_layers: 49, n_ctx: 8192, n_slots: 1 },
+        build_tag: "b11609",
+        requests: 2,
+      })
+    ).toBe("49/49 layers · ctx 8,192 · 1 slot · b11609 · 2 requests");
   });
 });

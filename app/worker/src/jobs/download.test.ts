@@ -65,7 +65,11 @@ afterEach(() => {
 });
 
 const run = (expected = sha(CONTENT)) =>
-  executeDownloadModelJob(worker, job, { hf_repo: "org/repo", hf_file: "model.gguf", expected_sha256: expected } as never);
+  executeDownloadModelJob(worker, job, {
+    hf_repo: "org/repo",
+    hf_file: "model.gguf",
+    expected_sha256: expected,
+  } as never);
 
 /** Sends the first bytes, then does `then` and never finishes on its own. */
 const cutAfter = (text: string, then: () => void) =>
@@ -85,8 +89,12 @@ describe("a model download", () => {
     expect(readFileSync(target, "utf8")).toBe(CONTENT);
     expect(existsSync(`${target}.part`)).toBe(false);
     expect(progress.at(-1)).toBe(CONTENT.length);
-    expect(cached).toMatchObject([{ path: "model.gguf", sha256: sha(CONTENT), state: "verified", hf_model_id: "org/repo/model.gguf" }]);
-    expect(reported).toMatchObject([{ ok: true, machine_id: "machine", sha256: sha(CONTENT), size_bytes: CONTENT.length }]);
+    expect(cached).toMatchObject([
+      { path: "model.gguf", sha256: sha(CONTENT), state: "verified", hf_model_id: "org/repo/model.gguf" },
+    ]);
+    expect(reported).toMatchObject([
+      { ok: true, machine_id: "machine", sha256: sha(CONTENT), size_bytes: CONTENT.length },
+    ]);
   });
 
   it("goes on from a partial file", async () => {
@@ -129,17 +137,19 @@ describe("a model download", () => {
 
     abort = new AbortController();
     job = { ...job, signal: abort.signal };
-    serve = () => cutAfter("more", () => {
-      discard = true;
-      abort.abort(new Error("cancelled by user"));
-    });
+    serve = () =>
+      cutAfter("more", () => {
+        discard = true;
+        abort.abort(new Error("cancelled by user"));
+      });
     await expect(run()).rejects.toThrow();
     expect(existsSync(`${target}.part`)).toBe(false);
     expect(reported[1]).toMatchObject({ ok: false, error: "cancelled by user" });
   });
 
   it("waits as long as Hugging Face asks, then goes on", async () => {
-    serve = (_range, request) => (request === 1 ? new Response("", { status: 429, headers: { "retry-after": "1" } }) : new Response(CONTENT));
+    serve = (_range, request) =>
+      request === 1 ? new Response("", { status: 429, headers: { "retry-after": "1" } }) : new Response(CONTENT);
     await run();
     expect(ranges).toHaveLength(2);
     expect(reported).toMatchObject([{ ok: true }]);
@@ -175,8 +185,12 @@ describe("a model download", () => {
   });
 
   it("refuses names that are not a repository and a file in it", async () => {
-    await expect(executeDownloadModelJob(worker, job, { hf_repo: "org", hf_file: "a.gguf" } as never)).rejects.toThrow("invalid hf_repo");
-    await expect(executeDownloadModelJob(worker, job, { hf_repo: "org/repo", hf_file: "../a.gguf" } as never)).rejects.toThrow("invalid hf_file");
+    await expect(executeDownloadModelJob(worker, job, { hf_repo: "org", hf_file: "a.gguf" } as never)).rejects.toThrow(
+      "invalid hf_repo"
+    );
+    await expect(
+      executeDownloadModelJob(worker, job, { hf_repo: "org/repo", hf_file: "../a.gguf" } as never)
+    ).rejects.toThrow("invalid hf_file");
     expect(ranges).toEqual([]);
   });
 });

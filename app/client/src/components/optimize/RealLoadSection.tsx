@@ -8,7 +8,14 @@ import { isActive, type FlowRun } from "./useOptimizeFlow";
 import type { ProbeAttemptDto, ProbeTriggerSpec } from "../../types";
 import { toLadderAttempts } from "../ProbeFrontier";
 import { probeOutcome, type ProbeOutcome } from "../../../../../shared/probeLadder.js";
-import { describePlacement, fromFit, ladderIndex, placementLadder, toArgs, type PlacementState } from "../../../../../shared/moePlacement.js";
+import {
+  describePlacement,
+  fromFit,
+  ladderIndex,
+  placementLadder,
+  toArgs,
+  type PlacementState,
+} from "../../../../../shared/moePlacement.js";
 import { candidateFromPoint, ctxLabel, fits, type FitSeries } from "../../../../../shared/optimizeFlow.js";
 import type { SpeedCandidate } from "../../../../../shared/speedRun.js";
 
@@ -18,7 +25,12 @@ import type { SpeedCandidate } from "../../../../../shared/speedRun.js";
 // search, seeded at fit's answer per context and walking fit's own placement
 // order (experts back front-first on MoE).
 
-function seedFor(series: FitSeries, ctx: number, ladder: PlacementState[] | null, moe: FlowContext["moe"]): number | null {
+function seedFor(
+  series: FitSeries,
+  ctx: number,
+  ladder: PlacementState[] | null,
+  moe: FlowContext["moe"]
+): number | null {
   const p = series.points.find((x) => x.ctx === ctx);
   if (!p || !fits(p)) return null;
   if (ladder && moe?.isMoe) {
@@ -27,7 +39,7 @@ function seedFor(series: FitSeries, ctx: number, ladder: PlacementState[] | null
     return i >= 0 ? i : null;
   }
   if (p.ngl == null) return null;
-  return p.ngl < 0 ? p.layers_total ?? null : p.ngl;
+  return p.ngl < 0 ? (p.layers_total ?? null) : p.ngl;
 }
 
 export function RealLoadSection({
@@ -97,9 +109,9 @@ export function RealLoadSection({
     <div className="mt-5 border-t border-border pt-4">
       <Kicker className="mb-1">Optional · real-load check</Kicker>
       <p className="text-sm text-fg-2">
-        Fit predicts from the driver&apos;s free-memory figure, which ignores other apps. Real loads find the most layers that keep every byte in
-        VRAM (no spill) and the most whose claim stays below free VRAM — sometimes 1–2 layers more, sometimes fewer. Several model loads per
-        context, so this takes longer.
+        Fit predicts from the driver&apos;s free-memory figure, which ignores other apps. Real loads find the most
+        layers that keep every byte in VRAM (no spill) and the most whose claim stays below free VRAM — sometimes 1–2
+        layers more, sometimes fewer. Several model loads per context, so this takes longer.
       </p>
       <div className="mt-3 flex flex-wrap items-center gap-3">
         <label className="flex items-center gap-2 text-sm">
@@ -148,8 +160,16 @@ export function RealLoadSection({
         </Btn>
         <span className="font-mono text-xs text-muted">{fmtDuration(picked.size * 6 * 40 + 120)} · up to 40 loads</span>
       </div>
-      {error && <div className="mt-3"><Notice tone="fail">{error}</Notice></div>}
-      {run && active && <div className="mt-3"><RunProgress run={run} /></div>}
+      {error && (
+        <div className="mt-3">
+          <Notice tone="fail">{error}</Notice>
+        </div>
+      )}
+      {run && active && (
+        <div className="mt-3">
+          <RunProgress run={run} />
+        </div>
+      )}
       {run && !active && (run.test.status === "failed" || run.test.status === "cancelled") && (
         <div className="mt-3">
           <Notice tone="fail">{realLoadFailure(run)}</Notice>
@@ -225,30 +245,52 @@ function RealLoadResult({
     return `${index} of ${ctx.layersTotal ?? "?"} layers on GPU`;
   };
   const argsOf = (index: number) => (ladder && ctx.moe ? toArgs(ladder[index], ctx.moe) : { ngl: index, ot: null });
-  const setupSeries = series.find((s) => s.ctk === spec.kv_pair[0] && s.ctv === spec.kv_pair[1] && s.fa === (spec.fa ?? "on"));
+  const setupSeries = series.find(
+    (s) => s.ctk === spec.kv_pair[0] && s.ctv === spec.kv_pair[1] && s.fa === (spec.fa ?? "on")
+  );
 
   return (
     <div className="mt-4 overflow-x-auto">
       <table className="w-full border-collapse text-left">
         <thead>
           <tr className="border-b border-border-strong font-mono text-xs text-muted">
-            <th scope="col" className="px-3 py-2 font-normal">Context</th>
-            <th scope="col" className="px-2 py-2 font-normal">No spill (measured)</th>
-            <th scope="col" className="px-2 py-2 font-normal">Claim below free VRAM</th>
-            <th scope="col" className="px-2 py-2 font-normal">Fit predicted</th>
+            <th scope="col" className="px-3 py-2 font-normal">
+              Context
+            </th>
+            <th scope="col" className="px-2 py-2 font-normal">
+              No spill (measured)
+            </th>
+            <th scope="col" className="px-2 py-2 font-normal">
+              Claim below free VRAM
+            </th>
+            <th scope="col" className="px-2 py-2 font-normal">
+              Fit predicted
+            </th>
             <th scope="col" className="px-3 py-2 font-normal" />
           </tr>
         </thead>
         <tbody>
-          {(outcome?.curve ?? spec.ctx_stops?.map((c) => ({ ctx: c, fit: null, clean: { value: null, resolved: false, control: "none" } })) ?? []).map((stop) => {
+          {(
+            outcome?.curve ??
+            spec.ctx_stops?.map((c) => ({
+              ctx: c,
+              fit: null,
+              clean: { value: null, resolved: false, control: "none" },
+            })) ??
+            []
+          ).map((stop) => {
             const seed = spec.seed?.[String(stop.ctx)];
             const clean = stop.clean.resolved ? stop.clean.value : null;
             const point = setupSeries?.points.find((p) => p.ctx === stop.ctx);
             return (
               <tr key={stop.ctx} className="border-b border-border text-sm">
                 <td className="px-3 py-2 font-mono text-xs">{ctxLabel(stop.ctx)}</td>
-                <td className="px-2 py-2">{stop.clean.resolved ? describe(clean) : active ? "searching…" : "not settled"}</td>
-                <td className="px-2 py-2">{stop.fit ? (stop.fit.resolved ? describe(stop.fit.value) : "—") : "no free-VRAM reading"}</td>
+                <td className="px-2 py-2">
+                  {stop.clean.resolved ? describe(clean) : active ? "searching…" : "not settled"}
+                </td>
+                <td className="px-2 py-2">
+                  {stop.fit ? (stop.fit.resolved ? describe(stop.fit.value) : "—") : "no free-VRAM reading"}
+                </td>
                 <td className="px-2 py-2 text-fg-2">{seed != null ? describe(seed) : "—"}</td>
                 <td className="px-3 py-2 text-right">
                   {clean != null && point && stop.ctx >= ctx.targetCtx && (
@@ -272,9 +314,17 @@ function RealLoadResult({
           })}
         </tbody>
       </table>
-      {outcome?.curve?.some((s) => s.clean.resolved && s.clean.value != null && spec.seed?.[String(s.ctx)] != null && s.clean.value < spec.seed[String(s.ctx)]) && (
+      {outcome?.curve?.some(
+        (s) =>
+          s.clean.resolved &&
+          s.clean.value != null &&
+          spec.seed?.[String(s.ctx)] != null &&
+          s.clean.value < spec.seed[String(s.ctx)]
+      ) && (
         <div className="mt-3">
-          <Notice tone="warn">Real loads kept fewer layers than fit predicted — the 1536 MiB margin is the safer choice on this machine.</Notice>
+          <Notice tone="warn">
+            Real loads kept fewer layers than fit predicted — the 1536 MiB margin is the safer choice on this machine.
+          </Notice>
         </div>
       )}
     </div>

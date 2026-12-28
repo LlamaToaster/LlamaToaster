@@ -60,7 +60,8 @@ export function useMemoryCheck({
   // working-set limit); everything below checks against that, not the pool.
   const metalLimit = useMemo(() => {
     if (workerHardware?.platform !== "darwin" || workerHardware.unified_memory !== true) return null;
-    const totalMib = liveVram?.gpu_memory_total_mib ?? (workerHardware.mem_total_bytes ? workerHardware.mem_total_bytes / 1048576 : 0);
+    const totalMib =
+      liveVram?.gpu_memory_total_mib ?? (workerHardware.mem_total_bytes ? workerHardware.mem_total_bytes / 1048576 : 0);
     const listed = workerHardware.gpu.find((g) => g.vram_listed_total_mb != null)?.vram_listed_total_mb;
     return resolveMetalBudget({ totalMib, listedMib: listed, macosMajor: macosMajor(workerHardware.os?.name) });
   }, [workerHardware, liveVram]);
@@ -83,7 +84,9 @@ export function useMemoryCheck({
     const poolFree = liveVram.vram_free_before_mib;
     const poolTotal = liveVram.gpu_memory_total_mib;
     const freeMib =
-      metalLimit && poolTotal != null ? Math.min(poolFree, Math.max(0, metalLimit.mib - (poolTotal - poolFree))) : poolFree;
+      metalLimit && poolTotal != null
+        ? Math.min(poolFree, Math.max(0, metalLimit.mib - (poolTotal - poolFree)))
+        : poolFree;
     return {
       modelSizeBytes: selectedModel.size_bytes,
       neededMib,

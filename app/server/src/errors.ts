@@ -5,7 +5,10 @@
 // status/message pairing lives in one place instead of being repeated at
 // every call site.
 export class HttpError extends Error {
-  constructor(message: string, readonly statusCode: number) {
+  constructor(
+    message: string,
+    readonly statusCode: number
+  ) {
     super(message);
     this.name = "HttpError";
   }

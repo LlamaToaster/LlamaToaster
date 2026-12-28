@@ -42,7 +42,9 @@ function plainLabel(value: string | null): string | null {
   return value !== null && /^[\p{L}\p{N} ()._+\-/,:®™@]{1,64}$/u.test(value) ? value : null;
 }
 
-function labelledFacets(rows: { value: string; contributor_count: number }[]): { value: string; contributorCount: number }[] {
+function labelledFacets(
+  rows: { value: string; contributor_count: number }[]
+): { value: string; contributorCount: number }[] {
   return rows.flatMap((r) => {
     const value = plainLabel(r.value);
     return value === null ? [] : [{ value, contributorCount: r.contributor_count }];
@@ -123,18 +125,18 @@ export const communityRepo = {
         filters.gpuModel ?? null,
         filters.gpuModel ?? null
       ) as {
-        model_id: string;
-        model_filename: string | null;
-        backend: string;
-        test_type: string;
-        platform: string | null;
-        gpu_model: string | null;
-        contributor_count: number;
-        run_count: number;
-        avg_tps: number;
-        avg_ram_peak_mib: number | null;
-        avg_vram_peak_mib: number | null;
-      }[];
+      model_id: string;
+      model_filename: string | null;
+      backend: string;
+      test_type: string;
+      platform: string | null;
+      gpu_model: string | null;
+      contributor_count: number;
+      run_count: number;
+      avg_tps: number;
+      avg_ram_peak_mib: number | null;
+      avg_vram_peak_mib: number | null;
+    }[];
     return rows.map((row) => ({
       modelId: row.model_id,
       modelFilename: row.model_filename,
@@ -206,7 +208,11 @@ export const communityRepo = {
       .all(callerId) as { value: string; contributor_count: number }[];
 
     return {
-      models: models.map((m) => ({ modelId: m.model_id, value: m.filename ?? m.model_id, contributorCount: m.contributor_count })),
+      models: models.map((m) => ({
+        modelId: m.model_id,
+        value: m.filename ?? m.model_id,
+        contributorCount: m.contributor_count,
+      })),
       backends: labelledFacets(backends),
       platforms: labelledFacets(platforms),
       gpuModels: labelledFacets(gpuModels),

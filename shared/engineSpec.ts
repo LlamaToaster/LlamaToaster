@@ -17,17 +17,7 @@ export function isLegalEnginePair(pair: EnginePair): boolean {
   return LEGAL_ENGINE_PAIRS.some((p) => p.engine === pair.engine && p.spec === pair.spec);
 }
 
-export const CACHE_TYPE_VALUES = [
-  "f32",
-  "bf16",
-  "f16",
-  "q8_0",
-  "q5_0",
-  "q5_1",
-  "q4_1",
-  "q4_0",
-  "iq4_nl",
-] as const;
+export const CACHE_TYPE_VALUES = ["f32", "bf16", "f16", "q8_0", "q5_0", "q5_1", "q4_1", "q4_0", "iq4_nl"] as const;
 
 export type CacheType = (typeof CACHE_TYPE_VALUES)[number];
 

@@ -50,10 +50,10 @@ export function Workers() {
         <div>
           <h1 className="m-0 font-display text-[32px] font-semibold leading-tight text-fg">Machines</h1>
           <p className="mt-2 max-w-2xl text-sm text-muted">
-            llama.cpp build management per worker. Choose a build or another backend here. A build
-            only downloads on its own when something you asked for needs one and the machine has none
-            that can do it, and the page you asked from says so first. Installable versions are checked
-            against GitHub every few minutes and refreshed whenever this page loads.
+            llama.cpp build management per worker. Choose a build or another backend here. A build only downloads on its
+            own when something you asked for needs one and the machine has none that can do it, and the page you asked
+            from says so first. Installable versions are checked against GitHub every few minutes and refreshed whenever
+            this page loads.
           </p>
         </div>
       </div>
@@ -100,9 +100,7 @@ export function Workers() {
         </details>
       )}
 
-      {loaded && order.length === 0 && (
-        <p className="mt-6 text-sm text-muted">No workers configured.</p>
-      )}
+      {loaded && order.length === 0 && <p className="mt-6 text-sm text-muted">No workers configured.</p>}
 
       <div className="mt-6 grid grid-cols-1 gap-4 lg:grid-cols-2">
         {order.map((id) => {

@@ -1,9 +1,13 @@
 /* LlamaToaster marks on Hugging Face's GGUF quant chips. While the extension
    runs on a GGUF page (content.ts sets html.lt-on), Hugging Face's own
    compatibility icons are removed from the chips altogether. */
-.lt-on div[class*="group/gguf"] button svg { display: none !important; }
+.lt-on div[class*="group/gguf"] button svg {
+  display: none !important;
+}
 /* ...but not the bread mark itself (more specific, so it wins). */
-.lt-on div[class*="group/gguf"] button .lt-mark svg { display: block !important; }
+.lt-on div[class*="group/gguf"] button .lt-mark svg {
+  display: block !important;
+}
 .lt-mark {
   display: inline-flex;
   align-items: center;
@@ -22,24 +26,67 @@
   border-radius: 8px;
   background: #000;
   color: #fff;
-  font: 500 13px/1.35 "Source Sans Pro", ui-sans-serif, system-ui, sans-serif;
+  font:
+    500 13px/1.35 "Source Sans Pro",
+    ui-sans-serif,
+    system-ui,
+    sans-serif;
   pointer-events: none;
   white-space: pre-line;
   /* A long unbroken word (a file name, a path) wraps instead of running out of the box. */
   overflow-wrap: break-word;
 }
 /* More details: verdict, model and context, then where the memory goes. */
-.lt-tip-detail { white-space: normal; }
-.lt-tip-verdict { font-weight: 700; margin-bottom: 4px; }
-.lt-tip-facts { display: grid; grid-template-columns: auto 1fr; column-gap: 10px; margin-bottom: 6px; }
-.lt-tip-k, .lt-tip-head th, .lt-tip-unit, .lt-tip-limit { color: #9ca3af; }
-.lt-tip-table { border-collapse: collapse; font-variant-numeric: tabular-nums; }
-.lt-tip-table th, .lt-tip-table td { padding: 0 0 0 14px; font-weight: 400; text-align: right; }
-.lt-tip-table th:first-child { padding-left: 0; text-align: left; }
-.lt-tip-head th { font-size: 12px; }
-.lt-tip-rule td { padding: 3px 0 1px; font-size: 11px; text-align: left; border-bottom: 1px solid #4b5563; }
-.lt-tip-table tr.lt-tip-rule + tr > * { padding-top: 2px; }
-.lt-tip-used > * { font-weight: 700 !important; border-top: 1px solid #4b5563; padding-top: 2px !important; }
+.lt-tip-detail {
+  white-space: normal;
+}
+.lt-tip-verdict {
+  font-weight: 700;
+  margin-bottom: 4px;
+}
+.lt-tip-facts {
+  display: grid;
+  grid-template-columns: auto 1fr;
+  column-gap: 10px;
+  margin-bottom: 6px;
+}
+.lt-tip-k,
+.lt-tip-head th,
+.lt-tip-unit,
+.lt-tip-limit {
+  color: #9ca3af;
+}
+.lt-tip-table {
+  border-collapse: collapse;
+  font-variant-numeric: tabular-nums;
+}
+.lt-tip-table th,
+.lt-tip-table td {
+  padding: 0 0 0 14px;
+  font-weight: 400;
+  text-align: right;
+}
+.lt-tip-table th:first-child {
+  padding-left: 0;
+  text-align: left;
+}
+.lt-tip-head th {
+  font-size: 12px;
+}
+.lt-tip-rule td {
+  padding: 3px 0 1px;
+  font-size: 11px;
+  text-align: left;
+  border-bottom: 1px solid #4b5563;
+}
+.lt-tip-table tr.lt-tip-rule + tr > * {
+  padding-top: 2px;
+}
+.lt-tip-used > * {
+  font-weight: 700 !important;
+  border-top: 1px solid #4b5563;
+  padding-top: 2px !important;
+}
 .lt-tip::after {
   content: "";
   position: absolute;
@@ -52,11 +99,20 @@
 
 /* The toaster that replaces Hugging Face's "Hardware compatibility" heading.
    Its dial turns while the headers are read. */
-.lt-hw-head > :not(.lt-bar) { display: none !important; }
+.lt-hw-head > :not(.lt-bar) {
+  display: none !important;
+}
 /* Typography and colour come from Hugging Face's own heading classes
    (text-smd, text-gray-500), so it matches in light and dark mode. */
-.lt-bar { min-width: 0; cursor: pointer; }
-.lt-bar-text { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.lt-bar {
+  min-width: 0;
+  cursor: pointer;
+}
+.lt-bar-text {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
 .lt-toaster {
   flex: none;
   display: inline-flex;
@@ -70,153 +126,455 @@
 }
 /* Bigger than HF's 15px heading icon on purpose: it's the button. The
    negative margins keep the heading row from growing much. */
-.lt-toaster-svg { display: block; width: 39px; height: 32px; margin: -5px 0; }
-.lt-bar:hover .lt-toaster { transform: translateY(-1px); }
-.lt-toaster:focus-visible { outline: 2px solid #c27a10; outline-offset: 2px; }
-.lt-toaster.lt-spin .lt-knob { animation: lt-knob-turn 0.9s linear infinite; }
-@keyframes lt-knob-turn { to { transform: rotate(360deg); } }
+.lt-toaster-svg {
+  display: block;
+  width: 39px;
+  height: 32px;
+  margin: -5px 0;
+}
+.lt-bar:hover .lt-toaster {
+  transform: translateY(-1px);
+}
+.lt-toaster:focus-visible {
+  outline: 2px solid #c27a10;
+  outline-offset: 2px;
+}
+.lt-toaster.lt-spin .lt-knob {
+  animation: lt-knob-turn 0.9s linear infinite;
+}
+@keyframes lt-knob-turn {
+  to {
+    transform: rotate(360deg);
+  }
+}
 /* A check done: the dial makes one last turn, slowing down, and over that
    same turn the flames rise out of the slot (above the toaster, which keeps
    its size: the svg lets them overflow). They stay until the next check. */
-.lt-toaster-svg { overflow: visible; }
-.lt-flame { transform: translateY(50px); visibility: hidden; transition: transform 0.15s ease-in, visibility 0s 0.15s; }
-.lt-toaster.lt-fire .lt-flame { transform: none; visibility: visible; transition: transform 0.9s cubic-bezier(0.4, 0.4, 0.6, 1); }
+.lt-toaster-svg {
+  overflow: visible;
+}
+.lt-flame {
+  transform: translateY(50px);
+  visibility: hidden;
+  transition:
+    transform 0.15s ease-in,
+    visibility 0s 0.15s;
+}
+.lt-toaster.lt-fire .lt-flame {
+  transform: none;
+  visibility: visible;
+  transition: transform 0.9s cubic-bezier(0.4, 0.4, 0.6, 1);
+}
 /* Its own keyframes: under the spin's name the browser would carry on the running animation instead of starting a new turn. */
-.lt-toaster.lt-fire-turn .lt-knob { animation: lt-knob-last 0.9s cubic-bezier(0.4, 0.4, 0.6, 1) 1; }
-@keyframes lt-knob-last { to { transform: rotate(360deg); } }
+.lt-toaster.lt-fire-turn .lt-knob {
+  animation: lt-knob-last 0.9s cubic-bezier(0.4, 0.4, 0.6, 1) 1;
+}
+@keyframes lt-knob-last {
+  to {
+    transform: rotate(360deg);
+  }
+}
 /* The lever on the right wall: pushed down when a check starts, held there while
    headers are read, and popped back up with a little bounce as the flames come out. */
-.lt-lever { transition: transform 0.45s cubic-bezier(0.3, 1.7, 0.55, 1); }
-.lt-toaster.lt-spin .lt-lever { transform: translateY(36px); transition: transform 0.22s cubic-bezier(0.5, 0, 0.9, 0.6); }
+.lt-lever {
+  transition: transform 0.45s cubic-bezier(0.3, 1.7, 0.55, 1);
+}
+.lt-toaster.lt-spin .lt-lever {
+  transform: translateY(36px);
+  transition: transform 0.22s cubic-bezier(0.5, 0, 0.9, 0.6);
+}
 /* The slot heats up: it fades in slowly while a check runs, breathes a little,
    and cools down as the flames come out. */
-.lt-slot-glow { opacity: 0; transition: opacity 0.8s ease-out; }
-.lt-toaster.lt-spin .lt-slot-glow { opacity: 0.4; transition: opacity 1.4s ease-in; animation: lt-glow-breathe 2.4s ease-in-out 1.4s infinite; }
-@keyframes lt-glow-breathe { 50% { opacity: 0.25; } }
-@media (prefers-reduced-motion: reduce) {
-  .lt-lever, .lt-toaster.lt-spin .lt-lever { transition: none; }
-  .lt-toaster.lt-spin .lt-slot-glow { animation: none; }
+.lt-slot-glow {
+  opacity: 0;
+  transition: opacity 0.8s ease-out;
+}
+.lt-toaster.lt-spin .lt-slot-glow {
+  opacity: 0.4;
+  transition: opacity 1.4s ease-in;
+  animation: lt-glow-breathe 2.4s ease-in-out 1.4s infinite;
+}
+@keyframes lt-glow-breathe {
+  50% {
+    opacity: 0.25;
+  }
 }
 @media (prefers-reduced-motion: reduce) {
-  .lt-toaster.lt-spin .lt-knob { animation: lt-knob-pulse 1s ease-in-out infinite; }
-  @keyframes lt-knob-pulse { 50% { opacity: 0.4; } }
-  .lt-toaster.lt-fire-turn .lt-knob { animation: none; }
-  .lt-flame { transform: none; opacity: 0; transition: opacity 0.15s, visibility 0s 0.15s; }
-  .lt-toaster.lt-fire .lt-flame { opacity: 1; transition: opacity 0.6s; }
+  .lt-lever,
+  .lt-toaster.lt-spin .lt-lever {
+    transition: none;
+  }
+  .lt-toaster.lt-spin .lt-slot-glow {
+    animation: none;
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  .lt-toaster.lt-spin .lt-knob {
+    animation: lt-knob-pulse 1s ease-in-out infinite;
+  }
+  @keyframes lt-knob-pulse {
+    50% {
+      opacity: 0.4;
+    }
+  }
+  .lt-toaster.lt-fire-turn .lt-knob {
+    animation: none;
+  }
+  .lt-flame {
+    transform: none;
+    opacity: 0;
+    transition:
+      opacity 0.15s,
+      visibility 0s 0.15s;
+  }
+  .lt-toaster.lt-fire .lt-flame {
+    opacity: 1;
+    transition: opacity 0.6s;
+  }
 }
 
 /* Under the toaster: the model's shape and the context slider (the same
    setting as the popup's slider; moving either moves the other). */
 .lt-info {
-  --lt-ink: #4b5563; --lt-ink-2: #6b7280; --lt-val: #c2410c;
+  --lt-ink: #4b5563;
+  --lt-ink-2: #6b7280;
+  --lt-val: #c2410c;
   margin: 12px 0 10px;
-  font: 13px/1.4 "Source Sans Pro", ui-sans-serif, system-ui, sans-serif;
+  font:
+    13px/1.4 "Source Sans Pro",
+    ui-sans-serif,
+    system-ui,
+    sans-serif;
   color: var(--lt-ink);
 }
-.lt-info.lt-dark { --lt-ink: #d1d5db; --lt-ink-2: #9ca3af; --lt-val: #ffb066; }
+.lt-info.lt-dark {
+  --lt-ink: #d1d5db;
+  --lt-ink-2: #9ca3af;
+  --lt-val: #ffb066;
+}
 /* The facts line always takes its row (blank until a header is read), so the
    block does not grow when the model's shape arrives. */
-.lt-info-facts { color: var(--lt-ink); margin-bottom: 4px; cursor: default; min-height: 1.4em; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
-.lt-info-facts.lt-empty { color: var(--lt-ink-2); }
-.lt-info-warn { --lt-ink: #4b5563; --lt-ink-2: #6b7280; margin: 10px 0 0; font: 12px/1.35 "Source Sans Pro", ui-sans-serif, system-ui, sans-serif; padding: 5px 8px; border-left: 3px solid #e03131; border-radius: 3px; background: rgba(224, 49, 49, 0.12); color: var(--lt-ink); line-height: 1.35; }
-.lt-info-warn.lt-dark { --lt-ink: #d1d5db; --lt-ink-2: #9ca3af; }
-.lt-info-warn.lt-yellow { border-left-color: #f59f00; background: rgba(245, 159, 0, 0.14); }
-.lt-info-warn.lt-green { border-left-color: #2f9e44; background: rgba(47, 158, 68, 0.12); }
-.lt-info-warn[hidden] { display: none; }
-.lt-info-warn { display: flex; gap: 6px; align-items: flex-start; }
-.lt-warn-ico { flex: none; font-size: 1.25em; line-height: 1; color: #dc2626; }
-.lt-yellow .lt-warn-ico { color: #eab308; }
-.lt-green .lt-warn-ico { color: #16a34a; }
-.lt-warn-text { display: flex; flex-direction: column; gap: 2px; }
-.lt-warn-hint { font-weight: 600; }
-.lt-warn-hide:focus-visible { outline: 2px solid var(--lt-focus, #c27a10); outline-offset: 1px; }
-.lt-warn-hide { flex: none; align-self: flex-start; margin-left: auto; padding: 0 2px; border: 0; background: none; color: var(--lt-ink-2); font: inherit; text-decoration: underline; cursor: pointer; }
-.lt-warn-hide:hover { color: var(--lt-ink); }
-.lt-info-ctx { display: flex; justify-content: flex-end; align-items: baseline; gap: 0.3em; margin-top: 2px; color: var(--lt-ink-2); }
-.lt-info-v { font-variant-numeric: tabular-nums; }
+.lt-info-facts {
+  color: var(--lt-ink);
+  margin-bottom: 4px;
+  cursor: default;
+  min-height: 1.4em;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+.lt-info-facts.lt-empty {
+  color: var(--lt-ink-2);
+}
+.lt-info-warn {
+  --lt-ink: #4b5563;
+  --lt-ink-2: #6b7280;
+  margin: 10px 0 0;
+  font:
+    12px/1.35 "Source Sans Pro",
+    ui-sans-serif,
+    system-ui,
+    sans-serif;
+  padding: 5px 8px;
+  border-left: 3px solid #e03131;
+  border-radius: 3px;
+  background: rgba(224, 49, 49, 0.12);
+  color: var(--lt-ink);
+  line-height: 1.35;
+}
+.lt-info-warn.lt-dark {
+  --lt-ink: #d1d5db;
+  --lt-ink-2: #9ca3af;
+}
+.lt-info-warn.lt-yellow {
+  border-left-color: #f59f00;
+  background: rgba(245, 159, 0, 0.14);
+}
+.lt-info-warn.lt-green {
+  border-left-color: #2f9e44;
+  background: rgba(47, 158, 68, 0.12);
+}
+.lt-info-warn[hidden] {
+  display: none;
+}
+.lt-info-warn {
+  display: flex;
+  gap: 6px;
+  align-items: flex-start;
+}
+.lt-warn-ico {
+  flex: none;
+  font-size: 1.25em;
+  line-height: 1;
+  color: #dc2626;
+}
+.lt-yellow .lt-warn-ico {
+  color: #eab308;
+}
+.lt-green .lt-warn-ico {
+  color: #16a34a;
+}
+.lt-warn-text {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+}
+.lt-warn-hint {
+  font-weight: 600;
+}
+.lt-warn-hide:focus-visible {
+  outline: 2px solid var(--lt-focus, #c27a10);
+  outline-offset: 1px;
+}
+.lt-warn-hide {
+  flex: none;
+  align-self: flex-start;
+  margin-left: auto;
+  padding: 0 2px;
+  border: 0;
+  background: none;
+  color: var(--lt-ink-2);
+  font: inherit;
+  text-decoration: underline;
+  cursor: pointer;
+}
+.lt-warn-hide:hover {
+  color: var(--lt-ink);
+}
+.lt-info-ctx {
+  display: flex;
+  justify-content: flex-end;
+  align-items: baseline;
+  gap: 0.3em;
+  margin-top: 2px;
+  color: var(--lt-ink-2);
+}
+.lt-info-v {
+  font-variant-numeric: tabular-nums;
+}
 /* The context number in a fixed box set to its right edge: "tokens" after it stays put as the number rolls. */
-.lt-info-v .lt-num { display: inline-block; min-width: 4.9ch; text-align: right; }
+.lt-info-v .lt-num {
+  display: inline-block;
+  min-width: 4.9ch;
+  text-align: right;
+}
 /* "More details": a quiet text toggle in the page's own grey, not a native
    blue checkbox. */
-.lt-info-more { display: inline-flex; align-items: center; gap: 0.4em; margin-right: auto; color: var(--lt-ink-2); cursor: pointer; user-select: none; }
-.lt-info-more:hover { color: var(--lt-ink); }
-.lt-info-more input {
-  -webkit-appearance: none; appearance: none; flex: none;
-  width: 12px; height: 12px; margin: 0; border: 1px solid currentColor; border-radius: 3px;
-  background: transparent; cursor: pointer; outline: none; box-shadow: none; display: grid; place-content: center;
+.lt-info-more {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.4em;
+  margin-right: auto;
+  color: var(--lt-ink-2);
+  cursor: pointer;
+  user-select: none;
 }
-.lt-info-more input::after { content: ""; width: 6px; height: 6px; border-radius: 1px; background: var(--lt-val); transform: scale(0); transition: transform 0.12s ease; }
-.lt-info-more input:checked { border-color: var(--lt-val); }
-.lt-info-more input:checked::after { transform: scale(1); }
-.lt-info-more input:focus:not(:focus-visible) { outline: none; box-shadow: none; }
-.lt-info-more input:focus-visible { outline: 2px solid var(--lt-focus); outline-offset: 2px; }
-.lt-range { --frac: 0; -webkit-appearance: none; appearance: none; display: block; width: 100%; height: 22px; margin: 2px 0 0; background: transparent; }
+.lt-info-more:hover {
+  color: var(--lt-ink);
+}
+.lt-info-more input {
+  -webkit-appearance: none;
+  appearance: none;
+  flex: none;
+  width: 12px;
+  height: 12px;
+  margin: 0;
+  border: 1px solid currentColor;
+  border-radius: 3px;
+  background: transparent;
+  cursor: pointer;
+  outline: none;
+  box-shadow: none;
+  display: grid;
+  place-content: center;
+}
+.lt-info-more input::after {
+  content: "";
+  width: 6px;
+  height: 6px;
+  border-radius: 1px;
+  background: var(--lt-val);
+  transform: scale(0);
+  transition: transform 0.12s ease;
+}
+.lt-info-more input:checked {
+  border-color: var(--lt-val);
+}
+.lt-info-more input:checked::after {
+  transform: scale(1);
+}
+.lt-info-more input:focus:not(:focus-visible) {
+  outline: none;
+  box-shadow: none;
+}
+.lt-info-more input:focus-visible {
+  outline: 2px solid var(--lt-focus);
+  outline-offset: 2px;
+}
+.lt-range {
+  --frac: 0;
+  -webkit-appearance: none;
+  appearance: none;
+  display: block;
+  width: 100%;
+  height: 22px;
+  margin: 2px 0 0;
+  background: transparent;
+}
 /* Unknown max context: grey and locked; becoming enabled fades to the orange coil. */
-.lt-range::-webkit-slider-runnable-track, .lt-range::-webkit-slider-thumb { transition: filter 0.35s ease-out, opacity 0.35s ease-out; }
-.lt-range:disabled::-webkit-slider-runnable-track { filter: grayscale(1); opacity: 0.6; }
-.lt-range:disabled::-webkit-slider-thumb { filter: grayscale(1); opacity: 0.6; cursor: default; }
-.lt-range:focus-visible { outline: 2px solid var(--lt-focus); outline-offset: 1px; }
+.lt-range::-webkit-slider-runnable-track,
+.lt-range::-webkit-slider-thumb {
+  transition:
+    filter 0.35s ease-out,
+    opacity 0.35s ease-out;
+}
+.lt-range:disabled::-webkit-slider-runnable-track {
+  filter: grayscale(1);
+  opacity: 0.6;
+}
+.lt-range:disabled::-webkit-slider-thumb {
+  filter: grayscale(1);
+  opacity: 0.6;
+  cursor: default;
+}
+.lt-range:focus-visible {
+  outline: 2px solid var(--lt-focus);
+  outline-offset: 1px;
+}
 /* The toaster-element look: a glowing element in a slot, a metal knob. Same
    shape on both themes; only the colours change (light slot and knob on a light
    page). The glow is smooth: coil bands aliased into ripples at 125%/150% zoom.
    The colours are the popup's --slot-* / --knob-* / --scale-dot tokens, by the same names. */
 .lt-info {
   --lt-focus: #9a5a0c;
-  --lt-slot-border: #e3e5e8; --lt-slot-bg: #eceef1;
+  --lt-slot-border: #e3e5e8;
+  --lt-slot-bg: #eceef1;
   --lt-slot-coil: linear-gradient(#fbd896, #f0a21e 60%, #d98a17);
   --lt-slot-shadow: inset 0 1px 2px rgba(17, 24, 39, 0.12);
-  --lt-scale-dot: rgba(17, 24, 39, 0.3); --lt-scale-dot-on: #d98a17;
-  --lt-knob-border: #c9cdd3; --lt-knob-bg: linear-gradient(#ffffff, #eef0f3);
-  --lt-knob-groove: rgba(17, 24, 39, 0.18); --lt-knob-shadow: 0 1px 3px rgba(17, 24, 39, 0.18);
+  --lt-scale-dot: rgba(17, 24, 39, 0.3);
+  --lt-scale-dot-on: #d98a17;
+  --lt-knob-border: #c9cdd3;
+  --lt-knob-bg: linear-gradient(#ffffff, #eef0f3);
+  --lt-knob-groove: rgba(17, 24, 39, 0.18);
+  --lt-knob-shadow: 0 1px 3px rgba(17, 24, 39, 0.18);
 }
 .lt-info.lt-dark {
   --lt-focus: #f5a623;
-  --lt-slot-border: #000; --lt-slot-bg: linear-gradient(#050403, #110d09);
+  --lt-slot-border: #000;
+  --lt-slot-bg: linear-gradient(#050403, #110d09);
   --lt-slot-coil: linear-gradient(#ffcf8a, #ff8a2a 50%, #d9480f);
   --lt-slot-shadow: inset 0 1px 3px rgba(0, 0, 0, 0.9), 0 0 9px rgba(255, 90, 20, 0.16);
-  --lt-scale-dot: rgba(255, 255, 255, 0.28); --lt-scale-dot-on: #ff8a2a;
-  --lt-knob-border: #0b0a0a; --lt-knob-bg: linear-gradient(#6a6b6e, #3c3d3f);
-  --lt-knob-groove: rgba(0, 0, 0, 0.45); --lt-knob-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.2), 0 2px 3px rgba(0, 0, 0, 0.5);
+  --lt-scale-dot: rgba(255, 255, 255, 0.28);
+  --lt-scale-dot-on: #ff8a2a;
+  --lt-knob-border: #0b0a0a;
+  --lt-knob-bg: linear-gradient(#6a6b6e, #3c3d3f);
+  --lt-knob-groove: rgba(0, 0, 0, 0.45);
+  --lt-knob-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.2), 0 2px 3px rgba(0, 0, 0, 0.5);
 }
 .lt-range::-webkit-slider-runnable-track {
-  height: 8px; border: 1px solid var(--lt-slot-border); border-radius: 5px;
+  height: 8px;
+  border: 1px solid var(--lt-slot-border);
+  border-radius: 5px;
   background:
     var(--lt-slot-coil) 0 0 / calc(11px + (100% - 22px) * var(--frac)) 100% no-repeat,
     var(--lt-slot-bg);
   box-shadow: var(--lt-slot-shadow);
 }
 .lt-range::-webkit-slider-thumb {
-  -webkit-appearance: none; width: 20px; height: 18px; margin-top: -6px;
-  border: 1px solid var(--lt-knob-border); border-radius: 5px;
-  background: linear-gradient(90deg, transparent calc(50% - 1px), var(--lt-knob-groove) calc(50% - 1px) calc(50% + 1px), transparent calc(50% + 1px)), var(--lt-knob-bg);
+  -webkit-appearance: none;
+  width: 20px;
+  height: 18px;
+  margin-top: -6px;
+  border: 1px solid var(--lt-knob-border);
+  border-radius: 5px;
+  background:
+    linear-gradient(
+      90deg,
+      transparent calc(50% - 1px),
+      var(--lt-knob-groove) calc(50% - 1px) calc(50% + 1px),
+      transparent calc(50% + 1px)
+    ),
+    var(--lt-knob-bg);
   box-shadow: var(--lt-knob-shadow);
   cursor: grab;
 }
 /* The same in Firefox, which has its own names for the two parts (a rule listing both would be dropped by each browser). */
 .lt-range::-moz-range-track {
-  box-sizing: border-box; height: 10px; border: 1px solid var(--lt-slot-border); border-radius: 5px;
+  box-sizing: border-box;
+  height: 10px;
+  border: 1px solid var(--lt-slot-border);
+  border-radius: 5px;
   background:
     var(--lt-slot-coil) 0 0 / calc(11px + (100% - 22px) * var(--frac)) 100% no-repeat,
     var(--lt-slot-bg);
   box-shadow: var(--lt-slot-shadow);
-  transition: filter 0.35s ease-out, opacity 0.35s ease-out;
+  transition:
+    filter 0.35s ease-out,
+    opacity 0.35s ease-out;
 }
 .lt-range::-moz-range-thumb {
-  box-sizing: border-box; width: 22px; height: 20px;
-  border: 1px solid var(--lt-knob-border); border-radius: 5px;
-  background: linear-gradient(90deg, transparent calc(50% - 1px), var(--lt-knob-groove) calc(50% - 1px) calc(50% + 1px), transparent calc(50% + 1px)), var(--lt-knob-bg);
+  box-sizing: border-box;
+  width: 22px;
+  height: 20px;
+  border: 1px solid var(--lt-knob-border);
+  border-radius: 5px;
+  background:
+    linear-gradient(
+      90deg,
+      transparent calc(50% - 1px),
+      var(--lt-knob-groove) calc(50% - 1px) calc(50% + 1px),
+      transparent calc(50% + 1px)
+    ),
+    var(--lt-knob-bg);
   box-shadow: var(--lt-knob-shadow);
   cursor: grab;
-  transition: filter 0.35s ease-out, opacity 0.35s ease-out;
+  transition:
+    filter 0.35s ease-out,
+    opacity 0.35s ease-out;
 }
-.lt-range:disabled::-moz-range-track { filter: grayscale(1); opacity: 0.6; }
-.lt-range:disabled::-moz-range-thumb { filter: grayscale(1); opacity: 0.6; cursor: default; }
-.lt-ticks { position: relative; height: 15px; font-size: 11px; color: var(--lt-ink-2); }
-.lt-ticks span { position: absolute; top: 0; transform: translateX(-50%); white-space: nowrap; }
+.lt-range:disabled::-moz-range-track {
+  filter: grayscale(1);
+  opacity: 0.6;
+}
+.lt-range:disabled::-moz-range-thumb {
+  filter: grayscale(1);
+  opacity: 0.6;
+  cursor: default;
+}
+.lt-ticks {
+  position: relative;
+  height: 15px;
+  font-size: 11px;
+  color: var(--lt-ink-2);
+}
+.lt-ticks span {
+  position: absolute;
+  top: 0;
+  transform: translateX(-50%);
+  white-space: nowrap;
+}
 /* A dot under each label marks the scale, lit up to the chosen context (paintSlider). */
-.lt-ticks span::before { content: ""; position: absolute; left: 50%; top: -5px; width: 3px; height: 3px; margin-left: -1.5px; border-radius: 50%; background: var(--lt-scale-dot); }
-.lt-ticks span.lt-on::before { background: var(--lt-scale-dot-on); }
-.lt-ticks span.lt-under::before { visibility: hidden; }
+.lt-ticks span::before {
+  content: "";
+  position: absolute;
+  left: 50%;
+  top: -5px;
+  width: 3px;
+  height: 3px;
+  margin-left: -1.5px;
+  border-radius: 50%;
+  background: var(--lt-scale-dot);
+}
+.lt-ticks span.lt-on::before {
+  background: var(--lt-scale-dot-on);
+}
+.lt-ticks span.lt-under::before {
+  visibility: hidden;
+}
 /* A label hidden on a narrow scale (thinTicks): it would touch its neighbour. The dot stays. */
-.lt-ticks span.lt-quiet { color: transparent; }
-.lt-range:disabled + .lt-ticks span::before { background: rgba(127, 127, 127, 0.35); }
+.lt-ticks span.lt-quiet {
+  color: transparent;
+}
+.lt-range:disabled + .lt-ticks span::before {
+  background: rgba(127, 127, 127, 0.35);
+}

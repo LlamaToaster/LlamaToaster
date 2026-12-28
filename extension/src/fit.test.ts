@@ -15,7 +15,13 @@ const pic = (kind: MemoryPicture["kind"]): MemoryPicture => ({
 });
 
 describe("deviceBudget: Keep free in RAM", () => {
-  const s = { ...DEFAULT_SETTINGS, marginMode: "preset" as const, marginMib: 2 * GB, ramMarginMode: "preset" as const, ramMarginMib: 6 * GB };
+  const s = {
+    ...DEFAULT_SETTINGS,
+    marginMode: "preset" as const,
+    marginMib: 2 * GB,
+    ramMarginMode: "preset" as const,
+    ramMarginMib: 6 * GB,
+  };
 
   it("on unified memory, the one lever (the GPU's) keeps the same amount free of the whole pool", () => {
     const b = deviceBudget(pic("unified"), s);

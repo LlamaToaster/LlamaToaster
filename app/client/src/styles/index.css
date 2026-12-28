@@ -196,7 +196,9 @@ input[type="range"] {
   text-transform: uppercase;
   text-decoration: none;
   border: 1px solid transparent;
-  transition: background-color 0.15s, transform 0.2s cubic-bezier(0.3, 0.7, 0.4, 1);
+  transition:
+    background-color 0.15s,
+    transform 0.2s cubic-bezier(0.3, 0.7, 0.4, 1);
 }
 .lt-plate-btn:hover:not(:disabled) {
   background: var(--color-accent-hover);

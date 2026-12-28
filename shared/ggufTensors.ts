@@ -28,7 +28,11 @@ const ENGRAM_TABLE = /^(?:blk\.\d+\.ngram\.table\.|engram\.\d+\.tables(?:\.|$))/
  * per_layer_token_embd with fewer rows than the vocabulary is a stub, not a
  * table). vocab is token_embd's row count; unknown vocab or rows leave a
  * per_layer_token_embd counted as a table of unknown kind. */
-export function rowTableKind(name: string, rows: number | undefined, vocab: number | undefined): "ple" | "engram" | "unknown" | null {
+export function rowTableKind(
+  name: string,
+  rows: number | undefined,
+  vocab: number | undefined
+): "ple" | "engram" | "unknown" | null {
   if (ENGRAM_TABLE.test(name)) return "engram";
   if (!name.startsWith("per_layer_token_embd.")) return null;
   if (rows == null || vocab == null) return "unknown";
@@ -78,7 +82,13 @@ const LARGE_TENSOR_BYTES = 1024 * 1024 * 1024;
 // no kernels for them.
 const TERNARY_TYPES = new Set([34, 35]);
 
-export function buildTensorLayerBreakdown(tensors: TensorSize[], nLayer: number, mtpLayers = 0, lazyRowTables = false, engramHeads: number | null = null): TensorLayerBreakdown {
+export function buildTensorLayerBreakdown(
+  tensors: TensorSize[],
+  nLayer: number,
+  mtpLayers = 0,
+  lazyRowTables = false,
+  engramHeads: number | null = null
+): TensorLayerBreakdown {
   // An encoder-only model (t5encoder) names its blocks enc.blk.N. Without this
   // they all count as "other" weights: umt5-xxl's 5.7 GiB stayed in RAM here
   // while llama.cpp b13171 put it on the GPU.
@@ -137,7 +147,6 @@ export function buildTensorLayerBreakdown(tensors: TensorSize[], nLayer: number,
     }
   }
 
-
   for (const t of tensors) {
     const kind = rowTableKind(t.name, t.rows, vocab);
     if (kind) {
@@ -159,7 +168,8 @@ export function buildTensorLayerBreakdown(tensors: TensorSize[], nLayer: number,
         else if (rest.startsWith("ffn_up")) ffnUp[idx] += t.size;
         else if (rest.startsWith("ffn_down")) ffnDown[idx] += t.size;
         if (t.size > LARGE_TENSOR_BYTES) large.push([idx, t.size, isMoeExpertTensorName(rest) ? 1 : 0]);
-        if (t.type != null && TERNARY_TYPES.has(t.type)) ternary.push([idx, t.size, isMoeExpertTensorName(rest) ? 1 : 0]);
+        if (t.type != null && TERNARY_TYPES.has(t.type))
+          ternary.push([idx, t.size, isMoeExpertTensorName(rest) ? 1 : 0]);
         if (isMoeExpertTensorName(rest)) {
           moe[idx] += t.size;
           maxMoe = Math.max(maxMoe, t.size);
@@ -168,7 +178,10 @@ export function buildTensorLayerBreakdown(tensors: TensorSize[], nLayer: number,
           maxDense = Math.max(maxDense, t.size);
           if (/^ffn_(up|gate|down)\./.test(rest)) {
             const top = ffnTop[idx];
-            if (t.size > top[0]) { top[1] = top[0]; top[0] = t.size; } else if (t.size > top[1]) top[1] = t.size;
+            if (t.size > top[0]) {
+              top[1] = top[0];
+              top[0] = t.size;
+            } else if (t.size > top[1]) top[1] = t.size;
             if (/^ffn_(up|gate)\./.test(rest) && t.rows) ffnRows = Math.max(ffnRows, t.rows);
           }
         }
@@ -198,9 +211,18 @@ export function buildTensorLayerBreakdown(tensors: TensorSize[], nLayer: number,
   const external = !!engramHeads && rowTables === 0 && ![...names].some((n) => n.startsWith("per_layer_token_embd."));
 
   return {
-    dense, moe, embed, output, other,
-    max_dense: maxDense, max_moe: maxMoe, max_embed: maxEmbed, max_output: maxOutput,
-    ffn_gate: ffnGate, ffn_up: ffnUp, ffn_down: ffnDown,
+    dense,
+    moe,
+    embed,
+    output,
+    other,
+    max_dense: maxDense,
+    max_moe: maxMoe,
+    max_embed: maxEmbed,
+    max_output: maxOutput,
+    ffn_gate: ffnGate,
+    ffn_up: ffnUp,
+    ffn_down: ffnDown,
     ...(ffnRows > 0 ? { ffn_pair_max: Math.max(...ffnTop.map(([a, c]) => a + c)), ffn_rows: ffnRows } : {}),
     ...(mtp > 0 ? { mtp } : {}),
     ...(names.has("output.weight") ? { own_head: true } : {}),
@@ -210,9 +232,20 @@ export function buildTensorLayerBreakdown(tensors: TensorSize[], nLayer: number,
     ...(rowTables > 0 && lazyRowTables ? { row_tables_lazy: true } : {}),
     ...(rowTables > 0 && rowBytes > 0 ? { row_tables_row_bytes: rowBytes } : {}),
     ...(rowTables > 0 && tokenRows ? { row_tables_token_rows: tokenRows } : {}),
-    ...(external ? { row_tables_external: true, row_tables_token_rows: engramHeads!, row_tables_kind: "engram" as const, ...(lazyRowTables ? { row_tables_lazy: true } : {}) } : {}),
+    ...(external
+      ? {
+          row_tables_external: true,
+          row_tables_token_rows: engramHeads!,
+          row_tables_kind: "engram" as const,
+          ...(lazyRowTables ? { row_tables_lazy: true } : {}),
+        }
+      : {}),
     // Only on files that have such weights, so every other row stays as it was.
     ...(anyScaled ? { scaled_dense: scaledDense, scaled_moe: scaledMoe, scaled_output: scaledOutput } : {}),
-    ...(kinds.has("engram") ? { row_tables_kind: "engram" as const } : kinds.has("ple") ? { row_tables_kind: "ple" as const } : {}),
+    ...(kinds.has("engram")
+      ? { row_tables_kind: "engram" as const }
+      : kinds.has("ple")
+        ? { row_tables_kind: "ple" as const }
+        : {}),
   };
 }

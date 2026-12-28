@@ -40,18 +40,13 @@ export function DraftModelPicker({
   return (
     <label className="flex flex-col gap-1.5 text-sm">
       <span className="text-muted">MTP model (draft)</span>
-      <select
-        value={mtpModelId}
-        onChange={(e) => setMtpModelId(e.target.value)}
-        className={`${inputCls} w-72`}
-      >
+      <select value={mtpModelId} onChange={(e) => setMtpModelId(e.target.value)} className={`${inputCls} w-72`}>
         <option value="">none</option>
         {mtpDraftCandidates.map((m) => {
           const fitReason = draftFitReason(m);
           return (
             <option key={m.id} value={m.id} disabled={fitReason !== null} title={fitReason ?? undefined}>
-              {m.filename} ({m.id.slice(0, 12)})
-              {fitReason ? " -- doesn't match selected model" : ""}
+              {m.filename} ({m.id.slice(0, 12)}){fitReason ? " -- doesn't match selected model" : ""}
             </option>
           );
         })}

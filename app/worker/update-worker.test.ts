@@ -37,7 +37,19 @@ afterEach(() => {
 function git(cwd: string, ...args: string[]): string {
   return execFileSync(
     "git",
-    ["-c", "user.name=t", "-c", "user.email=t@t", "-c", "commit.gpgsign=false", "-c", "tag.gpgsign=false", "-c", "core.autocrlf=false", ...args],
+    [
+      "-c",
+      "user.name=t",
+      "-c",
+      "user.email=t@t",
+      "-c",
+      "commit.gpgsign=false",
+      "-c",
+      "tag.gpgsign=false",
+      "-c",
+      "core.autocrlf=false",
+      ...args,
+    ],
     { cwd, encoding: "utf8", stdio: ["ignore", "pipe", "pipe"] }
   ).trim();
 }
@@ -127,14 +139,24 @@ function updateWith(extraEnv: Record<string, string>, shell: Shell, install: str
       : [
           "powershell.exe",
           [
-            "-NoProfile", "-ExecutionPolicy", "Bypass", "-File", join(workerDir, "update-worker.ps1"),
+            "-NoProfile",
+            "-ExecutionPolicy",
+            "Bypass",
+            "-File",
+            join(workerDir, "update-worker.ps1"),
             ...args.map((a) => (a.startsWith("--") ? "-" + a[2].toUpperCase() + a.slice(3) : a)),
           ],
         ];
   return execFileSync(exe, argv, {
     cwd: install,
     encoding: "utf8",
-    env: { ...process.env, npm_config_audit: "false", npm_config_fund: "false", npm_config_update_notifier: "false", ...extraEnv },
+    env: {
+      ...process.env,
+      npm_config_audit: "false",
+      npm_config_fund: "false",
+      npm_config_update_notifier: "false",
+      ...extraEnv,
+    },
     stdio: ["ignore", "pipe", "pipe"],
   });
 }
@@ -183,7 +205,11 @@ describe.each(SHELLS)("update-worker (%s)", (shell) => {
     expect(git(install, "describe", "--tags")).toBe("worker-v2026.12.20");
     expect(existsSync(join(install, "app", "worker"))).toBe(false);
 
-    updateWith({ LLAMATOASTER_RELEASES_JSON: releasesFile("worker-v2026.12.27", "worker-v2026.12.20") }, shell, install);
+    updateWith(
+      { LLAMATOASTER_RELEASES_JSON: releasesFile("worker-v2026.12.27", "worker-v2026.12.20") },
+      shell,
+      install
+    );
     expect(git(install, "describe", "--tags")).toBe("worker-v2026.12.27");
   });
 
@@ -241,7 +267,20 @@ describe.each(INSTALLERS)("bootstrap (%s) over an existing install", (shell) => 
     const [exe, argv] =
       shell === "bash"
         ? [BASH!, [join(HERE, "bootstrap.sh"), "--dir", install, "--tag", "worker-v2026.12.27"]]
-        : ["powershell.exe", ["-NoProfile", "-ExecutionPolicy", "Bypass", "-File", join(HERE, "bootstrap.ps1"), "-Dir", install, "-Tag", "worker-v2026.12.27"]];
+        : [
+            "powershell.exe",
+            [
+              "-NoProfile",
+              "-ExecutionPolicy",
+              "Bypass",
+              "-File",
+              join(HERE, "bootstrap.ps1"),
+              "-Dir",
+              install,
+              "-Tag",
+              "worker-v2026.12.27",
+            ],
+          ];
     execFileSync(exe, argv, {
       cwd: install,
       encoding: "utf8",
@@ -260,6 +299,8 @@ describe.each(INSTALLERS)("bootstrap (%s) over an existing install", (shell) => 
     expect(existsSync(join(install, "app", "worker", "llama-builds", "b1", "llama-server"))).toBe(true);
     expect(existsSync(join(install, "worker"))).toBe(false);
     // It handed over to the setup script in the new place.
-    expect(readFileSync(join(install, "setup-ran.txt"), "utf8").trim().replace(/\\/g, "/")).toMatch(/\/install\/app\/worker$/);
+    expect(readFileSync(join(install, "setup-ran.txt"), "utf8").trim().replace(/\\/g, "/")).toMatch(
+      /\/install\/app\/worker$/
+    );
   });
 });

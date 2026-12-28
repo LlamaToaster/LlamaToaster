@@ -54,7 +54,9 @@ export const queueRepo = {
 
       const now = Date.now();
       database
-        .prepare(`UPDATE worker_jobs SET status = 'claimed', lease_expires_at = ?, claimed_at = ?, progress_at = ? WHERE id = ?`)
+        .prepare(
+          `UPDATE worker_jobs SET status = 'claimed', lease_expires_at = ?, claimed_at = ?, progress_at = ? WHERE id = ?`
+        )
         .run(now + LEASE_MS, now, now, job.id);
 
       // Set immediately, in the same transaction as the claim -- NOT left
@@ -76,7 +78,13 @@ export const queueRepo = {
       // quality run sat at 'scheduled' for its ENTIRE execution (the Tests
       // page mislabeled it, TestDetail hid its elapsed-time/Stop controls)
       // and only ever moved once its terminal result landed.
-      if (job.run_id && (job.job_type === "benchmark" || job.job_type === "run_probe" || job.job_type === "measure_quality" || job.job_type === "fit_map")) {
+      if (
+        job.run_id &&
+        (job.job_type === "benchmark" ||
+          job.job_type === "run_probe" ||
+          job.job_type === "measure_quality" ||
+          job.job_type === "fit_map")
+      ) {
         database
           .prepare(
             `UPDATE runs SET status = 'running', started_at = ?
@@ -88,7 +96,9 @@ export const queueRepo = {
         // first item. A requeued job isn't a new run: a
         // lease expiring mustn't resume a run the user paused.
         if (job.attempts === 0) {
-          database.prepare(`UPDATE workers SET pause_requested = 0, pause_requested_at = NULL WHERE id = ?`).run(workerId);
+          database
+            .prepare(`UPDATE workers SET pause_requested = 0, pause_requested_at = NULL WHERE id = ?`)
+            .run(workerId);
         }
       }
 
@@ -123,9 +133,7 @@ export const queueRepo = {
     report: ActiveJobReport
   ): { cancel_requested: boolean; discard_requested: boolean } | undefined {
     const database = getDb();
-    const job = database.prepare(`SELECT * FROM worker_jobs WHERE id = ?`).get(jobId) as
-      | WorkerJobRow
-      | undefined;
+    const job = database.prepare(`SELECT * FROM worker_jobs WHERE id = ?`).get(jobId) as WorkerJobRow | undefined;
     if (!job || job.worker_id !== workerId || job.status !== "claimed") return undefined;
     database
       .prepare(
@@ -137,10 +145,7 @@ export const queueRepo = {
     return { cancel_requested: job.cancel_requested === 1, discard_requested: job.discard_requested === 1 };
   },
 
-  enqueueJob(
-    workerId: string,
-    job: { type: string; payload: unknown; runId?: string }
-  ): string {
+  enqueueJob(workerId: string, job: { type: string; payload: unknown; runId?: string }): string {
     const id = uuid();
     getDb()
       .prepare(
@@ -311,8 +316,7 @@ export const queueRepo = {
     const row = getDb()
       .prepare(`SELECT id, worker_id, run_id, status, job_type FROM worker_jobs WHERE id = ?`)
       .get(jobId) as
-      | { id: string; worker_id: string; run_id: string | null; status: string; job_type: string }
-      | undefined;
+      { id: string; worker_id: string; run_id: string | null; status: string; job_type: string } | undefined;
     if (!row) return undefined;
     return { id: row.id, workerId: row.worker_id, runId: row.run_id, status: row.status, jobType: row.job_type };
   },

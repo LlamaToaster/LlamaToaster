@@ -51,7 +51,9 @@ export function checkAuthConfig(env: Env = process.env): AuthConfig {
   for (const name of ["PUBLIC_URL", "ADMIN_PUBLIC_URL"]) {
     const url = env[name]?.trim();
     if (url && !isLoopbackUrl(url)) {
-      throw new Error(`${name} is ${url}, but AUTH_ENABLED is not true: the app would be open to everyone. Set AUTH_ENABLED=true`);
+      throw new Error(
+        `${name} is ${url}, but AUTH_ENABLED is not true: the app would be open to everyone. Set AUTH_ENABLED=true`
+      );
     }
   }
   const bind = env.BIND_HOST?.trim();

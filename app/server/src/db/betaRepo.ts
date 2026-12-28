@@ -116,9 +116,15 @@ export const allowlistRepo = {
 
     // Clear any matching pending access request once the account is approved.
     if (providerUserId) {
-      db.prepare(`DELETE FROM beta_access_requests WHERE provider = ? AND provider_user_id = ?`).run(provider, providerUserId);
+      db.prepare(`DELETE FROM beta_access_requests WHERE provider = ? AND provider_user_id = ?`).run(
+        provider,
+        providerUserId
+      );
     } else if (providerLogin) {
-      db.prepare(`DELETE FROM beta_access_requests WHERE provider = ? AND LOWER(provider_login) = LOWER(?)`).run(provider, providerLogin);
+      db.prepare(`DELETE FROM beta_access_requests WHERE provider = ? AND LOWER(provider_login) = LOWER(?)`).run(
+        provider,
+        providerLogin
+      );
     }
 
     return {
@@ -178,7 +184,8 @@ export const allowlistRepo = {
            FROM beta_allowlist
            WHERE provider = ? AND provider_user_id = ?`
         )
-        .get(provider, providerUserId) as { id: string; provider_login: string | null; claimed_at: number | null } | undefined;
+        .get(provider, providerUserId) as
+        { id: string; provider_login: string | null; claimed_at: number | null } | undefined;
 
       if (byUid) {
         db.prepare(
@@ -370,15 +377,18 @@ export const subscriberRepo = {
     const now = input.now ?? Date.now();
     const email = input.email.trim().toLowerCase();
 
-    const existing = db
-      .prepare(`SELECT * FROM email_subscribers WHERE email = ?`)
-      .get(email) as SubscriberRow | undefined;
+    const existing = db.prepare(`SELECT * FROM email_subscribers WHERE email = ?`).get(email) as
+      SubscriberRow | undefined;
 
     if (existing) {
       if (existing.status === "confirmed") {
         return { action: "already_confirmed" };
       }
-      if (existing.status === "pending" && existing.last_sent_at != null && now - existing.last_sent_at < RESEND_COOLDOWN_MS) {
+      if (
+        existing.status === "pending" &&
+        existing.last_sent_at != null &&
+        now - existing.last_sent_at < RESEND_COOLDOWN_MS
+      ) {
         return { action: "throttled" };
       }
       db.prepare(
@@ -391,14 +401,7 @@ export const subscriberRepo = {
              unsubscribe_token_hash = ?,
              unsubscribed_at = NULL
          WHERE id = ?`
-      ).run(
-        input.source,
-        input.confirmTokenHash,
-        input.confirmExpiresAt,
-        now,
-        input.unsubscribeTokenHash,
-        existing.id
-      );
+      ).run(input.source, input.confirmTokenHash, input.confirmExpiresAt, now, input.unsubscribeTokenHash, existing.id);
       return { action: "send" };
     }
 
@@ -428,13 +431,15 @@ export const subscriberRepo = {
       .run(confirmTokenHash);
   },
 
-  confirmByTokenHash(tokenHash: string, now = Date.now()): { ok: true; email: string } | { ok: false; reason: "invalid" | "expired" } {
+  confirmByTokenHash(
+    tokenHash: string,
+    now = Date.now()
+  ): { ok: true; email: string } | { ok: false; reason: "invalid" | "expired" } {
     const db = getDb();
     const row = db
       .prepare(`SELECT id, email, status, confirm_expires_at FROM email_subscribers WHERE confirm_token_hash = ?`)
       .get(tokenHash) as
-      | { id: string; email: string; status: EmailSubscriberStatus; confirm_expires_at: number | null }
-      | undefined;
+      { id: string; email: string; status: EmailSubscriberStatus; confirm_expires_at: number | null } | undefined;
 
     if (!row) return { ok: false, reason: "invalid" };
     if (row.confirm_expires_at != null && row.confirm_expires_at < now) {
@@ -484,9 +489,10 @@ export const subscriberRepo = {
   },
 
   counts(): { confirmed: number; pending: number; unsubscribed: number } {
-    const rows = getDb()
-      .prepare(`SELECT status, COUNT(*) AS c FROM email_subscribers GROUP BY status`)
-      .all() as { status: EmailSubscriberStatus; c: number }[];
+    const rows = getDb().prepare(`SELECT status, COUNT(*) AS c FROM email_subscribers GROUP BY status`).all() as {
+      status: EmailSubscriberStatus;
+      c: number;
+    }[];
     const counts = { confirmed: 0, pending: 0, unsubscribed: 0 };
     for (const r of rows) {
       if (r.status in counts) counts[r.status] = r.c;

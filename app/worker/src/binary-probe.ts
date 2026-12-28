@@ -42,7 +42,10 @@ async function helpText(path: string): Promise<string> {
       // substitution -- the user's console font silently changes and never
       // reverts. windowsHide (CREATE_NO_WINDOW) gives the probe its own hidden
       // console, keeping those calls off the real window.
-      const { stdout, stderr } = await execFileAsync(path, ["--help"], { timeout: PROBE_TIMEOUT_MS, windowsHide: true });
+      const { stdout, stderr } = await execFileAsync(path, ["--help"], {
+        timeout: PROBE_TIMEOUT_MS,
+        windowsHide: true,
+      });
       return `${stdout}\n${stderr}`;
     } catch (err) {
       const e = err as { stdout?: string; stderr?: string };
@@ -152,7 +155,10 @@ export async function readCpuIsa(path: string): Promise<string | null> {
   if (cached) return cached;
   const pending = (async () => {
     try {
-      const { stdout, stderr } = await execFileAsync(path, ["--version"], { timeout: PROBE_TIMEOUT_MS, windowsHide: true });
+      const { stdout, stderr } = await execFileAsync(path, ["--version"], {
+        timeout: PROBE_TIMEOUT_MS,
+        windowsHide: true,
+      });
       const fromVersion = parseCpuIsaBanner(`${stdout}\n${stderr}`);
       if (fromVersion) return fromVersion;
     } catch (err) {
@@ -198,7 +204,10 @@ export function parseListDevices(output: string): ListedDevice[] {
 export async function readListDevices(path: string): Promise<ListedDevice[]> {
   let output: string;
   try {
-    const { stdout, stderr } = await execFileAsync(path, ["--list-devices"], { timeout: PROBE_TIMEOUT_MS, windowsHide: true });
+    const { stdout, stderr } = await execFileAsync(path, ["--list-devices"], {
+      timeout: PROBE_TIMEOUT_MS,
+      windowsHide: true,
+    });
     output = `${stdout}\n${stderr}`;
   } catch (err) {
     const e = err as { stdout?: string; stderr?: string };

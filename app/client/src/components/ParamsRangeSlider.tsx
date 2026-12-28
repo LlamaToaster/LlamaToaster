@@ -70,7 +70,15 @@ export function ParamsRangeSlider({
           // that one has nowhere to go, so the minimum's must be the one to grab.
           style={loIndex === max ? { zIndex: 1 } : undefined}
         />
-        <input type="range" min={0} max={max} step={1} value={hiIndex} onChange={handleHi} aria-label="Maximum parameters" />
+        <input
+          type="range"
+          min={0}
+          max={max}
+          step={1}
+          value={hiIndex}
+          onChange={handleHi}
+          aria-label="Maximum parameters"
+        />
       </div>
       <div className="mt-1 flex justify-between text-[10px] text-muted">
         {PARAMS_LABELS.map((label, i) => (

@@ -237,7 +237,7 @@ function mapResult(row: ResultRowRaw): ResultRow {
     concurrency: row.concurrency,
     gpu_temp_c_max: row.gpu_temp_c_max,
     gpu_clock_mhz_min: row.gpu_clock_mhz_min,
-    gpu_clock_samples: row.gpu_clock_samples ? safeParseNumberArray(row.gpu_clock_samples) ?? null : null,
+    gpu_clock_samples: row.gpu_clock_samples ? (safeParseNumberArray(row.gpu_clock_samples) ?? null) : null,
     cpu_isa: row.cpu_isa,
     imported_bundle_id: row.imported_bundle_id,
     import_opt_in: row.import_opt_in === 1,
@@ -404,10 +404,7 @@ export function configHashInputFromResult(
   };
 }
 
-export function deriveEngineForResult(
-  row: Pick<ResultRow, "mtp">,
-  run: Test
-): EngineKind {
+export function deriveEngineForResult(row: Pick<ResultRow, "mtp">, run: Test): EngineKind {
   if (row.mtp === "on") return "server";
   // The optimization flow's thread sweep rides kind "runtime" but measures
   // with llama-bench.
@@ -486,7 +483,10 @@ export function markSpeedupStatuses(
   const suspectOnly = (r: TwinCandidateRow): boolean =>
     r.sample_count != null && r.sample_count > 0 && (r.suspect_count ?? 0) >= (r.sample_count ?? 0);
   if (suspectOnly(spec) || suspectOnly(baseline)) status = "unverified";
-  if ((spec.spec_drafted != null && spec.spec_drafted === 0) || (spec.spec_accepted != null && spec.spec_accepted === 0)) {
+  if (
+    (spec.spec_drafted != null && spec.spec_drafted === 0) ||
+    (spec.spec_accepted != null && spec.spec_accepted === 0)
+  ) {
     status = "unverified";
   }
   if (spec.prompt_offset !== baseline.prompt_offset) status = "unverified";

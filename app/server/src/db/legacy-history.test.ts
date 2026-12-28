@@ -80,7 +80,9 @@ describe("repo.claimLegacyHistory", () => {
     const firstClaim = repo.claimLegacyHistory(superadmin.id);
     expect(firstClaim).toBe(true);
 
-    const runRow = db.prepare(`SELECT user_id FROM runs WHERE id = ?`).get("legacy-run-1") as { user_id: string | null };
+    const runRow = db.prepare(`SELECT user_id FROM runs WHERE id = ?`).get("legacy-run-1") as {
+      user_id: string | null;
+    };
     expect(runRow.user_id).toBe(superadmin.id);
     const resultRow = db.prepare(`SELECT user_id FROM results WHERE id = ?`).get("legacy-result-1") as {
       user_id: string | null;

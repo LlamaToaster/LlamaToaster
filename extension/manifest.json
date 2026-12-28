@@ -28,29 +28,13 @@
   "background": {
     "service_worker": "background.js"
   },
-  "permissions": [
-    "storage",
-    "system.memory",
-    "system.cpu",
-    "nativeMessaging",
-    "sidePanel"
-  ],
-  "host_permissions": [
-    "https://huggingface.co/*",
-    "https://*.huggingface.co/*",
-    "https://*.hf.co/*"
-  ],
+  "permissions": ["storage", "system.memory", "system.cpu", "nativeMessaging", "sidePanel"],
+  "host_permissions": ["https://huggingface.co/*", "https://*.huggingface.co/*", "https://*.hf.co/*"],
   "content_scripts": [
     {
-      "matches": [
-        "https://huggingface.co/*"
-      ],
-      "js": [
-        "content.js"
-      ],
-      "css": [
-        "content.css"
-      ],
+      "matches": ["https://huggingface.co/*"],
+      "js": ["content.js"],
+      "css": ["content.css"],
       "run_at": "document_idle"
     }
   ],

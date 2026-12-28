@@ -28,11 +28,19 @@ export function MemorySplitBar({ dedicatedMib, sharedMib }: { dedicatedMib: numb
         )}
       </figcaption>
       <div role="img" aria-label={label} className="flex h-7 gap-0.5">
-        <div className="bg-series-a" style={{ flex: `${dedicatedMib} 1 0` }} title={`Dedicated: ${fmtGb(dedicatedMib)}`} />
-        {shared > 0 && <div className="bg-series-b" style={{ flex: `${shared} 1 0` }} title={`Shared: ${fmtGb(shared)}`} />}
+        <div
+          className="bg-series-a"
+          style={{ flex: `${dedicatedMib} 1 0` }}
+          title={`Dedicated: ${fmtGb(dedicatedMib)}`}
+        />
+        {shared > 0 && (
+          <div className="bg-series-b" style={{ flex: `${shared} 1 0` }} title={`Shared: ${fmtGb(shared)}`} />
+        )}
       </div>
       {total > 0 && shared > 0 && (
-        <p className="m-0 text-[13px] text-muted">{Math.round((shared / total) * 100)}% of the model&apos;s GPU memory was paged into system RAM.</p>
+        <p className="m-0 text-[13px] text-muted">
+          {Math.round((shared / total) * 100)}% of the model&apos;s GPU memory was paged into system RAM.
+        </p>
       )}
     </figure>
   );
@@ -62,7 +70,10 @@ function Bars({ title, bars }: { title: string; bars: Bar[] }) {
             <span className="font-mono text-fg">{b.text}</span>
           </div>
           <div className="h-2.5 bg-surface-raised" title={`${b.label}: ${b.text}`}>
-            <div className={`h-2.5 ${b.highlight ? "bg-series-a" : "bg-border-strong"}`} style={{ width: `${b.value ? Math.max(1, (b.value / max) * 100) : 0}%` }} />
+            <div
+              className={`h-2.5 ${b.highlight ? "bg-series-a" : "bg-border-strong"}`}
+              style={{ width: `${b.value ? Math.max(1, (b.value / max) * 100) : 0}%` }}
+            />
           </div>
         </div>
       ))}
@@ -72,7 +83,15 @@ function Bars({ title, bars }: { title: string; bars: Bar[] }) {
 
 /** Generation and prompt speed per config of a speed run, side by side as
  * two charts (different scales), the chosen config highlighted. */
-export function SpeedBars({ view, chosen, labelOf }: { view: SpeedRunView; chosen: SpeedCandidate | null; labelOf?: (c: SpeedCandidate) => string }) {
+export function SpeedBars({
+  view,
+  chosen,
+  labelOf,
+}: {
+  view: SpeedRunView;
+  chosen: SpeedCandidate | null;
+  labelOf?: (c: SpeedCandidate) => string;
+}) {
   const done = view.rows.filter((r) => r.outcome.status === "done" && (r.outcome.tg || r.outcome.pp));
   if (done.length < 2) return null;
   const isChosen = (c: SpeedCandidate) => !!chosen && c === chosen;
@@ -98,11 +117,24 @@ export function SpeedBars({ view, chosen, labelOf }: { view: SpeedRunView; chose
 }
 
 /** KV cache size per type at one context. */
-export function KvSizeBars({ rows, ctxLabel }: { rows: { key: string; label: string; mib: number | null; note?: string }[]; ctxLabel: string }) {
+export function KvSizeBars({
+  rows,
+  ctxLabel,
+}: {
+  rows: { key: string; label: string; mib: number | null; note?: string }[];
+  ctxLabel: string;
+}) {
   return (
     <Bars
       title={`Cache size at ${ctxLabel}`}
-      bars={rows.map((r) => ({ key: r.key, label: r.label, value: r.mib, text: fmtGb(r.mib, 2), highlight: true, note: r.note }))}
+      bars={rows.map((r) => ({
+        key: r.key,
+        label: r.label,
+        value: r.mib,
+        text: fmtGb(r.mib, 2),
+        highlight: true,
+        note: r.note,
+      }))}
     />
   );
 }

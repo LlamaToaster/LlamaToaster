@@ -55,7 +55,9 @@ export function createWorkerAuth({
       const { nonce } = await requestDeviceChallenge(config.url, config.machine_id!);
       proof = { nonce, signature: signReenrol(config.machine_private_key!, nonce, config.machine_id!) };
     } catch (err) {
-      log.warn(`[worker ${config.worker_name}] could not get a reconnect challenge (${err instanceof Error ? err.message : String(err)}) -- asking for approval instead`);
+      log.warn(
+        `[worker ${config.worker_name}] could not get a reconnect challenge (${err instanceof Error ? err.message : String(err)}) -- asking for approval instead`
+      );
     }
     return startDeviceEnrolment(config.url, {
       machine_id: config.machine_id!,
@@ -113,7 +115,9 @@ export function createWorkerAuth({
       }
     } catch (err) {
       // An older server (404) or a transient failure -- retried next start.
-      log.warn(`[worker ${config.worker_name}] could not register machine key: ${err instanceof Error ? err.message : String(err)}`);
+      log.warn(
+        `[worker ${config.worker_name}] could not register machine key: ${err instanceof Error ? err.message : String(err)}`
+      );
     }
   }
 

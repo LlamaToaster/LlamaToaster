@@ -1,10 +1,30 @@
 import { describe, expect, it } from "vitest";
-import { incompleteRepeatsNote, llamaBenchSampleRates, meanAndSampleStddev, reconcileRowStats, statsAgree } from "./rowStats.js";
+import {
+  incompleteRepeatsNote,
+  llamaBenchSampleRates,
+  meanAndSampleStddev,
+  reconcileRowStats,
+  statsAgree,
+} from "./rowStats.js";
 
 // Captured 2026-11-08 from llama-bench b9503 (Vulkan, RX 6600 XT), Gemma 4 E2B
 // Q4, `-p 64 -n 16 -r 3 -o json`: the figures it printed, verbatim.
-const PP = { n_prompt: 64, n_gen: 0, avg_ts: 1225.338233, stddev_ts: 4.097138, samples_ns: [52430400, 52158400, 52103800], samples_ts: [1220.67, 1227.03, 1228.32] };
-const TG = { n_prompt: 0, n_gen: 16, avg_ts: 83.57616, stddev_ts: 0.210803, samples_ns: [191999400, 191204900, 191124600], samples_ts: [83.3336, 83.6799, 83.715] };
+const PP = {
+  n_prompt: 64,
+  n_gen: 0,
+  avg_ts: 1225.338233,
+  stddev_ts: 4.097138,
+  samples_ns: [52430400, 52158400, 52103800],
+  samples_ts: [1220.67, 1227.03, 1228.32],
+};
+const TG = {
+  n_prompt: 0,
+  n_gen: 16,
+  avg_ts: 83.57616,
+  stddev_ts: 0.210803,
+  samples_ns: [191999400, 191204900, 191124600],
+  samples_ts: [83.3336, 83.6799, 83.715],
+};
 
 describe("meanAndSampleStddev", () => {
   it("uses the n-1 formula", () => {
@@ -19,7 +39,10 @@ describe("meanAndSampleStddev", () => {
 });
 
 describe("llamaBenchSampleRates", () => {
-  for (const [name, e] of [["pp", PP], ["tg", TG]] as const) {
+  for (const [name, e] of [
+    ["pp", PP],
+    ["tg", TG],
+  ] as const) {
     it(`reproduces llama-bench's own ${name} avg_ts and stddev_ts from samples_ns`, () => {
       const rates = llamaBenchSampleRates(e.n_prompt, e.n_gen, e.samples_ns)!;
       const { mean, stddev } = meanAndSampleStddev(rates);
@@ -45,7 +68,14 @@ describe("reconcileRowStats", () => {
     const clean = [10, 11, 12];
     const { mean, stddev } = meanAndSampleStddev(clean);
     const r = reconcileRowStats({ avg_tps: mean, stddev_tps: stddev, clean_samples: clean, repeats_requested: 3 });
-    expect(r).toMatchObject({ avg_tps: mean, stddev_tps: stddev, stats_mismatch: 0, worker_avg_tps: null, sample_count: 3, repeats_complete: 1 });
+    expect(r).toMatchObject({
+      avg_tps: mean,
+      stddev_tps: stddev,
+      stats_mismatch: 0,
+      worker_avg_tps: null,
+      sample_count: 3,
+      repeats_complete: 1,
+    });
   });
 
   it("replaces a population stddev and keeps the worker's figure", () => {
@@ -72,8 +102,20 @@ describe("reconcileRowStats", () => {
   });
 
   it("keeps an all-suspect row's own figures", () => {
-    const r = reconcileRowStats({ avg_tps: 5e5, stddev_tps: 1, clean_samples: [], suspect_samples: [5e5, 5e5], repeats_requested: 2 });
-    expect(r).toMatchObject({ avg_tps: 5e5, stddev_tps: 1, stats_mismatch: null, sample_count: 2, repeats_complete: 1 });
+    const r = reconcileRowStats({
+      avg_tps: 5e5,
+      stddev_tps: 1,
+      clean_samples: [],
+      suspect_samples: [5e5, 5e5],
+      repeats_requested: 2,
+    });
+    expect(r).toMatchObject({
+      avg_tps: 5e5,
+      stddev_tps: 1,
+      stats_mismatch: null,
+      sample_count: 2,
+      repeats_complete: 1,
+    });
   });
 
   it("marks a row whose repeats did not all produce a reading", () => {
@@ -108,7 +150,9 @@ describe("reconcileRowStats", () => {
 
 describe("incompleteRepeatsNote", () => {
   it("says how many repeats produced a reading", () => {
-    expect(incompleteRepeatsNote({ repeats_complete: false, repeats_requested: 5, sample_count: 3 })).toMatch(/^3 of 5/);
+    expect(incompleteRepeatsNote({ repeats_complete: false, repeats_requested: 5, sample_count: 3 })).toMatch(
+      /^3 of 5/
+    );
   });
   it("is silent for complete or unknown rows", () => {
     expect(incompleteRepeatsNote({ repeats_complete: true, repeats_requested: 5, sample_count: 5 })).toBeUndefined();

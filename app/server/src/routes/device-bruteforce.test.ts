@@ -11,7 +11,7 @@ process.env.DB_PATH = join(tmpDir, "test.db");
 
 let app: FastifyInstance;
 let baseUrl: string;
-let repo: typeof import("../db/repo.js")["repo"];
+let repo: (typeof import("../db/repo.js"))["repo"];
 let generateUserCode: () => string;
 
 beforeAll(async () => {

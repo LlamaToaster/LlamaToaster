@@ -18,19 +18,16 @@ export const aiUsageRepo = {
   },
 
   getHourCount(userId: string, day: string, hour: number): number {
-    const row = getDb().prepare(`SELECT count FROM ai_usage WHERE user_id = ? AND day = ? AND hour = ?`).get(
-      userId,
-      day,
-      hour
-    ) as { count: number } | undefined;
+    const row = getDb()
+      .prepare(`SELECT count FROM ai_usage WHERE user_id = ? AND day = ? AND hour = ?`)
+      .get(userId, day, hour) as { count: number } | undefined;
     return row?.count ?? 0;
   },
 
   getUserDayCount(userId: string, day: string): number {
-    const row = getDb().prepare(`SELECT SUM(count) as total FROM ai_usage WHERE user_id = ? AND day = ?`).get(
-      userId,
-      day
-    ) as { total: number | null } | undefined;
+    const row = getDb()
+      .prepare(`SELECT SUM(count) as total FROM ai_usage WHERE user_id = ? AND day = ?`)
+      .get(userId, day) as { total: number | null } | undefined;
     return row?.total ?? 0;
   },
 
@@ -38,8 +35,7 @@ export const aiUsageRepo = {
   // protects the operator's provider budget regardless of who's calling.
   getGlobalDayCount(day: string): number {
     const row = getDb().prepare(`SELECT SUM(count) as total FROM ai_usage WHERE day = ?`).get(day) as
-      | { total: number | null }
-      | undefined;
+      { total: number | null } | undefined;
     return row?.total ?? 0;
   },
 };

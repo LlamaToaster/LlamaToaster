@@ -231,7 +231,7 @@ function mapWorker(row: WorkerRow): Worker {
     activeJobId: row.active_job_id,
     activeTestId: row.active_job_run_id ?? undefined,
     activeJobProgress: row.active_job_progress_json
-      ? safeParseJson<ActiveJobReport | null>(row.active_job_progress_json, null) ?? undefined
+      ? (safeParseJson<ActiveJobReport | null>(row.active_job_progress_json, null) ?? undefined)
       : undefined,
     activeDownloads: activeDownloads.length > 0 ? activeDownloads : undefined,
     createdAt: row.created_at,
@@ -281,8 +281,7 @@ export const workerRepo = {
   // existing row without creating a duplicate.
   getByMachineId(machineId: string): Worker | undefined {
     const row = getDb().prepare(`${WORKER_SELECT_SQL} WHERE workers.machine_id = ?`).get(machineId) as
-      | WorkerRow
-      | undefined;
+      WorkerRow | undefined;
     return row ? mapWorker(row) : undefined;
   },
 
@@ -314,7 +313,9 @@ export const workerRepo = {
   // Ownership is checked by the route (assertOwnsWorker), same as every
   // other per-worker action -- this just does the update.
   renameWorker(id: string, displayName: string): Worker | undefined {
-    getDb().prepare(`UPDATE workers SET display_name = ?, updated_at = ? WHERE id = ?`).run(displayName, Date.now(), id);
+    getDb()
+      .prepare(`UPDATE workers SET display_name = ?, updated_at = ? WHERE id = ?`)
+      .run(displayName, Date.now(), id);
     return this.getWorker(id);
   },
 
@@ -346,14 +347,13 @@ export const workerRepo = {
     userId: string | undefined,
     filename: string
   ):
-    | { n_layer: number | null; mtp_layers: number | null; tensor_layer_bytes: TensorLayerBreakdown | null }
-    | undefined {
+    { n_layer: number | null; mtp_layers: number | null; tensor_layer_bytes: TensorLayerBreakdown | null } | undefined {
     const rows = getDb()
       .prepare(`SELECT model_files_json FROM workers WHERE (? IS NULL OR user_id = ?)`)
       .all(userId ?? null, userId ?? null) as { model_files_json: string | null }[];
     for (const row of rows) {
       if (!row.model_files_json) continue;
-      const files = safeParseJson<(ModelDirFileMeta)[]>(row.model_files_json, []);
+      const files = safeParseJson<ModelDirFileMeta[]>(row.model_files_json, []);
       // state "missing" entries are kept by the worker's cache for
       // re-download bookkeeping after the file was deleted -- their stale
       // n_layer/mtp_layers must not satisfy a lookup for a live file.
@@ -449,22 +449,23 @@ export const workerRepo = {
       .run(paused ? 1 : 0, paused ? 1 : 0, now, workerId);
     // Time spent paused isn't a stall: the stall clock restarts on resume.
     if (!paused) {
-      database.prepare(`UPDATE worker_jobs SET progress_at = ? WHERE worker_id = ? AND status = 'claimed'`).run(now, workerId);
+      database
+        .prepare(`UPDATE worker_jobs SET progress_at = ? WHERE worker_id = ? AND status = 'claimed'`)
+        .run(now, workerId);
     }
   },
 
   // When the machine's current pause started, if it is paused.
   getPausedSince(workerId: string): number | null {
-    const row = getDb().prepare(`SELECT pause_requested, pause_requested_at FROM workers WHERE id = ?`).get(workerId) as
-      | { pause_requested: number; pause_requested_at: number | null }
-      | undefined;
+    const row = getDb()
+      .prepare(`SELECT pause_requested, pause_requested_at FROM workers WHERE id = ?`)
+      .get(workerId) as { pause_requested: number; pause_requested_at: number | null } | undefined;
     return row?.pause_requested === 1 ? row.pause_requested_at : null;
   },
 
   getPauseRequested(workerId: string): boolean {
     const row = getDb().prepare(`SELECT pause_requested FROM workers WHERE id = ?`).get(workerId) as
-      | { pause_requested: number }
-      | undefined;
+      { pause_requested: number } | undefined;
     return row?.pause_requested === 1;
   },
 
@@ -487,8 +488,7 @@ export const workerRepo = {
   // by user_code (that's the human's code, not the machine's).
   getByEnrolmentCodeHash(hash: string): WorkerEnrolment | undefined {
     const row = getDb().prepare(`SELECT * FROM workers WHERE enrolment_code_hash = ?`).get(hash) as
-      | WorkerRow
-      | undefined;
+      WorkerRow | undefined;
     return row ? mapWorkerEnrolment(row) : undefined;
   },
 
@@ -638,7 +638,13 @@ export const workerRepo = {
         candidate.arch
       );
       if (hostnameMatch || hardwareMatch) {
-        return { id: row.id, displayName: row.display_name, lastHeartbeatAt: row.last_heartbeat_at, hostnameMatch, hardwareMatch };
+        return {
+          id: row.id,
+          displayName: row.display_name,
+          lastHeartbeatAt: row.last_heartbeat_at,
+          hostnameMatch,
+          hardwareMatch,
+        };
       }
     }
     return undefined;
@@ -768,12 +774,15 @@ export const workerRepo = {
            AND NOT EXISTS (SELECT 1 FROM runs WHERE runs.worker_id = workers.id)`
       )
       .run(now).changes;
-    return deleted + getDb()
-      .prepare(
-        `UPDATE workers SET user_code = NULL, enrolment_code_hash = NULL, enrolment_expires_at = NULL
+    return (
+      deleted +
+      getDb()
+        .prepare(
+          `UPDATE workers SET user_code = NULL, enrolment_code_hash = NULL, enrolment_expires_at = NULL
          WHERE approved_at IS NULL AND enrolment_expires_at IS NOT NULL AND enrolment_expires_at < ?`
-      )
-      .run(now).changes;
+        )
+        .run(now).changes
+    );
   },
 
   // First-time enrolments still waiting for a human, across everyone.
@@ -874,22 +883,19 @@ export const workerRepo = {
 
   getReenrolmentById(id: string): WorkerReenrolment | undefined {
     const row = getDb().prepare(`SELECT * FROM worker_reenrolments WHERE id = ?`).get(id) as
-      | WorkerReenrolmentRow
-      | undefined;
+      WorkerReenrolmentRow | undefined;
     return row ? mapWorkerReenrolment(row) : undefined;
   },
 
   getReenrolmentByUserCode(userCode: string): WorkerReenrolment | undefined {
     const row = getDb().prepare(`SELECT * FROM worker_reenrolments WHERE user_code = ?`).get(userCode) as
-      | WorkerReenrolmentRow
-      | undefined;
+      WorkerReenrolmentRow | undefined;
     return row ? mapWorkerReenrolment(row) : undefined;
   },
 
   getReenrolmentByCodeHash(hash: string): WorkerReenrolment | undefined {
     const row = getDb().prepare(`SELECT * FROM worker_reenrolments WHERE enrolment_code_hash = ?`).get(hash) as
-      | WorkerReenrolmentRow
-      | undefined;
+      WorkerReenrolmentRow | undefined;
     return row ? mapWorkerReenrolment(row) : undefined;
   },
 
@@ -915,8 +921,7 @@ export const workerRepo = {
     const database = getDb();
     return database.transaction((): boolean => {
       const row = database.prepare(`SELECT * FROM worker_reenrolments WHERE id = ?`).get(id) as
-        | WorkerReenrolmentRow
-        | undefined;
+        WorkerReenrolmentRow | undefined;
       if (!row || row.approved_at == null) return false;
       const now = Date.now();
       database.prepare(`DELETE FROM sessions WHERE worker_id = ? AND is_worker = 1`).run(row.worker_id);

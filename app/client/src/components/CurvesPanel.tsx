@@ -74,7 +74,11 @@ export function CurvesPanel({ modelId, workerId, build, targetCtx, onMeasureMiss
           )}
         </span>
         <div className="flex flex-wrap items-center gap-2">
-          <div className="inline-flex overflow-hidden rounded-lg border border-border-strong" role="radiogroup" aria-label="Engine">
+          <div
+            className="inline-flex overflow-hidden rounded-lg border border-border-strong"
+            role="radiogroup"
+            aria-label="Engine"
+          >
             {(["server", "bench"] as const).map((value) => (
               <button
                 key={value}
@@ -160,7 +164,9 @@ export function CurvesPanel({ modelId, workerId, build, targetCtx, onMeasureMiss
                     <>
                       <span className="mr-1 inline-block h-2 w-2 rounded-full bg-success align-middle" /> measured
                       {targetCtx != null && point.effectiveCtx === targetCtx && (
-                        <span className="ml-2 rounded-full bg-surface-raised px-2 py-0.5 text-[10px]">your target ▸</span>
+                        <span className="ml-2 rounded-full bg-surface-raised px-2 py-0.5 text-[10px]">
+                          your target ▸
+                        </span>
                       )}
                     </>
                   )}
@@ -186,8 +192,8 @@ export function CurvesPanel({ modelId, workerId, build, targetCtx, onMeasureMiss
             {curve.points.length === 0 && (
               <tr>
                 <td colSpan={6} className="px-2 py-3 text-muted">
-                  No measured points for this pairing yet. “Measure missing points” prices the uncovered ladder
-                  cells and enqueues them as ordinary runtime runs — nothing auto-runs.
+                  No measured points for this pairing yet. “Measure missing points” prices the uncovered ladder cells
+                  and enqueues them as ordinary runtime runs — nothing auto-runs.
                 </td>
               </tr>
             )}
@@ -196,10 +202,10 @@ export function CurvesPanel({ modelId, workerId, build, targetCtx, onMeasureMiss
       </div>
 
       <p className="mt-3 rounded-lg border border-accent/25 bg-accent/[0.06] px-3 py-2 text-[11px] leading-relaxed text-muted">
-        Server-path points run every repeat cold, on its own prompt, with the prefix cache off: each one is a
-        streamed request whose first chunk is a TTFT sample, and whose prefill and generation rates both come from
-        that same request&rsquo;s own timers. No repeat depends on another&rsquo;s cache. No new table: a curve is a
-        deterministic grouping over <span className="font-mono">results</span>.
+        Server-path points run every repeat cold, on its own prompt, with the prefix cache off: each one is a streamed
+        request whose first chunk is a TTFT sample, and whose prefill and generation rates both come from that same
+        request&rsquo;s own timers. No repeat depends on another&rsquo;s cache. No new table: a curve is a deterministic
+        grouping over <span className="font-mono">results</span>.
       </p>
     </div>
   );
@@ -232,12 +238,8 @@ export function KneeChart({ testId }: { testId: string }) {
   return (
     <div className="border-t border-border pt-4">
       <div className="flex flex-wrap items-center justify-between gap-2">
-        <span className="text-[11px] font-semibold text-muted">
-          Concurrency — where batching stops being free
-        </span>
-        <span className="font-mono text-[11px] text-muted">
-          slots {knee.samples.map((s) => s.slots).join(" · ")}
-        </span>
+        <span className="text-[11px] font-semibold text-muted">Concurrency — where batching stops being free</span>
+        <span className="font-mono text-[11px] text-muted">slots {knee.samples.map((s) => s.slots).join(" · ")}</span>
       </div>
 
       <div className="mt-3 grid gap-4 md:grid-cols-2">
@@ -273,18 +275,13 @@ export function KneeChart({ testId }: { testId: string }) {
         <div className="text-[12px] leading-relaxed text-muted">
           <b className="text-fg">{knee.summary}</b>
           {knee.thresholdMs != null && (
-            <>
-              {" "}
-              The threshold is 2× the slots=1 reading ({Math.round(knee.thresholdMs / 1000)} s).
-            </>
+            <> The threshold is 2× the slots=1 reading ({Math.round(knee.thresholdMs / 1000)} s).</>
           )}{" "}
           Aggregate throughput{" "}
-          {knee.samples
-            .map((s) => (s.aggregateTps != null ? `${s.aggregateTps.toFixed(0)}` : "—"))
-            .join(" → ")}{" "}
-          tok/s — it can keep rising past the knee while per-user latency has already collapsed, which is exactly the
-          trade this chart exists to show. Stored as ordinary rows with{" "}
-          <span className="font-mono">concurrency</span> set; the knee is derived on read, not a stored verdict.
+          {knee.samples.map((s) => (s.aggregateTps != null ? `${s.aggregateTps.toFixed(0)}` : "—")).join(" → ")} tok/s —
+          it can keep rising past the knee while per-user latency has already collapsed, which is exactly the trade this
+          chart exists to show. Stored as ordinary rows with <span className="font-mono">concurrency</span> set; the
+          knee is derived on read, not a stored verdict.
         </div>
       </div>
     </div>

@@ -384,14 +384,12 @@ export class MemorySampler {
       // load whose working set read 17802 MiB. A lower bound, not an exact figure.
       ram_peak_mib: Math.round(Math.max(this.ramPeakBytes, this.vramProcessSharedPeakBytes) / BYTES_PER_MIB),
       vram_peak_mib: this.vramMeasured ? Math.round(this.vramPeakBytes / BYTES_PER_MIB) : null,
-      ram_avg_mib:
-        this.ramSampleCount > 0 ? Math.round(this.ramSumBytes / this.ramSampleCount / BYTES_PER_MIB) : 0,
+      ram_avg_mib: this.ramSampleCount > 0 ? Math.round(this.ramSumBytes / this.ramSampleCount / BYTES_PER_MIB) : 0,
       vram_avg_mib:
         this.vramMeasured && this.vramSampleCount > 0
           ? Math.round(this.vramSumBytes / this.vramSampleCount / BYTES_PER_MIB)
           : null,
-      ram_total_peak_mib:
-        this.ramTotalSampleCount > 0 ? Math.round(this.ramTotalPeakBytes / BYTES_PER_MIB) : 0,
+      ram_total_peak_mib: this.ramTotalSampleCount > 0 ? Math.round(this.ramTotalPeakBytes / BYTES_PER_MIB) : 0,
       ram_total_avg_mib:
         this.ramTotalSampleCount > 0 ? Math.round(this.ramTotalSumBytes / this.ramTotalSampleCount / BYTES_PER_MIB) : 0,
       vram_total_used_peak_mib: this.vramTotalMeasured ? Math.round(this.vramTotalPeakBytes / BYTES_PER_MIB) : null,
@@ -426,7 +424,9 @@ export class MemorySampler {
           : null,
       vram_total_shared_accuracy: this.vramTotalSharedMeasured ? this.vramTotalSharedWorstAccuracy : "unavailable",
       vram_total_shared_source: this.vramTotalSharedMeasured ? this.vramTotalSharedWorstSource : null,
-      vram_process_claimed_peak_mib: this.vramClaimedMeasured ? Math.round(this.vramClaimedPeakBytes / BYTES_PER_MIB) : null,
+      vram_process_claimed_peak_mib: this.vramClaimedMeasured
+        ? Math.round(this.vramClaimedPeakBytes / BYTES_PER_MIB)
+        : null,
       vram_process_loaded_peak_mib:
         this.loadedDedicatedCount > 0 ? Math.round(this.loadedDedicatedMaxBytes / BYTES_PER_MIB) : null,
       vram_process_loaded_jitter_mib:

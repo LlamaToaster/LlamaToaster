@@ -8,9 +8,24 @@ import { StatusPill } from "../components/StatusPill";
 import { ConnectionPanel } from "../components/serve/ConnectionPanel";
 import { MemoryPanel } from "../components/serve/MemoryPanel";
 import { LoadSettingsPanel, SamplingPanel, type LoadExtras } from "../components/serve/SettingsPanels";
-import { canUnload, formatTokens, isLive, modelFilename, modelLabel, modelsOnMachine, PHASE_VIEW, projectorFiles, settingsDiffer } from "../components/serve/serveData";
+import {
+  canUnload,
+  formatTokens,
+  isLive,
+  modelFilename,
+  modelLabel,
+  modelsOnMachine,
+  PHASE_VIEW,
+  projectorFiles,
+  settingsDiffer,
+} from "../components/serve/serveData";
 import { UsagePanel } from "../components/serve/UsagePanel";
-import { defaultAlias, EMPTY_SAMPLING, type SamplingSettings, type SettingValues } from "../../../../shared/daemonSettings";
+import {
+  defaultAlias,
+  EMPTY_SAMPLING,
+  type SamplingSettings,
+  type SettingValues,
+} from "../../../../shared/daemonSettings";
 import type { DaemonUsageView, DaemonView } from "../../../../shared/daemonTypes";
 import type { Model } from "../types";
 
@@ -47,7 +62,10 @@ export function Serve() {
   const { workers, loaded: workersLoaded } = useWorkerStatuses();
   const [machineId, setMachineId] = useState<string | null>(readMachine);
   const usable = useMemo(() => workers.filter((w) => w.capabilities?.includes("daemon-v1")), [workers]);
-  const worker = useMemo(() => usable.find((w) => w.id === machineId) ?? usable.find((w) => w.status !== "offline") ?? usable[0], [usable, machineId]);
+  const worker = useMemo(
+    () => usable.find((w) => w.id === machineId) ?? usable.find((w) => w.status !== "offline") ?? usable[0],
+    [usable, machineId]
+  );
   const workerId = worker?.id ?? null;
 
   const [models, setModels] = useState<Model[]>([]);
@@ -104,7 +122,7 @@ export function Serve() {
   const stale = view?.reported_at != null && Date.now() - view.reported_at > STALE_AFTER_MS;
   const offline = worker?.status === "offline";
   const phase = status?.phase;
-  const loadedModelId = isLive(phase) || phase === "suspended" ? status?.model_id ?? null : null;
+  const loadedModelId = isLive(phase) || phase === "suspended" ? (status?.model_id ?? null) : null;
 
   // The selected model follows what is running until someone picks another, and stays
   // put when the model goes away. An unload or a failed load reports no model, and
@@ -136,7 +154,11 @@ export function Serve() {
         setSettings(saved?.settings ?? {});
         setSampling(saved?.sampling ?? EMPTY_SAMPLING);
         setSavedSampling(saved?.sampling ?? EMPTY_SAMPLING);
-        setExtras({ alias: saved?.alias ?? "", mmproj: saved?.mmproj_filename ?? "", draftModelId: saved?.draft_model_id ?? "" });
+        setExtras({
+          alias: saved?.alias ?? "",
+          mmproj: saved?.mmproj_filename ?? "",
+          draftModelId: saved?.draft_model_id ?? "",
+        });
       },
       () => undefined
     );
@@ -160,7 +182,9 @@ export function Serve() {
 
   const act = (fn: () => Promise<unknown>) => {
     setError(null);
-    fn().then(refresh).catch((err: unknown) => setError(describeError(err)));
+    fn()
+      .then(refresh)
+      .catch((err: unknown) => setError(describeError(err)));
   };
 
   const load = () => {
@@ -194,7 +218,7 @@ export function Serve() {
   // Different placements have different speeds, so the view starts on the load that
   // is running. "" is the explicit choice to see them all.
   const [pickedLoadHash, setPickedLoadHash] = useState<string | null>(null);
-  const loadHash = pickedLoadHash ?? (isThisModelLoaded ? status?.load_hash ?? "" : "");
+  const loadHash = pickedLoadHash ?? (isThisModelLoaded ? (status?.load_hash ?? "") : "");
   const [includeConcurrent, setIncludeConcurrent] = useState(false);
   const usageGeneration = useRef(0);
   const fetchUsage = useCallback(async () => {
@@ -233,7 +257,9 @@ export function Serve() {
         <PageHeader title="Serve" sub="Run a model on one of your machines and point agents at it." />
         <Panel>
           <p className="m-0 text-fg-2">
-            {workers.length > 0 ? "Your machines run a worker too old to serve models. Update the worker, then come back." : "No machines yet."}{" "}
+            {workers.length > 0
+              ? "Your machines run a worker too old to serve models. Update the worker, then come back."
+              : "No machines yet."}{" "}
             <Link className="text-accent underline" to="/workers">
               Go to Machines
             </Link>
@@ -277,7 +303,11 @@ export function Serve() {
         <Panel>
           <div className="flex flex-wrap items-center justify-between gap-3">
             <div className="flex min-w-0 flex-wrap items-center gap-x-3 gap-y-1">
-              {offline ? <StatusPill label="Machine offline" tone="muted" /> : phaseView && <StatusPill label={phaseView.label} tone={phaseView.tone} />}
+              {offline ? (
+                <StatusPill label="Machine offline" tone="muted" />
+              ) : (
+                phaseView && <StatusPill label={phaseView.label} tone={phaseView.tone} />
+              )}
               <label className="flex min-w-0 items-center gap-2 text-sm text-fg-2">
                 Model
                 <select
@@ -314,8 +344,15 @@ export function Serve() {
 
           {status && isLive(phase) && (
             <dl className="m-0 mt-3 flex flex-wrap gap-x-6 gap-y-1 text-sm">
-              {status.actual?.gpu_layers != null && <Fact label="GPU layers" value={`${status.actual.gpu_layers}${status.actual.total_layers != null ? ` of ${status.actual.total_layers}` : ""}`} />}
-              {status.actual?.n_ctx != null && <Fact label="Context per request" value={formatTokens(status.actual.n_ctx)} />}
+              {status.actual?.gpu_layers != null && (
+                <Fact
+                  label="GPU layers"
+                  value={`${status.actual.gpu_layers}${status.actual.total_layers != null ? ` of ${status.actual.total_layers}` : ""}`}
+                />
+              )}
+              {status.actual?.n_ctx != null && (
+                <Fact label="Context per request" value={formatTokens(status.actual.n_ctx)} />
+              )}
               {status.actual?.n_slots != null && <Fact label="Slots" value={String(status.actual.n_slots)} />}
               <Fact label="In flight" value={String(status.in_flight)} />
               {status.build_tag && <Fact label="Build" value={status.build_tag} />}
@@ -331,12 +368,31 @@ export function Serve() {
                   : "Unloading."}
             </p>
           )}
-          {status?.message && <p className={`m-0 mt-2 whitespace-pre-wrap text-sm ${phase === "failed" || phase === "crashed" ? "text-danger" : "text-fg-2"}`}>{status.message}</p>}
-          {view?.last_error && view.last_error !== status?.message && view.last_error !== "load cancelled" && phase !== "ready" && <p className="m-0 mt-2 whitespace-pre-wrap text-sm text-danger">{view.last_error}</p>}
-          {stale && !offline && <p className="m-0 mt-2 text-sm text-warning">This machine has not reported for a while, so this may be out of date.</p>}
+          {status?.message && (
+            <p
+              className={`m-0 mt-2 whitespace-pre-wrap text-sm ${phase === "failed" || phase === "crashed" ? "text-danger" : "text-fg-2"}`}
+            >
+              {status.message}
+            </p>
+          )}
+          {view?.last_error &&
+            view.last_error !== status?.message &&
+            view.last_error !== "load cancelled" &&
+            phase !== "ready" && <p className="m-0 mt-2 whitespace-pre-wrap text-sm text-danger">{view.last_error}</p>}
+          {stale && !offline && (
+            <p className="m-0 mt-2 text-sm text-warning">
+              This machine has not reported for a while, so this may be out of date.
+            </p>
+          )}
           {error && <p className="m-0 mt-2 text-sm text-danger">{error}</p>}
-          {needsReload && <p className="m-0 mt-2 text-sm text-warning">The load settings below differ from what is running.</p>}
-          {status && status.usage_dropped > 0 && <p className="m-0 mt-2 text-xs text-muted">{status.usage_dropped} usage rows were lost while this machine could not reach the server.</p>}
+          {needsReload && (
+            <p className="m-0 mt-2 text-sm text-warning">The load settings below differ from what is running.</p>
+          )}
+          {status && status.usage_dropped > 0 && (
+            <p className="m-0 mt-2 text-xs text-muted">
+              {status.usage_dropped} usage rows were lost while this machine could not reach the server.
+            </p>
+          )}
           {onMachine.length === 0 && (
             <p className="m-0 mt-2 text-sm text-fg-2">
               No models on this machine yet.{" "}
@@ -349,7 +405,17 @@ export function Serve() {
 
         <div className="grid grid-cols-1 gap-4 xl:grid-cols-2">
           <MemoryPanel status={status} machineBusy={worker?.status === "busy"} />
-          {workerId && <ConnectionPanel key={workerId} workerId={workerId} status={status} gateway={view?.gateway ?? { host: "127.0.0.1", port: 8642, cors_origins: [], autostart: false }} keys={view?.keys ?? []} alias={isThisModelLoaded ? status?.alias ?? null : aliasForLoad || null} onChanged={() => void refresh()} />}
+          {workerId && (
+            <ConnectionPanel
+              key={workerId}
+              workerId={workerId}
+              status={status}
+              gateway={view?.gateway ?? { host: "127.0.0.1", port: 8642, cors_origins: [], autostart: false }}
+              keys={view?.keys ?? []}
+              alias={isThisModelLoaded ? (status?.alias ?? null) : aliasForLoad || null}
+              onChanged={() => void refresh()}
+            />
+          )}
         </div>
 
         <UsagePanel
@@ -383,7 +449,16 @@ export function Serve() {
             draftModels={onMachine.filter((m) => m.id !== modelId).map((m) => ({ id: m.id, label: modelLabel(m) }))}
             cores={worker?.hardware?.cpu.cores ?? null}
             footer={
-              <Btn kind="primary" onClick={load} disabled={offline || !modelId || pending?.type === "daemon_load" || (isThisModelLoaded && !needsReload && phase !== "failed" && phase !== "crashed")}>
+              <Btn
+                kind="primary"
+                onClick={load}
+                disabled={
+                  offline ||
+                  !modelId ||
+                  pending?.type === "daemon_load" ||
+                  (isThisModelLoaded && !needsReload && phase !== "failed" && phase !== "crashed")
+                }
+              >
                 <LtIcon name="play" />
                 {isThisModelLoaded ? "Reload with these settings" : "Load model"}
               </Btn>
@@ -398,7 +473,9 @@ export function Serve() {
                 <Btn onClick={applySampling} disabled={!samplingDirty || !modelId}>
                   Apply
                 </Btn>
-                <span className="text-xs text-muted">{samplingDirty ? "Not applied yet." : "Saved for this model on this machine."}</span>
+                <span className="text-xs text-muted">
+                  {samplingDirty ? "Not applied yet." : "Saved for this model on this machine."}
+                </span>
               </div>
             }
           />

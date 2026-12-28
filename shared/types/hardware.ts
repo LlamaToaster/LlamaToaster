@@ -86,10 +86,7 @@ export interface HardwareInfo {
 // sends as main_gpu) and app/worker/src/index.ts (resolving backend_device_name
 // for whatever main_gpu a run actually picked) so both sides agree on what
 // index N means.
-export function backendVisibleGpus<T extends { vendor: string; model: string }>(
-  gpu: T[],
-  backend: Backend
-): T[] {
+export function backendVisibleGpus<T extends { vendor: string; model: string }>(gpu: T[], backend: Backend): T[] {
   let filtered: T[];
   if (backend === "cuda") {
     filtered = gpu.filter((g) => /nvidia/i.test(g.vendor));

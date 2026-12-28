@@ -23,7 +23,14 @@ const facts: ModelFacts = {
   expertUsedCount: 8,
   paramCount: null,
   quant: "Q4_K_M",
-  breakdown: { dense: new Array(n).fill(60 * MB), moe: new Array(n).fill(180 * MB), embed: 300 * MB, output: 300 * MB, other: 0, max_moe: 60 * MB },
+  breakdown: {
+    dense: new Array(n).fill(60 * MB),
+    moe: new Array(n).fill(180 * MB),
+    embed: 300 * MB,
+    output: 300 * MB,
+    other: 0,
+    max_moe: 60 * MB,
+  },
   layout: { full_k: n * 512, full_v: n * 512, swa_k: 0, swa_v: 0, window: 0, vocab: 151936, kinds: "f".repeat(n) },
 };
 
@@ -37,7 +44,14 @@ const vram = (deviceGb: number): MemoryPicture => ({
   measured: true,
 });
 
-const settings = { ...DEFAULT_SETTINGS, ctx: 65536, marginMode: "preset" as const, marginMib: GB, ramMarginMode: "preset" as const, ramMarginMib: 4 * GB };
+const settings = {
+  ...DEFAULT_SETTINGS,
+  ctx: 65536,
+  marginMode: "preset" as const,
+  marginMib: GB,
+  ramMarginMode: "preset" as const,
+  ramMarginMib: 4 * GB,
+};
 
 /** Each column's parts add up to its Used (within rounding). */
 function expectColumnsAddUp(t: FitTable) {
@@ -49,8 +63,19 @@ function expectColumnsAddUp(t: FitTable) {
 
 describe("MTP head and engram", () => {
   // Qwen4: 16 rows of 72 bytes a token.
-  const engram = { row_tables: 10_987 * MB, row_tables_lazy: true, row_tables_kind: "engram" as const, row_tables_token_rows: 16, row_tables_row_bytes: 72 };
-  const qwen: ModelFacts = { ...facts, architecture: "qwen4exp", mtpLayers: 1, breakdown: { ...facts.breakdown, mtp: 460 * MB, ...engram } };
+  const engram = {
+    row_tables: 10_987 * MB,
+    row_tables_lazy: true,
+    row_tables_kind: "engram" as const,
+    row_tables_token_rows: 16,
+    row_tables_row_bytes: 72,
+  };
+  const qwen: ModelFacts = {
+    ...facts,
+    architecture: "qwen4exp",
+    mtpLayers: 1,
+    breakdown: { ...facts.breakdown, mtp: 460 * MB, ...engram },
+  };
   const at16k = { ...settings, ctx: 16384 };
   const note = (t: FitTable, key: string) => t.notes?.find(([k]) => k === key)?.[1];
 
@@ -71,12 +96,31 @@ describe("MTP head and engram", () => {
   });
 
   it("counts Gemma-3n's per-layer embeddings by row too", () => {
-    const gemma: ModelFacts = { ...facts, architecture: "gemma3n", breakdown: { ...facts.breakdown, row_tables: 1440 * MB, row_tables_kind: "ple", row_tables_token_rows: 1, row_tables_row_bytes: 5760 } };
-    expect(note(evaluateFit(gemma, vram(8), at16k).table!, "Per-layer embd")).toMatch(/^1\.4 GiB on SSD · read by row: 5 MiB of RAM at least/);
+    const gemma: ModelFacts = {
+      ...facts,
+      architecture: "gemma3n",
+      breakdown: {
+        ...facts.breakdown,
+        row_tables: 1440 * MB,
+        row_tables_kind: "ple",
+        row_tables_token_rows: 1,
+        row_tables_row_bytes: 5760,
+      },
+    };
+    expect(note(evaluateFit(gemma, vram(8), at16k).table!, "Per-layer embd")).toMatch(
+      /^1\.4 GiB on SSD · read by row: 5 MiB of RAM at least/
+    );
   });
 
   describe("on an integrated GPU (no memory map)", () => {
-    const igpu = (ramGb: number): MemoryPicture => ({ ...vram(0), kind: "unified", deviceTotalMib: ramGb * GB, deviceFreeMib: ramGb * GB, ramTotalMib: ramGb * GB, ramAvailableMib: ramGb * GB });
+    const igpu = (ramGb: number): MemoryPicture => ({
+      ...vram(0),
+      kind: "unified",
+      deviceTotalMib: ramGb * GB,
+      deviceFreeMib: ramGb * GB,
+      ramTotalMib: ramGb * GB,
+      ramAvailableMib: ramGb * GB,
+    });
 
     it("loads the table into RAM whole when it fits", () => {
       const a = evaluateFit(qwen, igpu(64), at16k);
@@ -97,7 +141,11 @@ describe("MTP head and engram", () => {
 
     it("says it for a separate table whose size is not known", () => {
       const { row_tables: _, ...rest } = qwen.breakdown;
-      const a = evaluateFit({ ...qwen, breakdown: { ...rest, row_tables_external: true }, tables: [] }, igpu(64), at16k);
+      const a = evaluateFit(
+        { ...qwen, breakdown: { ...rest, row_tables_external: true }, tables: [] },
+        igpu(64),
+        at16k
+      );
       expect(a.verdict).toBe("Fits, but not the whole n-gram table");
     });
 
@@ -126,7 +174,13 @@ describe("MTP head and engram", () => {
     const away = (tables: ModelFacts["tables"]): ModelFacts => ({
       ...facts,
       architecture: "deepseek41",
-      breakdown: { ...facts.breakdown, row_tables_external: true, row_tables_lazy: true, row_tables_kind: "engram", row_tables_token_rows: 48 },
+      breakdown: {
+        ...facts.breakdown,
+        row_tables_external: true,
+        row_tables_lazy: true,
+        row_tables_kind: "engram",
+        row_tables_token_rows: 48,
+      },
       tables,
     });
     const one = { path: "engram/m-engram-IQ4_NL.gguf", bytes: 105_472 * MB, rowBytes: 144 };
@@ -140,7 +194,11 @@ describe("MTP head and engram", () => {
     });
 
     it("gives the number and the range of several, and no one size", () => {
-      const a = evaluateFit(away([one, { path: "engram/m-engram-BF16.gguf", bytes: 375_000 * MB, rowBytes: 512 }]), vram(8), at16k);
+      const a = evaluateFit(
+        away([one, { path: "engram/m-engram-BF16.gguf", bytes: 375_000 * MB, rowBytes: 512 }]),
+        vram(8),
+        at16k
+      );
       expect(note(a.table!, "Warning")).toBe("Needs a separate n-gram table: 2 in this repo, 103.0–366.2 GiB");
       expect(note(a.table!, "Engram")).toMatch(/^On SSD · read by row: 108 MiB/);
       expect(a.table!.cols).not.toContain("SSD");
@@ -154,8 +212,13 @@ describe("MTP head and engram", () => {
   });
 
   describe("the advice to lock the weights in RAM", () => {
-    const tip = (f: ModelFacts, ramGb: number, deviceGb = 8) => note(evaluateFit(f, { ...vram(deviceGb), ramTotalMib: ramGb * GB }, { ...at16k, ramMarginMib: 0 }).table!, "Tip");
-    const small = { ...qwen, totalBytes: facts.totalBytes + 2746 * MB, breakdown: { ...qwen.breakdown, row_tables: 2746 * MB } };
+    const tip = (f: ModelFacts, ramGb: number, deviceGb = 8) =>
+      note(evaluateFit(f, { ...vram(deviceGb), ramTotalMib: ramGb * GB }, { ...at16k, ramMarginMib: 0 }).table!, "Tip");
+    const small = {
+      ...qwen,
+      totalBytes: facts.totalBytes + 2746 * MB,
+      breakdown: { ...qwen.breakdown, row_tables: 2746 * MB },
+    };
 
     it("is given while RAM can't hold the whole model file and the table's cache", () => {
       const whole = { ...qwen, totalBytes: facts.totalBytes + 10_987 * MB };
@@ -171,7 +234,11 @@ describe("MTP head and engram", () => {
     });
 
     it("counts the whole table where --lazy-mode on does nothing", () => {
-      const eager = (tableMib: number) => ({ ...small, totalBytes: facts.totalBytes + tableMib * MB, breakdown: { ...small.breakdown, row_tables_lazy: undefined, row_tables: tableMib * MB } });
+      const eager = (tableMib: number) => ({
+        ...small,
+        totalBytes: facts.totalBytes + tableMib * MB,
+        breakdown: { ...small.breakdown, row_tables_lazy: undefined, row_tables: tableMib * MB },
+      });
       const ram = evaluateFit(facts, vram(8), at16k).sim!.host_used_mib / GB + 2;
       expect(tip(eager(500), ram)).toMatch(/^--load-mode mlock keeps/);
       expect(tip(eager(4000), ram)).toBeUndefined();

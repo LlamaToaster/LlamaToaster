@@ -9,8 +9,8 @@ const tmpDir = mkdtempSync(join(tmpdir(), "llamatoaster-worker-auth-test-"));
 process.env.DB_PATH = join(tmpDir, "test.db");
 process.env.WORKER_SHARED_TOKEN = "test-shared-secret";
 
-let authenticateWorker: typeof import("./worker-auth.js")["authenticateWorker"];
-let repo: typeof import("./db/repo.js")["repo"];
+let authenticateWorker: (typeof import("./worker-auth.js"))["authenticateWorker"];
+let repo: (typeof import("./db/repo.js"))["repo"];
 
 beforeAll(async () => {
   ({ authenticateWorker } = await import("./worker-auth.js"));
@@ -75,8 +75,16 @@ describe("authenticateWorker", () => {
 describe("authenticateWorker, Stage 3 session path", () => {
   it("resolves a worker via a valid worker session token, with no machine_id/body needed at all", async () => {
     const worker = repo.workerRepo.getOrCreateByMachineId("m-session-1", "session-box");
-    const user = repo.userRepo.upsertByIdentity("github", { providerUserId: "worker-session-owner", login: "owner", avatarUrl: null });
-    const { token } = repo.sessionRepo.create(user.id, { isWorker: true, workerId: worker.id, label: worker.displayName });
+    const user = repo.userRepo.upsertByIdentity("github", {
+      providerUserId: "worker-session-owner",
+      login: "owner",
+      avatarUrl: null,
+    });
+    const { token } = repo.sessionRepo.create(user.id, {
+      isWorker: true,
+      workerId: worker.id,
+      label: worker.displayName,
+    });
 
     const resolved = await authenticateWorker(fakeRequest({ authHeader: `Bearer ${token}`, body: undefined }));
     expect(resolved.id).toBe(worker.id);
@@ -84,7 +92,11 @@ describe("authenticateWorker, Stage 3 session path", () => {
 
   it("session auth is tried BEFORE the shared-token fallback -- a session token isn't also checked against WORKER_SHARED_TOKEN", async () => {
     const worker = repo.workerRepo.getOrCreateByMachineId("m-session-2", "session-box-2");
-    const user = repo.userRepo.upsertByIdentity("github", { providerUserId: "worker-session-owner-2", login: "owner2", avatarUrl: null });
+    const user = repo.userRepo.upsertByIdentity("github", {
+      providerUserId: "worker-session-owner-2",
+      login: "owner2",
+      avatarUrl: null,
+    });
     const { token } = repo.sessionRepo.create(user.id, { isWorker: true, workerId: worker.id });
 
     // No machine_id in the body -- if this fell through to the Stage 1 path
@@ -94,7 +106,11 @@ describe("authenticateWorker, Stage 3 session path", () => {
   });
 
   it("rejects a non-worker (browser) session token even though it's a valid session", async () => {
-    const user = repo.userRepo.upsertByIdentity("github", { providerUserId: "browser-session-owner", login: "browser-owner", avatarUrl: null });
+    const user = repo.userRepo.upsertByIdentity("github", {
+      providerUserId: "browser-session-owner",
+      login: "browser-owner",
+      avatarUrl: null,
+    });
     const { token } = repo.sessionRepo.create(user.id, { label: "browser tab" }); // isWorker defaults to false
 
     await expect(
@@ -104,10 +120,17 @@ describe("authenticateWorker, Stage 3 session path", () => {
 
   it("rejects an expired worker session (falls through to the shared-token path, which also rejects it)", async () => {
     const worker = repo.workerRepo.getOrCreateByMachineId("m-session-3", "session-box-3");
-    const user = repo.userRepo.upsertByIdentity("github", { providerUserId: "worker-session-owner-3", login: "owner3", avatarUrl: null });
+    const user = repo.userRepo.upsertByIdentity("github", {
+      providerUserId: "worker-session-owner-3",
+      login: "owner3",
+      avatarUrl: null,
+    });
     const { token } = repo.sessionRepo.create(user.id, { isWorker: true, workerId: worker.id });
     const session = repo.sessionRepo.getByTokenHash((await import("./session.js")).hashToken(token))!;
-    (await import("./db/migrate.js")).getDb().prepare(`UPDATE sessions SET expires_at = ? WHERE id = ?`).run(Date.now() - 1000, session.id);
+    (await import("./db/migrate.js"))
+      .getDb()
+      .prepare(`UPDATE sessions SET expires_at = ? WHERE id = ?`)
+      .run(Date.now() - 1000, session.id);
 
     await expect(
       authenticateWorker(fakeRequest({ authHeader: `Bearer ${token}`, body: { machine_id: "m1" } }))
@@ -131,7 +154,11 @@ describe("authenticateWorker with no WORKER_SHARED_TOKEN configured", () => {
 describe("shared-token fallback never speaks for an enrolled machine", () => {
   it("401s when the named machine_id belongs to a user", async () => {
     const worker = repo.workerRepo.getOrCreateByMachineId("m-owned-1", "owned-box");
-    const user = repo.userRepo.upsertByIdentity("github", { providerUserId: "shared-owner", login: "o", avatarUrl: null });
+    const user = repo.userRepo.upsertByIdentity("github", {
+      providerUserId: "shared-owner",
+      login: "o",
+      avatarUrl: null,
+    });
     repo.workerRepo.approve(worker.id, user.id);
     await expect(
       authenticateWorker(fakeRequest({ authHeader: "Bearer test-shared-secret", body: { machine_id: "m-owned-1" } }))

@@ -59,7 +59,15 @@ function measure(machine: Machine, r: LadderRung, history: LadderAttempt[], free
 
 function run(
   mode: ProbeMode,
-  opts: { ctx?: number; ngl?: number; machine?: Machine; free?: number | null; maxLoads?: number; maxCtx?: number; anchored?: boolean } = {}
+  opts: {
+    ctx?: number;
+    ngl?: number;
+    machine?: Machine;
+    free?: number | null;
+    maxLoads?: number;
+    maxCtx?: number;
+    anchored?: boolean;
+  } = {}
 ): { history: LadderAttempt[]; input: LadderInput } {
   const machine = opts.machine ?? CARD;
   const free = opts.free === undefined ? FREE : opts.free;
@@ -123,7 +131,12 @@ describe("claimFitsFreeByDevice", () => {
 });
 
 describe("predictFitNgl", () => {
-  const at = (ctx: number, ngl: number): LadderAttempt => ({ ctx, ngl, ok: false, claimedMib: CARD.claim({ ctx, ngl }) });
+  const at = (ctx: number, ngl: number): LadderAttempt => ({
+    ctx,
+    ngl,
+    ok: false,
+    claimedMib: CARD.claim({ ctx, ngl }),
+  });
 
   it("errs low from one load, and reads the per-layer claim from two", () => {
     expect(predictFitNgl([at(1024, 12)], 1024, FREE)).toBe(17);
@@ -212,7 +225,9 @@ describe("the Wizard (frontier)", () => {
     const firstNone = outcome.nothingFitsFrom!;
     expect(firstNone).toBe(131_072);
     expect(history.some((h) => h.ctx > firstNone)).toBe(false);
-    expect(outcome.curve!.filter((s) => s.ctx > firstNone).every((s) => s.fit?.resolved && s.fit.value == null)).toBe(true);
+    expect(outcome.curve!.filter((s) => s.ctx > firstNone).every((s) => s.fit?.resolved && s.fit.value == null)).toBe(
+      true
+    );
   });
 
   it("at the default 40 loads, leaves only the largest context's no-spill answer unmeasured on this card", () => {
@@ -303,7 +318,10 @@ describe("the anchor", () => {
     ] as const) {
       const { history, input } = run(mode, { ...opts, anchored: true });
       expect(history.slice(0, 2).map(key)).toEqual([anchorKey, anchorKey]);
-      expect(probeOutcome({ ...input, history: [] })).toMatchObject({ next: { ctx: 1024, ngl: 1 }, nextIsAnchor: true });
+      expect(probeOutcome({ ...input, history: [] })).toMatchObject({
+        next: { ctx: 1024, ngl: 1 },
+        nextIsAnchor: true,
+      });
       expect(probeOutcome({ ...input, history: history.slice(0, 2) }).nextIsAnchor).toBeFalsy();
     }
   });
@@ -395,9 +413,20 @@ describe("Targets", () => {
   });
 
   it("fixed_offload keeps a real miss above a fit when a flaky miss sits below it", () => {
-    const at = (ctx: number, fits: boolean): LadderAttempt => ({ ctx, ngl: 6, ok: false, fitsFree: fits, claimedMib: 1 });
+    const at = (ctx: number, fits: boolean): LadderAttempt => ({
+      ctx,
+      ngl: 6,
+      ok: false,
+      fitsFree: fits,
+      claimedMib: 1,
+    });
     const outcome = probeOutcome({
-      mode: "fixed_offload", candidateCtx: 8192, candidateNgl: 6, nglMax: LAYERS, maxCtx: TRAINED, freeVramMib: FREE,
+      mode: "fixed_offload",
+      candidateCtx: 8192,
+      candidateNgl: 6,
+      nglMax: LAYERS,
+      maxCtx: TRAINED,
+      freeVramMib: FREE,
       // 2k missed (flaky), 8k fits, 16k misses: target 2 is 8k, not "every stop fits".
       history: [at(2048, false), at(8192, true), at(16_384, false)],
     });
@@ -412,7 +441,13 @@ describe("Targets", () => {
       { ctx: 1024, ngl: 18, ok: false, fitsFree: false, inconclusive: true },
     ];
     const outcome = probeOutcome({
-      mode: "keep_context", candidateCtx: 1024, candidateNgl: 16, nglMax: LAYERS, maxCtx: TRAINED, freeVramMib: FREE, history,
+      mode: "keep_context",
+      candidateCtx: 1024,
+      candidateNgl: 16,
+      nglMax: LAYERS,
+      maxCtx: TRAINED,
+      freeVramMib: FREE,
+      history,
     });
     expect(outcome.fit).toBeNull();
     expect(outcome.next).not.toEqual({ ctx: 1024, ngl: 18 });

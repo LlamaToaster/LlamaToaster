@@ -30,8 +30,10 @@ import {
   type RocmSupportSnapshot,
 } from "../../../shared/rocmSupport.js";
 
-export const ROCM_WINDOWS_URL = "https://rocm.docs.amd.com/projects/install-on-windows/en/latest/reference/system-requirements.html";
-export const ROCM_LINUX_URL = "https://rocm.docs.amd.com/projects/install-on-linux/en/latest/reference/system-requirements.html";
+export const ROCM_WINDOWS_URL =
+  "https://rocm.docs.amd.com/projects/install-on-windows/en/latest/reference/system-requirements.html";
+export const ROCM_LINUX_URL =
+  "https://rocm.docs.amd.com/projects/install-on-linux/en/latest/reference/system-requirements.html";
 
 const META_LIST_KEY = "rocm_support_list";
 const META_FETCHED_AT_KEY = "rocm_support_fetched_at";
@@ -67,7 +69,9 @@ function decodeEntities(s: string): string {
 }
 
 function cellText(html: string): string {
-  return decodeEntities(html.replace(/<[^>]+>/g, " ")).replace(/\s+/g, " ").trim();
+  return decodeEntities(html.replace(/<[^>]+>/g, " "))
+    .replace(/\s+/g, " ")
+    .trim();
 }
 
 // Every <table> as rows of cell texts. Regex-based on purpose: the pages are
@@ -189,7 +193,10 @@ export async function refreshRocmSupport(fetchImpl: FetchLike = fetch): Promise<
   setMeta(META_ATTEMPT_AT_KEY, String(Date.now()));
   let next: RocmSupportList;
   try {
-    const [win, lin] = await Promise.all([fetchPage(ROCM_WINDOWS_URL, fetchImpl), fetchPage(ROCM_LINUX_URL, fetchImpl)]);
+    const [win, lin] = await Promise.all([
+      fetchPage(ROCM_WINDOWS_URL, fetchImpl),
+      fetchPage(ROCM_LINUX_URL, fetchImpl),
+    ]);
     next = { win32: parseWindowsRocmPage(win), linux: parseLinuxRocmPage(lin) };
   } catch (err) {
     return { ok: false, reason: `fetch failed: ${err instanceof Error ? err.message : String(err)}` };

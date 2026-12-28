@@ -196,11 +196,19 @@ export function computeDualPoolFit(input: DualPoolInput): DualPoolFit {
     cpuKvMib = (perLayerBytes * (cpuGlobal * input.ctxTokens + cpuLocal * localTokens) * slots) / BYTES_PER_MIB;
   } else {
     gpuKvMib =
-      estimateKvCacheMib({ ...kvGeometry, nLayer: gpuKvLayers, tokens: input.ctxTokens, parallelSlots: input.parallelSlots }) ??
-      0;
+      estimateKvCacheMib({
+        ...kvGeometry,
+        nLayer: gpuKvLayers,
+        tokens: input.ctxTokens,
+        parallelSlots: input.parallelSlots,
+      }) ?? 0;
     cpuKvMib =
-      estimateKvCacheMib({ ...kvGeometry, nLayer: cpuKvLayers, tokens: input.ctxTokens, parallelSlots: input.parallelSlots }) ??
-      0;
+      estimateKvCacheMib({
+        ...kvGeometry,
+        nLayer: cpuKvLayers,
+        tokens: input.ctxTokens,
+        parallelSlots: input.parallelSlots,
+      }) ?? 0;
   }
 
   const confidence = dualPoolConfidence(input);

@@ -48,7 +48,11 @@ export async function sessionRoutes(app: FastifyInstance): Promise<void> {
     // is holding the stale one.
     const replayed = repo.sessionRepo.getByPrevRefreshHash(hash);
     if (replayed) {
-      if (replayed.rotatedAt != null && Date.now() - replayed.rotatedAt < REFRESH_GRACE_MS && replayed.expiresAt >= Date.now()) {
+      if (
+        replayed.rotatedAt != null &&
+        Date.now() - replayed.rotatedAt < REFRESH_GRACE_MS &&
+        replayed.expiresAt >= Date.now()
+      ) {
         assertOwnerPassesAllowlist(replayed.userId);
         const rotated = repo.sessionRepo.rotate(replayed.id);
         return { session_token: rotated.token, refresh_token: rotated.refresh, expires_at: rotated.expiresAt };
@@ -126,7 +130,11 @@ export async function sessionRoutes(app: FastifyInstance): Promise<void> {
     const { user } = req as AuthenticatedRequest;
     const identities = repo.userRepo.getIdentities(user.id);
     return {
-      identities: identities.map((i) => ({ provider: i.provider, providerLogin: i.providerLogin, createdAt: i.createdAt })),
+      identities: identities.map((i) => ({
+        provider: i.provider,
+        providerLogin: i.providerLogin,
+        createdAt: i.createdAt,
+      })),
     };
   });
 

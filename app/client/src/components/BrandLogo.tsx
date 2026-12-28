@@ -20,7 +20,13 @@ export function BrandLogo({ size = "sidebar" }: { size?: keyof typeof SIZES }) {
         height={s.llama}
         className="block flex-none rounded-full"
       />
-      <img src={`${base}logo-wordmark.png`} alt="LlamaToaster" height={s.wordmark} style={{ height: s.wordmark, width: "auto" }} className="block" />
+      <img
+        src={`${base}logo-wordmark.png`}
+        alt="LlamaToaster"
+        height={s.wordmark}
+        style={{ height: s.wordmark, width: "auto" }}
+        className="block"
+      />
     </span>
   );
 }

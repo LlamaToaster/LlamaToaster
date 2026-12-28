@@ -49,7 +49,7 @@ function GitHubMark({ className = "h-4 w-4" }: { className?: string }) {
 export function Login() {
   const [searchParams] = useSearchParams();
   const errorKey = searchParams.get("error") ?? "";
-  const errorInfo = errorKey ? ERROR_COPY[errorKey] ?? { title: "Sign-in failed", body: "Please try again." } : null;
+  const errorInfo = errorKey ? (ERROR_COPY[errorKey] ?? { title: "Sign-in failed", body: "Please try again." }) : null;
   const base = import.meta.env.BASE_URL;
 
   const [email, setEmail] = useState("");
@@ -130,10 +130,7 @@ export function Login() {
             <BrandLogo size="compact" />
           </a>
           <div className="flex items-center gap-4">
-            <a
-              href="/"
-              className="text-sm font-medium text-fg-2 transition-colors hover:text-accent"
-            >
+            <a href="/" className="text-sm font-medium text-fg-2 transition-colors hover:text-accent">
               ← Back to site
             </a>
             <a
@@ -162,14 +159,12 @@ export function Login() {
               Optimize &amp; Run
             </h1>
             <p className="mt-3 text-[0.96875rem] leading-relaxed text-fg-2">
-              Measure real <code className="font-mono text-[0.88em] text-fg">llama.cpp</code> speed on your own hardware, find the fastest launch settings, and serve models locally.
+              Measure real <code className="font-mono text-[0.88em] text-fg">llama.cpp</code> speed on your own
+              hardware, find the fastest launch settings, and serve models locally.
             </p>
 
             {errorInfo && (
-              <div
-                role="alert"
-                className="mt-5 border-l-2 border-danger bg-danger-bg px-4 py-3 text-left text-sm"
-              >
+              <div role="alert" className="mt-5 border-l-2 border-danger bg-danger-bg px-4 py-3 text-left text-sm">
                 <p className="font-semibold text-danger">{errorInfo.title}</p>
                 <p className="mt-1 text-fg-2">{errorInfo.body}</p>
               </div>
@@ -186,9 +181,8 @@ export function Login() {
 
             {sharingOn && (
               <p className="mt-4 text-[0.875rem] leading-relaxed text-fg-2">
-                Tests you run also count towards shared community benchmarks: your GPU model, platform,
-                the model tested and its results, without your name or account. You can turn this off at any
-                time in Settings.{" "}
+                Tests you run also count towards shared community benchmarks: your GPU model, platform, the model tested
+                and its results, without your name or account. You can turn this off at any time in Settings.{" "}
                 <a
                   href="https://github.com/LlamaToaster/LlamaToaster/blob/main/app/README.md#what-is-collected-and-what-isnt"
                   target="_blank"
@@ -214,8 +208,8 @@ export function Login() {
             }`}
           >
             <p className="text-[0.9375rem] leading-relaxed text-fg-2">
-              <strong className="font-semibold text-fg">Not on the access list yet?</strong>{" "}
-              Leave your email for release updates and closed-beta invites.
+              <strong className="font-semibold text-fg">Not on the access list yet?</strong> Leave your email for
+              release updates and closed-beta invites.
             </p>
 
             <form
@@ -253,11 +247,7 @@ export function Login() {
                 onChange={(e) => setCompany(e.target.value)}
                 className="pointer-events-none absolute h-px w-px opacity-0"
               />
-              <button
-                type="submit"
-                aria-disabled={submitting || undefined}
-                className="lt-plate-btn"
-              >
+              <button type="submit" aria-disabled={submitting || undefined} className="lt-plate-btn">
                 {submitting ? "Sending…" : "Get updates"}
               </button>
             </form>
@@ -267,11 +257,7 @@ export function Login() {
               role="status"
               aria-live="polite"
               className={`mt-3 min-h-[3.25em] text-[0.875rem] leading-relaxed ${
-                subStatus?.kind === "ok"
-                  ? "text-[#8fcf8a]"
-                  : subStatus?.kind === "err"
-                    ? "text-danger"
-                    : "text-muted"
+                subStatus?.kind === "ok" ? "text-[#8fcf8a]" : subStatus?.kind === "err" ? "text-danger" : "text-muted"
               }`}
             >
               {subStatus?.text ??
@@ -289,7 +275,9 @@ export function Login() {
             <span>LlamaToaster. MIT license.</span>
           </p>
           <nav className="flex flex-wrap gap-5" aria-label="Footer">
-            <a href="/" className="hover:text-fg">Home</a>
+            <a href="/" className="hover:text-fg">
+              Home
+            </a>
             <a
               href="https://github.com/LlamaToaster/LlamaToaster"
               target="_blank"

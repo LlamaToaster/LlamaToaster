@@ -80,7 +80,9 @@ export function fitGradeLabel(scale: FitScale, grade: FitGrade): string {
     case 3:
       return "All layers on the GPU, experts in RAM";
     case 2:
-      return scale === "unified" ? "Partial offload: some layers on the CPU" : "Partial offload: half the layers or more on the GPU";
+      return scale === "unified"
+        ? "Partial offload: some layers on the CPU"
+        : "Partial offload: half the layers or more on the GPU";
     default:
       return "Partial offload: under half the layers on the GPU";
   }

@@ -44,7 +44,10 @@ export async function readProcessRssMib(pid: number): Promise<number | null> {
     if (os === "win32") {
       const script = `(Get-Process -Id ${pid}).WorkingSet64`;
       const out = await runPowerShell(script, 5_000, () =>
-        execFileAsync("powershell.exe", ["-NoProfile", "-NonInteractive", "-Command", script], { timeout: 5_000, windowsHide: true })
+        execFileAsync("powershell.exe", ["-NoProfile", "-NonInteractive", "-Command", script], {
+          timeout: 5_000,
+          windowsHide: true,
+        })
       );
       const n = Number(out.trim());
       return Number.isFinite(n) && n > 0 ? Math.round(n / BYTES_PER_MIB) : null;
@@ -131,7 +134,10 @@ export interface HardwareLike {
 
 /** Which GPU this machine serves on. An integrated GPU listed first, which is common,
  * must not make a machine with a discrete card read as unified memory. */
-export function pickGpu(hardware: HardwareLike, backend: Backend): { name: string | null; count: number; unified: boolean } {
+export function pickGpu(
+  hardware: HardwareLike,
+  backend: Backend
+): { name: string | null; count: number; unified: boolean } {
   const gpus = hardware.gpu ?? [];
   const discrete = gpus.find((g) => !isSharedMemoryGpu(g, hardware.unified_memory));
   const unified = hardware.unified_memory === true || (gpus.length > 0 && !discrete && backend !== "cpu");
@@ -174,10 +180,16 @@ export function spillFromReadings(
     if (over.spilled) return over;
     // Clean against the baseline is a real answer, unless VRAM holds less than the
     // buffers themselves: that stands with or without one.
-    const bare = measureGpuSpill({ buffers, dedicatedMib, dedicatedJitterMib: range(dedicated) + READING_RESOLUTION_MIB });
+    const bare = measureGpuSpill({
+      buffers,
+      dedicatedMib,
+      dedicatedJitterMib: range(dedicated) + READING_RESOLUTION_MIB,
+    });
     return bare.spilled || !over.measured ? withoutBaseline(bare) : over;
   }
-  return withoutBaseline(measureGpuSpill({ buffers, dedicatedMib, dedicatedJitterMib: range(dedicated) + READING_RESOLUTION_MIB }));
+  return withoutBaseline(
+    measureGpuSpill({ buffers, dedicatedMib, dedicatedJitterMib: range(dedicated) + READING_RESOLUTION_MIB })
+  );
 }
 
 /** VRAM holding less than the buffers cannot be overhead, so a spill found without a
@@ -210,7 +222,8 @@ export async function readDaemonMemory(input: {
     // Reads as "no figure" on the page.
   }
   const childRssMib = input.pid != null ? await readProcessRssMib(input.pid) : null;
-  const reading = !unified && input.backend !== "cpu" ? await readGpuMemory(input.backend, input.pid ?? undefined) : null;
+  const reading =
+    !unified && input.backend !== "cpu" ? await readGpuMemory(input.backend, input.pid ?? undefined) : null;
   const buffers = input.report ? parseGpuBufferReport(input.report.bufferLines.join("\n")) : null;
   // With mlock, CPU weights sit in pinned host buffers that WDDM counts as shared:
   // the buffer report names them, and the spill check takes them out.

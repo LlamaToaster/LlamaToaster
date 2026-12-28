@@ -26,7 +26,10 @@ export class DaemonStore {
   private data: StoreFile = { config: null, last_spec: null, usage: [], usage_dropped: 0, spill_baselines: {} };
   private dirty = false;
 
-  constructor(private readonly path: string, private readonly warn: (msg: string) => void) {
+  constructor(
+    private readonly path: string,
+    private readonly warn: (msg: string) => void
+  ) {
     try {
       const parsed = JSON.parse(readFileSync(path, "utf8")) as Partial<StoreFile>;
       this.data = {
@@ -34,10 +37,12 @@ export class DaemonStore {
         last_spec: parsed.last_spec ?? null,
         usage: Array.isArray(parsed.usage) ? parsed.usage.slice(-MAX_SPOOLED_USAGE) : [],
         usage_dropped: typeof parsed.usage_dropped === "number" ? parsed.usage_dropped : 0,
-        spill_baselines: parsed.spill_baselines && typeof parsed.spill_baselines === "object" ? parsed.spill_baselines : {},
+        spill_baselines:
+          parsed.spill_baselines && typeof parsed.spill_baselines === "object" ? parsed.spill_baselines : {},
       };
     } catch (err) {
-      if ((err as NodeJS.ErrnoException).code !== "ENOENT") warn(`daemon state unreadable, starting fresh: ${(err as Error).message}`);
+      if ((err as NodeJS.ErrnoException).code !== "ENOENT")
+        warn(`daemon state unreadable, starting fresh: ${(err as Error).message}`);
     }
   }
 
@@ -63,7 +68,12 @@ export class DaemonStore {
     const all = this.data.spill_baselines;
     // Re-inserted, so the key a probe just measured is the newest.
     delete all[key];
-    all[key] = { mib: baseline.mib, sharedMib: baseline.sharedMib, toleranceMib: baseline.toleranceMib, at: Date.now() };
+    all[key] = {
+      mib: baseline.mib,
+      sharedMib: baseline.sharedMib,
+      toleranceMib: baseline.toleranceMib,
+      at: Date.now(),
+    };
     const keys = Object.keys(all);
     for (const oldest of keys.slice(0, Math.max(0, keys.length - MAX_SPILL_BASELINES))) delete all[oldest];
     this.flush();

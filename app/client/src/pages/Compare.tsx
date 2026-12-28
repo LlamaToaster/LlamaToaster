@@ -142,7 +142,9 @@ export function Compare() {
     const list = await api.listTests();
     setRuns(list.filter((r) => r.status === "done"));
     setComparisonGroups([
-      ...new Set(list.map((r) => r.comparison_id).filter((id): id is string => typeof id === "string" && id.length > 0)),
+      ...new Set(
+        list.map((r) => r.comparison_id).filter((id): id is string => typeof id === "string" && id.length > 0)
+      ),
     ]);
   }
 
@@ -259,11 +261,11 @@ export function Compare() {
     <div>
       <h1 className="m-0 font-display text-[32px] font-semibold leading-tight text-fg">Compare</h1>
       <p className="mt-2 max-w-2xl text-sm text-muted">
-        Select 2+ tests to compare avg tokens/s side by side. Tests with different sweep configs
-        are matched by test config, not position — a config missing from a run shows as "—".
-        A <span className="text-warning">⚠ highlighted</span> bar or cell means at least one
-        repeat behind that average was flagged as an implausible reading (most often the known
-        llama-server MTP timing bug) — hover it for the raw measured values.
+        Select 2+ tests to compare avg tokens/s side by side. Tests with different sweep configs are matched by test
+        config, not position — a config missing from a run shows as "—". A{" "}
+        <span className="text-warning">⚠ highlighted</span> bar or cell means at least one repeat behind that average
+        was flagged as an implausible reading (most often the known llama-server MTP timing bug) — hover it for the raw
+        measured values.
       </p>
 
       {/* N3 -- a comparison group renders as its own table plus a Pareto

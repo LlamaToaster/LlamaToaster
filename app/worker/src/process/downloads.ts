@@ -95,7 +95,9 @@ export function createDownloadPool({
           {
             signal: controller.signal,
             onWait: () => {
-              log.info(`job ${job.job_id}: ${job.payload.hf_file} is already downloading in another job -- waiting for it`);
+              log.info(
+                `job ${job.job_id}: ${job.payload.hf_file} is already downloading in another job -- waiting for it`
+              );
               updateDownloadReport(job.job_id, { detail: `waiting for another download of ${job.payload.hf_file}` });
             },
           }

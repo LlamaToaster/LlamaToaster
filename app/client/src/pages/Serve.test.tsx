@@ -24,7 +24,14 @@ const mocks = vi.hoisted(() => ({
 }));
 vi.mock("../api/client", () => ({ api: mocks, ApiError: class extends Error {} }));
 const workers = [
-  { id: "w1", displayName: "One", status: "idle", capabilities: ["daemon-v1"], hardware: { cpu: { cores: 8 } }, modelFiles: [{ path: "alpha.gguf", sha256: "a" }, { path: "zeta.gguf", sha256: "z" }, { path: "mmproj-x.gguf" }] },
+  {
+    id: "w1",
+    displayName: "One",
+    status: "idle",
+    capabilities: ["daemon-v1"],
+    hardware: { cpu: { cores: 8 } },
+    modelFiles: [{ path: "alpha.gguf", sha256: "a" }, { path: "zeta.gguf", sha256: "z" }, { path: "mmproj-x.gguf" }],
+  },
 ];
 vi.mock("../api/useWorkerStatus", () => ({ useWorkerStatuses: () => ({ workers, loaded: true }) }));
 vi.mock("../components/Chart", () => ({ Chart: () => null }));
@@ -62,7 +69,15 @@ const status = (over: Partial<DaemonStatus> = {}): DaemonStatus => ({
   ...over,
 });
 const gone = { model_id: null, alias: null, load_hash: null, settings: null } as const;
-const view = (s: DaemonStatus | null): DaemonView => ({ status: s, reported_at: Date.now(), capable: true, gateway: { host: "127.0.0.1", port: 8642, cors_origins: [], autostart: false }, keys: [], pending_job: null, last_error: null });
+const view = (s: DaemonStatus | null): DaemonView => ({
+  status: s,
+  reported_at: Date.now(),
+  capable: true,
+  gateway: { host: "127.0.0.1", port: 8642, cors_origins: [], autostart: false },
+  keys: [],
+  pending_job: null,
+  last_error: null,
+});
 const usage = (): DaemonUsageView => ({
   loads: [
     { load_hash: "h1", model_id: "m", build_tag: "b1", settings: {}, actual: null, first_seen: 1, requests: 0 },
@@ -91,7 +106,13 @@ beforeEach(() => {
   localStorage.clear();
   mocks.listModels.mockResolvedValue(models);
   mocks.getDaemonModelSettings.mockImplementation(async (_w: string, m: string) => ({
-    settings: { settings: { ctx_size: m === "m-zeta" ? 2222 : 1111 }, sampling: { values: {} }, alias: null, mmproj_filename: null, draft_model_id: null },
+    settings: {
+      settings: { ctx_size: m === "m-zeta" ? 2222 : 1111 },
+      sampling: { values: {} },
+      alias: null,
+      mmproj_filename: null,
+      draft_model_id: null,
+    },
   }));
   mocks.getDaemonUsage.mockResolvedValue(usage());
   mocks.getDaemon.mockResolvedValue(view(status()));
@@ -109,16 +130,20 @@ describe("the selected model", () => {
   it.each([
     ["an unload", { phase: "idle", ...gone }],
     ["a failed load", { phase: "failed", message: "out of memory", ...gone }],
-  ] as const)("stays put after %s, with its settings", async (_name, after) => {
-    renderPage();
-    await waitFor(() => expect(modelSelect().value).toBe("m-zeta"));
-    await waitFor(() => expect(contextField().value).toBe("2222"));
-    mocks.getDaemon.mockResolvedValue(view(status(after)));
-    await nextPoll();
-    expect(modelSelect().value).toBe("m-zeta");
-    expect(contextField().value).toBe("2222");
-    expect(screen.getAllByText("Load model").length).toBeGreaterThan(0);
-  }, 10_000);
+  ] as const)(
+    "stays put after %s, with its settings",
+    async (_name, after) => {
+      renderPage();
+      await waitFor(() => expect(modelSelect().value).toBe("m-zeta"));
+      await waitFor(() => expect(contextField().value).toBe("2222"));
+      mocks.getDaemon.mockResolvedValue(view(status(after)));
+      await nextPoll();
+      expect(modelSelect().value).toBe("m-zeta");
+      expect(contextField().value).toBe("2222");
+      expect(screen.getAllByText("Load model").length).toBeGreaterThan(0);
+    },
+    10_000
+  );
 
   it("keeps a model picked by hand when another is running", async () => {
     renderPage();
@@ -208,7 +233,17 @@ describe("stop strings", () => {
 });
 
 describe("usage history", () => {
-  const panel = (v: DaemonUsageView) => <UsagePanel view={v} modelName="m" loadHash="h1" onLoadHash={() => undefined} includeConcurrent={false} onIncludeConcurrent={() => undefined} onClear={() => undefined} />;
+  const panel = (v: DaemonUsageView) => (
+    <UsagePanel
+      view={v}
+      modelName="m"
+      loadHash="h1"
+      onLoadHash={() => undefined}
+      includeConcurrent={false}
+      onIncludeConcurrent={() => undefined}
+      onClear={() => undefined}
+    />
+  );
 
   it("stays reachable when the current load has no requests yet", () => {
     render(panel(usage()));
@@ -233,7 +268,15 @@ describe("the memory panel", () => {
     gpu_count: 1,
     vram: { total: 8000, app: 1000, other: 1000, free: 6000 },
     ram: { total: 32000, app: 1000, other: 1000, free: 30000 },
-    breakdown: { weights_gpu: null, kv_gpu: null, compute_gpu: null, weights_host: null, compute_host: null, prompt_cache: null, worker: 70 },
+    breakdown: {
+      weights_gpu: null,
+      kv_gpu: null,
+      compute_gpu: null,
+      weights_host: null,
+      compute_host: null,
+      prompt_cache: null,
+      worker: 70,
+    },
     spill: { measured: true, in_system_ram_mib: -10, spilled: false },
     ...over,
   });
@@ -251,8 +294,21 @@ describe("the memory panel", () => {
 
 describe("a key shown once", () => {
   it("is not carried to another machine", async () => {
-    mocks.createDaemonKey.mockResolvedValue({ key: "lt-SECRETKEY", id: "k", name: "n", prefix: "lt-", created_at: 1, revoked_at: null });
-    const props = { status: null, gateway: { host: "127.0.0.1", port: 8642, cors_origins: [], autostart: false }, keys: [], alias: null, onChanged: () => undefined };
+    mocks.createDaemonKey.mockResolvedValue({
+      key: "lt-SECRETKEY",
+      id: "k",
+      name: "n",
+      prefix: "lt-",
+      created_at: 1,
+      revoked_at: null,
+    });
+    const props = {
+      status: null,
+      gateway: { host: "127.0.0.1", port: 8642, cors_origins: [], autostart: false },
+      keys: [],
+      alias: null,
+      onChanged: () => undefined,
+    };
     const { rerender, container } = render(<ConnectionPanel key="w1" workerId="w1" {...props} />);
     fireEvent.click(screen.getByText("Create key"));
     await waitFor(() => expect(container.textContent).toContain("lt-SECRETKEY"));

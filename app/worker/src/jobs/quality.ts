@@ -16,7 +16,11 @@ import type { WorkerServices } from "./services.js";
 // Quality as a LABELED SYNTHETIC PROXY, never a
 // score and never inside a ranking argmax. A perplexity number without its
 // corpus hash is meaningless, so the hash rides the payload and the row.
-export async function executeMeasureQualityJob(worker: WorkerServices, job: JobControl, payload: MeasureQualityJobPayload): Promise<void> {
+export async function executeMeasureQualityJob(
+  worker: WorkerServices,
+  job: JobControl,
+  payload: MeasureQualityJobPayload
+): Promise<void> {
   const modelPath = await worker.resolveModelPath(payload.model);
   if (!existsSync(modelPath)) throw new Error(`model file not found at ${modelPath}`);
   // This machine's own read of the file beats the server's shared copy.

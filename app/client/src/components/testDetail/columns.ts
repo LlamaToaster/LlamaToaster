@@ -35,13 +35,27 @@ export const MERGED_COLUMN_DEFS: ColDef[] = [
   {
     label: "detail",
     description:
-      "Current action / progress text, or a short status (\"stopped with an error\", \"done — warning\", ...) if this test hit one -- hover the cell for the actual error/warning message.",
+      'Current action / progress text, or a short status ("stopped with an error", "done — warning", ...) if this test hit one -- hover the cell for the actual error/warning message.',
   },
-  { label: "test", description: "pp = prompt processing, tg = text generation, pg = both in one llama-bench call.", sortKey: "test" },
-  { label: "n_prompt", description: "-p — prompt tokens processed before generating.", sortKey: "n_prompt", padX: "!pl-1 !pr-0.5" },
+  {
+    label: "test",
+    description: "pp = prompt processing, tg = text generation, pg = both in one llama-bench call.",
+    sortKey: "test",
+  },
+  {
+    label: "n_prompt",
+    description: "-p — prompt tokens processed before generating.",
+    sortKey: "n_prompt",
+    padX: "!pl-1 !pr-0.5",
+  },
   { label: "n_gen", description: "-n — tokens generated after the prompt.", sortKey: "n_gen", padX: "!pl-0.5 !pr-1" },
   { label: "threads", description: "-t — CPU threads used for compute.", sortKey: "threads", padX: "!pl-1 !pr-0.5" },
-  { label: "ngl", description: "-ngl — model layers offloaded to GPU (999 = all, i.e. the requested value).", sortKey: "ngl", padX: "!pl-0.5 !pr-1" },
+  {
+    label: "ngl",
+    description: "-ngl — model layers offloaded to GPU (999 = all, i.e. the requested value).",
+    sortKey: "ngl",
+    padX: "!pl-0.5 !pr-1",
+  },
   {
     label: "offload",
     description:
@@ -64,14 +78,14 @@ export const MERGED_COLUMN_DEFS: ColDef[] = [
   {
     label: "mtp",
     description:
-      "Multi-token-prediction speculative decoding, on or off. An \"on\" combination runs via llama-server instead of llama-bench, since llama-bench itself has no MTP support. " +
+      'Multi-token-prediction speculative decoding, on or off. An "on" combination runs via llama-server instead of llama-bench, since llama-bench itself has no MTP support. ' +
       "When on, also shows the draft head's acceptance rate (accepted/drafted tokens from llama-server's /metrics, tg test only) -- hover for the raw counts.",
     sortKey: "mtp",
   },
   {
     label: "ngld",
     description:
-      "-ngld — MTP draft model's own layers offloaded to GPU, independent of ngl above (the requested value). Only meaningful for an \"on\" mtp combination with a separate --model-draft file — see the offload d column for what was actually loaded.",
+      '-ngld — MTP draft model\'s own layers offloaded to GPU, independent of ngl above (the requested value). Only meaningful for an "on" mtp combination with a separate --model-draft file — see the offload d column for what was actually loaded.',
     sortKey: "ngld",
   },
   {
@@ -79,7 +93,7 @@ export const MERGED_COLUMN_DEFS: ColDef[] = [
     description:
       "Draft model: layers actually loaded onto the GPU / this model's total transformer layer count, both read from llama.cpp's own runtime output (not calculated) — loaded may be less than ngld if the draft model has fewer layers than requested. " +
       "When llama.cpp's own post-allocation buffer report contradicts the claim, the cell shows the actually-GPU-resident estimate instead (~N/total, highlighted yellow). " +
-      "Only meaningful for an \"on\" mtp combination with a separate --model-draft file.",
+      'Only meaningful for an "on" mtp combination with a separate --model-draft file.',
     sortKey: "layers_loaded_draft",
   },
   {
@@ -117,10 +131,16 @@ export const MERGED_COLUMN_DEFS: ColDef[] = [
     description: "M6 — peak adapter temperature during this item. Blank where the platform exposes no sensor.",
     sortKey: "temp_max",
   },
-  { label: "free", description: "Free system RAM immediately before this test started.", sortKey: "ram_free", group: "ram" },
+  {
+    label: "free",
+    description: "Free system RAM immediately before this test started.",
+    sortKey: "ram_free",
+    group: "ram",
+  },
   {
     label: "used avg",
-    description: "Whole-system RAM in use (all processes combined) averaged over this test -- distinct from proc avg, which is only this benchmark process.",
+    description:
+      "Whole-system RAM in use (all processes combined) averaged over this test -- distinct from proc avg, which is only this benchmark process.",
     sortKey: "ram_used_avg",
     group: "ram",
   },

@@ -21,7 +21,9 @@ const hwLabel = (i: HfHardwareItem) => {
 function applyHfSelection() {
   const on = hfItems.filter((i) => !prefs.hfOff.includes(hwKey(i)));
   if (on.length === 0) return;
-  let vram = 0, ram = 0, apple = 0;
+  let vram = 0,
+    ram = 0,
+    apple = 0;
   for (const i of on) {
     const mem = (i.mem ?? 0) * (i.num ?? 1);
     const [kind] = i.sku;
@@ -82,23 +84,34 @@ function renderHfList() {
 
 async function loadHf(user: string, apply: boolean) {
   const note = $("hfNote");
-  const name = user.trim().replace(/^@/, "").replace(/^https?:\/\/(www\.)?huggingface\.co\//i, "").split("/")[0];
+  const name = user
+    .trim()
+    .replace(/^@/, "")
+    .replace(/^https?:\/\/(www\.)?huggingface\.co\//i, "")
+    .split("/")[0];
   if (!name) return;
   note.textContent = "Loading…";
   try {
-    const res = await hfFetch(`https://huggingface.co/api/users/${encodeURIComponent(name)}/overview`, { credentials: "omit" });
+    const res = await hfFetch(`https://huggingface.co/api/users/${encodeURIComponent(name)}/overview`, {
+      credentials: "omit",
+    });
     if (res.status === 404) throw new Error("No such Hugging Face user.");
     if (res.status === 429) throw new Error(rateLimitError(res.headers));
     if (!res.ok) throw new Error(`Hugging Face API: HTTP ${res.status}`);
     const body = (await res.json()) as { hardwareItems?: unknown };
-    hfItems = (Array.isArray(body.hardwareItems) ? (body.hardwareItems as HfHardwareItem[]) : []).filter((i) => Array.isArray(i?.sku));
+    hfItems = (Array.isArray(body.hardwareItems) ? (body.hardwareItems as HfHardwareItem[]) : []).filter((i) =>
+      Array.isArray(i?.sku)
+    );
     if (prefs.hfUser !== name) prefs.hfOff = [];
     prefs.hfUser = name;
     savePrefs();
     if (hfItems.length === 0) {
       note.textContent = `${name} has no hardware in their profile. Add it at huggingface.co/settings/local-apps, or type it below.`;
     } else {
-      note.textContent = hfItems.length > 1 ? `From ${name}'s profile. Untick what this machine doesn't have:` : `From ${name}'s profile: ${hwLabel(hfItems[0])}`;
+      note.textContent =
+        hfItems.length > 1
+          ? `From ${name}'s profile. Untick what this machine doesn't have:`
+          : `From ${name}'s profile: ${hwLabel(hfItems[0])}`;
       if (apply) applyHfSelection();
     }
   } catch (err) {
@@ -130,7 +143,9 @@ function renderHfLogin() {
 
 export async function wireHfLogin() {
   const btn = $<HTMLButtonElement>("hfLogin");
-  const hasOAuth = Boolean((window as { huggingface?: { variables?: { OAUTH_CLIENT_ID?: string } } }).huggingface?.variables?.OAUTH_CLIENT_ID);
+  const hasOAuth = Boolean(
+    (window as { huggingface?: { variables?: { OAUTH_CLIENT_ID?: string } } }).huggingface?.variables?.OAUTH_CLIENT_ID
+  );
   btn.addEventListener("click", async () => {
     if (prefs.hfUser) {
       prefs.hfUser = "";

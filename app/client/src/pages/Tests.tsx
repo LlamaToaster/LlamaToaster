@@ -46,7 +46,11 @@ interface TestGroup {
 // so the row shows what the chain is doing *now*, not stale facts from
 // Test A.
 function currentMember(members: Test[]): Test {
-  return members.find((r) => r.status === "running") ?? members.find((r) => r.status === "scheduled") ?? members[members.length - 1];
+  return (
+    members.find((r) => r.status === "running") ??
+    members.find((r) => r.status === "scheduled") ??
+    members[members.length - 1]
+  );
 }
 
 function aggregateItems(members: Test[]): { total: number; done: number; failed: number; cancelled: number } {
@@ -91,7 +95,8 @@ const COLUMN_DESCRIPTIONS: Record<string, string> = {
   id: "Unique test identifier — click it to open this test's detail page. A multi-stage chain (Test A/B/C), or a batch of probe search modes run together, shares one id here; the small chips below Params (A/B/C, or each mode's name) jump to an individual stage/scenario.",
   worker: "Which configured machine executed this test (e.g. a GPU box vs a CPU worker).",
   model: "The GGUF model file benchmarked in this test.",
-  backend: "llama.cpp compute backend the worker was configured with for this test (e.g. cpu, vulkan, cuda, rocm, sycl — whatever that worker actually uses).",
+  backend:
+    "llama.cpp compute backend the worker was configured with for this test (e.g. cpu, vulkan, cuda, rocm, sycl — whatever that worker actually uses).",
   build: "llama.cpp build tag that was active on the worker when this test was triggered.",
   params:
     "Every value swept per flag — p=n_prompt, n=n_gen, t=threads, ngl=n_gpu_layers, b=batch_size, " +
@@ -274,7 +279,9 @@ export function Tests() {
     { value: "active", label: "Active" },
     { value: "done", label: "Done" },
     { value: "failed", label: "Failed" },
-    ...statusOptions.filter((o) => !["running", "scheduled", "done", "failed"].includes(o)).map((o) => ({ value: o, label: o })),
+    ...statusOptions
+      .filter((o) => !["running", "scheduled", "done", "failed"].includes(o))
+      .map((o) => ({ value: o, label: o })),
   ];
   const selectCls = "h-10 border border-border-strong bg-well px-2.5 text-sm text-fg";
 
@@ -284,7 +291,10 @@ export function Tests() {
         title="Tests"
         sub="Everything you've run or queued, newest first."
         actions={
-          <Link to="/benchmark" className="inline-flex min-h-11 items-center border border-accent bg-accent px-5 font-display text-lg font-semibold text-accent-fg hover:bg-accent-hover">
+          <Link
+            to="/benchmark"
+            className="inline-flex min-h-11 items-center border border-accent bg-accent px-5 font-display text-lg font-semibold text-accent-fg hover:bg-accent-hover"
+          >
             New test
           </Link>
         }
@@ -337,15 +347,44 @@ export function Tests() {
             <div className="overflow-x-auto">
               <table className="w-full border-collapse text-left text-sm">
                 <caption className="px-4 pb-2 pt-3 text-left text-xs text-muted">
-                  {visibleGroups.length} of {groups.length} tests. A chain of stages, or a batch of context tests, is one row.
+                  {visibleGroups.length} of {groups.length} tests. A chain of stages, or a batch of context tests, is
+                  one row.
                 </caption>
                 <thead>
                   <tr className="border-b border-border-strong font-mono text-xs tracking-[0.04em] text-muted">
-                    <Th label="Model" description={COLUMN_DESCRIPTIONS.model} sortKey="model" sort={sort} onSort={(k) => setSort((s) => toggleSort(s, k))} className="!px-4 !py-2.5 !normal-case" />
-                    <Th label="Machine" description={COLUMN_DESCRIPTIONS.worker} sortKey="worker" sort={sort} onSort={(k) => setSort((s) => toggleSort(s, k))} className="!px-2 !py-2.5 !normal-case" />
+                    <Th
+                      label="Model"
+                      description={COLUMN_DESCRIPTIONS.model}
+                      sortKey="model"
+                      sort={sort}
+                      onSort={(k) => setSort((s) => toggleSort(s, k))}
+                      className="!px-4 !py-2.5 !normal-case"
+                    />
+                    <Th
+                      label="Machine"
+                      description={COLUMN_DESCRIPTIONS.worker}
+                      sortKey="worker"
+                      sort={sort}
+                      onSort={(k) => setSort((s) => toggleSort(s, k))}
+                      className="!px-2 !py-2.5 !normal-case"
+                    />
                     <Th label="Kind" description={COLUMN_DESCRIPTIONS.params} className="!px-2 !py-2.5 !normal-case" />
-                    <Th label="Status" description={COLUMN_DESCRIPTIONS.status} sortKey="status" sort={sort} onSort={(k) => setSort((s) => toggleSort(s, k))} className="!px-2 !py-2.5 !normal-case" />
-                    <Th label="When" description={COLUMN_DESCRIPTIONS.started} sortKey="started" sort={sort} onSort={(k) => setSort((s) => toggleSort(s, k))} className="!px-4 !py-2.5 !normal-case !text-right" />
+                    <Th
+                      label="Status"
+                      description={COLUMN_DESCRIPTIONS.status}
+                      sortKey="status"
+                      sort={sort}
+                      onSort={(k) => setSort((s) => toggleSort(s, k))}
+                      className="!px-2 !py-2.5 !normal-case"
+                    />
+                    <Th
+                      label="When"
+                      description={COLUMN_DESCRIPTIONS.started}
+                      sortKey="started"
+                      sort={sort}
+                      onSort={(k) => setSort((s) => toggleSort(s, k))}
+                      className="!px-4 !py-2.5 !normal-case !text-right"
+                    />
                   </tr>
                 </thead>
                 <tbody>
@@ -358,9 +397,13 @@ export function Tests() {
                       items?.find((it) => !TERMINAL_ITEM_STATUSES.has(it.status) && it.status !== "queued") ??
                       items?.find((it) => it.status === "queued");
                     const st = testStatusView({ status: rowStatus(g.members) });
-                    const params = flowParams(cur) ?? formatProbeParams(cur.config) ?? formatSweepParams(cur.config.sweep);
+                    const params =
+                      flowParams(cur) ?? formatProbeParams(cur.config) ?? formatSweepParams(cur.config.sweep);
                     return (
-                      <tr key={g.rootId} className="border-b border-border align-top last:border-b-0 hover:bg-surface-raised">
+                      <tr
+                        key={g.rootId}
+                        className="border-b border-border align-top last:border-b-0 hover:bg-surface-raised"
+                      >
                         <td className="px-4 py-2.5">
                           <Link to={`/tests/${g.rootId}`} className="font-medium text-fg hover:text-accent">
                             {(root.model_filename || `${shortId(root.model_id)}…`).replace(/\.gguf$/i, "")}
@@ -379,7 +422,12 @@ export function Tests() {
                           {g.members.length > 1 && (
                             <div className="mt-1.5 flex flex-wrap items-center gap-1">
                               {g.members.map((m) => (
-                                <Link key={m.id} to={`/tests/${m.id}`} title={`${memberChipLabel(m)}: ${m.status}`} className="inline-flex items-center gap-1">
+                                <Link
+                                  key={m.id}
+                                  to={`/tests/${m.id}`}
+                                  title={`${memberChipLabel(m)}: ${m.status}`}
+                                  className="inline-flex items-center gap-1"
+                                >
                                   <StatusCircle tone={MEMBER_CIRCLE_TONE[m.status]} />
                                   <StatusPill label={memberChipLabel(m)} tone={TEST_STATUS_TONE[m.status]} />
                                 </Link>
@@ -388,7 +436,9 @@ export function Tests() {
                           )}
                         </td>
                         <td className="px-2 py-2.5">
-                          <span className={`inline-flex items-center gap-1.5 font-mono text-xs tracking-[0.04em] ${st.tone}`}>
+                          <span
+                            className={`inline-flex items-center gap-1.5 font-mono text-xs tracking-[0.04em] ${st.tone}`}
+                          >
                             {st.icon && <LtIcon name={st.icon} size={14} />}
                             {st.label}
                           </span>
@@ -407,7 +457,9 @@ export function Tests() {
                             </div>
                           )}
                         </td>
-                        <td className="whitespace-nowrap px-4 py-2.5 text-right font-mono text-xs text-muted">{formatWhen(root.started_at, now)}</td>
+                        <td className="whitespace-nowrap px-4 py-2.5 text-right font-mono text-xs text-muted">
+                          {formatWhen(root.started_at, now)}
+                        </td>
                       </tr>
                     );
                   })}
@@ -434,4 +486,3 @@ function formatWhen(ts: number, now: number): string {
   const d = Math.round(h / 24);
   return d < 14 ? `${d} d ago` : new Date(ts).toLocaleDateString();
 }
-

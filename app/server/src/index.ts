@@ -136,9 +136,7 @@ if (ADMIN_HOSTNAME) {
       constraints: { host: ADMIN_HOSTNAME },
     });
   } else {
-    app.log.warn(
-      `ADMIN_PUBLIC_URL is set but ${adminDist} doesn't exist -- run "npm run build --prefix admin" first`
-    );
+    app.log.warn(`ADMIN_PUBLIC_URL is set but ${adminDist} doesn't exist -- run "npm run build --prefix admin" first`);
   }
 }
 
@@ -217,7 +215,9 @@ if (authConfig.enabled) {
   app.log.info("AUTH_ENABLED=true -- user auth middleware active");
   if (repo.appSettingsRepo.get().registrationAllowlistOnly) {
     if (!process.env.SUPERADMIN_IDENTITIES?.trim() && allowlistRepo.list().length === 0) {
-      app.log.warn("closed-beta allowlist is on and empty, and SUPERADMIN_IDENTITIES is unset -- nobody can sign in. Add accounts with `npm run allowlist -- add <login>`, or set ALLOWLIST_ONLY=false for open sign-in");
+      app.log.warn(
+        "closed-beta allowlist is on and empty, and SUPERADMIN_IDENTITIES is unset -- nobody can sign in. Add accounts with `npm run allowlist -- add <login>`, or set ALLOWLIST_ONLY=false for open sign-in"
+      );
     }
   } else {
     app.log.warn("closed-beta allowlist is off -- any GitHub account can sign in");
@@ -264,10 +264,7 @@ app.addHook("onResponse", async (request, reply) => {
 const pollingSummaryInterval = setInterval(() => {
   if (pollingCounts.size === 0) return;
   const total = [...pollingCounts.values()].reduce((sum, n) => sum + n, 0);
-  app.log.info(
-    { counts: Object.fromEntries(pollingCounts), total },
-    "polling requests (last 60s)"
-  );
+  app.log.info({ counts: Object.fromEntries(pollingCounts), total }, "polling requests (last 60s)");
   pollingCounts.clear();
 }, 60_000);
 pollingSummaryInterval.unref();

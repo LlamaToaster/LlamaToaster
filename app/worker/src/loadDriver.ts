@@ -75,8 +75,7 @@ export interface ServerArgsInput {
 export function buildServerArgs(input: ServerArgsInput): string[] {
   const { item } = input;
   const contextSize =
-    input.contextSizeOverride ??
-    contextSizeForSlots({ slots: input.slots, nPrompt: item.n_prompt, nGen: item.n_gen });
+    input.contextSizeOverride ?? contextSizeForSlots({ slots: input.slots, nPrompt: item.n_prompt, nGen: item.n_gen });
   const args = [
     "-m",
     input.modelPath,

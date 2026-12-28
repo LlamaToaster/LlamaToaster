@@ -46,7 +46,9 @@ function backfillParamCountInBackground(modelId: string, hfRepo: string): void {
       }
     })
     .catch((err) => {
-      log.warn(`[queue] background param_count lookup failed for ${hfRepo}: ${err instanceof Error ? err.message : String(err)}`);
+      log.warn(
+        `[queue] background param_count lookup failed for ${hfRepo}: ${err instanceof Error ? err.message : String(err)}`
+      );
     })
     .finally(() => {
       paramLookupInFlight.delete(modelId);
@@ -93,11 +95,7 @@ function registerHashVerifiedModelFiles(workerId: string, files: WorkerStatePush
       // registers in a later window instead of being dropped.
       if (
         !existing &&
-        !repo.takeCatalogRowBudget(
-          ownerScope,
-          MAX_NEW_CATALOG_ROWS_PER_USER_HOUR,
-          MAX_NEW_CATALOG_ROWS_GLOBAL_HOUR
-        )
+        !repo.takeCatalogRowBudget(ownerScope, MAX_NEW_CATALOG_ROWS_PER_USER_HOUR, MAX_NEW_CATALOG_ROWS_GLOBAL_HOUR)
       ) {
         continue;
       }
@@ -128,15 +126,18 @@ function registerHashVerifiedModelFiles(workerId: string, files: WorkerStatePush
       // and avoids a pointless write on every heartbeat for a file whose
       // hash happens to also match a fork/mirror.
       if (!identityOk && !existing?.hf_identity_locked) {
-        repo.registerModel({
-          id: f.sha256,
-          filename: f.hf_match.filename,
-          size_bytes: f.size_bytes,
-          source: "huggingface",
-          hf_repo: f.hf_match.repo_id,
-          hf_file: f.hf_match.filename,
-          metadata: merged,
-        }, { verifiedBy: "index" });
+        repo.registerModel(
+          {
+            id: f.sha256,
+            filename: f.hf_match.filename,
+            size_bytes: f.size_bytes,
+            source: "huggingface",
+            hf_repo: f.hf_match.repo_id,
+            hf_file: f.hf_match.filename,
+            metadata: merged,
+          },
+          { verifiedBy: "index" }
+        );
       }
       // Adoption-only: adjust metadata without touching identity. Identity
       // updates are lock-gated (registerModel's ON CONFLICT WHERE -- a
@@ -169,7 +170,6 @@ function registerHashVerifiedModelFiles(workerId: string, files: WorkerStatePush
     }
   }
 }
-
 
 // Resolves as soon as a job is claimable for this worker (immediately, or
 // woken by queueEvents) or LONG_POLL_MS elapses, whichever comes first.
@@ -210,7 +210,9 @@ function waitForJob(workerId: string, res: ServerResponse): Promise<QueueJob | n
         // Runs from the backstop timer and from whichever request emitted the
         // event: a throw would be an uncaught exception (the process exits) or
         // that other request's 500. The worker simply polls again.
-        log.error(`[queue] claiming a job for worker ${workerId} failed: ${err instanceof Error ? err.message : String(err)}`);
+        log.error(
+          `[queue] claiming a job for worker ${workerId} failed: ${err instanceof Error ? err.message : String(err)}`
+        );
         return finish(null);
       }
       if (job) finish(job);

@@ -32,11 +32,7 @@ export function factsForTest(run: Test): ComparisonFairnessFacts {
 // Re-checked PER MEMBER, not only at trigger: a build swapped mid-group is
 // exactly the silent confound this exists to catch, and it can only be seen
 // once the member has actually run.
-export function recheckComparisonMember(
-  comparisonId: string,
-  run: Test,
-  log?: FastifyBaseLogger
-): FairnessViolation[] {
+export function recheckComparisonMember(comparisonId: string, run: Test, log?: FastifyBaseLogger): FairnessViolation[] {
   // Comparison ids are client-chosen: only this run's own owner's members are
   // its group, never another tenant's run that happens to use the same id.
   const members = repo.listComparisonMembers(comparisonId, repo.getTestOwnerId(run.id) ?? undefined);

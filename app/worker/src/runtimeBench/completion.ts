@@ -87,7 +87,7 @@ const RETRY_PROMPT_SHIFT = 137;
 // grammar, because the sampler can no longer reach a token whose bytes are an
 // invalid UTF-8 fragment. Deliberately plain ASCII -- the point is to make an
 // invalid byte unreachable, not to shape the text.
-export const FALLBACK_GRAMMAR = 'root ::= [a-zA-Z0-9 ,.;:!?\\n]+';
+export const FALLBACK_GRAMMAR = "root ::= [a-zA-Z0-9 ,.;:!?\\n]+";
 
 export interface ResilientCompletionInput {
   completion: CompletionFn;

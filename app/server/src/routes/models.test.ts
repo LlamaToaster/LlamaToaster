@@ -18,7 +18,7 @@ process.env.SUPERADMIN_IDENTITIES = "github:model-deleter-admin";
 
 let app: FastifyInstance;
 let baseUrl: string;
-let repo: typeof import("../db/repo.js")["repo"];
+let repo: (typeof import("../db/repo.js"))["repo"];
 
 beforeAll(async () => {
   ({ repo } = await import("../db/repo.js"));
@@ -82,10 +82,16 @@ describe("POST /api/models ownership", () => {
 
   it("never changes an existing row: same creator, another user and anonymous all get 409", async () => {
     const creatorToken = await sessionFor("model-creator-2");
-    await registerModel({ id: "m-guarded", filename: "original.gguf", size_bytes: 1, source: "local" }, authed(creatorToken));
+    await registerModel(
+      { id: "m-guarded", filename: "original.gguf", size_bytes: 1, source: "local" },
+      authed(creatorToken)
+    );
     const intruderToken = await sessionFor("model-intruder-1");
     for (const headers of [authed(creatorToken), authed(intruderToken), {}]) {
-      const res = await registerModel({ id: "m-guarded", filename: "overwritten.gguf", size_bytes: 999, source: "local" }, headers);
+      const res = await registerModel(
+        { id: "m-guarded", filename: "overwritten.gguf", size_bytes: 999, source: "local" },
+        headers
+      );
       expect(res.status).toBe(409);
     }
     expect(repo.getModel("m-guarded")!.filename).toBe("original.gguf");
@@ -98,7 +104,15 @@ describe("POST /api/models ownership", () => {
 describe("POST /api/models cannot write shared catalog rows", () => {
   const downloaded = (sha: string) =>
     repo.registerModel(
-      { id: sha, filename: "real.gguf", size_bytes: 1000, source: "huggingface", hf_repo: "good/repo", hf_file: "real.gguf", metadata: { n_layer: 40 } },
+      {
+        id: sha,
+        filename: "real.gguf",
+        size_bytes: 1000,
+        source: "huggingface",
+        hf_repo: "good/repo",
+        hf_file: "real.gguf",
+        metadata: { n_layer: 40 },
+      },
       { verifiedBy: "download" }
     );
 
@@ -111,7 +125,11 @@ describe("POST /api/models cannot write shared catalog rows", () => {
       authed(token)
     );
     expect(res.status).toBe(409);
-    expect(repo.getModel(sha)).toMatchObject({ hf_repo: "good/repo", hf_identity_locked: true, metadata: { n_layer: 40 } });
+    expect(repo.getModel(sha)).toMatchObject({
+      hf_repo: "good/repo",
+      hf_identity_locked: true,
+      metadata: { n_layer: 40 },
+    });
     expect(repo.getModelCreatedBy(sha)).toBeNull();
   });
 
@@ -163,7 +181,14 @@ describe("POST /api/models cannot write shared catalog rows", () => {
     const token = await sessionFor("n3-squatter-2");
     await registerModel({ id: sha, filename: "squat.gguf", source: "local" }, authed(token));
     repo.registerModel(
-      { id: sha, filename: "real.gguf", size_bytes: 1, source: "huggingface", hf_repo: "good/repo", hf_file: "real.gguf" },
+      {
+        id: sha,
+        filename: "real.gguf",
+        size_bytes: 1,
+        source: "huggingface",
+        hf_repo: "good/repo",
+        hf_file: "real.gguf",
+      },
       { verifiedBy: "index" }
     );
     expect(repo.getModel(sha)).toMatchObject({ hf_repo: "good/repo", hf_identity_locked: false });
@@ -173,7 +198,11 @@ describe("POST /api/models cannot write shared catalog rows", () => {
   it("an unverified write (e.g. an import stand-in) still can't touch another user's row", async () => {
     const owner = await sessionFor("n3-owner");
     await registerModel({ id: "m-n3-owned", filename: "mine.gguf", source: "local" }, authed(owner));
-    const other = repo.userRepo.upsertByIdentity("github", { providerUserId: "n3-other", login: "n3-other", avatarUrl: null });
+    const other = repo.userRepo.upsertByIdentity("github", {
+      providerUserId: "n3-other",
+      login: "n3-other",
+      avatarUrl: null,
+    });
     repo.registerModel({ id: "m-n3-owned", filename: "theirs.gguf", source: "local", created_by: other.id });
     expect(repo.getModel("m-n3-owned")!.filename).toBe("mine.gguf");
   });
@@ -181,11 +210,20 @@ describe("POST /api/models cannot write shared catalog rows", () => {
   it("the Add-model form's own payloads still register", async () => {
     const token = await sessionFor("n3-form-user");
     const hf = await registerModel(
-      { source: "huggingface", hf_repo: "user/repo", hf_file: "model-q4_k_m.gguf", size_bytes: 0, metadata: { quant: "q4_k_m" } },
+      {
+        source: "huggingface",
+        hf_repo: "user/repo",
+        hf_file: "model-q4_k_m.gguf",
+        size_bytes: 0,
+        metadata: { quant: "q4_k_m" },
+      },
       authed(token)
     );
     expect(hf.status).toBe(201);
-    const local = await registerModel({ source: "local", id: "my-model", filename: "model.gguf", size_bytes: 123, metadata: {} }, authed(token));
+    const local = await registerModel(
+      { source: "local", id: "my-model", filename: "model.gguf", size_bytes: 123, metadata: {} },
+      authed(token)
+    );
     expect(local.status).toBe(201);
   });
 
@@ -209,14 +247,23 @@ describe("GET /api/models visibility", () => {
     await registerModel({ id: "m-vis-a", filename: "a.gguf", size_bytes: 1, source: "local" }, authed(tokenA));
     // Unowned shared row that user B has on one of their machines.
     repo.registerModel({ id: "b".repeat(64), filename: "b.gguf", size_bytes: 1, source: "local" });
-    const userB = repo.userRepo.upsertByIdentity("github", { providerUserId: "vis-owner-b", login: "vis-owner-b", avatarUrl: null });
+    const userB = repo.userRepo.upsertByIdentity("github", {
+      providerUserId: "vis-owner-b",
+      login: "vis-owner-b",
+      avatarUrl: null,
+    });
     const w = repo.workerRepo.getOrCreateByMachineId("vis-machine-b", "vis-machine-b");
     const db = (await import("../db/migrate.js")).getDb();
     db.prepare(`UPDATE workers SET user_id = ?, model_files_json = ? WHERE id = ?`).run(
-      userB.id, JSON.stringify([{ path: "b.gguf", size_bytes: 1, sha256: "b".repeat(64) }]), w.id);
+      userB.id,
+      JSON.stringify([{ path: "b.gguf", size_bytes: 1, sha256: "b".repeat(64) }]),
+      w.id
+    );
 
     const ids = async (headers: Record<string, string>) =>
-      ((await (await fetch(`${baseUrl}/api/models`, { headers })).json()) as { models: { id: string }[] }).models.map((m) => m.id);
+      ((await (await fetch(`${baseUrl}/api/models`, { headers })).json()) as { models: { id: string }[] }).models.map(
+        (m) => m.id
+      );
     const a = await ids(authed(tokenA));
     expect(a).toContain("m-vis-a");
     expect(a).not.toContain("b".repeat(64));
@@ -243,7 +290,10 @@ describe("DELETE /api/models/:id ownership", () => {
 
   it("a non-creator cannot delete someone else's model", async () => {
     const ownerToken = await sessionFor("model-deleter-owner");
-    await registerModel({ id: "m-del-protected", filename: "x.gguf", size_bytes: 1, source: "local" }, authed(ownerToken));
+    await registerModel(
+      { id: "m-del-protected", filename: "x.gguf", size_bytes: 1, source: "local" },
+      authed(ownerToken)
+    );
 
     const intruderToken = await sessionFor("model-deleter-intruder");
     const res = await fetch(`${baseUrl}/api/models/m-del-protected`, {
@@ -266,7 +316,10 @@ describe("DELETE /api/models/:id ownership", () => {
   it("a superadmin can delete an unclaimed model", async () => {
     await registerModel({ id: "m-del-unclaimed-admin", filename: "x.gguf", size_bytes: 1, source: "local" });
     const token = await sessionFor("model-deleter-admin");
-    const res = await fetch(`${baseUrl}/api/models/m-del-unclaimed-admin`, { method: "DELETE", headers: authed(token) });
+    const res = await fetch(`${baseUrl}/api/models/m-del-unclaimed-admin`, {
+      method: "DELETE",
+      headers: authed(token),
+    });
     expect(res.status).toBe(200);
   });
 
@@ -277,8 +330,18 @@ describe("DELETE /api/models/:id ownership", () => {
     const token = await sessionFor("model-deleter-a4");
     await registerModel({ id: "m-del-scheduled", filename: "x.gguf", size_bytes: 1, source: "local" }, authed(token));
     repo.createTest(undefined, {
-      id: "run-del-scheduled", root_run_id: "run-del-scheduled", kind: null, comparison_id: null, worker_name: "w", worker_id: null,
-      llama_cpp_build: "b1", llama_cpp_backend: "cpu", model_id: "m-del-scheduled", config: {} as never, status: "scheduled", started_at: Date.now(),
+      id: "run-del-scheduled",
+      root_run_id: "run-del-scheduled",
+      kind: null,
+      comparison_id: null,
+      worker_name: "w",
+      worker_id: null,
+      llama_cpp_build: "b1",
+      llama_cpp_backend: "cpu",
+      model_id: "m-del-scheduled",
+      config: {} as never,
+      status: "scheduled",
+      started_at: Date.now(),
     } as never);
     const res = await fetch(`${baseUrl}/api/models/m-del-scheduled`, { method: "DELETE", headers: authed(token) });
     expect(res.status).toBe(409);
@@ -287,7 +350,10 @@ describe("DELETE /api/models/:id ownership", () => {
 
   it("an unauthenticated caller (single-tenant mode) can delete any model", async () => {
     const token = await sessionFor("model-deleter-single-tenant-owner");
-    await registerModel({ id: "m-del-single-tenant", filename: "x.gguf", size_bytes: 1, source: "local" }, authed(token));
+    await registerModel(
+      { id: "m-del-single-tenant", filename: "x.gguf", size_bytes: 1, source: "local" },
+      authed(token)
+    );
     const res = await fetch(`${baseUrl}/api/models/m-del-single-tenant`, { method: "DELETE" });
     expect(res.status).toBe(200);
   });
@@ -404,7 +470,10 @@ describe("worker-derived model routes cross-user isolation", () => {
     await createWorkerWithModelFile("backfill-machine-a", ownerA, "backfill-target.gguf");
     const ownerB = await sessionWithId("backfill-owner-b");
 
-    await registerModel({ id: "backfill-model", filename: "backfill-target.gguf", size_bytes: 1, source: "local" }, authed(ownerA.token));
+    await registerModel(
+      { id: "backfill-model", filename: "backfill-target.gguf", size_bytes: 1, source: "local" },
+      authed(ownerA.token)
+    );
 
     // Owner A can see it (n_layer resolves from A's own machine).
     const resA = await fetch(`${baseUrl}/api/models/backfill-model/backfill-layer-count`, {
@@ -417,7 +486,10 @@ describe("worker-derived model routes cross-user isolation", () => {
     // Re-register so metadata is reset (registerModel doesn't touch
     // metadata.n_layer, but start from a clean model id instead to avoid
     // any ordering dependency between these two assertions).
-    await registerModel({ id: "backfill-model-b", filename: "backfill-target.gguf", size_bytes: 1, source: "local" }, authed(ownerB.token));
+    await registerModel(
+      { id: "backfill-model-b", filename: "backfill-target.gguf", size_bytes: 1, source: "local" },
+      authed(ownerB.token)
+    );
     const resB = await fetch(`${baseUrl}/api/models/backfill-model-b/backfill-layer-count`, {
       method: "POST",
       headers: authed(ownerB.token),
@@ -439,14 +511,20 @@ describe("worker-derived model routes cross-user isolation", () => {
     repo.updateModelMetadata(model.id, { n_layer: 32 });
 
     // B has no relation to the row: not even told it exists.
-    const unrelated = await fetch(`${baseUrl}/api/models/${model.id}/backfill-layer-count`, { method: "POST", headers: authed(ownerB.token) });
+    const unrelated = await fetch(`${baseUrl}/api/models/${model.id}/backfill-layer-count`, {
+      method: "POST",
+      headers: authed(ownerB.token),
+    });
     expect(unrelated.status).toBe(404);
     expect(repo.getModel(model.id)?.metadata.n_layer).toBe(32);
 
     // B adds the same model (joins the shared row): B gets B's machine's
     // reading back, the shared row stays as it was.
     await registerModel({ source: "huggingface", hf_repo: "org/a3", hf_file: "a3-shared.gguf" }, authed(ownerB.token));
-    const joined = await fetch(`${baseUrl}/api/models/${model.id}/backfill-layer-count`, { method: "POST", headers: authed(ownerB.token) });
+    const joined = await fetch(`${baseUrl}/api/models/${model.id}/backfill-layer-count`, {
+      method: "POST",
+      headers: authed(ownerB.token),
+    });
     expect(((await joined.json()) as { n_layer: number }).n_layer).toBe(42);
     expect(repo.getModel(model.id)?.metadata.n_layer).toBe(32);
   });
@@ -469,8 +547,14 @@ describe("worker-derived model routes cross-user isolation", () => {
   it("backfill-param-count 404s for a model the caller can't see", async () => {
     const ownerA = await sessionWithId("a3-param-owner-a");
     const ownerB = await sessionWithId("a3-param-owner-b");
-    await registerModel({ id: "a3-param-model", filename: "p.gguf", size_bytes: 1, source: "local" }, authed(ownerA.token));
-    const res = await fetch(`${baseUrl}/api/models/a3-param-model/backfill-param-count`, { method: "POST", headers: authed(ownerB.token) });
+    await registerModel(
+      { id: "a3-param-model", filename: "p.gguf", size_bytes: 1, source: "local" },
+      authed(ownerA.token)
+    );
+    const res = await fetch(`${baseUrl}/api/models/a3-param-model/backfill-param-count`, {
+      method: "POST",
+      headers: authed(ownerB.token),
+    });
     expect(res.status).toBe(404);
   });
 
@@ -479,11 +563,16 @@ describe("worker-derived model routes cross-user isolation", () => {
     const workerA = await createWorkerWithModelFile("backfill-missing-machine-a", ownerA, "backfill-gone.gguf");
     const db = (await import("../db/migrate.js")).getDb();
     db.prepare(`UPDATE workers SET model_files_json = ? WHERE id = ?`).run(
-      JSON.stringify([{ path: "backfill-gone.gguf", size_bytes: 123, n_layer: 42, mtp_layers: null, state: "missing" }]),
+      JSON.stringify([
+        { path: "backfill-gone.gguf", size_bytes: 123, n_layer: 42, mtp_layers: null, state: "missing" },
+      ]),
       workerA.id
     );
 
-    await registerModel({ id: "backfill-missing-model", filename: "backfill-gone.gguf", size_bytes: 1, source: "local" }, authed(ownerA.token));
+    await registerModel(
+      { id: "backfill-missing-model", filename: "backfill-gone.gguf", size_bytes: 1, source: "local" },
+      authed(ownerA.token)
+    );
 
     const res = await fetch(`${baseUrl}/api/models/backfill-missing-model/backfill-layer-count`, {
       method: "POST",
@@ -498,9 +587,16 @@ describe("worker-derived model routes cross-user isolation", () => {
 // repo/file and is the same for everyone. A second user adding the same file
 // used to get a 409 and still couldn't see the model.
 describe("POST /api/models without an id joins an existing row", () => {
-  const hfBody = { source: "huggingface", hf_repo: "shared/repo", hf_file: "shared-Q4.gguf", filename: "shared-Q4.gguf" };
+  const hfBody = {
+    source: "huggingface",
+    hf_repo: "shared/repo",
+    hf_file: "shared-Q4.gguf",
+    filename: "shared-Q4.gguf",
+  };
   const visible = async (token: string) =>
-    ((await (await fetch(`${baseUrl}/api/models`, { headers: authed(token) })).json()) as { models: { id: string }[] }).models.map((m) => m.id);
+    (
+      (await (await fetch(`${baseUrl}/api/models`, { headers: authed(token) })).json()) as { models: { id: string }[] }
+    ).models.map((m) => m.id);
 
   it("a second user gets 200 with the same row, unchanged, and now sees it", async () => {
     const a = await sessionFor("r1-first");
@@ -515,8 +611,14 @@ describe("POST /api/models without an id joins an existing row", () => {
     expect(((await second.json()) as { model: { id: string } }).model.id).toBe(model.id);
     // Neither adder's numbers are on the shared row; each sees only their own.
     expect(repo.getModel(model.id)).toMatchObject({ filename: "shared-Q4.gguf", metadata: {} });
-    expect(repo.listModelsVisibleTo(repo.userRepo.findByIdentity("github", "r1-first")!.id).find((m) => m.id === model.id)?.metadata.n_layer).toBe(32);
-    expect(repo.listModelsVisibleTo(repo.userRepo.findByIdentity("github", "r1-second")!.id).find((m) => m.id === model.id)?.metadata.n_layer).toBe(99);
+    expect(
+      repo.listModelsVisibleTo(repo.userRepo.findByIdentity("github", "r1-first")!.id).find((m) => m.id === model.id)
+        ?.metadata.n_layer
+    ).toBe(32);
+    expect(
+      repo.listModelsVisibleTo(repo.userRepo.findByIdentity("github", "r1-second")!.id).find((m) => m.id === model.id)
+        ?.metadata.n_layer
+    ).toBe(99);
     expect(repo.getModelCreatedBy(model.id)).not.toBeNull();
     expect(await visible(b)).toContain(model.id);
   });
@@ -536,22 +638,30 @@ describe("POST /api/models without an id joins an existing row", () => {
     await registerModel(body, authed(b));
 
     // The creator removes it: the row stays for B and goes to the shared catalog.
-    expect((await fetch(`${baseUrl}/api/models/${model.id}`, { method: "DELETE", headers: authed(a) })).status).toBe(200);
+    expect((await fetch(`${baseUrl}/api/models/${model.id}`, { method: "DELETE", headers: authed(a) })).status).toBe(
+      200
+    );
     expect(repo.getModel(model.id)).toBeDefined();
     expect(repo.getModelCreatedBy(model.id)).toBeNull();
     expect(await visible(a)).not.toContain(model.id);
     expect(await visible(b)).toContain(model.id);
 
     // B removes it too: off B's list; the shared row stays (admin-only delete).
-    expect((await fetch(`${baseUrl}/api/models/${model.id}`, { method: "DELETE", headers: authed(b) })).status).toBe(200);
+    expect((await fetch(`${baseUrl}/api/models/${model.id}`, { method: "DELETE", headers: authed(b) })).status).toBe(
+      200
+    );
     expect(await visible(b)).not.toContain(model.id);
     expect(repo.getModel(model.id)).toBeDefined();
   });
 
   it("a sole adder still deletes the row outright", async () => {
     const a = await sessionFor("r1-sole");
-    const { model } = (await (await registerModel({ ...hfBody, hf_file: "sole.gguf" }, authed(a))).json()) as { model: { id: string } };
-    expect((await fetch(`${baseUrl}/api/models/${model.id}`, { method: "DELETE", headers: authed(a) })).status).toBe(200);
+    const { model } = (await (await registerModel({ ...hfBody, hf_file: "sole.gguf" }, authed(a))).json()) as {
+      model: { id: string };
+    };
+    expect((await fetch(`${baseUrl}/api/models/${model.id}`, { method: "DELETE", headers: authed(a) })).status).toBe(
+      200
+    );
     expect(repo.getModel(model.id)).toBeUndefined();
   });
 });

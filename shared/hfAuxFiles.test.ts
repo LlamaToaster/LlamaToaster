@@ -52,12 +52,22 @@ describe("auxTags", () => {
       { path: "m-Q8_0.gguf", sizeBytes: 1000, level: "8" },
       { path: "m-speculator.eagle3-Q8_0.gguf", sizeBytes: 900, level: "8" },
     ]);
-    expect(tags.get("m-speculator.eagle3-Q8_0.gguf")).toMatchObject({ label: "EAGLE3", role: "standalone", byHf: false });
-    expect(auxTags([{ path: "x-speculator.eagle3-F16.gguf", sizeBytes: 1, level: "16" }]).get("x-speculator.eagle3-F16.gguf")?.byHf).toBe(false);
+    expect(tags.get("m-speculator.eagle3-Q8_0.gguf")).toMatchObject({
+      label: "EAGLE3",
+      role: "standalone",
+      byHf: false,
+    });
+    expect(
+      auxTags([{ path: "x-speculator.eagle3-F16.gguf", sizeBytes: 1, level: "16" }]).get("x-speculator.eagle3-F16.gguf")
+        ?.byHf
+    ).toBe(false);
   });
 
   it("a repo of drafts only, where Hugging Face shows no badge, gets ours; models named -MTP- stay models", () => {
-    const drafts = auxTags([{ path: "dspark-a-Q4_0.gguf", sizeBytes: 1, level: "4" }, { path: "MTP/mtp-a-Q8_0.gguf", sizeBytes: 1, level: "8" }]);
+    const drafts = auxTags([
+      { path: "dspark-a-Q4_0.gguf", sizeBytes: 1, level: "4" },
+      { path: "MTP/mtp-a-Q8_0.gguf", sizeBytes: 1, level: "8" },
+    ]);
     expect(drafts.get("dspark-a-Q4_0.gguf")).toMatchObject({ label: "DSPARK", role: "standalone", byHf: false });
     expect(drafts.get("MTP/mtp-a-Q8_0.gguf")).toMatchObject({ label: "MTP", byHf: false });
     expect(auxTags([{ path: "Qwen3.6-27B-MTP-Q4_K_M.gguf", sizeBytes: 1, level: "4" }]).size).toBe(0);
