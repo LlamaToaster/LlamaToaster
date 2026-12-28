@@ -220,10 +220,9 @@ function validateProbeAttempts(attempts: unknown): ProbeAttemptReport[] {
   return attempts.map((raw, i) => validateOneProbeAttempt(raw, `attempts[${i}]`));
 }
 
-// The ladder behind a run's verified ceiling. Read-side authorization
-// mirrors /api/models/:id/verified-limits: the caller must own the machine
-// the run was dispatched to, since these rows describe that machine's
-// memory. Worker sessions never read this -- it exists for the UI. Shared
+// The ladder behind a run's verified ceiling. Read-side authorization: the
+// caller must own the machine the run was dispatched to (assertOwnsWorker),
+// since these rows describe that machine's memory. Worker sessions never read this -- it exists for the UI. Shared
 // with the supervise console (routes/admin.ts, allUsersScope: assertOwnsWorker
 // is a no-op without a user id) -- see UserScope's doc comment in
 // auth-middleware.ts.
