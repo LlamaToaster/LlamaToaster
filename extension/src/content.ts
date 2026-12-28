@@ -8,7 +8,7 @@
 
 import toasterSvg from "virtual:toaster-svg";
 import { ctxRoller } from "./ctxTween";
-import { deviceBudget, deviceInUseMib, evaluateFit, ramInUseMib, ramMarginSetting, type FitAnswer } from "./fit";
+import { deviceBudget, evaluateFit, ramMarginSetting, type FitAnswer } from "./fit";
 import { detectGpu, memoryPicture, type MemoryPicture, type RamReading, type SavedVram } from "./hardware";
 import { getVramStore, rememberVram, savedVram, VRAM_STORE_KEY, type VramStore } from "./vramMemory";
 import { hfRamMib, hfVramMib, pageHardware } from "./hfProfile";
@@ -140,10 +140,6 @@ interface PageState {
   armed: boolean;
   /** The restore from cached headers was tried for this page. */
   restoreTried?: boolean;
-  /** VRAM in use when the check started, for "keep free: in use now". */
-  inUseAtStartMib: number | null;
-  /** RAM in use when the check started, for the RAM "keep free: in use now". */
-  ramInUseAtStartMib: number | null;
   bar: ToasterBar | null;
 }
 
@@ -321,7 +317,7 @@ function missingSize(mem: MemoryPicture): string | null {
 function reevaluate() {
   if (!page) return;
   const mem = memNow();
-  const budget = deviceBudget(mem, settings, page.inUseAtStartMib, page.ramInUseAtStartMib);
+  const budget = deviceBudget(mem, settings);
   const missing = missingSize(mem);
   for (const c of page.chips) {
     if (c.facts) {
@@ -499,7 +495,7 @@ function modelFacts(p: PageState): ModelFacts | null {
 }
 
 /** Red: nothing kept free, the whole memory is used. Yellow: what the fit calculation uses is only partly free right now, or the free VRAM cannot be read. Green: all of it is free. */
-function renderMarginNotice(p: PageState, info: ModelInfo) {
+function renderMarginNotice(info: ModelInfo) {
   // Before the first check the memory has not been read: with nothing known every
   // test below passes, and the notice would say "all free" without knowing.
   if (settings.hideNotices || !ram || !gpu) {
@@ -507,7 +503,7 @@ function renderMarginNotice(p: PageState, info: ModelInfo) {
     return;
   }
   const mem = memNow();
-  const b = deviceBudget(mem, settings, p.inUseAtStartMib, p.ramInUseAtStartMib);
+  const b = deviceBudget(mem, settings);
   const slack = 64; // MiB: readings jitter
   const noMargin: string[] = [];
   let over = false;
@@ -575,7 +571,7 @@ function renderInfo(p: PageState) {
   info.root.classList.toggle("lt-dark", pageIsDark());
   info.warn.classList.toggle("lt-dark", pageIsDark());
   info.more.checked = settings.moreDetails;
-  renderMarginNotice(p, info);
+  renderMarginNotice(info);
   const f = modelFacts(p);
   if (f) {
     // Headers cached by an older version have no expert count: the tensor list still tells MoE apart.
@@ -779,9 +775,6 @@ async function calculate(cacheOnly = false) {
   updateBar();
   try {
     await Promise.all([ensureGpu(), refreshRam()]);
-    const atStart = memNow();
-    p.inUseAtStartMib = deviceInUseMib(atStart);
-    p.ramInUseAtStartMib = ramInUseMib(atStart);
     if (queue.length) await mapChips(p);
     // Four headers at a time: a header read is limited by the download speed of
     // one stream, so more streams finish a big repo sooner (6 and 8 were barely
@@ -895,7 +888,7 @@ function scan() {
   if (buttons.length === 0) return;
 
   if (!page) {
-    page = { repo, sha: null, listing: null, chips: [], running: false, ready: false, armed: resumeArmed, inUseAtStartMib: null, ramInUseAtStartMib: null, bar: null };
+    page = { repo, sha: null, listing: null, chips: [], running: false, ready: false, armed: resumeArmed, bar: null };
     resumeArmed = false;
   }
   let added = false;
