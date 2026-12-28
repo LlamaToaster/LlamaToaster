@@ -182,14 +182,18 @@ describe("classifyFailure", () => {
     ].join("\n");
     expect(classifyFailure({ stderr: rocmLaunchFailure, signal: null, timedOut: false })).toBe("failed");
     expect(
-      classifyFailure({ stderr: "ggml_vulkan: Failed to allocate pinned memory\nvk::Device::mapMemory: ErrorMemoryMapFailed", signal: null, timedOut: false })
+      classifyFailure({
+        stderr: "ggml_vulkan: Failed to allocate pinned memory\nvk::Device::mapMemory: ErrorMemoryMapFailed",
+        signal: null,
+        timedOut: false,
+      })
     ).toBe("failed");
   });
 
   it("falls back to a generic failure for a crash that matches neither signature", () => {
-    expect(
-      classifyFailure({ stderr: "Segmentation fault (core dumped)", signal: null, timedOut: false })
-    ).toBe("failed");
+    expect(classifyFailure({ stderr: "Segmentation fault (core dumped)", signal: null, timedOut: false })).toBe(
+      "failed"
+    );
     expect(classifyFailure({ stderr: "", signal: null, timedOut: false })).toBe("failed");
   });
 });
@@ -398,7 +402,10 @@ describe("parseModelBufferSizes", () => {
   // --- exact per-layer assignment counting (llama.cpp DEBUG lines) ---
 
   function layerLines(n: number, deviceFor: (i: number) => string): string[] {
-    return Array.from({ length: n }, (_, i) => `load_tensors: layer ${String(i).padStart(3)} assigned to device ${deviceFor(i)}, is_swa = 0`);
+    return Array.from(
+      { length: n },
+      (_, i) => `load_tensors: layer ${String(i).padStart(3)} assigned to device ${deviceFor(i)}, is_swa = 0`
+    );
   }
 
   it("counts EXACT non-CPU layer assignments for a partial offload", () => {
@@ -541,7 +548,11 @@ describe("parseGpuBufferReport", () => {
 
   it("counts Vulkan's sizeless pinned refusals apart", () => {
     const report = parseGpuBufferReport(
-      ["ggml_vulkan: Failed to allocate pinned memory", "ggml_vulkan: Failed to allocate pinned memory", "load_tensors: Vulkan_Host model buffer size =  8833.00 MiB"].join("\n")
+      [
+        "ggml_vulkan: Failed to allocate pinned memory",
+        "ggml_vulkan: Failed to allocate pinned memory",
+        "load_tensors: Vulkan_Host model buffer size =  8833.00 MiB",
+      ].join("\n")
     )!;
     expect(report).toMatchObject({ hostPinnedMib: 8833, pinnedRefusedMib: 0, pinnedRefusalsUnsized: 2 });
   });
@@ -621,13 +632,21 @@ describe("parseGpuBufferReport", () => {
         "llama_kv_cache:        CUDA1 KV buffer size =    80.00 MiB",
       ].join("\n")
     )!;
-    expect(report).toMatchObject({ deviceMib: 3680, contextMib: 180, byDeviceMib: { CUDA0: 2100, CUDA1: 1580 }, hostPinnedMib: 0 });
+    expect(report).toMatchObject({
+      deviceMib: 3680,
+      contextMib: 180,
+      byDeviceMib: { CUDA0: 2100, CUDA1: 1580 },
+      hostPinnedMib: 0,
+    });
   });
 
   it("reports nothing on a GPU for a CPU-only load, rather than no report", () => {
     expect(
       parseGpuBufferReport(
-        ["load_tensors:   CPU_Mapped model buffer size =  5880.00 MiB", "llama_kv_cache:          CPU KV buffer size =   512.00 MiB"].join("\n")
+        [
+          "load_tensors:   CPU_Mapped model buffer size =  5880.00 MiB",
+          "llama_kv_cache:          CPU KV buffer size =   512.00 MiB",
+        ].join("\n")
       )
     ).toEqual({ deviceMib: 0, contextMib: 0, byDeviceMib: {}, hostPinnedMib: 0, cpuMappedMib: 5880 });
   });
@@ -676,12 +695,12 @@ describe("extractCudaDiagnosticLines", () => {
   });
 
   it("caps output with an elision marker when over the limit", () => {
-    const stderr = Array.from({ length: MAX_CUDA_DIAGNOSTIC_LINES + 4 }, (_, i) => `ggml_cuda_init: line ${i}`).join("\n");
+    const stderr = Array.from({ length: MAX_CUDA_DIAGNOSTIC_LINES + 4 }, (_, i) => `ggml_cuda_init: line ${i}`).join(
+      "\n"
+    );
     const result = extractCudaDiagnosticLines(stderr);
     expect(result).toHaveLength(MAX_CUDA_DIAGNOSTIC_LINES + 1);
-    expect(result[MAX_CUDA_DIAGNOSTIC_LINES]).toBe(
-      "...[4 more diagnostic lines elided -- see the raw JSON dump]"
-    );
+    expect(result[MAX_CUDA_DIAGNOSTIC_LINES]).toBe("...[4 more diagnostic lines elided -- see the raw JSON dump]");
   });
 
   it("catches host-fallback wording and CUDA API names", () => {
@@ -720,8 +739,22 @@ describe("appendBoundedOutput", () => {
 describe("parseLlamaBench per-repetition samples", () => {
   // Real llama-bench b9503 output, trimmed to the fields parsed here.
   const json = JSON.stringify([
-    { n_prompt: 64, n_gen: 0, avg_ts: 1225.338233, stddev_ts: 4.097138, samples_ns: [52430400, 52158400, 52103800], samples_ts: [1220.67, 1227.03, 1228.32] },
-    { n_prompt: 0, n_gen: 16, avg_ts: 83.57616, stddev_ts: 0.210803, samples_ns: [191999400, 191204900, 191124600], samples_ts: [83.3336, 83.6799, 83.715] },
+    {
+      n_prompt: 64,
+      n_gen: 0,
+      avg_ts: 1225.338233,
+      stddev_ts: 4.097138,
+      samples_ns: [52430400, 52158400, 52103800],
+      samples_ts: [1220.67, 1227.03, 1228.32],
+    },
+    {
+      n_prompt: 0,
+      n_gen: 16,
+      avg_ts: 83.57616,
+      stddev_ts: 0.210803,
+      samples_ns: [191999400, 191204900, 191124600],
+      samples_ts: [83.3336, 83.6799, 83.715],
+    },
   ]);
 
   it("derives clean samples from samples_ns and records the requested repeats", () => {

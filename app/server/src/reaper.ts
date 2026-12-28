@@ -53,7 +53,8 @@ function abandonJob(job: ReapableJob, reason: string, log: ReaperLogger, event: 
 
 export function reapExpiredLeases(log: ReaperLogger): void {
   const expired = repo.queueRepo.listExpiredLeases(Date.now());
-  for (const job of expired) guarded(log, { step: "reap expired lease", job_id: job.id }, () => reapOne(job), undefined);
+  for (const job of expired)
+    guarded(log, { step: "reap expired lease", job_id: job.id }, () => reapOne(job), undefined);
   function reapOne(job: ReapableJob): void {
     // A cancelled job must never be requeued, regardless of attempts: the
     // worker that had it never confirmed the stop before its lease expired
@@ -196,7 +197,11 @@ export function runMaintenanceSweep(log: ReaperLogger): void {
   step("stop stalled and long-paused runs", () => stopStalledRuns(log), undefined);
   step("finalize orphaned runs", () => finalizeOrphanedRuns(log), undefined);
   const prunedSessions = step("prune sessions", () => repo.sessionRepo.pruneExpired(), 0);
-  const prunedJobs = step("prune terminal jobs", () => repo.queueRepo.pruneCompletedOlderThan(TERMINAL_JOB_RETENTION_DAYS), 0);
+  const prunedJobs = step(
+    "prune terminal jobs",
+    () => repo.queueRepo.pruneCompletedOlderThan(TERMINAL_JOB_RETENTION_DAYS),
+    0
+  );
   const prunedEnrolments =
     step("prune enrolments", () => repo.workerRepo.pruneExpiredEnrolments(), 0) +
     step("prune re-enrolments", () => repo.workerRepo.pruneExpiredReenrolments(), 0) +

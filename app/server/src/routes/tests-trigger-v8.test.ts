@@ -17,7 +17,9 @@ vi.mock("../github-releases.js", async (importOriginal) => {
       {
         tag: "b9999",
         published_at: "2026-01-01T00:00:00Z",
-        assets: [{ name: "llama-b9999-bin-ubuntu-x64.zip", download_url: "http://example.invalid/x.zip", size_bytes: 123 }],
+        assets: [
+          { name: "llama-b9999-bin-ubuntu-x64.zip", download_url: "http://example.invalid/x.zip", size_bytes: 123 },
+        ],
       },
     ]),
   };
@@ -25,7 +27,7 @@ vi.mock("../github-releases.js", async (importOriginal) => {
 
 let app: FastifyInstance;
 let baseUrl: string;
-let repo: typeof import("../db/repo.js")["repo"];
+let repo: (typeof import("../db/repo.js"))["repo"];
 
 const baseSweep = {
   n_prompt: [512],
@@ -63,7 +65,12 @@ async function heartbeat(
       capabilities: opts.capabilities ?? ["benchmark"],
       hostname: machineId,
       backend: "cpu",
-      hardware: { platform: "linux", arch: "x64", cpu: { manufacturer: "x", brand: "x", flags: [], cores: 4 }, gpu: [] },
+      hardware: {
+        platform: "linux",
+        arch: "x64",
+        cpu: { manufacturer: "x", brand: "x", flags: [], cores: 4 },
+        gpu: [],
+      },
       installed_builds: [{ tag: "b9999", asset_name: "llama-b9999-bin-ubuntu-x64.zip", installed_at: 1, active: true }],
       model_files: opts.model_files ?? [],
       status: "idle",
@@ -208,7 +215,11 @@ describe("depth rule + budgets at trigger", () => {
     const res = await postJson("/api/runs/trigger", {
       model_id: "v8-model",
       worker_id: worker.id,
-      sweep: { ...baseSweep, flash_attn: Array.from({ length: 1000 }, () => "on"), n_prompt: Array.from({ length: 64 }, (_, i) => i + 1) },
+      sweep: {
+        ...baseSweep,
+        flash_attn: Array.from({ length: 1000 }, () => "on"),
+        n_prompt: Array.from({ length: 64 }, (_, i) => i + 1),
+      },
     });
     expect(res.status).toBe(400);
     expect(performance.now() - started).toBeLessThan(500);
@@ -305,7 +316,13 @@ describe("M2 goals block", () => {
   it("echoes the goals block on the created run verbatim", async () => {
     await heartbeat("v8-goals-a");
     const worker = repo.workerRepo.getByMachineId("v8-goals-a")!;
-    const goals = { goal: "max_context", target_ctx: 32768, speed_floor_frac: 0.5, workload: "chat", kv_preset: "extended" };
+    const goals = {
+      goal: "max_context",
+      target_ctx: 32768,
+      speed_floor_frac: 0.5,
+      workload: "chat",
+      kv_preset: "extended",
+    };
     const res = await postJson("/api/runs/trigger", {
       model_id: "v8-model",
       worker_id: worker.id,
@@ -375,7 +392,12 @@ describe("capability gates", () => {
       model_id: "v8-model",
       worker_id: worker.id,
       kind: "probe",
-      probe: { candidate_ctx: 4096, placement: { ngl: 99999, slots: 1 }, kv_pair: ["f16", "f16"], mode: "keep_context" },
+      probe: {
+        candidate_ctx: 4096,
+        placement: { ngl: 99999, slots: 1 },
+        kv_pair: ["f16", "f16"],
+        mode: "keep_context",
+      },
       sweep: baseSweep,
     });
     expect(res2.status).toBe(400);
@@ -457,7 +479,13 @@ describe("capability gates", () => {
       model_id: "v8-model",
       worker_id: worker.id,
       kind: "probe",
-      probe: { candidate_ctx: 4096, placement: { ngl: 0, slots: 1 }, kv_pair: ["f16", "f16"], mode: "keep_context", granularity: "coarse" },
+      probe: {
+        candidate_ctx: 4096,
+        placement: { ngl: 0, slots: 1 },
+        kv_pair: ["f16", "f16"],
+        mode: "keep_context",
+        granularity: "coarse",
+      },
       sweep: baseSweep,
     });
     expect(badGranularity.status).toBe(400);
@@ -915,7 +943,13 @@ describe("chain quotas", () => {
       });
       if (res.status !== 201) {
         // register missing models then retry once
-        repo.registerModel({ id: `v8-model-${i}`, filename: `m${i}.gguf`, size_bytes: 1, source: "local", metadata: {} });
+        repo.registerModel({
+          id: `v8-model-${i}`,
+          filename: `m${i}.gguf`,
+          size_bytes: 1,
+          source: "local",
+          metadata: {},
+        });
         const retry = await postJson("/api/runs/trigger", {
           model_id: `v8-model-${i}`,
           worker_id: worker.id,
@@ -924,7 +958,13 @@ describe("chain quotas", () => {
         expect(retry.status).toBe(201);
         ids.push(((await retry.json()) as { run: { id: string } }).run.id);
       } else {
-        repo.registerModel({ id: `v8-model-${i}`, filename: `m${i}.gguf`, size_bytes: 1, source: "local", metadata: {} });
+        repo.registerModel({
+          id: `v8-model-${i}`,
+          filename: `m${i}.gguf`,
+          size_bytes: 1,
+          source: "local",
+          metadata: {},
+        });
         ids.push(((await res.json()) as { run: { id: string } }).run.id);
       }
     }

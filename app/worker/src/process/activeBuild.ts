@@ -163,7 +163,9 @@ export function createBuildJobs({
       llama_server_path: build.server_path,
       ...(switched ? { backend: buildBackend } : {}),
     });
-    log.info(`activated llama.cpp build ${machine.activeBuild.tag}${switched ? `, switching this machine to the ${buildBackend} backend` : ""}`);
+    log.info(
+      `activated llama.cpp build ${machine.activeBuild.tag}${switched ? `, switching this machine to the ${buildBackend} backend` : ""}`
+    );
   }
 
   async function executeDeleteBuildJob(payload: DeleteBuildJobPayload): Promise<void> {

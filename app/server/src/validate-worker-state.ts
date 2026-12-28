@@ -80,7 +80,18 @@ function optionalTensorLayerBreakdown(value: unknown, field: string): TensorLaye
   const moe = numArray(v.moe, `${field}.moe`);
   if (dense.length !== moe.length) throw new BadRequestError(`${field}.dense and ${field}.moe must be the same length`);
   const maxima: Partial<TensorLayerBreakdown> = {};
-  for (const k of ["max_dense", "max_moe", "max_embed", "max_output", "ffn_pair_max", "ffn_rows", "mtp", "row_tables", "row_tables_token_rows", "row_tables_row_bytes"] as const) {
+  for (const k of [
+    "max_dense",
+    "max_moe",
+    "max_embed",
+    "max_output",
+    "ffn_pair_max",
+    "ffn_rows",
+    "mtp",
+    "row_tables",
+    "row_tables_token_rows",
+    "row_tables_row_bytes",
+  ] as const) {
     const m = optionalNumber(v[k], `${field}.${k}`);
     if (m !== undefined) maxima[k] = m;
   }
@@ -91,7 +102,8 @@ function optionalTensorLayerBreakdown(value: unknown, field: string): TensorLaye
     const list = v[k];
     if (!Array.isArray(list) || list.length > LIMITS.maxTensorLayers * 16) continue;
     maxima[k] = list.map((e, i) => {
-      if (!Array.isArray(e) || e.length !== 3) throw new BadRequestError(`${field}.${k}[${i}] must be [block, bytes, moe]`);
+      if (!Array.isArray(e) || e.length !== 3)
+        throw new BadRequestError(`${field}.${k}[${i}] must be [block, bytes, moe]`);
       return e.map((n, j) => requireNumber(n, `${field}.${k}[${i}][${j}]`));
     });
   }
@@ -189,7 +201,8 @@ export function parseCpuTopology(value: unknown): CpuTopology | undefined {
     if (!raw || typeof raw !== "object") return undefined;
     const c = raw as Record<string, unknown>;
     const id = smallInt(c.id, MAX_TOPOLOGY_CORES);
-    if (id == null || !Array.isArray(c.logical) || c.logical.length === 0 || c.logical.length > MAX_LOGICAL_PER_CORE) return undefined;
+    if (id == null || !Array.isArray(c.logical) || c.logical.length === 0 || c.logical.length > MAX_LOGICAL_PER_CORE)
+      return undefined;
     const logical = c.logical.map((l) => smallInt(l, MAX_LOGICAL_CPU));
     if (logical.some((l) => l == null)) return undefined;
     const effClass = smallInt(c.effClass, 1_000_000);
@@ -245,10 +258,11 @@ function parseHardware(value: unknown): HardwareInfo {
       vram_mb: optionalNumber(row.vram_mb, `hardware.gpu[${i}].vram_mb`) ?? null,
       vram_dynamic: optionalBoolean(row.vram_dynamic, `hardware.gpu[${i}].vram_dynamic`),
       vram_usable_mb: optionalNumber(row.vram_usable_mb, `hardware.gpu[${i}].vram_usable_mb`) ?? null,
-      vram_listed_total_mb:
-        optionalNumber(row.vram_listed_total_mb, `hardware.gpu[${i}].vram_listed_total_mb`) ?? null,
+      vram_listed_total_mb: optionalNumber(row.vram_listed_total_mb, `hardware.gpu[${i}].vram_listed_total_mb`) ?? null,
       ...(typeof row.vulkan_max_buffer_mib === "number" && row.vulkan_max_buffer_mib > 0
-        ? { vulkan_max_buffer_mib: requireNumber(row.vulkan_max_buffer_mib, `hardware.gpu[${i}].vulkan_max_buffer_mib`) }
+        ? {
+            vulkan_max_buffer_mib: requireNumber(row.vulkan_max_buffer_mib, `hardware.gpu[${i}].vulkan_max_buffer_mib`),
+          }
         : {}),
     };
   });
@@ -366,7 +380,8 @@ export function parseHeaderFields(row: Record<string, unknown>, at: string): Hea
     const kvLayout = optionalKvLayout(row.kv_layout, `${at}.kv_layout`);
 
     if (nLayer != null && !isPlausibleLayerCount(nLayer)) return {};
-    if (mtpLayers != null && !(Number.isInteger(mtpLayers) && mtpLayers >= 0 && mtpLayers <= MAX_GGUF_LAYERS)) return {};
+    if (mtpLayers != null && !(Number.isInteger(mtpLayers) && mtpLayers >= 0 && mtpLayers <= MAX_GGUF_LAYERS))
+      return {};
     if (tensorLayerBytes && nLayer != null && tensorLayerBytes.dense.length !== nLayer) return {};
 
     return {
@@ -410,9 +425,7 @@ function parseModelFiles(value: unknown): ModelDirFile[] {
       }
       const state = optionalString(row.state, `model_files[${i}].state`, 16);
       if (state != null && !LOCAL_MODEL_STATES.includes(state as (typeof LOCAL_MODEL_STATES)[number])) {
-        throw new BadRequestError(
-          `model_files[${i}].state must be one of: ${LOCAL_MODEL_STATES.join(", ")}`
-        );
+        throw new BadRequestError(`model_files[${i}].state must be one of: ${LOCAL_MODEL_STATES.join(", ")}`);
       }
       let hf_match: ModelDirFile["hf_match"];
       if (row.hf_match === undefined || row.hf_match === null) {
@@ -531,10 +544,7 @@ function parseSensorsAndIsa(b: Record<string, unknown>): Pick<WorkerStatePush, "
     if (sourceRaw !== undefined && sourceRaw !== null && typeof sourceRaw !== "string") {
       throw new BadRequestError("sensors.source must be a string or null");
     }
-    if (
-      sourceRaw != null &&
-      !(SENSOR_MEASUREMENT_SOURCES as readonly string[]).includes(sourceRaw)
-    ) {
+    if (sourceRaw != null && !(SENSOR_MEASUREMENT_SOURCES as readonly string[]).includes(sourceRaw)) {
       throw new BadRequestError(`sensors.source must be one of ${SENSOR_MEASUREMENT_SOURCES.join("/")}`);
     }
     sensors = {

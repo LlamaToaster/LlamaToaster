@@ -76,7 +76,8 @@ export function CustomTest() {
   // model is picked (rather than only for models auto-detected as
   // MTP-capable) since that detection is best-effort -- see the warning
   // notice next to the toggle.
-  const modelMtpCapable = typeof selectedModel?.metadata.mtp_layers === "number" && selectedModel.metadata.mtp_layers > 0;
+  const modelMtpCapable =
+    typeof selectedModel?.metadata.mtp_layers === "number" && selectedModel.metadata.mtp_layers > 0;
   const showMtpModelPicker = Boolean(modelId);
 
   const selectedWorker = workerId ? workerStatus[workerId] : undefined;
@@ -274,7 +275,8 @@ export function CustomTest() {
       </p>
       {metalLimit && (
         <p className="mt-1 max-w-2xl text-sm text-muted">
-          GPU memory limit on this Mac: {Math.round(metalLimit.mib / 1024)} GB{metalLimit.source === "estimate" ? " (estimate)" : ""}.{" "}
+          GPU memory limit on this Mac: {Math.round(metalLimit.mib / 1024)} GB
+          {metalLimit.source === "estimate" ? " (estimate)" : ""}.{" "}
           {metalBudgetNote(metalLimit.source, macosMajor(workerHardware?.os?.name))}
         </p>
       )}
@@ -289,7 +291,9 @@ export function CustomTest() {
             setGoals(next);
             setGoalsUnset(false);
           }}
-          trainedCtx={typeof selectedModel?.metadata.trained_ctx === "number" ? selectedModel.metadata.trained_ctx : null}
+          trainedCtx={
+            typeof selectedModel?.metadata.trained_ctx === "number" ? selectedModel.metadata.trained_ctx : null
+          }
           unset={goalsUnset}
           affordability={{
             totalMib: metalLimit?.mib ?? liveVram?.gpu_memory_total_mib ?? null,
@@ -316,11 +320,7 @@ export function CustomTest() {
         <div className="flex flex-wrap gap-4">
           <label className="flex flex-col gap-1.5 text-sm">
             <span className="text-muted">Worker</span>
-            <select
-              value={workerId}
-              onChange={(e) => setWorkerId(e.target.value)}
-              className={`${inputCls} w-48`}
-            >
+            <select value={workerId} onChange={(e) => setWorkerId(e.target.value)} className={`${inputCls} w-48`}>
               <option value="" disabled>
                 select…
               </option>
@@ -360,20 +360,16 @@ export function CustomTest() {
 
         {workerId && unreachableLocationWorkers.includes(workerId) && (
           <p className="-mt-2 text-xs text-warning">
-            Couldn't check what's on {selectedWorker?.displayName ?? "this machine"} -- its models aren't shown
-            below until that's confirmed, even if they're actually still there.
+            Couldn't check what's on {selectedWorker?.displayName ?? "this machine"} -- its models aren't shown below
+            until that's confirmed, even if they're actually still there.
           </p>
         )}
 
-        {!modelId && (
-          <p className="-mt-2 text-sm text-muted">Select a model to configure sweep parameters.</p>
-        )}
+        {!modelId && <p className="-mt-2 text-sm text-muted">Select a model to configure sweep parameters.</p>}
 
         <fieldset
           disabled={!modelId}
-          className={`flex min-w-0 flex-col gap-6 border-0 p-0 m-0 ${
-            modelId ? "" : "pointer-events-none opacity-50"
-          }`}
+          className={`flex min-w-0 flex-col gap-6 border-0 p-0 m-0 ${modelId ? "" : "pointer-events-none opacity-50"}`}
         >
           <SweepFields
             sweep={sweep}

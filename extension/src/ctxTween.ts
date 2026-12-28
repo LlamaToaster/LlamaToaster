@@ -13,7 +13,8 @@ const SETTLE_MS = 60;
  *  never widens for a moment with a fraction ("5.25k") and narrows again. The exact
  *  size, fraction and all, is shown once the roll lands on it. From 1000k on it reads "1M". */
 export function rollStep(ctx: number): number {
-  const K = 1024, M = 1048576;
+  const K = 1024,
+    M = 1048576;
   if (ctx >= 1000 * K) return Math.max(1, Math.round(ctx / M)) * M;
   return Math.max(1, Math.round(ctx / K)) * K;
 }

@@ -24,16 +24,18 @@ export function logMachine(config: WorkerConfig, backend: Backend, detectedHardw
     `[worker ${config.worker_name}] RAM: ${
       detectedHardware.mem_total_bytes != null
         ? `${Math.round(detectedHardware.mem_total_bytes / (1024 * 1024))}MiB${
-            detectedHardware.unified_memory ? " (unified memory)" : detectedHardware.mem_type ? ` ${detectedHardware.mem_type}` : ""
+            detectedHardware.unified_memory
+              ? " (unified memory)"
+              : detectedHardware.mem_type
+                ? ` ${detectedHardware.mem_type}`
+                : ""
           }`
         : "unavailable (systeminformation reported no usable total)"
     }`
   );
   log.info(
     `[worker ${config.worker_name}] GPU: ${
-      detectedHardware.gpu.length > 0
-        ? detectedHardware.gpu.map((g) => formatGpuEntry(g)).join(", ")
-        : "none detected"
+      detectedHardware.gpu.length > 0 ? detectedHardware.gpu.map((g) => formatGpuEntry(g)).join(", ") : "none detected"
     }`
   );
 

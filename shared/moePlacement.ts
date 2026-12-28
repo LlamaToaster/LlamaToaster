@@ -28,7 +28,8 @@ export interface MoeInfo {
 }
 
 export function detectMoe(tlb: TensorLayerBreakdown | null | undefined): MoeInfo {
-  if (!tlb || !Array.isArray(tlb.moe)) return { isMoe: false, moeLayers: [], expertBytesPerLayer: 0, nBlocks: tlb?.dense?.length ?? 0 };
+  if (!tlb || !Array.isArray(tlb.moe))
+    return { isMoe: false, moeLayers: [], expertBytesPerLayer: 0, nBlocks: tlb?.dense?.length ?? 0 };
   const moeLayers = tlb.moe.map((b, i) => (b > 0 ? i : -1)).filter((i) => i >= 0);
   const total = moeLayers.reduce((a, i) => a + tlb.moe[i], 0);
   return {
@@ -75,10 +76,7 @@ export function gpuBlocks(nBlocks: number, ngl: number): number[] {
  * states fit-params didn't size strictly above the state below them (UP on
  * fused gate_up models, for one).
  */
-export function placementLadder(
-  moe: MoeInfo,
-  opts: { dropFractions?: ReadonlySet<Boundary> } = {}
-): PlacementState[] {
+export function placementLadder(moe: MoeInfo, opts: { dropFractions?: ReadonlySet<Boundary> } = {}): PlacementState[] {
   const all = nglAll(moe.nBlocks);
   if (!moe.isMoe) {
     return Array.from({ length: all + 1 }, (_, n) => ({ phase: "dense", ngl: n, expertsGpu: 0, boundary: "none" }));
@@ -174,7 +172,9 @@ export function fromFit(args: { ngl: number | null; ot: string | null }, moe: Mo
   const moeSet = new Set(moe.moeLayers);
   if (ngl < all) {
     const attn = parsed.find((e) => e.kind === "ATTN");
-    return attn ? { phase: "dense", ngl: ngl - 1, expertsGpu: 0, boundary: "ATTN" } : { phase: "dense", ngl, expertsGpu: 0, boundary: "none" };
+    return attn
+      ? { phase: "dense", ngl: ngl - 1, expertsGpu: 0, boundary: "ATTN" }
+      : { phase: "dense", ngl, expertsGpu: 0, boundary: "none" };
   }
   // Expert phase: the first MoE block with an entry is the boundary.
   const real = parsed.filter((e) => moeSet.has(e.block)).sort((a, b) => a.block - b.block);
@@ -201,6 +201,11 @@ export function describePlacement(state: PlacementState, moe: MoeInfo): string {
   const first = moe.moeLayers[state.expertsGpu];
   const last = moe.moeLayers[moe.moeLayers.length - 1];
   const span = first === last ? `layer ${first}` : `layers ${first}–${last}`;
-  const frac = state.boundary === "GATE" ? ` (layer ${first}: up+gate on GPU)` : state.boundary === "UP" ? ` (layer ${first}: up on GPU)` : "";
+  const frac =
+    state.boundary === "GATE"
+      ? ` (layer ${first}: up+gate on GPU)`
+      : state.boundary === "UP"
+        ? ` (layer ${first}: up on GPU)`
+        : "";
   return `all ${all} layers on GPU · experts of ${span} on CPU${frac}`;
 }

@@ -129,11 +129,7 @@ export async function executeCurvePoint(input: CurvePointExecutionInput): Promis
   };
 
   const reasons: string[] = [];
-  const row = (
-    testType: "pp" | "tg",
-    readings: (RateReading | null)[],
-    extra: Partial<IngestResultInput>
-  ): void => {
+  const row = (testType: "pp" | "tg", readings: (RateReading | null)[], extra: Partial<IngestResultInput>): void => {
     const usable = readings.filter((r): r is RateReading => r != null);
     if (usable.length === 0) return;
     const clean = usable.filter((r) => !r.suspect).map((r) => r.value);

@@ -72,7 +72,7 @@ const DARK_SCALE: Partial<Record<Shade, number>> = { 1: 0.9, 2: 0.94, 3: 0.97 };
 function slice(x: number, s: Shade, style: BreadMarkStyle, dark: boolean): string {
   const c = SHADES[s];
   const crustFix = dark && (style.darkFix === "crust" || style.darkFix === "both") && DARK_CRUST[s] != null;
-  const shrink = dark && (style.darkFix === "shrink" || style.darkFix === "both") ? DARK_SCALE[s] ?? 1 : 1;
+  const shrink = dark && (style.darkFix === "shrink" || style.darkFix === "both") ? (DARK_SCALE[s] ?? 1) : 1;
   const crust = crustFix ? DARK_CRUST[s]! : c.crust;
   const width = crustFix ? 1.6 : 1.25;
   const sc = shrink !== 1 ? ` translate(6,7.8) scale(${shrink}) translate(-6,-7.8)` : "";

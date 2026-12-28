@@ -10,7 +10,7 @@ process.env.DB_PATH = join(tmpDir, "test.db");
 
 let app: FastifyInstance;
 let baseUrl: string;
-let repo: typeof import("../db/repo.js")["repo"];
+let repo: (typeof import("../db/repo.js"))["repo"];
 let hashToken: (t: string) => string;
 
 beforeAll(async () => {
@@ -54,7 +54,10 @@ function authed(token: string): Record<string, string> {
   return { authorization: `Bearer ${token}` };
 }
 
-async function startDevice(machineId: string, overrides: Partial<{ hostname: string; platform: string; arch: string }> = {}) {
+async function startDevice(
+  machineId: string,
+  overrides: Partial<{ hostname: string; platform: string; arch: string }> = {}
+) {
   const res = await postJson("/api/device/start", {
     machine_id: machineId,
     hostname: overrides.hostname ?? "gpu-tower",
@@ -62,7 +65,13 @@ async function startDevice(machineId: string, overrides: Partial<{ hostname: str
     arch: overrides.arch ?? "x64",
   });
   expect(res.status).toBe(200);
-  return (await res.json()) as { device_code: string; user_code: string; verification_uri: string; interval: number; expires_in: number };
+  return (await res.json()) as {
+    device_code: string;
+    user_code: string;
+    verification_uri: string;
+    interval: number;
+    expires_in: number;
+  };
 }
 
 describe("POST /api/device/start", () => {
@@ -79,7 +88,11 @@ describe("POST /api/device/start", () => {
     const first = await startDevice("start-machine-reenroll");
     // Simulate the machine having completed enrolment once already.
     const worker = repo.workerRepo.getByEnrolmentCodeHash(hashToken(first.device_code))!;
-    const user = repo.userRepo.upsertByIdentity("github", { providerUserId: "reenroll-owner", login: "owner", avatarUrl: null });
+    const user = repo.userRepo.upsertByIdentity("github", {
+      providerUserId: "reenroll-owner",
+      login: "owner",
+      avatarUrl: null,
+    });
     repo.workerRepo.approve(worker.id, user.id);
     const oldSession = repo.sessionRepo.create(user.id, { isWorker: true, workerId: worker.id });
 
@@ -119,7 +132,11 @@ describe("POST /api/device/token", () => {
   it("issues a worker session once approved, and the code is single-use (a second poll expires)", async () => {
     const { device_code } = await startDevice("token-approve-machine");
     const worker = repo.workerRepo.getByEnrolmentCodeHash(hashToken(device_code))!;
-    const user = repo.userRepo.upsertByIdentity("github", { providerUserId: "token-approver", login: "approver", avatarUrl: null });
+    const user = repo.userRepo.upsertByIdentity("github", {
+      providerUserId: "token-approver",
+      login: "approver",
+      avatarUrl: null,
+    });
     repo.workerRepo.approve(worker.id, user.id);
 
     const firstPoll = await postJson("/api/device/token", { device_code });
@@ -147,19 +164,34 @@ describe("GET /api/device/status", () => {
   });
 
   it("reports not_found for an unknown code", async () => {
-    const user = repo.userRepo.upsertByIdentity("github", { providerUserId: "status-viewer-1", login: "viewer", avatarUrl: null });
+    const user = repo.userRepo.upsertByIdentity("github", {
+      providerUserId: "status-viewer-1",
+      login: "viewer",
+      avatarUrl: null,
+    });
     const { token } = repo.sessionRepo.create(user.id, { label: "viewer" });
     const res = await fetch(`${baseUrl}/api/device/status?user_code=NOPE-NOPE`, { headers: authed(token) });
     expect((await res.json()) as { state: string }).toEqual({ state: "not_found" });
   });
 
   it("reports pending with machine details, then approved after approval", async () => {
-    const { user_code } = await startDevice("status-flow-machine", { hostname: "status-box", platform: "win32", arch: "x64" });
-    const user = repo.userRepo.upsertByIdentity("github", { providerUserId: "status-viewer-2", login: "viewer2", avatarUrl: null });
+    const { user_code } = await startDevice("status-flow-machine", {
+      hostname: "status-box",
+      platform: "win32",
+      arch: "x64",
+    });
+    const user = repo.userRepo.upsertByIdentity("github", {
+      providerUserId: "status-viewer-2",
+      login: "viewer2",
+      avatarUrl: null,
+    });
     const { token } = repo.sessionRepo.create(user.id, { label: "viewer2" });
 
     const pendingRes = await fetch(`${baseUrl}/api/device/status?user_code=${user_code}`, { headers: authed(token) });
-    const pendingBody = (await pendingRes.json()) as { state: string; machine?: { hostname: string; platform: string; arch: string } };
+    const pendingBody = (await pendingRes.json()) as {
+      state: string;
+      machine?: { hostname: string; platform: string; arch: string };
+    };
     expect(pendingBody.state).toBe("pending");
     expect(pendingBody.machine).toEqual({ hostname: "status-box", platform: "win32", arch: "x64", gpu: null });
 
@@ -178,7 +210,11 @@ describe("POST /api/device/approve", () => {
   });
 
   it("404s an unknown code", async () => {
-    const user = repo.userRepo.upsertByIdentity("github", { providerUserId: "approve-1", login: "approve-user", avatarUrl: null });
+    const user = repo.userRepo.upsertByIdentity("github", {
+      providerUserId: "approve-1",
+      login: "approve-user",
+      avatarUrl: null,
+    });
     const { token } = repo.sessionRepo.create(user.id, { label: "approver" });
     const res = await postJson("/api/device/approve", { user_code: "NOPE-NOPE" }, authed(token));
     expect(res.status).toBe(404);
@@ -186,7 +222,11 @@ describe("POST /api/device/approve", () => {
 
   it("approves a pending code, setting the CALLER as the owner -- this is the only place user_id is ever set", async () => {
     const { user_code } = await startDevice("approve-flow-machine");
-    const user = repo.userRepo.upsertByIdentity("github", { providerUserId: "approve-2", login: "approve-user-2", avatarUrl: null });
+    const user = repo.userRepo.upsertByIdentity("github", {
+      providerUserId: "approve-2",
+      login: "approve-user-2",
+      avatarUrl: null,
+    });
     const { token } = repo.sessionRepo.create(user.id, { label: "approver2" });
 
     const res = await postJson("/api/device/approve", { user_code }, authed(token));
@@ -200,8 +240,16 @@ describe("POST /api/device/approve", () => {
 
   it("409s a double-approve", async () => {
     const { user_code } = await startDevice("approve-twice-machine");
-    const userA = repo.userRepo.upsertByIdentity("github", { providerUserId: "approve-3a", login: "a", avatarUrl: null });
-    const userB = repo.userRepo.upsertByIdentity("github", { providerUserId: "approve-3b", login: "b", avatarUrl: null });
+    const userA = repo.userRepo.upsertByIdentity("github", {
+      providerUserId: "approve-3a",
+      login: "a",
+      avatarUrl: null,
+    });
+    const userB = repo.userRepo.upsertByIdentity("github", {
+      providerUserId: "approve-3b",
+      login: "b",
+      avatarUrl: null,
+    });
     const sessionA = repo.sessionRepo.create(userA.id, { label: "a" });
     const sessionB = repo.sessionRepo.create(userB.id, { label: "b" });
 
@@ -221,7 +269,11 @@ describe("POST /api/device/approve", () => {
 describe("duplicate-machine detection (bug fix: deleted worker folder loses machine_id)", () => {
   it("GET /status reports possibleDuplicate:null when the user has no other approved machine with this hostname", async () => {
     const { user_code } = await startDevice("dupfix-status-none", { hostname: "dupfix-box-a" });
-    const user = repo.userRepo.upsertByIdentity("github", { providerUserId: "dupfix-viewer-1", login: "v1", avatarUrl: null });
+    const user = repo.userRepo.upsertByIdentity("github", {
+      providerUserId: "dupfix-viewer-1",
+      login: "v1",
+      avatarUrl: null,
+    });
     const { token } = repo.sessionRepo.create(user.id, { label: "v1" });
 
     const res = await fetch(`${baseUrl}/api/device/status?user_code=${user_code}`, { headers: authed(token) });
@@ -231,7 +283,11 @@ describe("duplicate-machine detection (bug fix: deleted worker folder loses mach
   });
 
   it("GET /status reports possibleDuplicate once the user already owns an approved machine with the same hostname", async () => {
-    const user = repo.userRepo.upsertByIdentity("github", { providerUserId: "dupfix-owner-1", login: "owner1", avatarUrl: null });
+    const user = repo.userRepo.upsertByIdentity("github", {
+      providerUserId: "dupfix-owner-1",
+      login: "owner1",
+      avatarUrl: null,
+    });
     const { token } = repo.sessionRepo.create(user.id, { label: "owner1" });
 
     // First machine, enrolled and approved normally.
@@ -241,14 +297,20 @@ describe("duplicate-machine detection (bug fix: deleted worker folder loses mach
     // Same physical box, but its app/worker/config.json (and machine_id) was
     // wiped -- a brand-new machine_id enrols under the identical hostname.
     const second = await startDevice("dupfix-rebuilt-machine", { hostname: "dupfix-box-b" });
-    const statusRes = await fetch(`${baseUrl}/api/device/status?user_code=${second.user_code}`, { headers: authed(token) });
+    const statusRes = await fetch(`${baseUrl}/api/device/status?user_code=${second.user_code}`, {
+      headers: authed(token),
+    });
     const body = (await statusRes.json()) as { possibleDuplicate: { id: string; displayName: string } | null };
     expect(body.possibleDuplicate).not.toBeNull();
     expect(body.possibleDuplicate?.displayName).toBe("dupfix-box-b");
   });
 
   it("POST /approve holds off (needsConfirmation) on a likely duplicate until confirm_duplicate is passed", async () => {
-    const user = repo.userRepo.upsertByIdentity("github", { providerUserId: "dupfix-owner-2", login: "owner2", avatarUrl: null });
+    const user = repo.userRepo.upsertByIdentity("github", {
+      providerUserId: "dupfix-owner-2",
+      login: "owner2",
+      avatarUrl: null,
+    });
     const { token } = repo.sessionRepo.create(user.id, { label: "owner2" });
 
     const first = await startDevice("dupfix-original-2", { hostname: "dupfix-box-c" });
@@ -259,7 +321,11 @@ describe("duplicate-machine detection (bug fix: deleted worker folder loses mach
     // First attempt, no confirmation -- must NOT approve.
     const held = await postJson("/api/device/approve", { user_code: second.user_code }, authed(token));
     expect(held.status).toBe(200);
-    const heldBody = (await held.json()) as { ok: boolean; needsConfirmation?: boolean; duplicateOf?: { displayName: string } };
+    const heldBody = (await held.json()) as {
+      ok: boolean;
+      needsConfirmation?: boolean;
+      duplicateOf?: { displayName: string };
+    };
     expect(heldBody).toMatchObject({ ok: false, needsConfirmation: true });
     expect(heldBody.duplicateOf?.displayName).toBe("dupfix-box-c");
     expect(repo.workerRepo.getByUserCode(second.user_code)?.approvedAt).toBeNull();
@@ -284,8 +350,16 @@ describe("duplicate-machine detection (bug fix: deleted worker folder loses mach
   });
 
   it("never flags a duplicate against a DIFFERENT user's machine with the same hostname", async () => {
-    const userA = repo.userRepo.upsertByIdentity("github", { providerUserId: "dupfix-a", login: "dupfix-a", avatarUrl: null });
-    const userB = repo.userRepo.upsertByIdentity("github", { providerUserId: "dupfix-b", login: "dupfix-b", avatarUrl: null });
+    const userA = repo.userRepo.upsertByIdentity("github", {
+      providerUserId: "dupfix-a",
+      login: "dupfix-a",
+      avatarUrl: null,
+    });
+    const userB = repo.userRepo.upsertByIdentity("github", {
+      providerUserId: "dupfix-b",
+      login: "dupfix-b",
+      avatarUrl: null,
+    });
     const tokenA = repo.sessionRepo.create(userA.id, { label: "a" }).token;
     const tokenB = repo.sessionRepo.create(userB.id, { label: "b" }).token;
 
@@ -299,7 +373,11 @@ describe("duplicate-machine detection (bug fix: deleted worker folder loses mach
   });
 
   it("POST /approve merges into the existing worker when merge_into matches the suggested duplicate", async () => {
-    const user = repo.userRepo.upsertByIdentity("github", { providerUserId: "dupfix-merge-1", login: "merge1", avatarUrl: null });
+    const user = repo.userRepo.upsertByIdentity("github", {
+      providerUserId: "dupfix-merge-1",
+      login: "merge1",
+      avatarUrl: null,
+    });
     const { token } = repo.sessionRepo.create(user.id, { label: "merge1" });
 
     const first = await startDevice("dupfix-merge-original", { hostname: "dupfix-box-merge" });
@@ -342,7 +420,11 @@ describe("duplicate-machine detection (bug fix: deleted worker folder loses mach
   });
 
   it("rejects merge_into when it doesn't match the currently-suggested duplicate", async () => {
-    const user = repo.userRepo.upsertByIdentity("github", { providerUserId: "dupfix-merge-2", login: "merge2", avatarUrl: null });
+    const user = repo.userRepo.upsertByIdentity("github", {
+      providerUserId: "dupfix-merge-2",
+      login: "merge2",
+      avatarUrl: null,
+    });
     const { token } = repo.sessionRepo.create(user.id, { label: "merge2" });
 
     // A machine this user owns, but with a different hostname -- never
@@ -361,8 +443,16 @@ describe("duplicate-machine detection (bug fix: deleted worker folder loses mach
   });
 
   it("rejects merge_into a machine the caller doesn't own", async () => {
-    const owner = repo.userRepo.upsertByIdentity("github", { providerUserId: "dupfix-merge-owner", login: "merge-owner", avatarUrl: null });
-    const attacker = repo.userRepo.upsertByIdentity("github", { providerUserId: "dupfix-merge-attacker", login: "merge-attacker", avatarUrl: null });
+    const owner = repo.userRepo.upsertByIdentity("github", {
+      providerUserId: "dupfix-merge-owner",
+      login: "merge-owner",
+      avatarUrl: null,
+    });
+    const attacker = repo.userRepo.upsertByIdentity("github", {
+      providerUserId: "dupfix-merge-attacker",
+      login: "merge-attacker",
+      avatarUrl: null,
+    });
     const ownerToken = repo.sessionRepo.create(owner.id, { label: "owner" }).token;
     const attackerToken = repo.sessionRepo.create(attacker.id, { label: "attacker" }).token;
 
@@ -387,16 +477,24 @@ describe("duplicate-machine detection (bug fix: deleted worker folder loses mach
 describe("full enrolment flow, start to finish", () => {
   it("start -> status(pending) -> approve -> status(approved) -> token(success) -> token(consumed)", async () => {
     const { device_code, user_code } = await startDevice("full-flow-machine", { hostname: "full-flow-box" });
-    const user = repo.userRepo.upsertByIdentity("github", { providerUserId: "full-flow-user", login: "full-flow", avatarUrl: null });
+    const user = repo.userRepo.upsertByIdentity("github", {
+      providerUserId: "full-flow-user",
+      login: "full-flow",
+      avatarUrl: null,
+    });
     const { token: browserToken } = repo.sessionRepo.create(user.id, { label: "browser" });
 
-    const status1 = await fetch(`${baseUrl}/api/device/status?user_code=${user_code}`, { headers: authed(browserToken) });
+    const status1 = await fetch(`${baseUrl}/api/device/status?user_code=${user_code}`, {
+      headers: authed(browserToken),
+    });
     expect((await status1.json()) as { state: string }).toMatchObject({ state: "pending" });
 
     const approveRes = await postJson("/api/device/approve", { user_code }, authed(browserToken));
     expect(approveRes.status).toBe(200);
 
-    const status2 = await fetch(`${baseUrl}/api/device/status?user_code=${user_code}`, { headers: authed(browserToken) });
+    const status2 = await fetch(`${baseUrl}/api/device/status?user_code=${user_code}`, {
+      headers: authed(browserToken),
+    });
     expect((await status2.json()) as { state: string }).toEqual({ state: "approved" });
 
     const tokenRes = await postJson("/api/device/token", { device_code });

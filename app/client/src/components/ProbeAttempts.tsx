@@ -72,7 +72,14 @@ export function failedForHostBackedLayers(
   >
 ): boolean {
   if (a.host_backed_fail != null) return a.ok !== 1 && a.host_backed_fail === "layers";
-  return a.ok !== 1 && a.oom !== 1 && a.spill !== 1 && a.gen_tps != null && a.vram_discrepancy === 1 && a.host_backed_method != null;
+  return (
+    a.ok !== 1 &&
+    a.oom !== 1 &&
+    a.spill !== 1 &&
+    a.gen_tps != null &&
+    a.vram_discrepancy === 1 &&
+    a.host_backed_method != null
+  );
 }
 
 // The context-sized counterpart: what spilled was no more than the context's
@@ -82,7 +89,14 @@ export function failedForHostBackedLayers(
 function failedForHostBackedCache(
   a: Pick<
     ProbeAttemptDto,
-    "ok" | "oom" | "spill" | "gen_tps" | "vram_discrepancy" | "host_backed_method" | "kv_host_backed_frac" | "host_backed_fail"
+    | "ok"
+    | "oom"
+    | "spill"
+    | "gen_tps"
+    | "vram_discrepancy"
+    | "host_backed_method"
+    | "kv_host_backed_frac"
+    | "host_backed_fail"
   >
 ): boolean {
   if (a.host_backed_fail != null) return a.ok !== 1 && a.host_backed_fail === "cache";
@@ -232,13 +246,18 @@ function claimFitCell(
 } {
   const free = a.list_devices_free_mib;
   if (free == null) {
-    return { text: "—", warn: false, title: "No --list-devices reading for this probe (an older worker, or a build without --list-devices)." };
+    return {
+      text: "—",
+      warn: false,
+      title: "No --list-devices reading for this probe (an older worker, or a build without --list-devices).",
+    };
   }
   if (a.load_kind === "error") {
     return {
       text: "—",
       warn: false,
-      title: "This load failed for a reason that is not memory (it never became ready, or crashed without running out of memory), so it says nothing about whether the claim fits.",
+      title:
+        "This load failed for a reason that is not memory (it never became ready, or crashed without running out of memory), so it says nothing about whether the claim fits.",
     };
   }
   if (a.gpu_buffers_mib == null) {
@@ -251,7 +270,11 @@ function claimFitCell(
   const title = `llama.cpp claimed ${mib(a.gpu_buffers_mib)} on the GPU; --list-devices reported ${mib(free)} free before the probe's first load.`;
   // Judged per device by the worker: the total can have room while one GPU is full.
   if (a.claim_fits_free === 0 && totalFits) {
-    return { text: "over on one GPU", warn: true, title: `${title} In total that fits, but at least one GPU's own claim did not fit its own free memory.` };
+    return {
+      text: "over on one GPU",
+      warn: true,
+      title: `${title} In total that fits, but at least one GPU's own claim did not fit its own free memory.`,
+    };
   }
   return {
     text: totalFits ? `${mib(diff)} under` : `${mib(diff)} over`,
@@ -311,7 +334,10 @@ export function ProbeAttempts({ testId, refreshKey }: ProbeAttemptsProps) {
   // the context search settled against.
   const cacheFailed = attempts
     .filter(failedForHostBackedCache)
-    .reduce<ProbeAttemptDto | null>((best, a) => (best == null || a.candidate_ctx < best.candidate_ctx ? a : best), null);
+    .reduce<ProbeAttemptDto | null>(
+      (best, a) => (best == null || a.candidate_ctx < best.candidate_ctx ? a : best),
+      null
+    );
 
   return (
     <div className="border-t border-border pt-4">
@@ -338,22 +364,20 @@ export function ProbeAttempts({ testId, refreshKey }: ProbeAttemptsProps) {
           <span className="font-mono font-bold">{cacheFailed.candidate_ctx.toLocaleString()}</span> tokens,{" "}
           {cacheFailed.gpu_in_system_ram_mib != null ? (
             <>
-              <span className="font-mono font-bold">{mib(cacheFailed.gpu_in_system_ram_mib)}</span> of what llama.cpp put
-              on the GPU was in system RAM, no more than that context's KV cache and compute buffer
+              <span className="font-mono font-bold">{mib(cacheFailed.gpu_in_system_ram_mib)}</span> of what llama.cpp
+              put on the GPU was in system RAM, no more than that context's KV cache and compute buffer
             </>
           ) : (
             <>
-              <span className="font-mono font-bold">{Math.round((cacheFailed.kv_host_backed_frac ?? 0) * 100)}%</span> of
-              the memory that context added went to system RAM
+              <span className="font-mono font-bold">{Math.round((cacheFailed.kv_host_backed_frac ?? 0) * 100)}%</span>{" "}
+              of the memory that context added went to system RAM
             </>
           )}
           , so the load failed and the search tried smaller contexts.
         </div>
       )}
       <div className="flex flex-wrap items-baseline justify-between gap-2">
-        <span className="text-[11px] font-semibold text-muted">
-          Context tests — every load this probe performed
-        </span>
+        <span className="text-[11px] font-semibold text-muted">Context tests — every load this probe performed</span>
         <span className="font-mono text-[11px] text-muted">
           {attempts.length} load{attempts.length === 1 ? "" : "s"}
         </span>
@@ -363,11 +387,21 @@ export function ProbeAttempts({ testId, refreshKey }: ProbeAttemptsProps) {
         <table className="w-full text-xs">
           <thead>
             <tr className="border-b border-border/60 text-left text-[10px] text-muted">
-              <th className="px-2 py-1.5" rowSpan={2}>#</th>
-              <th className="px-2 py-1.5" rowSpan={2}>context</th>
-              <th className="px-2 py-1.5 text-right" rowSpan={2}>offload</th>
-              <th className="px-2 py-1.5 text-right" rowSpan={2}>resident</th>
-              <th className="px-2 py-1.5 text-right" rowSpan={2}>VRAM free</th>
+              <th className="px-2 py-1.5" rowSpan={2}>
+                #
+              </th>
+              <th className="px-2 py-1.5" rowSpan={2}>
+                context
+              </th>
+              <th className="px-2 py-1.5 text-right" rowSpan={2}>
+                offload
+              </th>
+              <th className="px-2 py-1.5 text-right" rowSpan={2}>
+                resident
+              </th>
+              <th className="px-2 py-1.5 text-right" rowSpan={2}>
+                VRAM free
+              </th>
               <th
                 className="px-2 py-1.5 text-right"
                 rowSpan={2}
@@ -375,10 +409,18 @@ export function ProbeAttempts({ testId, refreshKey }: ProbeAttemptsProps) {
               >
                 VRAM claimed
               </th>
-              <th className="px-2 py-1.5 text-center" colSpan={2}>VRAM Peak</th>
-              <th className="px-2 py-1.5 text-center" colSpan={2}>Shared</th>
-              <th className="px-2 py-1.5 text-right" rowSpan={2}>RAM free</th>
-              <th className="px-2 py-1.5 text-center" colSpan={2}>RAM Peak</th>
+              <th className="px-2 py-1.5 text-center" colSpan={2}>
+                VRAM Peak
+              </th>
+              <th className="px-2 py-1.5 text-center" colSpan={2}>
+                Shared
+              </th>
+              <th className="px-2 py-1.5 text-right" rowSpan={2}>
+                RAM free
+              </th>
+              <th className="px-2 py-1.5 text-center" colSpan={2}>
+                RAM Peak
+              </th>
               <th
                 className="px-2 py-1.5 text-right"
                 rowSpan={2}
@@ -393,10 +435,15 @@ export function ProbeAttempts({ testId, refreshKey }: ProbeAttemptsProps) {
               >
                 claim vs free
               </th>
-              <th className="px-2 py-1.5" rowSpan={2}>result</th>
+              <th className="px-2 py-1.5" rowSpan={2}>
+                result
+              </th>
             </tr>
             <tr className="border-b border-border text-left text-[10px] text-muted">
-              <th className="px-2 py-1.5 text-right" title="Whole-adapter -- every process on this GPU combined, not just this load">
+              <th
+                className="px-2 py-1.5 text-right"
+                title="Whole-adapter -- every process on this GPU combined, not just this load"
+              >
                 total
               </th>
               <th className="px-2 py-1.5 text-right" title="llama-server's own process only">
@@ -411,7 +458,10 @@ export function ProbeAttempts({ testId, refreshKey }: ProbeAttemptsProps) {
               <th className="px-2 py-1.5 text-right" title="llama-server's own process only">
                 llama
               </th>
-              <th className="px-2 py-1.5 text-right" title="Whole-system -- every process on this machine combined, not just this load">
+              <th
+                className="px-2 py-1.5 text-right"
+                title="Whole-system -- every process on this machine combined, not just this load"
+              >
                 total
               </th>
               <th className="px-2 py-1.5 text-right" title="llama-server's own process only">
@@ -428,7 +478,9 @@ export function ProbeAttempts({ testId, refreshKey }: ProbeAttemptsProps) {
               const spill = spillCell(a);
               const claimFit = claimFitCell(a);
               // The second load of a point is its control (shared/probeLadder.ts).
-              const isControl = attempts.some((b) => b.seq < a.seq && b.candidate_ctx === a.candidate_ctx && b.ngl === a.ngl);
+              const isControl = attempts.some(
+                (b) => b.seq < a.seq && b.candidate_ctx === a.candidate_ctx && b.ngl === a.ngl
+              );
               // More claimed than was free before the load: the rest had to
               // land in system RAM, whatever the counters' timing.
               const claimedOverFree = claimed.mib != null && a.vram_free_mib != null && claimed.mib > a.vram_free_mib;
@@ -470,14 +522,14 @@ export function ProbeAttempts({ testId, refreshKey }: ProbeAttemptsProps) {
                     title={
                       a.vram_shared_peak_mib != null
                         ? `${mib(a.vram_shared_peak_mib)} of this load's memory was system RAM the OS backed as GPU-accessible ` +
-                          "memory (Windows WDDM \"Shared Usage\" / Linux amdgpu GTT). " +
+                          'memory (Windows WDDM "Shared Usage" / Linux amdgpu GTT). ' +
                           (a.gpu_host_pinned_mib != null
                             ? `${mib(a.gpu_host_pinned_mib)} of it is what llama.cpp kept in host buffers on purpose. `
                             : "") +
                           (a.gpu_cpu_mapped_mib
                             ? `A further ${mib(a.gpu_cpu_mapped_mib)} of memory-mapped weights is on the CPU side, which this counter cannot see. `
                             : "") +
-                          "A spill is judged in the \"in system RAM\" column instead."
+                          'A spill is judged in the "in system RAM" column instead.'
                         : "No shared/system-RAM-backed GPU memory counter is available on this worker for this backend."
                     }
                   >
@@ -598,44 +650,43 @@ export function ProbeAttempts({ testId, refreshKey }: ProbeAttemptsProps) {
       </div>
 
       <p className="mt-3 text-[11px] leading-relaxed text-muted">
-        <b className="text-fg">Offload</b> is what was claimed; <b className="text-fg">resident</b> is the exact
-        count llama.cpp's own per-layer "assigned to device" report says actually landed on the GPU — a mismatch
-        against offload is flagged the same way a VRAM-fallback row is. It reads "—" rather than a guess when that
-        report wasn't captured (nothing was claimed on the GPU, the load failed before tensor loading finished, or an older build). Every other
-        number in this row — <b className="text-fg">free</b>, <b className="text-fg">claimed</b>,{" "}
+        <b className="text-fg">Offload</b> is what was claimed; <b className="text-fg">resident</b> is the exact count
+        llama.cpp's own per-layer "assigned to device" report says actually landed on the GPU — a mismatch against
+        offload is flagged the same way a VRAM-fallback row is. It reads "—" rather than a guess when that report wasn't
+        captured (nothing was claimed on the GPU, the load failed before tensor loading finished, or an older build).
+        Every other number in this row — <b className="text-fg">free</b>, <b className="text-fg">claimed</b>,{" "}
         <b className="text-fg">peak</b>, <b className="text-fg">shared</b> — is a direct measurement, not a prediction:
         free is what the machine actually had available just before the load. <b className="text-fg">Claimed</b> is
         llama-server's own claim: the GPU buffers llama.cpp reported allocating (weights, KV cache, recurrent state,
         compute, output), wherever the driver then put them; once claimed exceeds VRAM free, the difference has to live
-        in system RAM.{" "}
-        <b className="text-fg">Peak</b> and <b className="text-fg">Shared</b> are each split into{" "}
-        <b className="text-fg">total</b> (every process on the GPU/machine combined, not just this load — the same
-        thing "free" measures, which is why the two are comparable) and <b className="text-fg">llama</b> (llama-server's
-        own usage in isolation, when the backend could attribute it). They're genuinely different numbers, not two
-        views of the same one: something else running on the same GPU or machine at the same time shows up in total but
-        not in llama, while llama can read "—" more often than total does — the tool/counter that attributes usage to
-        this specific process can lag a fresh spawn, or never catch up at all on a very short load.{" "}
+        in system RAM. <b className="text-fg">Peak</b> and <b className="text-fg">Shared</b> are each split into{" "}
+        <b className="text-fg">total</b> (every process on the GPU/machine combined, not just this load — the same thing
+        "free" measures, which is why the two are comparable) and <b className="text-fg">llama</b> (llama-server's own
+        usage in isolation, when the backend could attribute it). They're genuinely different numbers, not two views of
+        the same one: something else running on the same GPU or machine at the same time shows up in total but not in
+        llama, while llama can read "—" more often than total does — the tool/counter that attributes usage to this
+        specific process can lag a fresh spawn, or never catch up at all on a very short load.{" "}
         <b className="text-fg">Shared</b> is the OS's own reading of system RAM the driver backed as GPU-accessible
         memory instead of real dedicated VRAM. It's blank when no such counter exists for this worker's backend, which
         is different from a confirmed zero.
       </p>
       <p className="mt-2 text-[11px] leading-relaxed text-muted">
         <b className="text-fg">In system RAM</b> is measured, not estimated, as growth over the probe's{" "}
-        <b className="text-fg">anchor</b> — its first two loads, at 1 layer and the smallest context (loaded again
-        after a pause, since the driver may place memory differently by then). Two accounts of that growth are compared: how much this process's shared GPU memory grew, and how much of llama.cpp's
-        growing claim dedicated VRAM did not take. Real spill moves both; the smaller one is the spill. Past a
-        tolerance measured on the probe itself — how far the two accounts disagree, how far the readings moved,
-        and how far the anchor's two loads differed — the load <b className="text-fg">fails</b>; within it, it
-        reads <b className="text-fg">none</b>. No fixed limit is involved. The failure names what spilled: more than
-        the context adds in KV cache and compute buffer over the anchor is{" "}
-        <b className="text-warning">layers in system RAM</b>, and the search backs off to fewer layers; anything less
-        is <b className="text-warning">cache in system RAM</b>, and the search tries a smaller context. Rows from
-        before the anchor existed were judged against zero instead. <b className="text-warning">⚠ possible VRAM fallback</b> appears only where this
-        could not be measured, as an inference from the estimate. Every load also runs a short request — a{" "}
-        {PROBE_PROMPT_TOKENS}-token prompt and {PROBE_GEN_TOKENS} generated tokens — so a configuration that loads but
-        generates nothing <b className="text-fg">fails</b>.
-        No speed is shown: a request that short says whether a configuration runs, not how fast it is at the context
-        beside it.
+        <b className="text-fg">anchor</b> — its first two loads, at 1 layer and the smallest context (loaded again after
+        a pause, since the driver may place memory differently by then). Two accounts of that growth are compared: how
+        much this process's shared GPU memory grew, and how much of llama.cpp's growing claim dedicated VRAM did not
+        take. Real spill moves both; the smaller one is the spill. Past a tolerance measured on the probe itself — how
+        far the two accounts disagree, how far the readings moved, and how far the anchor's two loads differed — the
+        load <b className="text-fg">fails</b>; within it, it reads <b className="text-fg">none</b>. No fixed limit is
+        involved. The failure names what spilled: more than the context adds in KV cache and compute buffer over the
+        anchor is <b className="text-warning">layers in system RAM</b>, and the search backs off to fewer layers;
+        anything less is <b className="text-warning">cache in system RAM</b>, and the search tries a smaller context.
+        Rows from before the anchor existed were judged against zero instead.{" "}
+        <b className="text-warning">⚠ possible VRAM fallback</b> appears only where this could not be measured, as an
+        inference from the estimate. Every load also runs a short request — a {PROBE_PROMPT_TOKENS}-token prompt and{" "}
+        {PROBE_GEN_TOKENS} generated tokens — so a configuration that loads but generates nothing{" "}
+        <b className="text-fg">fails</b>. No speed is shown: a request that short says whether a configuration runs, not
+        how fast it is at the context beside it.
       </p>
     </div>
   );

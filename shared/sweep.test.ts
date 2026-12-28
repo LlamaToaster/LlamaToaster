@@ -181,7 +181,7 @@ describe("countSweepItems", () => {
 
   it("matches expandSweep(...).length on random sweeps", () => {
     const r = rng(42);
-    const pick = <T,>(pool: T[], min = 1) => {
+    const pick = <T>(pool: T[], min = 1) => {
       const n = min + Math.floor(r() * 3);
       return Array.from({ length: n }, () => pool[Math.floor(r() * pool.length)]);
     };

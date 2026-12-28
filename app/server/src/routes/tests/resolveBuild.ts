@@ -1,5 +1,10 @@
 // Which llama.cpp build a new test runs on.
-import { assetMatchesWorker, buildInstallPayload, filterReleasesForWorker, getReleases } from "../../github-releases.js";
+import {
+  assetMatchesWorker,
+  buildInstallPayload,
+  filterReleasesForWorker,
+  getReleases,
+} from "../../github-releases.js";
 import { backendVisibleGpus } from "../../../../../shared/types.js";
 import type { Backend, InstallBuildJobPayload, Worker } from "../../../../../shared/types.js";
 
@@ -41,7 +46,9 @@ export async function resolveBuildForRun(
 
   // The build the user activated, when it serves this backend: the Machines page
   // promises that choice is what runs. Else the first that matches.
-  const matchingInstalled = worker.installedBuilds.filter((b) => assetMatchesWorker(b.asset_name, platform, arch, backend));
+  const matchingInstalled = worker.installedBuilds.filter((b) =>
+    assetMatchesWorker(b.asset_name, platform, arch, backend)
+  );
   const alreadyInstalled = matchingInstalled.find((b) => b.active) ?? matchingInstalled[0];
   if (alreadyInstalled) {
     return { tag: alreadyInstalled.tag, deviceName, alreadyInstalled: true };

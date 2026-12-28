@@ -284,11 +284,11 @@ export const probeAttemptsRepo = {
         a.ladder_ngl_max ?? null,
         a.ladder_max_ctx ?? null,
         a.claim_fits_free == null ? null : a.claim_fits_free ? 1 : 0,
-          a.spill_method ?? null,
-          a.spill_shared_growth_mib ?? null,
-          a.spill_unlanded_growth_mib ?? null,
-          a.gpu_host_pinned_mib ?? null,
-          a.gpu_cpu_mapped_mib ?? null
+        a.spill_method ?? null,
+        a.spill_shared_growth_mib ?? null,
+        a.spill_unlanded_growth_mib ?? null,
+        a.gpu_host_pinned_mib ?? null,
+        a.gpu_cpu_mapped_mib ?? null
       );
   },
 };

@@ -80,18 +80,20 @@ export async function adminRoutes(app: FastifyInstance): Promise<void> {
   // Same CSV/MD/JSON shapes as the main site's own GET /api/results/export
   // (see formatResultsExport's own doc comment) but unscoped -- every
   // tenant's results, by design, not just the caller's own.
-  app.get<{ Querystring: { format?: string; tests?: string } }>(
-    "/api/admin/results/export",
-    async (req, reply) => {
-      const format = (req.query.format ?? "json").toLowerCase();
-      const runIds = req.query.tests ? req.query.tests.split(",").map((s) => s.trim()).filter(Boolean) : undefined;
-      const rows = loadExportRows(undefined, runIds);
-      const { contentType, filename, body } = formatResultsExport(rows, format);
-      reply.header("content-type", contentType);
-      reply.header("content-disposition", `attachment; filename="${filename}"`);
-      return body;
-    }
-  );
+  app.get<{ Querystring: { format?: string; tests?: string } }>("/api/admin/results/export", async (req, reply) => {
+    const format = (req.query.format ?? "json").toLowerCase();
+    const runIds = req.query.tests
+      ? req.query.tests
+          .split(",")
+          .map((s) => s.trim())
+          .filter(Boolean)
+      : undefined;
+    const rows = loadExportRows(undefined, runIds);
+    const { contentType, filename, body } = formatResultsExport(rows, format);
+    reply.header("content-type", contentType);
+    reply.header("content-disposition", `attachment; filename="${filename}"`);
+    return body;
+  });
 
   app.get("/api/admin/users", async () => ({ users: repo.adminRepo.listUsers() }));
 
@@ -160,7 +162,9 @@ export async function adminRoutes(app: FastifyInstance): Promise<void> {
       return reply.code(400).send({ error: "accountDeletionAllowed must be a boolean" });
     }
     if (body.workerVramDiscrepancyPolicy !== undefined && !isVramDiscrepancyPolicy(body.workerVramDiscrepancyPolicy)) {
-      return reply.code(400).send({ error: "workerVramDiscrepancyPolicy must be one of: warn, retry_once_then_fail, fail" });
+      return reply
+        .code(400)
+        .send({ error: "workerVramDiscrepancyPolicy must be one of: warn, retry_once_then_fail, fail" });
     }
     if (body.probeMaxLoads !== undefined && !isValidProbeMaxLoads(body.probeMaxLoads)) {
       return reply.code(400).send({ error: "probeMaxLoads must be an integer in [1, 200]" });
@@ -206,36 +210,43 @@ export async function adminRoutes(app: FastifyInstance): Promise<void> {
   // --- Closed-beta allowlist management --------------------------------------
   app.get("/api/admin/allowlist", async () => ({ entries: allowlistRepo.list() }));
 
-  app.post<{ Body: { provider?: unknown; identifier?: unknown; providerUserId?: unknown; providerLogin?: unknown; note?: unknown } }>(
-    "/api/admin/allowlist",
-    async (req, reply) => {
-      const body = req.body ?? {};
-      const provider = typeof body.provider === "string" && body.provider.trim() ? body.provider.trim().toLowerCase() : "github";
-      const note = typeof body.note === "string" ? body.note.trim().slice(0, 200) || null : null;
+  app.post<{
+    Body: {
+      provider?: unknown;
+      identifier?: unknown;
+      providerUserId?: unknown;
+      providerLogin?: unknown;
+      note?: unknown;
+    };
+  }>("/api/admin/allowlist", async (req, reply) => {
+    const body = req.body ?? {};
+    const provider =
+      typeof body.provider === "string" && body.provider.trim() ? body.provider.trim().toLowerCase() : "github";
+    const note = typeof body.note === "string" ? body.note.trim().slice(0, 200) || null : null;
 
-      let providerUserId = typeof body.providerUserId === "string" ? body.providerUserId.trim() || null : null;
-      let providerLogin = typeof body.providerLogin === "string" ? body.providerLogin.trim().replace(/^@+/, "") || null : null;
+    let providerUserId = typeof body.providerUserId === "string" ? body.providerUserId.trim() || null : null;
+    let providerLogin =
+      typeof body.providerLogin === "string" ? body.providerLogin.trim().replace(/^@+/, "") || null : null;
 
-      if (!providerUserId && !providerLogin && typeof body.identifier === "string") {
-        const cleaned = body.identifier.trim().replace(/^@+/, "");
-        if (/^\d+$/.test(cleaned)) providerUserId = cleaned;
-        else if (cleaned) providerLogin = cleaned;
-      }
-
-      if (!providerUserId && !providerLogin) {
-        return reply.code(400).send({ error: "provide a GitHub username or numeric user ID" });
-      }
-      if (providerUserId && !/^\d+$/.test(providerUserId)) {
-        return reply.code(400).send({ error: "providerUserId must be numeric" });
-      }
-      if (providerLogin && !/^[a-zA-Z0-9-]{1,39}$/.test(providerLogin)) {
-        return reply.code(400).send({ error: "invalid GitHub username format" });
-      }
-
-      const entry = allowlistRepo.add({ provider, providerUserId, providerLogin, note });
-      return { entry };
+    if (!providerUserId && !providerLogin && typeof body.identifier === "string") {
+      const cleaned = body.identifier.trim().replace(/^@+/, "");
+      if (/^\d+$/.test(cleaned)) providerUserId = cleaned;
+      else if (cleaned) providerLogin = cleaned;
     }
-  );
+
+    if (!providerUserId && !providerLogin) {
+      return reply.code(400).send({ error: "provide a GitHub username or numeric user ID" });
+    }
+    if (providerUserId && !/^\d+$/.test(providerUserId)) {
+      return reply.code(400).send({ error: "providerUserId must be numeric" });
+    }
+    if (providerLogin && !/^[a-zA-Z0-9-]{1,39}$/.test(providerLogin)) {
+      return reply.code(400).send({ error: "invalid GitHub username format" });
+    }
+
+    const entry = allowlistRepo.add({ provider, providerUserId, providerLogin, note });
+    return { entry };
+  });
 
   app.delete<{ Params: { id: string } }>("/api/admin/allowlist/:id", async (req, reply) => {
     const removed = allowlistRepo.remove(req.params.id);

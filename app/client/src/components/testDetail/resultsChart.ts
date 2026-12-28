@@ -24,18 +24,14 @@ export function resultsChartConfig(resultByIdx: Map<number, ResultRow[]>): Chart
           datasets: [
             {
               label: "PP tok/s",
-              data: chartIdxs.map(
-                (idx) => resultByIdx.get(idx)!.find((r) => r.test_type === "pp")?.avg_tps ?? null
-              ),
+              data: chartIdxs.map((idx) => resultByIdx.get(idx)!.find((r) => r.test_type === "pp")?.avg_tps ?? null),
               backgroundColor: "#6ea8fe",
               barPercentage: 0.9,
               categoryPercentage,
             },
             {
               label: "TG tok/s",
-              data: chartIdxs.map(
-                (idx) => resultByIdx.get(idx)!.find((r) => r.test_type === "tg")?.avg_tps ?? null
-              ),
+              data: chartIdxs.map((idx) => resultByIdx.get(idx)!.find((r) => r.test_type === "tg")?.avg_tps ?? null),
               backgroundColor: "#86ef9e",
               barPercentage: 0.9,
               categoryPercentage,

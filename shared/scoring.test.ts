@@ -1,11 +1,5 @@
 import { describe, expect, it } from "vitest";
-import {
-  scoreProfiles,
-  p90,
-  sampleStddev,
-  QUALITY_NOT_MEASURED_DISCLAIMER,
-  type ScoringRow,
-} from "./scoring.js";
+import { scoreProfiles, p90, sampleStddev, QUALITY_NOT_MEASURED_DISCLAIMER, type ScoringRow } from "./scoring.js";
 import { defaultGoals, type GoalsConfig } from "./goals.js";
 import type { MaxCtxEstimate } from "./vramEstimate.js";
 
@@ -57,10 +51,7 @@ function config(opts: {
     ...opts.axes,
     ...opts.extra,
   };
-  return [
-    row({ ...shared, test_type: "pp", avg_tps: opts.pp }),
-    row({ ...shared, test_type: "tg", avg_tps: opts.tg }),
-  ];
+  return [row({ ...shared, test_type: "pp", avg_tps: opts.pp }), row({ ...shared, test_type: "tg", avg_tps: opts.tg })];
 }
 
 describe("scoring primitives", () => {
@@ -129,7 +120,10 @@ describe("M3 profile scoring", () => {
   });
 
   it("Balanced and Max Speed appear under the default goal; Max Context is named as hidden", () => {
-    const rows = [...config({ idx: 0, pp: 1000, tg: 40 }), ...config({ idx: 1, pp: 500, tg: 20, axes: { n_gpu_layers: 4 } })];
+    const rows = [
+      ...config({ idx: 0, pp: 1000, tg: 40 }),
+      ...config({ idx: 1, pp: 500, tg: 20, axes: { n_gpu_layers: 4 } }),
+    ];
     const result = scoreProfiles({ rows, repeats: 5 });
     expect(result.profiles.map((p) => p.id).sort()).toEqual(["balanced", "low_memory", "max_speed"]);
     const hidden = result.hidden.find((h) => h.id === "max_context")!;

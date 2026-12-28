@@ -4,7 +4,14 @@
 // series, the default selection, the one-line insight under the chart, and
 // the candidates the confirm step proposes.
 
-import { fitCtxStops, isFitMargin, isQuantizedKv, type FitFaMode, type FitMarginMib, type FitPoint } from "./fitParams.js";
+import {
+  fitCtxStops,
+  isFitMargin,
+  isQuantizedKv,
+  type FitFaMode,
+  type FitMarginMib,
+  type FitPoint,
+} from "./fitParams.js";
 import { kvKAtLeastV, kvSizeGroups, pairLabel, type KvSupportRow } from "./kvSupport.js";
 import { describePlacement, fromFit, type MoeInfo } from "./moePlacement.js";
 import type { SpeedCandidate, ThreadArgs } from "./speedRun.js";
@@ -34,21 +41,30 @@ export function validateFitMapSpec(raw: unknown, trainedCtx: number | null): str
   if (!raw || typeof raw !== "object") return "fit_map must be an object";
   const s = raw as Partial<FitMapSpec>;
   if (!isFitMargin(s.margin_mib)) return "fit_map.margin_mib must be 512, 1024 or 1536";
-  if (s.machine !== "dgpu" && s.machine !== "unified" && s.machine !== "cpu") return "fit_map.machine must be dgpu, unified or cpu";
+  if (s.machine !== "dgpu" && s.machine !== "unified" && s.machine !== "cpu")
+    return "fit_map.machine must be dgpu, unified or cpu";
   if (!Array.isArray(s.ctx_stops) || s.ctx_stops.length === 0 || s.ctx_stops.length > MAX_FIT_CTX_STOPS) {
     return `fit_map.ctx_stops must list 1..${MAX_FIT_CTX_STOPS} contexts`;
   }
   const ceiling = trainedCtx && trainedCtx > 0 ? Math.max(4096, trainedCtx) : 4_194_304;
   for (const c of s.ctx_stops) {
-    if (!Number.isInteger(c) || c < 4096 || c > ceiling) return `fit_map.ctx_stops values must be integers in [4096, ${ceiling}]`;
+    if (!Number.isInteger(c) || c < 4096 || c > ceiling)
+      return `fit_map.ctx_stops values must be integers in [4096, ${ceiling}]`;
   }
-  if (typeof s.kv_detect !== "boolean" || typeof s.kv_fit !== "boolean") return "fit_map.kv_detect and kv_fit must be booleans";
+  if (typeof s.kv_detect !== "boolean" || typeof s.kv_fit !== "boolean")
+    return "fit_map.kv_detect and kv_fit must be booleans";
   if (s.kv_fit && !s.kv_detect) return "fit_map.kv_fit needs kv_detect";
-  if (s.target_ctx != null && (!Number.isInteger(s.target_ctx) || s.target_ctx < 1)) return "fit_map.target_ctx must be a positive integer";
+  if (s.target_ctx != null && (!Number.isInteger(s.target_ctx) || s.target_ctx < 1))
+    return "fit_map.target_ctx must be a positive integer";
   return null;
 }
 
-export function defaultFitMapSpec(input: { trainedCtx: number | null; machine: MachineClass; margin: FitMarginMib; targetCtx?: number | null }): FitMapSpec {
+export function defaultFitMapSpec(input: {
+  trainedCtx: number | null;
+  machine: MachineClass;
+  margin: FitMarginMib;
+  targetCtx?: number | null;
+}): FitMapSpec {
   return {
     margin_mib: input.margin,
     ctx_stops: fitCtxStops(input.trainedCtx),
@@ -98,11 +114,35 @@ export function buildFitSeries(points: readonly FitPoint[], kvRows: readonly KvS
   const out: FitSeries[] = [];
   const on = by.get("f16|f16|on");
   if (on) {
-    out.push({ id: "f16-on", label: "f16 · FA on", subtitle: "default cache", kind: "default", fa: "on", ctk: "f16", ctv: "f16", pairs: [["f16", "f16"]], pairsText: "f16 / f16", rampIndex: null, points: sortPts(on) });
+    out.push({
+      id: "f16-on",
+      label: "f16 · FA on",
+      subtitle: "default cache",
+      kind: "default",
+      fa: "on",
+      ctk: "f16",
+      ctv: "f16",
+      pairs: [["f16", "f16"]],
+      pairsText: "f16 / f16",
+      rampIndex: null,
+      points: sortPts(on),
+    });
   }
   const off = by.get("f16|f16|off");
   if (off) {
-    out.push({ id: "f16-off", label: "f16 · FA off", subtitle: "default cache, flash attention off", kind: "fa_off", fa: "off", ctk: "f16", ctv: "f16", pairs: [["f16", "f16"]], pairsText: "f16 / f16", rampIndex: null, points: sortPts(off) });
+    out.push({
+      id: "f16-off",
+      label: "f16 · FA off",
+      subtitle: "default cache, flash attention off",
+      kind: "fa_off",
+      fa: "off",
+      ctk: "f16",
+      ctv: "f16",
+      pairs: [["f16", "f16"]],
+      pairsText: "f16 / f16",
+      rampIndex: null,
+      points: sortPts(off),
+    });
   }
   const groups = kvSizeGroups(kvRows);
   const kvSeries: FitSeries[] = [];
@@ -218,9 +258,15 @@ export function targetStop(stops: readonly number[], target: number | null | und
 
 /** Default selection: the target context, and the setup with the most layers
  * there (tie -> less system RAM). Falls back to the largest fitting context. */
-export function defaultFitSelection(series: readonly FitSeries[], targetCtx: number | null, moe: MoeInfo | null): FitSelection | null {
+export function defaultFitSelection(
+  series: readonly FitSeries[],
+  targetCtx: number | null,
+  moe: MoeInfo | null
+): FitSelection | null {
   const stops = [...new Set(series.flatMap((s) => s.points.map((p) => p.ctx)))];
-  const tries = [targetStop(stops, targetCtx), ...[...stops].sort((a, b) => b - a)].filter((x): x is number => x != null);
+  const tries = [targetStop(stops, targetCtx), ...[...stops].sort((a, b) => b - a)].filter(
+    (x): x is number => x != null
+  );
   for (const ctx of tries) {
     let best: { s: FitSeries; p: FitPoint } | null = null;
     for (const s of series) {
@@ -277,7 +323,8 @@ export function fitInsight(input: {
   }
   const y = pointY(p, moe);
   const unit = moe?.isMoe && y.band === "main" ? "expert layer" : "layer";
-  const ramPart = (mib: number | null) => (mib != null && mib > 50 ? `${gb(mib)} in system RAM` : "nothing in system RAM");
+  const ramPart = (mib: number | null) =>
+    mib != null && mib > 50 ? `${gb(mib)} in system RAM` : "nothing in system RAM";
   if (sel.kind === "default") {
     const total = p.layers_total ?? 0;
     const lay = moe?.isMoe ? describeFitPlacement(p, moe) : `${p.layers_gpu} of ${total} layers on the GPU`;
@@ -306,7 +353,9 @@ export function describeFitPlacement(p: FitPoint, moe: MoeInfo | null): string {
   const total = p.layers_total ?? 0;
   if (!moe?.isMoe) {
     if (p.layers_gpu == null) return "unknown placement";
-    return p.layers_gpu >= total && total > 0 ? `all ${total} layers on GPU` : `${p.layers_gpu} of ${total} layers on GPU`;
+    return p.layers_gpu >= total && total > 0
+      ? `all ${total} layers on GPU`
+      : `${p.layers_gpu} of ${total} layers on GPU`;
   }
   // Fit's overflow count includes the output pseudo-layer, so the exact
   // ladder state (which blocks, which boundary fraction) is described instead.
@@ -320,8 +369,13 @@ export function describeFitPlacement(p: FitPoint, moe: MoeInfo | null): string {
 
 // --- confirm step candidates -------------------------------------------------
 
-export function candidateFromPoint(p: FitPoint, label: string, source: SpeedCandidate["source"], threads: ThreadArgs | null): SpeedCandidate {
-  const ngl = p.ngl == null || p.ngl < 0 ? p.layers_total ?? 999 : p.ngl;
+export function candidateFromPoint(
+  p: FitPoint,
+  label: string,
+  source: SpeedCandidate["source"],
+  threads: ThreadArgs | null
+): SpeedCandidate {
+  const ngl = p.ngl == null || p.ngl < 0 ? (p.layers_total ?? 999) : p.ngl;
   return {
     label,
     source,
@@ -355,7 +409,11 @@ export function proposeCandidates(input: {
     for (const s of list) {
       const p = s.points.find((x) => x.ctx === at);
       if (!p || !fits(p)) continue;
-      if (!best || pointScore(p, moe) > pointScore(best.p, moe) || (pointScore(p, moe) === pointScore(best.p, moe) && (p.host_used_mib ?? 0) < (best.p.host_used_mib ?? 0))) {
+      if (
+        !best ||
+        pointScore(p, moe) > pointScore(best.p, moe) ||
+        (pointScore(p, moe) === pointScore(best.p, moe) && (p.host_used_mib ?? 0) < (best.p.host_used_mib ?? 0))
+      ) {
         best = { s, p };
       }
     }
@@ -365,7 +423,12 @@ export function proposeCandidates(input: {
   const f16 = bestOf(series.filter((s) => s.kind !== "kv"));
   if (f16) out.push(candidateFromPoint(f16.p, `Most layers · ${f16.s.label}`, "fit", threads));
   const kv = bestOf(series.filter((s) => s.kind === "kv"));
-  if (kv && (!f16 || pointScore(kv.p, moe) > pointScore(f16.p, moe) || (kv.p.host_used_mib ?? 0) < (f16.p.host_used_mib ?? 0) - 256)) {
+  if (
+    kv &&
+    (!f16 ||
+      pointScore(kv.p, moe) > pointScore(f16.p, moe) ||
+      (kv.p.host_used_mib ?? 0) < (f16.p.host_used_mib ?? 0) - 256)
+  ) {
     out.push(candidateFromPoint(kv.p, `Most layers · ${kv.s.label}`, "fit_kv", threads));
   }
   // The setup whose own path reaches the longest fitting context.
@@ -378,7 +441,15 @@ export function proposeCandidates(input: {
   }
   if (longest) {
     const p = longest.s.points.find((x) => x.ctx === at);
-    if (p && fits(p)) out.push(candidateFromPoint(p, `Longest context · ${longest.s.label} (fits ${ctxLabel(longest.max)})`, "fit_ctx", threads));
+    if (p && fits(p))
+      out.push(
+        candidateFromPoint(
+          p,
+          `Longest context · ${longest.s.label} (fits ${ctxLabel(longest.max)})`,
+          "fit_ctx",
+          threads
+        )
+      );
   }
   const seen = new Set<string>();
   return out.filter((c) => {
@@ -431,14 +502,26 @@ export function kvOptionsAt(series: readonly FitSeries[], targetCtx: number, moe
 
 /** Up to `limit` KV candidates for the speed test: the ones that fit the most
  * layers first, then the larger (less lossy) cache among equals. */
-export function proposeKvCandidates(options: readonly KvOption[], threads: ThreadArgs | null, limit = 3): SpeedCandidate[] {
+export function proposeKvCandidates(
+  options: readonly KvOption[],
+  threads: ThreadArgs | null,
+  limit = 3
+): SpeedCandidate[] {
   const ranked = [...options].sort((a, b) => b.scoreGain - a.scoreGain || (b.kvMib ?? 0) - (a.kvMib ?? 0));
-  return ranked.slice(0, limit).map((o) => ({ ...candidateFromPoint(o.point, o.label, "fit_kv", threads), ctk: o.ctk, ctv: o.ctv }));
+  return ranked
+    .slice(0, limit)
+    .map((o) => ({ ...candidateFromPoint(o.point, o.label, "fit_kv", threads), ctk: o.ctk, ctv: o.ctv }));
 }
 
 /** Fit-map job cost in seconds, for the run button (measured ~0.5 s for a
  * call that needs no change, ~4 s for a partial-offload search). */
-export function estimateFitMapSeconds(input: { stops: number; machine: MachineClass; kvDetect: boolean; kvFit: boolean; kvKnown: boolean }): number {
+export function estimateFitMapSeconds(input: {
+  stops: number;
+  machine: MachineClass;
+  kvDetect: boolean;
+  kvFit: boolean;
+  kvKnown: boolean;
+}): number {
   const faModes = 2;
   const perCall = input.machine === "dgpu" ? 3.5 : 0.6;
   let s = input.stops * faModes * perCall;

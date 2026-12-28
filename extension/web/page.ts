@@ -33,7 +33,29 @@ interface Prefs {
   hfOff: string[];
 }
 
-const DEFAULT_PREFS: Prefs = { repo: "", ctx: 4096, gpuName: "", vramGb: null, memType: "auto", ramGb: 16, keepVramGb: 1, keepRamGb: 4, hfUser: "", hfOff: [], query: "", sort: "downloads", dir: "desc", moreDetails: false, hideNotices: false, whatIf: false, whatIfRamGb: null, whatIfVramGb: null, paramsLo: 0, paramsHi: PARAMS_STOPS.length - 1, legendOpen: true };
+const DEFAULT_PREFS: Prefs = {
+  repo: "",
+  ctx: 4096,
+  gpuName: "",
+  vramGb: null,
+  memType: "auto",
+  ramGb: 16,
+  keepVramGb: 1,
+  keepRamGb: 4,
+  hfUser: "",
+  hfOff: [],
+  query: "",
+  sort: "downloads",
+  dir: "desc",
+  moreDetails: false,
+  hideNotices: false,
+  whatIf: false,
+  whatIfRamGb: null,
+  whatIfVramGb: null,
+  paramsLo: 0,
+  paramsHi: PARAMS_STOPS.length - 1,
+  legendOpen: true,
+};
 const STORE_KEY = "lt-web-prefs";
 
 function loadPrefs(): Prefs {
@@ -58,7 +80,11 @@ export const prefs = loadPrefs();
 export const $ = <T extends HTMLElement>(id: string) => document.getElementById(id) as T;
 export const gb = (mib: number) => `${(mib / 1024).toFixed(1)} GB`;
 
-export function el<K extends keyof HTMLElementTagNameMap>(tag: K, cls?: string, text?: string): HTMLElementTagNameMap[K] {
+export function el<K extends keyof HTMLElementTagNameMap>(
+  tag: K,
+  cls?: string,
+  text?: string
+): HTMLElementTagNameMap[K] {
   const e = document.createElement(tag);
   if (cls) e.className = cls;
   if (text != null) e.textContent = text;

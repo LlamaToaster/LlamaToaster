@@ -38,6 +38,9 @@ for (const [repo, what] of Object.entries(HF_PAGES)) {
   let box = chip;
   while (box && !box.textContent.includes("Hardware compatibility")) box = box.parentElement;
   if (!box) throw new Error(`${url}: no "Hardware compatibility" heading above the chips`);
-  writeFileSync(join(out, `${repo.replace("/", "__")}.html`), `<!-- ${url}: ${what}. Saved ${day} by scripts/capture-hf-pages.mjs. -->\n${box.outerHTML}\n`);
+  writeFileSync(
+    join(out, `${repo.replace("/", "__")}.html`),
+    `<!-- ${url}: ${what}. Saved ${day} by scripts/capture-hf-pages.mjs. -->\n${box.outerHTML}\n`
+  );
   console.log(`${repo}: ${box.querySelectorAll('div[class*="group/gguf"] button').length} chips`);
 }

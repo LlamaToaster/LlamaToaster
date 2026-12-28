@@ -6,7 +6,13 @@
 //
 // node:http only: a worker install has no web framework and should not gain one.
 
-import { createServer, request as httpRequest, type IncomingMessage, type Server, type ServerResponse } from "node:http";
+import {
+  createServer,
+  request as httpRequest,
+  type IncomingMessage,
+  type Server,
+  type ServerResponse,
+} from "node:http";
 import { createHash, randomUUID, timingSafeEqual } from "node:crypto";
 import type { GatewaySettings, SamplingEndpoint, SamplingSettings } from "../../../../shared/daemonSettings.js";
 import { applySampling, isLoopbackHost } from "../../../../shared/daemonSettings.js";
@@ -91,7 +97,13 @@ function hostnameOf(hostHeader: string | undefined): string {
 const LOOPBACK_NAMES = new Set(["127.0.0.1", "localhost", "[::1]"]);
 
 // The OpenAI SDKs read error.message and error.type from this shape.
-function sendError(res: ServerResponse, status: number, type: string, message: string, headers: Record<string, string> = {}): void {
+function sendError(
+  res: ServerResponse,
+  status: number,
+  type: string,
+  message: string,
+  headers: Record<string, string> = {}
+): void {
   if (res.headersSent) {
     res.destroy();
     return;
@@ -102,7 +114,11 @@ function sendError(res: ServerResponse, status: number, type: string, message: s
 }
 
 // "too_large": past `limit`. "busy": `take` refused, so memory is what's short.
-function readBody(req: IncomingMessage, limit: number, take: (bytes: number) => boolean): Promise<Buffer | "too_large" | "busy"> {
+function readBody(
+  req: IncomingMessage,
+  limit: number,
+  take: (bytes: number) => boolean
+): Promise<Buffer | "too_large" | "busy"> {
   return new Promise((resolve, reject) => {
     const chunks: Buffer[] = [];
     let size = 0;
@@ -284,7 +300,10 @@ export class DaemonGateway {
       if (!this.checkBrowser(req, res)) return;
       if (req.method === "OPTIONS") {
         res.setHeader("access-control-allow-methods", "GET, POST, OPTIONS");
-        res.setHeader("access-control-allow-headers", "authorization, content-type, x-api-key, anthropic-version, anthropic-beta");
+        res.setHeader(
+          "access-control-allow-headers",
+          "authorization, content-type, x-api-key, anthropic-version, anthropic-beta"
+        );
         res.writeHead(204);
         res.end();
         return;
@@ -392,11 +411,16 @@ export class DaemonGateway {
         this.readingCount--;
       }
       if (raw === "too_large") {
-        sendError(res, 413, "invalid_request_error", `Request body is over ${MAX_BODY_BYTES / (1024 * 1024)} MiB.`, { connection: "close" });
+        sendError(res, 413, "invalid_request_error", `Request body is over ${MAX_BODY_BYTES / (1024 * 1024)} MiB.`, {
+          connection: "close",
+        });
         return;
       }
       if (raw === "busy") {
-        sendError(res, 503, "overloaded", "Too many large requests at once.", { "retry-after": "5", connection: "close" });
+        sendError(res, 503, "overloaded", "Too many large requests at once.", {
+          "retry-after": "5",
+          connection: "close",
+        });
         return;
       }
       let parsed: Record<string, unknown>;
@@ -419,11 +443,21 @@ export class DaemonGateway {
       // llama-server would answer any name with whatever is loaded, which tells an
       // agent asking for one model that it got it.
       if (typeof parsed.model === "string" && parsed.model !== "" && parsed.model !== up.alias) {
-        sendError(res, 404, "model_not_found", `Model ${parsed.model.slice(0, 200)} is not loaded. The loaded model is ${up.alias}.`);
+        sendError(
+          res,
+          404,
+          "model_not_found",
+          `Model ${parsed.model.slice(0, 200)} is not loaded. The loaded model is ${up.alias}.`
+        );
         return;
       }
       if (findRemoteMedia(parsed)) {
-        sendError(res, 400, "invalid_request_error", "Remote media URLs are not accepted. Send the file inline as a data: URL.");
+        sendError(
+          res,
+          400,
+          "invalid_request_error",
+          "Remote media URLs are not accepted. Send the file inline as a data: URL."
+        );
         return;
       }
       const sampling = route.sampling ? this.deps.sampling() : null;
@@ -500,8 +534,12 @@ export class DaemonGateway {
         // A compressed response could not be read for its timings.
         "accept-encoding": "identity",
         ...(req.headers.accept ? { accept: req.headers.accept } : {}),
-        ...(typeof req.headers["anthropic-version"] === "string" ? { "anthropic-version": req.headers["anthropic-version"] } : {}),
-        ...(typeof req.headers["anthropic-beta"] === "string" ? { "anthropic-beta": req.headers["anthropic-beta"] } : {}),
+        ...(typeof req.headers["anthropic-version"] === "string"
+          ? { "anthropic-version": req.headers["anthropic-version"] }
+          : {}),
+        ...(typeof req.headers["anthropic-beta"] === "string"
+          ? { "anthropic-beta": req.headers["anthropic-beta"] }
+          : {}),
       },
     });
 
@@ -528,7 +566,15 @@ export class DaemonGateway {
       for (const [name, value] of Object.entries(upRes.headers)) {
         const lower = name.toLowerCase();
         // CORS is this gateway's decision. llama-server sends * by default.
-        if (value === undefined || lower.startsWith("access-control-") || lower === "connection" || lower === "keep-alive" || lower === "transfer-encoding" || lower === "server") continue;
+        if (
+          value === undefined ||
+          lower.startsWith("access-control-") ||
+          lower === "connection" ||
+          lower === "keep-alive" ||
+          lower === "transfer-encoding" ||
+          lower === "server"
+        )
+          continue;
         headers[name] = value;
       }
       res.writeHead(upRes.statusCode ?? 502, headers);

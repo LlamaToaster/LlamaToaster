@@ -16,7 +16,11 @@ export class KeyedLock {
    * called first when it has to wait. Rejects with the signal's reason, without
    * running `task`, if `signal` aborts while waiting.
    */
-  async run<T>(key: string, task: () => Promise<T>, opts: { signal?: AbortSignal; onWait?: () => void } = {}): Promise<T> {
+  async run<T>(
+    key: string,
+    task: () => Promise<T>,
+    opts: { signal?: AbortSignal; onWait?: () => void } = {}
+  ): Promise<T> {
     const previous = this.tails.get(key);
     let release!: () => void;
     const mine = new Promise<void>((resolve) => (release = resolve));

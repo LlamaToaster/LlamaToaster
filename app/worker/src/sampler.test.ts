@@ -191,7 +191,11 @@ describe("MemorySampler VRAM peak semantics", () => {
 });
 
 describe("MemorySampler shared and claimed VRAM", () => {
-  const shared = (mib: number): GpuMemoryReading["processShared"] => ({ mib, accuracy: "exact", source: "process_gpu_usage" });
+  const shared = (mib: number): GpuMemoryReading["processShared"] => ({
+    mib,
+    accuracy: "exact",
+    source: "process_gpu_usage",
+  });
 
   beforeEach(() => {
     mockMem.mockReset().mockResolvedValue({ active: 1024 * 1024 * 1024 });
@@ -213,9 +217,21 @@ describe("MemorySampler shared and claimed VRAM", () => {
   it("peaks the same-tick dedicated+shared sum, never two peaks from different ticks", async () => {
     const stats = await sampleTicks([
       // Weights loading: dedicated high, little shared yet -> claimed 6500.
-      { total: wholeAdapter(8176), used: wholeAdapter(7000), process: process(6000), processShared: shared(500), usedShared: wholeAdapter(900) },
+      {
+        total: wholeAdapter(8176),
+        used: wholeAdapter(7000),
+        process: process(6000),
+        processShared: shared(500),
+        usedShared: wholeAdapter(900),
+      },
       // The driver moved some to system RAM -> claimed 6200.
-      { total: wholeAdapter(8176), used: wholeAdapter(6100), process: process(5000), processShared: shared(1200), usedShared: wholeAdapter(1500) },
+      {
+        total: wholeAdapter(8176),
+        used: wholeAdapter(6100),
+        process: process(5000),
+        processShared: shared(1200),
+        usedShared: wholeAdapter(1500),
+      },
     ]);
     expect(stats.vram_process_peak_mib).toBe(6000);
     expect(stats.vram_process_shared_peak_mib).toBe(1200);
@@ -233,7 +249,9 @@ describe("MemorySampler shared and claimed VRAM", () => {
   // Windows CUDA: nvidia-smi reports [N/A] per process, so there is shared but
   // no dedicated reading -- half a sum is not a claimed figure.
   it("leaves claimed unmeasured without a per-process dedicated reading", async () => {
-    const stats = await sampleTicks([{ total: wholeAdapter(10240), used: wholeAdapter(9800), processShared: shared(7400) }]);
+    const stats = await sampleTicks([
+      { total: wholeAdapter(10240), used: wholeAdapter(9800), processShared: shared(7400) },
+    ]);
     expect(stats.vram_process_claimed_peak_mib).toBeNull();
   });
 });
@@ -335,11 +353,19 @@ describe("MemorySampler VRAM pause during timed work", () => {
     const s = sampler();
     // Stands in for a running sampler: readAfterTimedWork reads only while started.
     (s as unknown as { timer: unknown }).timer = {};
-    mockReadGpuMemory.mockResolvedValueOnce({ used: wholeAdapter(8000), process: process(6000), free: { mib: 1, accuracy: "high", source: "driver_reported_memory" } });
+    mockReadGpuMemory.mockResolvedValueOnce({
+      used: wholeAdapter(8000),
+      process: process(6000),
+      free: { mib: 1, accuracy: "high", source: "driver_reported_memory" },
+    });
     await s.pauseVram();
     expect(s.stats.vram_peak_mib).toBe(8000);
 
-    mockReadGpuMemory.mockResolvedValueOnce({ used: wholeAdapter(8220), process: process(6220), free: { mib: 1, accuracy: "high", source: "driver_reported_memory" } });
+    mockReadGpuMemory.mockResolvedValueOnce({
+      used: wholeAdapter(8220),
+      process: process(6220),
+      free: { mib: 1, accuracy: "high", source: "driver_reported_memory" },
+    });
     await s.readAfterTimedWork();
     expect(s.stats.vram_peak_mib).toBe(8220);
     expect(s.stats.vram_process_peak_mib).toBe(6220);

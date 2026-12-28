@@ -412,14 +412,22 @@ function badText(value: unknown, max: number, nullable: boolean): boolean {
 function envelopeProblem(bundle: Partial<Bundle>): string | null {
   const run = bundle.run as Partial<Bundle["run"]> | null | undefined;
   if (!run || typeof run !== "object") return "bundle has no run object";
-  if (typeof run.model_filename !== "string" || run.model_filename.length === 0 || badText(run.model_filename, MAX_BUNDLE_TEXT, false)) {
+  if (
+    typeof run.model_filename !== "string" ||
+    run.model_filename.length === 0 ||
+    badText(run.model_filename, MAX_BUNDLE_TEXT, false)
+  ) {
     return "run.model_filename must be a short string";
   }
   if (badText(run.model_quant, 64, true)) return "run.model_quant must be a short string or null";
   if (run.kind !== null && run.kind !== undefined && (typeof run.kind !== "string" || !isResultLabel(run.kind))) {
     return "run.kind must be a short label or null";
   }
-  if (run.model_sha256 !== null && run.model_sha256 !== undefined && (typeof run.model_sha256 !== "string" || !/^[0-9a-fA-F]{64}$/.test(run.model_sha256))) {
+  if (
+    run.model_sha256 !== null &&
+    run.model_sha256 !== undefined &&
+    (typeof run.model_sha256 !== "string" || !/^[0-9a-fA-F]{64}$/.test(run.model_sha256))
+  ) {
     return "run.model_sha256 must be a sha256 hex digest or null";
   }
   if (badText(run.llama_cpp_build, 128, true)) return "run.llama_cpp_build must be a short string or null";
@@ -430,7 +438,11 @@ function envelopeProblem(bundle: Partial<Bundle>): string | null {
   const hw = bundle.hardware_class as Partial<HardwareClass> | null | undefined;
   if (!hw || typeof hw !== "object") return "bundle has no hardware_class object";
   if (badText(hw.gpu_name, 256, true)) return "hardware_class.gpu_name must be a short string or null";
-  if (hw.backend !== null && hw.backend !== undefined && (typeof hw.backend !== "string" || !isResultLabel(hw.backend))) {
+  if (
+    hw.backend !== null &&
+    hw.backend !== undefined &&
+    (typeof hw.backend !== "string" || !isResultLabel(hw.backend))
+  ) {
     return "hardware_class.backend must be a short label or null";
   }
   return null;

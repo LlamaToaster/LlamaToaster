@@ -86,7 +86,9 @@ export interface DeviceBudget {
 
 /** RAM in use right now (total minus available). */
 export function ramInUseMib(mem: MemoryPicture): number | null {
-  return mem.ramTotalMib != null && mem.ramAvailableMib != null ? Math.max(0, mem.ramTotalMib - mem.ramAvailableMib) : null;
+  return mem.ramTotalMib != null && mem.ramAvailableMib != null
+    ? Math.max(0, mem.ramTotalMib - mem.ramAvailableMib)
+    : null;
 }
 
 /** VRAM in use right now (total minus free): what "keep free: in use now" captures when a check starts. */
@@ -112,17 +114,25 @@ export function deviceBudget(mem: MemoryPicture, s: Settings): DeviceBudget {
 function gpuBudget(mem: MemoryPicture, s: Settings) {
   if (mem.kind === "cpu") return { freeMib: 0, marginMib: 0, marginNote: "", freeLabel: "available" as const };
   if (s.marginMode === "current") {
-    return { freeMib: mem.deviceTotalMib, marginMib: deviceInUseMib(mem), marginNote: " (in use now)", freeLabel: "total" as const };
+    return {
+      freeMib: mem.deviceTotalMib,
+      marginMib: deviceInUseMib(mem),
+      marginNote: " (in use now)",
+      freeLabel: "total" as const,
+    };
   }
   // Unified memory takes the same rule as a card with its own VRAM: a fixed amount kept free of the whole, 0 meaning none.
-  if (mem.kind === "unified" || (mem.kind === "vram" && mem.measured)) return { freeMib: mem.deviceTotalMib, marginMib: s.marginMib, marginNote: "", freeLabel: "total" as const };
+  if (mem.kind === "unified" || (mem.kind === "vram" && mem.measured))
+    return { freeMib: mem.deviceTotalMib, marginMib: s.marginMib, marginNote: "", freeLabel: "total" as const };
   return { freeMib: mem.deviceFreeMib, marginMib: s.marginMib, marginNote: "", freeLabel: "available" as const };
 }
 
 /** The Keep free setting that applies to RAM. Unified memory is one pool with
  * one lever (the GPU's), so the same amount stays free of the whole pool too. */
 export function ramMarginSetting(mem: MemoryPicture, s: Settings): { mode: Settings["ramMarginMode"]; mib: number } {
-  return mem.kind === "unified" ? { mode: s.marginMode, mib: s.marginMib } : { mode: s.ramMarginMode, mib: s.ramMarginMib };
+  return mem.kind === "unified"
+    ? { mode: s.marginMode, mib: s.marginMib }
+    : { mode: s.ramMarginMode, mib: s.ramMarginMib };
 }
 
 /** RAM follows the GPU's rule: "in use now" keeps free what is in use at this
@@ -132,7 +142,12 @@ function ramBudget(mem: MemoryPicture, s: Settings) {
   if (total == null) return { ramFreeMib: null, ramMarginMib: 0, ramMarginNote: "", ramFreeLabel: "total" as const };
   const margin = ramMarginSetting(mem, s);
   if (margin.mode === "current") {
-    return { ramFreeMib: total, ramMarginMib: ramInUseMib(mem) ?? 0, ramMarginNote: " (in use now)", ramFreeLabel: "total" as const };
+    return {
+      ramFreeMib: total,
+      ramMarginMib: ramInUseMib(mem) ?? 0,
+      ramMarginNote: " (in use now)",
+      ramFreeLabel: "total" as const,
+    };
   }
   return { ramFreeMib: total, ramMarginMib: margin.mib, ramMarginNote: "", ramFreeLabel: "total" as const };
 }
@@ -150,7 +165,12 @@ export function loadsTablesWhole(mem: MemoryPicture): boolean {
   return mem.kind === "unified" && !mem.faKvF16;
 }
 
-export function evaluateFit(facts: ModelFacts, mem: MemoryPicture, s: Settings, budget: DeviceBudget = deviceBudget(mem, s)): FitAnswer {
+export function evaluateFit(
+  facts: ModelFacts,
+  mem: MemoryPicture,
+  s: Settings,
+  budget: DeviceBudget = deviceBudget(mem, s)
+): FitAnswer {
   const ctx = facts.trainedCtx && s.ctx > facts.trainedCtx ? facts.trainedCtx : s.ctx;
   const ctxCapped = ctx !== s.ctx;
   const hasDevice = mem.kind !== "cpu";
@@ -204,13 +224,30 @@ export function evaluateFit(facts: ModelFacts, mem: MemoryPicture, s: Settings, 
   if (lazy != null && lazy.level !== "no_fit") first = lazy;
   // Also a separate table of unknown size: nothing says it would fit whole.
   const needsLazy = noMmap && first?.level !== "no_fit" && !!first?.sim.row_tables_on_ssd;
-  if (!first) return { level: null, grade: null, scale, mark: "⚠️", verdict: "The check could not finish", headline: "The check could not finish", details: [], table: null, ctx, ctxCapped, sim: null };
+  if (!first)
+    return {
+      level: null,
+      grade: null,
+      scale,
+      mark: "⚠️",
+      verdict: "The check could not finish",
+      headline: "The check could not finish",
+      details: [],
+      table: null,
+      ctx,
+      ctxCapped,
+      sim: null,
+    };
   const { sim, level } = first;
 
   const grade = fitGrade({ level, point: sim, scale, tableOnDisk: needsLazy });
 
   const table = fitTable(facts, mem, budget, sim, ctx, freeMib);
-  const advice = needsLazy ? LAZY_NEEDED : grade ? pinAdvice(facts, breakdown, mem, sim, memory.ram_available_mib) : null;
+  const advice = needsLazy
+    ? LAZY_NEEDED
+    : grade
+      ? pinAdvice(facts, breakdown, mem, sim, memory.ram_available_mib)
+      : null;
   if (advice) table.notes = [...(table.notes ?? []), advice];
   const verdict = grade != null ? verdictLabel(scale, grade, sim.row_tables_kind) : "The check could not finish";
 
@@ -221,7 +258,14 @@ export function evaluateFit(facts: ModelFacts, mem: MemoryPicture, s: Settings, 
     mark: level ? FIT_MARKS[level] : "⚠️",
     verdict,
     // The one-line hover text keeps the layer count of a partial offload (the table has it otherwise).
-    headline: verdict + (needsLazy ? " · add --lazy-mode on" : "") + ((scale === "gpu" || scale === "unified") && (grade === 1 || grade === 2) && sim.layers_gpu < sim.layers_total ? ` · ${sim.layers_gpu} of ${sim.layers_total} layers` : "") + mtpNote(facts) + (sim.row_tables_external ? ` · ${NEEDS_TABLE}` : ""),
+    headline:
+      verdict +
+      (needsLazy ? " · add --lazy-mode on" : "") +
+      ((scale === "gpu" || scale === "unified") && (grade === 1 || grade === 2) && sim.layers_gpu < sim.layers_total
+        ? ` · ${sim.layers_gpu} of ${sim.layers_total} layers`
+        : "") +
+      mtpNote(facts) +
+      (sim.row_tables_external ? ` · ${NEEDS_TABLE}` : ""),
     details: tableLines(table),
     table,
     ctx,
@@ -236,10 +280,17 @@ const NEEDS_TABLE = "Needs a separate n-gram table";
 function withSeparateTable(facts: ModelFacts): TensorLayerBreakdown {
   const table = facts.breakdown.row_tables_external ? facts.tables?.[0] : undefined;
   if (!table) return facts.breakdown;
-  return { ...facts.breakdown, row_tables: table.bytes, row_tables_row_bytes: Math.max(...facts.tables!.map((t) => t.rowBytes)) };
+  return {
+    ...facts.breakdown,
+    row_tables: table.bytes,
+    row_tables_row_bytes: Math.max(...facts.tables!.map((t) => t.rowBytes)),
+  };
 }
 
-const LAZY_NEEDED: [string, string] = ["Add", "--lazy-mode on: without it an integrated GPU loads the whole table into RAM"];
+const LAZY_NEEDED: [string, string] = [
+  "Add",
+  "--lazy-mode on: without it an integrated GPU loads the whole table into RAM",
+];
 // llama.cpp's --lazy-mode auto reads only tables over this by row (llama-model-loader.cpp).
 const LAZY_AUTO_MIN_MIB = 4096;
 
@@ -251,21 +302,32 @@ const LAZY_AUTO_MIN_MIB = 4096;
  * mlock reads without a memory map, so a table of 4 GiB or less is loaded whole
  * unless --lazy-mode on applies to it. A larger one is read by row either way.
  */
-export function pinAdvice(facts: Pick<ModelFacts, "totalBytes">, b: TensorLayerBreakdown, mem: MemoryPicture, sim: FitSimPoint, ramAvailableMib: number | null): [string, string] | null {
+export function pinAdvice(
+  facts: Pick<ModelFacts, "totalBytes">,
+  b: TensorLayerBreakdown,
+  mem: MemoryPicture,
+  sim: FitSimPoint,
+  ramAvailableMib: number | null
+): [string, string] | null {
   if (!sim.row_tables_on_ssd || mem.kind === "unified" || ramAvailableMib == null) return null;
   if (mem.kind === "vram" && sim.layers_gpu === sim.layers_total && sim.overflow_layers === 0) return null;
   const inFile = b.row_tables_external ? 0 : (b.row_tables ?? 0);
   if (ramAvailableMib >= (facts.totalBytes - inFile) / MIB + (sim.row_tables_cache_mib ?? 0)) return null;
   const tableMib = sim.row_tables_file_mib;
   const small = tableMib != null && tableMib <= LAZY_AUTO_MIN_MIB;
-  if (small && !b.row_tables_lazy && sim.host_used_mib - (sim.row_tables_mib ?? 0) + tableMib > ramAvailableMib) return null;
-  return ["Tip", `--load-mode mlock${b.row_tables_lazy ? " --lazy-mode on" : ""} keeps the weights in RAM as the table's cache grows`];
+  if (small && !b.row_tables_lazy && sim.host_used_mib - (sim.row_tables_mib ?? 0) + tableMib > ramAvailableMib)
+    return null;
+  return [
+    "Tip",
+    `--load-mode mlock${b.row_tables_lazy ? " --lazy-mode on" : ""} keeps the weights in RAM as the table's cache grows`,
+  ];
 }
 
 /** The verdict for a bread grade. */
 export function verdictLabel(scale: FitScale, grade: FitGrade, table?: "ple" | "engram"): string {
   if (grade === 0) return "Not enough memory";
-  if (grade === 1 && scale !== "gpu") return `Fits, but not the whole ${table === "ple" ? "per-layer embeddings" : "n-gram"} table`;
+  if (grade === 1 && scale !== "gpu")
+    return `Fits, but not the whole ${table === "ple" ? "per-layer embeddings" : "n-gram"} table`;
   if (scale === "ddr" || scale === "cpu") return "Fits in memory";
   if (grade === 4) return "Full GPU offload";
   if (grade === 3) return "Full GPU offload · experts in RAM";
@@ -285,7 +347,14 @@ function modelLabel(facts: ModelFacts): string {
  * sits in VRAM, the rest in RAM; the compute buffer is device memory; RAM also
  * holds the KQ mask and a small host compute buffer. Weights are what remains.
  */
-export function fitTable(facts: ModelFacts, mem: MemoryPicture, budget: DeviceBudget, sim: FitSimPoint, ctx: number, deviceLimitMib: number): FitTable {
+export function fitTable(
+  facts: ModelFacts,
+  mem: MemoryPicture,
+  budget: DeviceBudget,
+  sim: FitSimPoint,
+  ctx: number,
+  deviceLimitMib: number
+): FitTable {
   const n = facts.nLayer;
   const onDevice = mem.kind !== "cpu";
   const blocks = onDevice ? Math.max(0, Math.min(n, sim.layers_gpu - 1)) : 0;
@@ -302,12 +371,16 @@ export function fitTable(facts: ModelFacts, mem: MemoryPicture, budget: DeviceBu
   const ramLimit = budget.ramFreeMib;
   const notes = tableNotes(facts, sim);
   const tableName = rowTableName(facts.architecture, sim.row_tables_kind);
-  const base = { model: modelLabel(facts), context: `${ctx.toLocaleString("en-US")} tokens`, ...(notes.length > 0 ? { notes } : {}) };
+  const base = {
+    model: modelLabel(facts),
+    context: `${ctx.toLocaleString("en-US")} tokens`,
+    ...(notes.length > 0 ? { notes } : {}),
+  };
   // Under 0.05 GB shows as "—".
   const cell = (mib: number) => (mib >= 0.05 * 1024 ? mib : null);
   // An engram read by row lives on the SSD: its own column, beside the memory.
   // With several separate tables to pick from there is no one size to show.
-  const ssdMib = sim.row_tables_on_ssd && (facts.tables?.length ?? 1) <= 1 ? sim.row_tables_file_mib ?? 0 : 0;
+  const ssdMib = sim.row_tables_on_ssd && (facts.tables?.length ?? 1) <= 1 ? (sim.row_tables_file_mib ?? 0) : 0;
   const withSsd = (t: FitTable): FitTable => {
     if (!ssdMib) return t;
     const add = (r: FitRow, v: number | null): FitRow => ({ ...r, cells: [...r.cells, v] });
@@ -340,7 +413,9 @@ export function fitTable(facts: ModelFacts, mem: MemoryPicture, budget: DeviceBu
     });
   }
 
-  const counts: FitRow[] = [{ label: "Layers", cells: [sim.layers_gpu, sim.layers_total - sim.layers_gpu, sim.layers_total] }];
+  const counts: FitRow[] = [
+    { label: "Layers", cells: [sim.layers_gpu, sim.layers_total - sim.layers_gpu, sim.layers_total] },
+  ];
   const expertBlocks = facts.breakdown.moe.map((x) => x > 0);
   const totalExperts = expertBlocks.filter(Boolean).length;
   if (totalExperts > 0) {
@@ -354,7 +429,13 @@ export function fitTable(facts: ModelFacts, mem: MemoryPicture, budget: DeviceBu
     ...base,
     cols: ["VRAM", "RAM", "Total"],
     counts,
-    memory: [row("Weights", devWeights, hostWeights), ...(rowTables > 0 || ssdMib ? [row(tableName, 0, rowTables)] : []), row("KV cache", devKv, hostKv), row("Compute", devCompute, 0), row("Buffers", 0, hostBuffers)],
+    memory: [
+      row("Weights", devWeights, hostWeights),
+      ...(rowTables > 0 || ssdMib ? [row(tableName, 0, rowTables)] : []),
+      row("KV cache", devKv, hostKv),
+      row("Compute", devCompute, 0),
+      row("Buffers", 0, hostBuffers),
+    ],
     used: { label: "Used", cells: [sim.dev_used_mib, sim.host_used_mib, sim.dev_used_mib + sim.host_used_mib] },
     limit: { label: "Limit", cells: [deviceLimitMib || null, ramLimit, null] },
   });
@@ -374,15 +455,20 @@ export function tableNotes(facts: Pick<ModelFacts, "architecture" | "tables">, s
   const notes: [string, string][] = [];
   const gb = (mib: number) => `${(mib / 1024).toFixed(1)} GiB`;
   const small = (mib: number) => (mib < 1024 ? `${Math.max(1, Math.round(mib))} MiB` : gb(mib));
-  if (sim.mtp_mib) notes.push(["MTP head", sim.mtp_loaded ? `${gb(sim.mtp_mib)} · loaded` : `${gb(sim.mtp_mib)} · not loaded (only with MTP drafting on)`]);
+  if (sim.mtp_mib)
+    notes.push([
+      "MTP head",
+      sim.mtp_loaded ? `${gb(sim.mtp_mib)} · loaded` : `${gb(sim.mtp_mib)} · not loaded (only with MTP drafting on)`,
+    ]);
   const tables = facts.tables ?? [];
   if (sim.row_tables_external) {
     const gbs = tables.map((t) => t.bytes / MIB / 1024);
-    const what = tables.length === 0
-      ? "not in this repo"
-      : tables.length === 1
-        ? `${tables[0].path.split("/").pop()}, ${gb(tables[0].bytes / MIB)}`
-        : `${tables.length} in this repo, ${gbs[0].toFixed(1)}–${gbs.at(-1)!.toFixed(1)} GiB`;
+    const what =
+      tables.length === 0
+        ? "not in this repo"
+        : tables.length === 1
+          ? `${tables[0].path.split("/").pop()}, ${gb(tables[0].bytes / MIB)}`
+          : `${tables.length} in this repo, ${gbs[0].toFixed(1)}–${gbs.at(-1)!.toFixed(1)} GiB`;
     notes.push(["Warning", `${NEEDS_TABLE}: ${what}`]);
   }
   if (sim.row_tables_mib != null) {

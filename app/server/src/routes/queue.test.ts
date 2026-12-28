@@ -10,8 +10,8 @@ process.env.WORKER_SHARED_TOKEN = "route-test-secret";
 
 let app: FastifyInstance;
 let baseUrl: string;
-let repo: typeof import("../db/repo.js")["repo"];
-let queueEvents: typeof import("../queue-events.js")["queueEvents"];
+let repo: (typeof import("../db/repo.js"))["repo"];
+let queueEvents: (typeof import("../queue-events.js"))["queueEvents"];
 
 function hardwareState(machineId: string, status: "idle" | "busy") {
   return {
@@ -29,7 +29,15 @@ function hardwareState(machineId: string, status: "idle" | "busy") {
 // server's own HF index -- seed one the way the index crawler would.
 async function indexed(sha256: string, repoId: string, filename: string) {
   const { upsertHfGgufEntry } = await import("../hf-index.js");
-  upsertHfGgufEntry({ sha256, repo_id: repoId, filename, revision: "main", file_size: 1, last_seen: Date.now(), deleted_at: null });
+  upsertHfGgufEntry({
+    sha256,
+    repo_id: repoId,
+    filename,
+    revision: "main",
+    file_size: 1,
+    last_seen: Date.now(),
+    deleted_at: null,
+  });
 }
 
 async function postJson(path: string, body: unknown, token = "route-test-secret") {
@@ -199,7 +207,9 @@ describe("POST /api/worker/queue", () => {
 
     const row = getDb().prepare(`SELECT status, attempts, claimed_at FROM worker_jobs WHERE id = ?`).get(jobId);
     expect(row).toEqual({ status: "pending", attempts: 0, claimed_at: null });
-    expect(getDb().prepare(`SELECT active_job_id FROM workers WHERE id = ?`).get(worker.id)).toEqual({ active_job_id: null });
+    expect(getDb().prepare(`SELECT active_job_id FROM workers WHERE id = ?`).get(worker.id)).toEqual({
+      active_job_id: null,
+    });
     expect(repo.queueRepo.claimNextJob(worker.id)?.job_id).toBe(jobId);
 
     // A no-op once the job has moved on: a late close can't reopen it.
@@ -356,15 +366,18 @@ describe("POST /api/worker/heartbeat", () => {
     // See shared/types.ts's Model.hf_identity_locked and repo.ts's
     // registerModel doc comment.
     const sha = "1".repeat(64);
-    repo.registerModel({
-      id: sha,
-      filename: "Qwen3.8-27B-UD-Q5_K_M.gguf",
-      size_bytes: 999,
-      source: "huggingface",
-      hf_repo: "unsloth/Qwen3.8-27B-GGUF",
-      hf_file: "Qwen3.8-27B-UD-Q5_K_M.gguf",
-      metadata: { param_count: 27_000_000_000 },
-    }, { verifiedBy: "download" }); // exactly what workers.ts's download-callback route sets
+    repo.registerModel(
+      {
+        id: sha,
+        filename: "Qwen3.8-27B-UD-Q5_K_M.gguf",
+        size_bytes: 999,
+        source: "huggingface",
+        hf_repo: "unsloth/Qwen3.8-27B-GGUF",
+        hf_file: "Qwen3.8-27B-UD-Q5_K_M.gguf",
+        metadata: { param_count: 27_000_000_000 },
+      },
+      { verifiedBy: "download" }
+    ); // exactly what workers.ts's download-callback route sets
     // Genuinely indexed, so it's the lock (not the index check) under test.
     await indexed(sha, "mingxianderen/Qwen3.8-27B-GGUF", "Qwen3.8-27B-UD-Q5_K_M.gguf");
 
@@ -400,26 +413,32 @@ describe("POST /api/worker/heartbeat", () => {
     // different repo hosting identical bytes) must still win, exactly like
     // an unlocked row always could.
     const sha = "2".repeat(64);
-    repo.registerModel({
-      id: sha,
-      filename: "first.gguf",
-      size_bytes: 1,
-      source: "huggingface",
-      hf_repo: "repo-a/first",
-      hf_file: "first.gguf",
-      metadata: {},
-    }, { verifiedBy: "download" });
+    repo.registerModel(
+      {
+        id: sha,
+        filename: "first.gguf",
+        size_bytes: 1,
+        source: "huggingface",
+        hf_repo: "repo-a/first",
+        hf_file: "first.gguf",
+        metadata: {},
+      },
+      { verifiedBy: "download" }
+    );
     expect(repo.getModel(sha)?.hf_repo).toBe("repo-a/first");
 
-    repo.registerModel({
-      id: sha,
-      filename: "second.gguf",
-      size_bytes: 1,
-      source: "huggingface",
-      hf_repo: "repo-b/second",
-      hf_file: "second.gguf",
-      metadata: {},
-    }, { verifiedBy: "download" });
+    repo.registerModel(
+      {
+        id: sha,
+        filename: "second.gguf",
+        size_bytes: 1,
+        source: "huggingface",
+        hf_repo: "repo-b/second",
+        hf_file: "second.gguf",
+        metadata: {},
+      },
+      { verifiedBy: "download" }
+    );
     const model = repo.getModel(sha);
     expect(model?.hf_repo).toBe("repo-b/second");
     expect(model?.hf_identity_locked).toBe(true);
@@ -497,7 +516,13 @@ describe("POST /api/worker/heartbeat", () => {
       postJson("/api/worker/heartbeat", {
         ...hardwareState("hb-fake-match", "idle"),
         model_files: [
-          { path: "x.gguf", size_bytes: 1, sha256: sha, state: "verified", hf_match: { repo_id: repoId, filename, revision: "main", deleted: false } },
+          {
+            path: "x.gguf",
+            size_bytes: 1,
+            sha256: sha,
+            state: "verified",
+            hf_match: { repo_id: repoId, filename, revision: "main", deleted: false },
+          },
         ],
       });
 
@@ -530,7 +555,14 @@ describe("POST /api/worker/heartbeat", () => {
       postJson("/api/worker/heartbeat", {
         ...hardwareState(machine, "idle"),
         model_files: [
-          { path: "hdr.gguf", size_bytes: 1, sha256: sha, state: "verified", hf_match: { repo_id: "org/hdr", filename: "hdr.gguf", revision: "main", deleted: false }, ...extra },
+          {
+            path: "hdr.gguf",
+            size_bytes: 1,
+            sha256: sha,
+            state: "verified",
+            hf_match: { repo_id: "org/hdr", filename: "hdr.gguf", revision: "main", deleted: false },
+            ...extra,
+          },
         ],
       });
 
@@ -552,14 +584,19 @@ describe("POST /api/worker/heartbeat", () => {
 
   it("a signed-in owner always sees their own machine's header reading, whatever the shared row says", async () => {
     const sha = "7".repeat(64);
-    const user = repo.userRepo.upsertByIdentity("github", { providerUserId: "hdr-owner", login: "hdr-owner", avatarUrl: null });
+    const user = repo.userRepo.upsertByIdentity("github", {
+      providerUserId: "hdr-owner",
+      login: "hdr-owner",
+      avatarUrl: null,
+    });
     repo.registerModel({ id: sha, filename: "x.gguf", size_bytes: 1, source: "local", metadata: { n_layer: 1 } });
     repo.recordHeaderReport(sha, "worker:someone-else", { n_layer: 1 });
     repo.recordHeaderReport(sha, user.id, { n_layer: 40 });
     const w = repo.workerRepo.getOrCreateByMachineId("hdr-owner-machine", "hdr-owner-machine");
     const { getDb } = await import("../db/migrate.js");
-    getDb().prepare(`UPDATE workers SET user_id = ?, model_files_json = ? WHERE id = ?`).run(
-      user.id, JSON.stringify([{ path: "x.gguf", size_bytes: 1, sha256: sha }]), w.id);
+    getDb()
+      .prepare(`UPDATE workers SET user_id = ?, model_files_json = ? WHERE id = ?`)
+      .run(user.id, JSON.stringify([{ path: "x.gguf", size_bytes: 1, sha256: sha }]), w.id);
     expect(repo.listModelsVisibleTo(user.id).find((m) => m.id === sha)?.metadata.n_layer).toBe(40);
     expect(repo.getModel(sha)?.metadata.n_layer).toBe(1);
   });
@@ -569,7 +606,13 @@ describe("POST /api/worker/heartbeat", () => {
     for (let i = 0; i < 105; i++) {
       const sha = (0x100 + i).toString(16).padEnd(64, "b");
       await indexed(sha, "org/cap", `cap-${i}.gguf`);
-      files.push({ path: `cap-${i}.gguf`, size_bytes: 1, sha256: sha, state: "verified", hf_match: { repo_id: "org/cap", filename: `cap-${i}.gguf`, revision: "main", deleted: false } });
+      files.push({
+        path: `cap-${i}.gguf`,
+        size_bytes: 1,
+        sha256: sha,
+        state: "verified",
+        hf_match: { repo_id: "org/cap", filename: `cap-${i}.gguf`, revision: "main", deleted: false },
+      });
     }
     await postJson("/api/worker/heartbeat", { ...hardwareState("hb-row-cap", "idle"), model_files: files });
     const registered = () => files.filter((f) => repo.getModel(f.sha256)).length;
@@ -584,7 +627,11 @@ describe("POST /api/worker/heartbeat", () => {
 
   it("shares the new-row budget across every machine the same user owns", async () => {
     const { getDb } = await import("../db/migrate.js");
-    const user = repo.userRepo.upsertByIdentity("github", { providerUserId: "cap-owner", login: "cap-owner", avatarUrl: null });
+    const user = repo.userRepo.upsertByIdentity("github", {
+      providerUserId: "cap-owner",
+      login: "cap-owner",
+      avatarUrl: null,
+    });
     const w1 = repo.workerRepo.getOrCreateByMachineId("hb-user-cap-1", "hb-user-cap-1");
     const w2 = repo.workerRepo.getOrCreateByMachineId("hb-user-cap-2", "hb-user-cap-2");
     getDb().prepare(`UPDATE workers SET user_id = ? WHERE id IN (?, ?)`).run(user.id, w1.id, w2.id);
@@ -593,13 +640,35 @@ describe("POST /api/worker/heartbeat", () => {
     for (let i = 0; i < 120; i++) {
       const sha = (0x400 + i).toString(16).padEnd(64, "c");
       await indexed(sha, "org/usercap", `u-${i}.gguf`);
-      files.push({ path: `u-${i}.gguf`, size_bytes: 1, sha256: sha, state: "verified", hf_match: { repo_id: "org/usercap", filename: `u-${i}.gguf`, revision: "main", deleted: false } });
+      files.push({
+        path: `u-${i}.gguf`,
+        size_bytes: 1,
+        sha256: sha,
+        state: "verified",
+        hf_match: { repo_id: "org/usercap", filename: `u-${i}.gguf`, revision: "main", deleted: false },
+      });
     }
     const registered = () => files.filter((f) => repo.getModel(f.sha256)).length;
     const t1 = repo.sessionRepo.create(user.id, { isWorker: true, workerId: w1.id }).token;
     const t2 = repo.sessionRepo.create(user.id, { isWorker: true, workerId: w2.id }).token;
-    expect((await postJson("/api/worker/heartbeat", { ...hardwareState("hb-user-cap-1", "idle"), model_files: files.slice(0, 60) }, t1)).status).toBe(200);
-    expect((await postJson("/api/worker/heartbeat", { ...hardwareState("hb-user-cap-2", "idle"), model_files: files.slice(60) }, t2)).status).toBe(200);
+    expect(
+      (
+        await postJson(
+          "/api/worker/heartbeat",
+          { ...hardwareState("hb-user-cap-1", "idle"), model_files: files.slice(0, 60) },
+          t1
+        )
+      ).status
+    ).toBe(200);
+    expect(
+      (
+        await postJson(
+          "/api/worker/heartbeat",
+          { ...hardwareState("hb-user-cap-2", "idle"), model_files: files.slice(60) },
+          t2
+        )
+      ).status
+    ).toBe(200);
     expect(registered()).toBe(100);
   });
 });
@@ -608,13 +677,21 @@ describe("repo.getModelForWorker", () => {
   it("overlays the target machine's own reading of its file; falls back to the shared row otherwise", async () => {
     const { getDb } = await import("../db/migrate.js");
     const sha = "d".repeat(63) + "1";
-    repo.registerModel({ id: sha, filename: "p.gguf", size_bytes: 1, source: "local", metadata: { n_layer: 2, trained_ctx: 512 } });
+    repo.registerModel({
+      id: sha,
+      filename: "p.gguf",
+      size_bytes: 1,
+      source: "local",
+      metadata: { n_layer: 2, trained_ctx: 512 },
+    });
     const own = repo.workerRepo.getOrCreateByMachineId("mfw-own", "mfw-own");
     const gone = repo.workerRepo.getOrCreateByMachineId("mfw-gone", "mfw-gone");
-    getDb().prepare(`UPDATE workers SET model_files_json = ? WHERE id = ?`).run(
-      JSON.stringify([{ path: "p.gguf", size_bytes: 1, sha256: sha, n_layer: 16, trained_ctx: 131072 }]), own.id);
-    getDb().prepare(`UPDATE workers SET model_files_json = ? WHERE id = ?`).run(
-      JSON.stringify([{ path: "p.gguf", size_bytes: 1, sha256: sha, n_layer: 16, state: "missing" }]), gone.id);
+    getDb()
+      .prepare(`UPDATE workers SET model_files_json = ? WHERE id = ?`)
+      .run(JSON.stringify([{ path: "p.gguf", size_bytes: 1, sha256: sha, n_layer: 16, trained_ctx: 131072 }]), own.id);
+    getDb()
+      .prepare(`UPDATE workers SET model_files_json = ? WHERE id = ?`)
+      .run(JSON.stringify([{ path: "p.gguf", size_bytes: 1, sha256: sha, n_layer: 16, state: "missing" }]), gone.id);
 
     expect(repo.getModelForWorker(sha, own.id)?.metadata).toMatchObject({ n_layer: 16, trained_ctx: 131072 });
     expect(repo.getModelForWorker(sha, gone.id)?.metadata.n_layer).toBe(2); // file deleted locally
@@ -674,12 +751,32 @@ describe("POST /api/worker/jobs/:jobId/complete", () => {
       started_at: Date.now(),
     } as never);
     repo.createTestItems(undefined, runId, [
-      { idx: 0, n_prompt: 1, n_gen: 1, n_depth: 0, concurrency: 1, threads: 1, n_gpu_layers: 0, batch_size: 1, ubatch_size: 1, cache_type_k: "f16", cache_type_v: "f16", flash_attn: "on", mtp: "off", n_gpu_layers_draft: 0, n_cpu_moe: 0 },
+      {
+        idx: 0,
+        n_prompt: 1,
+        n_gen: 1,
+        n_depth: 0,
+        concurrency: 1,
+        threads: 1,
+        n_gpu_layers: 0,
+        batch_size: 1,
+        ubatch_size: 1,
+        cache_type_k: "f16",
+        cache_type_v: "f16",
+        flash_attn: "on",
+        mtp: "off",
+        n_gpu_layers_draft: 0,
+        n_cpu_moe: 0,
+      },
     ] as never);
     // A sibling install_build job for the same run, enqueued first so it's
     // claimed first (FIFO) -- the benchmark job stays pending behind it.
     repo.queueRepo.enqueueJob(worker.id, { type: "install_build", payload: { tag: "b2" }, runId });
-    const benchmarkJobId = repo.queueRepo.enqueueJob(worker.id, { type: "benchmark", payload: { run_id: runId }, runId });
+    const benchmarkJobId = repo.queueRepo.enqueueJob(worker.id, {
+      type: "benchmark",
+      payload: { run_id: runId },
+      runId,
+    });
 
     const installClaim = repo.queueRepo.claimNextJob(worker.id); // claims install_build, not benchmark
     expect(installClaim?.type).toBe("install_build");

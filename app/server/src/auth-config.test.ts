@@ -28,7 +28,10 @@ describe("checkAuthConfig", () => {
 
   it("refuses a non-loopback bind unless no-login was asked for", () => {
     expect(() => checkAuthConfig({ BIND_HOST: "0.0.0.0" })).toThrow(/BIND_HOST/);
-    expect(checkAuthConfig({ BIND_HOST: "100.64.0.1", AUTH_ENABLED: "false" })).toEqual({ enabled: false, offByOmission: false });
+    expect(checkAuthConfig({ BIND_HOST: "100.64.0.1", AUTH_ENABLED: "false" })).toEqual({
+      enabled: false,
+      offByOmission: false,
+    });
   });
 
   it("still starts locally with nothing set", () => {

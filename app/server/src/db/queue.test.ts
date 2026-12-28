@@ -116,9 +116,7 @@ describe("lease expiry", () => {
     // scan), so other tests in this file may have
     // left their own expired-looking claims behind -- find this job
     // specifically rather than assuming it's the only row.
-    const expiredBeforeReturn = repo.queueRepo
-      .listExpiredLeases(Date.now() + 10 * 60_000)
-      .find((j) => j.id === jobId);
+    const expiredBeforeReturn = repo.queueRepo.listExpiredLeases(Date.now() + 10 * 60_000).find((j) => j.id === jobId);
     expect(expiredBeforeReturn).toBeDefined();
     expect(expiredBeforeReturn?.attempts).toBe(0); // claiming alone must not bump attempts
 
@@ -128,9 +126,7 @@ describe("lease expiry", () => {
     const reclaimed = repo.queueRepo.claimNextJob(workerId);
     expect(reclaimed?.job_id).toBe(jobId);
 
-    const expiredAfterReturn = repo.queueRepo
-      .listExpiredLeases(Date.now() + 10 * 60_000)
-      .find((j) => j.id === jobId);
+    const expiredAfterReturn = repo.queueRepo.listExpiredLeases(Date.now() + 10 * 60_000).find((j) => j.id === jobId);
     expect(expiredAfterReturn?.attempts).toBe(1); // one lease-expiry cycle recorded
   });
 
@@ -202,7 +198,11 @@ describe("Worker.activeTestId / activeJobProgress (client-facing progress plumbi
 
     const fetched = repo.workerRepo.getWorker(worker.id)!;
     expect(fetched.activeTestId).toBeUndefined();
-    expect(fetched.activeJobProgress).toMatchObject({ phase: "downloading", bytes: 500_000_000, total_bytes: 5_000_000_000 });
+    expect(fetched.activeJobProgress).toMatchObject({
+      phase: "downloading",
+      bytes: 500_000_000,
+      total_bytes: 5_000_000_000,
+    });
   });
 
   it("listWorkers also carries the same fields (used by GET /api/workers)", () => {

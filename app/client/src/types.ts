@@ -4,7 +4,13 @@
 export * from "../../../shared/types.js";
 // Benchmarking response contracts, same re-export convention.
 export * from "../../../shared/api-v8.js";
-export type { ScoringResult, ProfileCard, ScoredConfig, HiddenProfile, RejectionGate } from "../../../shared/scoring.js";
+export type {
+  ScoringResult,
+  ProfileCard,
+  ScoredConfig,
+  HiddenProfile,
+  RejectionGate,
+} from "../../../shared/scoring.js";
 export type { CurvePoint, LadderCell, KneeResult, KneeSample } from "../../../shared/curves.js";
 export type { PricedRate, RateSource } from "../../../shared/pricing.js";
 export type { ComparisonMemberRow, ParetoPoint, FairnessViolation } from "../../../shared/comparison.js";

@@ -84,11 +84,18 @@ export async function executeRunProbeJob(
   // and land on the same point). Best-effort: an empty/failed fetch just
   // means every candidate gets genuinely measured, same as before this
   // existed.
-  const dedupPoints = await worker.withAuth((token) => getProbeDedup(worker.url, token, payload.run_id)).catch(() => []);
+  const dedupPoints = await worker
+    .withAuth((token) => getProbeDedup(worker.url, token, payload.run_id))
+    .catch(() => []);
   if (dedupPoints.length > 0) {
     log.info(`${label}: ${dedupPoints.length} point(s) already measured by an earlier batch sibling`);
   }
-  function findDedupMatch(ctx: number, ngl: number, loadsHere: number, needsSpill: boolean): ProbeDedupPoint | undefined {
+  function findDedupMatch(
+    ctx: number,
+    ngl: number,
+    loadsHere: number,
+    needsSpill: boolean
+  ): ProbeDedupPoint | undefined {
     return pickDedupPoint(dedupPoints, ctx, ngl, loadsHere, needsSpill);
   }
   // The ladder never probes above the model's maximum context. With no
@@ -128,7 +135,12 @@ export async function executeRunProbeJob(
     const seeded = payload.seed?.[String(ctx)];
     if (typeof seeded === "number") return seeded;
     if (payload.ladder && payload.ladder.length > 0) return Math.floor(nglMax / 2);
-    return estimateSafeNgl(payload.model.size_bytes, nglMax, freeVramMib, payload.model.metadata.tensor_layer_bytes ?? null);
+    return estimateSafeNgl(
+      payload.model.size_bytes,
+      nglMax,
+      freeVramMib,
+      payload.model.metadata.tensor_layer_bytes ?? null
+    );
   }
 
   const ladderInput = {
@@ -157,7 +169,7 @@ export async function executeRunProbeJob(
   log.info(
     listDevicesFreeMib != null
       ? `${label}: targets -- no spill, and llama.cpp's GPU claim below what --list-devices reports free on ` +
-        usedDevices.map((d) => `${d.name} (${d.freeMib}MiB)`).join(", ")
+          usedDevices.map((d) => `${d.name} (${d.freeMib}MiB)`).join(", ")
       : `${label}: --list-devices reported no free VRAM figure -- searching the no-spill target only`
   );
 
@@ -204,7 +216,9 @@ export async function executeRunProbeJob(
     const ngl = attempts[0].ngl ?? 0;
     let fresh: SpillAnchor | null = null;
     for (const [i, role] of roles.entries()) {
-      log.info(`${label}: measuring the anchor again after the pause (${ctx}/${ngl}, load ${i + 1} of ${roles.length})`);
+      log.info(
+        `${label}: measuring the anchor again after the pause (${ctx}/${ngl}, load ${i + 1} of ${roles.length})`
+      );
       worker.sendTick(payload.run_id, 0, {
         status: "benchmarking",
         detail: `after the pause: anchor load ${i + 1} of ${roles.length}`,
@@ -322,7 +336,9 @@ export async function executeRunProbeJob(
         const fresh = await remeasureAnchor(anchorRole === "control" ? ["first"] : ["first", "control"]);
         if (fresh) spillAnchor = fresh;
         else if (!job.stopped) {
-          log.warn(`${label}: the anchor could not be measured again after the pause -- judging the next loads against the one from before it`);
+          log.warn(
+            `${label}: the anchor could not be measured again after the pause -- judging the next loads against the one from before it`
+          );
         }
         continue;
       }
@@ -378,7 +394,9 @@ export async function executeRunProbeJob(
       // debug, so the process output that would otherwise be discarded goes
       // to the log rather than leaving just the bare error message above.
       if (!attempt.ok && !attempt.oom && attempt.stderrTail) {
-        log.info(`${label}: candidate ${rung.ctx}/${rung.ngl} raw output (not classified as OOM):\n${attempt.stderrTail}`);
+        log.info(
+          `${label}: candidate ${rung.ctx}/${rung.ngl} raw output (not classified as OOM):\n${attempt.stderrTail}`
+        );
       }
       // A fatal attempt (see ProbeAttemptOutcome.fatal's doc comment) fails
       // the same way at every placement -- confirmed live across the full
@@ -387,7 +405,9 @@ export async function executeRunProbeJob(
       // failure instead of reporting it once and stopping.
       if (attempt.fatal) {
         fatalError = attempt.error;
-        log.info(`${label}: candidate ${rung.ctx}/${rung.ngl} failed in a way no other placement can fix -- stopping the ladder`);
+        log.info(
+          `${label}: candidate ${rung.ctx}/${rung.ngl} failed in a way no other placement can fix -- stopping the ladder`
+        );
         break;
       }
     }
@@ -398,10 +418,15 @@ export async function executeRunProbeJob(
     // consumer of verified limits means by "fits". Target 2 and the Wizard's
     // curve live on the rows themselves and are derived where they are shown.
     for (const stop of outcome.curve ?? []) {
-      const fmt = (v: number | null, resolved: boolean) => (!resolved ? "not measured" : v == null ? "none" : `${v} layers`);
+      const fmt = (v: number | null, resolved: boolean) =>
+        !resolved ? "not measured" : v == null ? "none" : `${v} layers`;
       log.info(
         `${label}: ${stop.ctx} tokens -- no spill ${fmt(stop.clean.value, stop.clean.resolved)}` +
-          (stop.clean.control === "confirmed" ? " (control confirmed)" : stop.clean.control === "pending" ? " (control not run)" : "") +
+          (stop.clean.control === "confirmed"
+            ? " (control confirmed)"
+            : stop.clean.control === "pending"
+              ? " (control not run)"
+              : "") +
           (stop.fit ? `; claim fits free VRAM ${fmt(stop.fit.value, stop.fit.resolved)}` : "")
       );
     }
@@ -420,7 +445,9 @@ export async function executeRunProbeJob(
     // left to make, but not because the budget ran out.
     const budgetRanOut = outcome.next != null && !stoppedMidLadder && fatalError == null;
     if (budgetRanOut) {
-      log.warn(`${label}: the load budget (${worker.probeMaxLoads()}) ran out before the search finished -- unfinished answers are reported as not measured`);
+      log.warn(
+        `${label}: the load budget (${worker.probeMaxLoads()}) ran out before the search finished -- unfinished answers are reported as not measured`
+      );
     }
     // Labelled, not silently promoted: a verdict whose placement was never
     // measured means "it loaded", not "it stayed in VRAM".
@@ -443,49 +470,53 @@ export async function executeRunProbeJob(
     // requested at, and a ceiling filed under the requested placement is a
     // ceiling attributed to a placement that was never verified.
     const bestAttempt = best ? attempts.find((a) => a.candidateCtx === best.ctx && a.ngl === best.ngl) : undefined;
-    const budgetNote = budgetRanOut ? ` -- the ${worker.probeMaxLoads()}-load budget ran out before the search finished` : "";
-    const report: ProbeResultInput = best != null
-      ? {
-          status: "verified",
-          verified_ctx_tokens: best.ctx,
-          verified_ngl: best.ngl,
-          margin_observed_frac: bestAttempt?.headroomFrac ?? null,
-          method_version: METHOD_VERSION,
-          attempts: attempts.map(toProbeAttemptReport),
-        }
-      : stoppedMidLadder
+    const budgetNote = budgetRanOut
+      ? ` -- the ${worker.probeMaxLoads()}-load budget ran out before the search finished`
+      : "";
+    const report: ProbeResultInput =
+      best != null
         ? {
-            // Distinct from failed/failed_oom: the ladder was interrupted by
-            // the user, not exhausted -- reporting a real OOM/failure verdict
-            // here would tell the user their model doesn't fit anywhere, when
-            // all that's actually known is that nobody let the search finish.
-            status: "stopped",
-            verified_ctx_tokens: null,
+            status: "verified",
+            verified_ctx_tokens: best.ctx,
+            verified_ngl: best.ngl,
+            margin_observed_frac: bestAttempt?.headroomFrac ?? null,
             method_version: METHOD_VERSION,
             attempts: attempts.map(toProbeAttemptReport),
-            error: "stopped by user before the ladder found a usable placement",
           }
-        : fatalError != null
+        : stoppedMidLadder
           ? {
-              // Distinct from failed/failed_oom for the same reason as
-              // "stopped" above: this isn't "no placement fits", it's "this
-              // model can't be tested at all on this build" -- a different
-              // fact the UI should say plainly rather than folding into a
-              // capacity-sounding verdict.
-              status: "failed_unsupported",
+              // Distinct from failed/failed_oom: the ladder was interrupted by
+              // the user, not exhausted -- reporting a real OOM/failure verdict
+              // here would tell the user their model doesn't fit anywhere, when
+              // all that's actually known is that nobody let the search finish.
+              status: "stopped",
               verified_ctx_tokens: null,
               method_version: METHOD_VERSION,
               attempts: attempts.map(toProbeAttemptReport),
-              error: fatalError,
+              error: "stopped by user before the ladder found a usable placement",
             }
-          : {
-              status: attempts.some((a) => a.oom) ? "failed_oom" : "failed",
-              verified_ctx_tokens: null,
-              method_version: METHOD_VERSION,
-              attempts: attempts.map(toProbeAttemptReport),
-              error:
-                (attempts[attempts.length - 1]?.error ?? "no placement loaded without spilling into system RAM") + budgetNote,
-            };
+          : fatalError != null
+            ? {
+                // Distinct from failed/failed_oom for the same reason as
+                // "stopped" above: this isn't "no placement fits", it's "this
+                // model can't be tested at all on this build" -- a different
+                // fact the UI should say plainly rather than folding into a
+                // capacity-sounding verdict.
+                status: "failed_unsupported",
+                verified_ctx_tokens: null,
+                method_version: METHOD_VERSION,
+                attempts: attempts.map(toProbeAttemptReport),
+                error: fatalError,
+              }
+            : {
+                status: attempts.some((a) => a.oom) ? "failed_oom" : "failed",
+                verified_ctx_tokens: null,
+                method_version: METHOD_VERSION,
+                attempts: attempts.map(toProbeAttemptReport),
+                error:
+                  (attempts[attempts.length - 1]?.error ?? "no placement loaded without spilling into system RAM") +
+                  budgetNote,
+              };
     await worker.withAuth((token) => postProbeResult(worker.url, token, payload.run_id, report));
     log.info(
       `${label}: ${report.status}` +

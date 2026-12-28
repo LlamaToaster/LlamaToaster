@@ -26,16 +26,40 @@ function SpeedChart({
   xRange: { min: number; max: number };
 }) {
   const config = useMemo((): ChartConfiguration | null => {
-    const points = view.points.filter((p) => p[field] != null && p.ctx != null && p.ctx > 0).map((p) => ({ x: p.ctx as number, y: p[field] as number }));
+    const points = view.points
+      .filter((p) => p[field] != null && p.ctx != null && p.ctx > 0)
+      .map((p) => ({ x: p.ctx as number, y: p[field] as number }));
     if (points.length === 0) return null;
     // The band's centre on a log axis, so the median sits among its own points.
-    const median = view.curve.filter((c) => c[field] != null).map((c) => ({ x: Math.sqrt(c.from * c.to), y: c[field] as number }));
+    const median = view.curve
+      .filter((c) => c[field] != null)
+      .map((c) => ({ x: Math.sqrt(c.from * c.to), y: c[field] as number }));
     return {
       type: "scatter",
       data: {
         datasets: [
-          { label: "Median per size band", type: "line", data: median, borderColor: color, backgroundColor: color, borderWidth: 2, pointRadius: 4, pointBorderColor: "#1b1611", pointBorderWidth: 2, tension: 0, order: 1 },
-          { label: "One request", data: points, backgroundColor: `${color}66`, borderColor: "transparent", pointRadius: 3, pointHoverRadius: 6, order: 2 },
+          {
+            label: "Median per size band",
+            type: "line",
+            data: median,
+            borderColor: color,
+            backgroundColor: color,
+            borderWidth: 2,
+            pointRadius: 4,
+            pointBorderColor: "#1b1611",
+            pointBorderWidth: 2,
+            tension: 0,
+            order: 1,
+          },
+          {
+            label: "One request",
+            data: points,
+            backgroundColor: `${color}66`,
+            borderColor: "transparent",
+            pointRadius: 3,
+            pointHoverRadius: 6,
+            order: 2,
+          },
         ],
       },
       options: {
@@ -61,7 +85,12 @@ function SpeedChart({
             ticks: { color: TEXT_MUTED, callback: (v) => formatTokens(Number(v)) },
             grid: { color: GRID },
           },
-          y: { beginAtZero: true, title: { display: true, text: "tok/s", color: TEXT_MUTED }, ticks: { color: TEXT_MUTED }, grid: { color: GRID } },
+          y: {
+            beginAtZero: true,
+            title: { display: true, text: "tok/s", color: TEXT_MUTED },
+            ticks: { color: TEXT_MUTED },
+            grid: { color: GRID },
+          },
         },
         plugins: {
           legend: { display: true, labels: { color: TEXT_MUTED, usePointStyle: true, boxHeight: 8 } },
@@ -83,7 +112,9 @@ function SpeedChart({
           <Chart config={config} />
         </div>
       ) : (
-        <p className="m-0 flex h-64 items-center justify-center border border-border text-sm text-muted">No readings yet.</p>
+        <p className="m-0 flex h-64 items-center justify-center border border-border text-sm text-muted">
+          No readings yet.
+        </p>
       )}
     </div>
   );
@@ -108,8 +139,20 @@ function TimeSplit({ share }: { share: { prefill: number; generation: number; ot
   return (
     <div>
       <Kicker>Where the wait goes</Kicker>
-      <div role="img" aria-label={parts.map((p) => `${p.label} ${formatShare(p.value)}`).join(", ")} className="mt-1 flex h-3 gap-0.5 bg-well">
-        {parts.map((p) => (p.value > 0.002 ? <div key={p.label} title={`${p.label}: ${formatShare(p.value)}`} style={{ width: `${p.value * 100}%`, background: p.color }} /> : null))}
+      <div
+        role="img"
+        aria-label={parts.map((p) => `${p.label} ${formatShare(p.value)}`).join(", ")}
+        className="mt-1 flex h-3 gap-0.5 bg-well"
+      >
+        {parts.map((p) =>
+          p.value > 0.002 ? (
+            <div
+              key={p.label}
+              title={`${p.label}: ${formatShare(p.value)}`}
+              style={{ width: `${p.value * 100}%`, background: p.color }}
+            />
+          ) : null
+        )}
       </div>
       <div className="mt-1 flex flex-wrap gap-x-4 text-sm">
         {parts.map((p) => (
@@ -179,7 +222,11 @@ export function UsagePanel({
           <div className="flex flex-wrap items-center gap-x-4 gap-y-2 text-sm">
             <label className="flex min-w-0 items-center gap-2">
               <span className="text-fg-2">Load settings</span>
-              <select value={loadHash} onChange={(e) => onLoadHash(e.target.value)} className="min-h-10 min-w-0 max-w-full border border-border-strong bg-well px-2 text-sm text-fg">
+              <select
+                value={loadHash}
+                onChange={(e) => onLoadHash(e.target.value)}
+                className="min-h-10 min-w-0 max-w-full border border-border-strong bg-well px-2 text-sm text-fg"
+              >
                 <option value="">All ({view.loads.length})</option>
                 {view.loads.map((l) => (
                   <option key={l.load_hash} value={l.load_hash}>
@@ -189,89 +236,124 @@ export function UsagePanel({
               </select>
             </label>
             <label className="flex min-h-10 items-center gap-2">
-              <input type="checkbox" checked={includeConcurrent} onChange={(e) => onIncludeConcurrent(e.target.checked)} />
+              <input
+                type="checkbox"
+                checked={includeConcurrent}
+                onChange={(e) => onIncludeConcurrent(e.target.checked)}
+              />
               <span className="text-fg-2">Include requests that ran at the same time</span>
             </label>
-            {!includeConcurrent && view.concurrent_excluded > 0 && <span className="text-xs text-muted">{view.concurrent_excluded} left out: slots share throughput</span>}
-          </div>
-
-          {profile.requests === 0 ? (
-            <p className="m-0 text-sm text-muted">No requests on these load settings yet. Earlier ones are in the list above.</p>
-          ) : (
-          <>
-          <div className="flex flex-wrap gap-4">
-            <SpeedChart title="Prefill (pp)" color={PP_COLOR} field="pp" view={view} xRange={xRange} />
-            <SpeedChart title="Generation (tg)" color={TG_COLOR} field="tg" view={view} xRange={xRange} />
-          </div>
-          <p className="m-0 -mt-2 text-xs text-muted">
-            From real requests, so these vary with what agents send. Prefill needs at least {MIN_PP_TOKENS} evaluated tokens to read, generation at least {MIN_TG_TOKENS}.
-            {profile.untimedRequests > 0 && ` ${profile.untimedRequests} request${profile.untimedRequests === 1 ? "" : "s"} had no timings to read (/v1/messages, and /v1/responses when not streamed).`}
-          </p>
-          <div>
-            <button type="button" className="border-0 bg-transparent p-0 text-xs text-muted underline hover:text-fg" onClick={() => setShowTable((s) => !s)} aria-expanded={showTable}>
-              {showTable ? "Hide" : "Show"} these as a table
-            </button>
-            {showTable && (
-              <div className="mt-2 overflow-x-auto">
-                <table className="w-full text-left text-[12px]">
-                  <thead className="text-muted">
-                    <tr>
-                      <th className="py-1 pr-3 font-medium">Context used</th>
-                      <th className="py-1 pr-3 font-medium">Median pp</th>
-                      <th className="py-1 pr-3 font-medium">Requests</th>
-                      <th className="py-1 pr-3 font-medium">Median tg</th>
-                      <th className="py-1 font-medium">Requests</th>
-                    </tr>
-                  </thead>
-                  <tbody>
-                    {view.curve.map((c) => (
-                      <tr key={c.from} className="border-t border-border font-mono text-fg">
-                        <td className="py-1 pr-3">
-                          {formatTokens(c.from)}–{formatTokens(c.to)}
-                        </td>
-                        <td className="py-1 pr-3">{formatSpeed(c.pp)}</td>
-                        <td className="py-1 pr-3">{c.ppCount}</td>
-                        <td className="py-1 pr-3">{formatSpeed(c.tg)}</td>
-                        <td className="py-1">{c.tgCount}</td>
-                      </tr>
-                    ))}
-                  </tbody>
-                </table>
-              </div>
+            {!includeConcurrent && view.concurrent_excluded > 0 && (
+              <span className="text-xs text-muted">{view.concurrent_excluded} left out: slots share throughput</span>
             )}
           </div>
 
-          <div>
-            <h3 className="m-0 font-display text-base font-semibold">Usage profile</h3>
-            <p className="m-0 mt-0.5 text-sm text-fg-2">
-              {shape ? (
-                <>
-                  <strong className="font-semibold text-fg">{shape.title}.</strong> {shape.detail}
-                </>
-              ) : (
-                `Last ${view.window_days} days.`
-              )}
+          {profile.requests === 0 ? (
+            <p className="m-0 text-sm text-muted">
+              No requests on these load settings yet. Earlier ones are in the list above.
             </p>
-          </div>
-          <div className="flex flex-wrap gap-2">
-            <Stat label="Tokens in" value={formatTokens(profile.tokens.processed)} sub="evaluated" />
-            <Stat label="From cache" value={formatTokens(profile.tokens.cached)} sub={`${formatShare(profile.cacheShare)} of prompt tokens`} />
-            <Stat label="Tokens out" value={formatTokens(profile.tokens.generated)} sub="generated" />
-            <Stat label="Prompt size" value={formatTokens(profile.promptTokens.p50)} sub={`p95 ${formatTokens(profile.promptTokens.p95)}`} />
-            <Stat label="Answer size" value={formatTokens(profile.generatedTokens.p50)} sub={`p95 ${formatTokens(profile.generatedTokens.p95)}`} />
-            <Stat label="Speed" value={formatSpeed(profile.speed.tg)} sub={`prefill ${formatSpeed(profile.speed.pp)}`} />
-            <Stat label="Requests" value={String(profile.requests)} sub={`${profile.errors} failed · ${profile.cancelled} cancelled`} />
-            <Stat label="At once" value={String(profile.concurrency.max ?? 1)} sub="peak requests" />
-          </div>
-          {profile.timeShare && <TimeSplit share={profile.timeShare} />}
-          {profile.observations.length > 0 && (
-            <ul className="m-0 flex list-disc flex-col gap-1 pl-5 text-sm text-fg-2">
-              {profile.observations.map((o) => (
-                <li key={o.kind}>{o.text}</li>
-              ))}
-            </ul>
-          )}
-          </>
+          ) : (
+            <>
+              <div className="flex flex-wrap gap-4">
+                <SpeedChart title="Prefill (pp)" color={PP_COLOR} field="pp" view={view} xRange={xRange} />
+                <SpeedChart title="Generation (tg)" color={TG_COLOR} field="tg" view={view} xRange={xRange} />
+              </div>
+              <p className="m-0 -mt-2 text-xs text-muted">
+                From real requests, so these vary with what agents send. Prefill needs at least {MIN_PP_TOKENS}{" "}
+                evaluated tokens to read, generation at least {MIN_TG_TOKENS}.
+                {profile.untimedRequests > 0 &&
+                  ` ${profile.untimedRequests} request${profile.untimedRequests === 1 ? "" : "s"} had no timings to read (/v1/messages, and /v1/responses when not streamed).`}
+              </p>
+              <div>
+                <button
+                  type="button"
+                  className="border-0 bg-transparent p-0 text-xs text-muted underline hover:text-fg"
+                  onClick={() => setShowTable((s) => !s)}
+                  aria-expanded={showTable}
+                >
+                  {showTable ? "Hide" : "Show"} these as a table
+                </button>
+                {showTable && (
+                  <div className="mt-2 overflow-x-auto">
+                    <table className="w-full text-left text-[12px]">
+                      <thead className="text-muted">
+                        <tr>
+                          <th className="py-1 pr-3 font-medium">Context used</th>
+                          <th className="py-1 pr-3 font-medium">Median pp</th>
+                          <th className="py-1 pr-3 font-medium">Requests</th>
+                          <th className="py-1 pr-3 font-medium">Median tg</th>
+                          <th className="py-1 font-medium">Requests</th>
+                        </tr>
+                      </thead>
+                      <tbody>
+                        {view.curve.map((c) => (
+                          <tr key={c.from} className="border-t border-border font-mono text-fg">
+                            <td className="py-1 pr-3">
+                              {formatTokens(c.from)}–{formatTokens(c.to)}
+                            </td>
+                            <td className="py-1 pr-3">{formatSpeed(c.pp)}</td>
+                            <td className="py-1 pr-3">{c.ppCount}</td>
+                            <td className="py-1 pr-3">{formatSpeed(c.tg)}</td>
+                            <td className="py-1">{c.tgCount}</td>
+                          </tr>
+                        ))}
+                      </tbody>
+                    </table>
+                  </div>
+                )}
+              </div>
+
+              <div>
+                <h3 className="m-0 font-display text-base font-semibold">Usage profile</h3>
+                <p className="m-0 mt-0.5 text-sm text-fg-2">
+                  {shape ? (
+                    <>
+                      <strong className="font-semibold text-fg">{shape.title}.</strong> {shape.detail}
+                    </>
+                  ) : (
+                    `Last ${view.window_days} days.`
+                  )}
+                </p>
+              </div>
+              <div className="flex flex-wrap gap-2">
+                <Stat label="Tokens in" value={formatTokens(profile.tokens.processed)} sub="evaluated" />
+                <Stat
+                  label="From cache"
+                  value={formatTokens(profile.tokens.cached)}
+                  sub={`${formatShare(profile.cacheShare)} of prompt tokens`}
+                />
+                <Stat label="Tokens out" value={formatTokens(profile.tokens.generated)} sub="generated" />
+                <Stat
+                  label="Prompt size"
+                  value={formatTokens(profile.promptTokens.p50)}
+                  sub={`p95 ${formatTokens(profile.promptTokens.p95)}`}
+                />
+                <Stat
+                  label="Answer size"
+                  value={formatTokens(profile.generatedTokens.p50)}
+                  sub={`p95 ${formatTokens(profile.generatedTokens.p95)}`}
+                />
+                <Stat
+                  label="Speed"
+                  value={formatSpeed(profile.speed.tg)}
+                  sub={`prefill ${formatSpeed(profile.speed.pp)}`}
+                />
+                <Stat
+                  label="Requests"
+                  value={String(profile.requests)}
+                  sub={`${profile.errors} failed · ${profile.cancelled} cancelled`}
+                />
+                <Stat label="At once" value={String(profile.concurrency.max ?? 1)} sub="peak requests" />
+              </div>
+              {profile.timeShare && <TimeSplit share={profile.timeShare} />}
+              {profile.observations.length > 0 && (
+                <ul className="m-0 flex list-disc flex-col gap-1 pl-5 text-sm text-fg-2">
+                  {profile.observations.map((o) => (
+                    <li key={o.kind}>{o.text}</li>
+                  ))}
+                </ul>
+              )}
+            </>
           )}
         </div>
       )}

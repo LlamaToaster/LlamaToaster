@@ -1,5 +1,17 @@
 import { useState, type ReactNode } from "react";
-import { Btn, CopyCommand, Kicker, Notice, Panel, ProgressBar, StatCard, StepTitle, fmtDuration, fmtGb, fmtTps } from "./ui";
+import {
+  Btn,
+  CopyCommand,
+  Kicker,
+  Notice,
+  Panel,
+  ProgressBar,
+  StatCard,
+  StepTitle,
+  fmtDuration,
+  fmtGb,
+  fmtTps,
+} from "./ui";
 import type { FlowContext } from "./flowContext";
 import type { FlowStep } from "../../types";
 import { SpeedBars } from "./charts";
@@ -57,23 +69,41 @@ function statusText(view: SpeedRunView["rows"][number]["outcome"]): string {
   }
 }
 
-export function SpeedTable({ view, baseline, refName }: { view: SpeedRunView; baseline: SpeedRunView | null; refName?: string }) {
+export function SpeedTable({
+  view,
+  baseline,
+  refName,
+}: {
+  view: SpeedRunView;
+  baseline: SpeedRunView | null;
+  refName?: string;
+}) {
   const base = baseline?.rows.find((r) => r.candidate.source === "baseline")?.outcome ?? null;
   return (
     <div className="overflow-x-auto">
       <table className="w-full border-collapse text-left">
         <thead>
           <tr className="border-b border-border text-[13px] text-muted">
-            <th scope="col" className="px-3 py-2 font-normal">Config</th>
-            <th scope="col" className="px-2 py-2 text-right font-normal">pp t/s</th>
-            <th scope="col" className="px-2 py-2 text-right font-normal">tg t/s</th>
+            <th scope="col" className="px-3 py-2 font-normal">
+              Config
+            </th>
+            <th scope="col" className="px-2 py-2 text-right font-normal">
+              pp t/s
+            </th>
+            <th scope="col" className="px-2 py-2 text-right font-normal">
+              tg t/s
+            </th>
             {base && (
               <th scope="col" className="px-2 py-2 text-right font-normal">
                 tg vs {refName && refName !== "the default settings" ? "current" : "default"}
               </th>
             )}
-            <th scope="col" className="px-2 py-2 text-right font-normal">VRAM peak</th>
-            <th scope="col" className="px-3 py-2 font-normal">Status</th>
+            <th scope="col" className="px-2 py-2 text-right font-normal">
+              VRAM peak
+            </th>
+            <th scope="col" className="px-3 py-2 font-normal">
+              Status
+            </th>
           </tr>
         </thead>
         <tbody>
@@ -88,7 +118,9 @@ export function SpeedTable({ view, baseline, refName }: { view: SpeedRunView; ba
                   <div className="text-muted [overflow-wrap:anywhere]">
                     -ngl {candidate.ngl} · {candidate.ctk}/{candidate.ctv} · FA {candidate.fa}
                     {candidate.ot ? " · experts on CPU" : ""}
-                    {candidate.b != null || candidate.ub != null ? ` · -b ${candidate.b ?? 2048} -ub ${candidate.ub ?? 512}` : ""}
+                    {candidate.b != null || candidate.ub != null
+                      ? ` · -b ${candidate.b ?? 2048} -ub ${candidate.ub ?? 512}`
+                      : ""}
                     {candidate.threads ? ` · -t ${candidate.threads.t} -tb ${candidate.threads.tb}` : ""}
                     {cpuSideMib(outcome) ? ` · ${fmtGb(cpuSideMib(outcome))} on CPU side` : ""}
                   </div>
@@ -96,9 +128,13 @@ export function SpeedTable({ view, baseline, refName }: { view: SpeedRunView; ba
                 </td>
                 <td className="px-2 py-2 text-right text-fg">{readingText(outcome.pp)}</td>
                 <td className="px-2 py-2 text-right text-fg">{readingText(outcome.tg)}</td>
-                {base && <td className={`px-2 py-2 text-right ${d?.tone ?? "text-muted"}`}>{d?.text ?? "reference"}</td>}
+                {base && (
+                  <td className={`px-2 py-2 text-right ${d?.tone ?? "text-muted"}`}>{d?.text ?? "reference"}</td>
+                )}
                 <td className="px-2 py-2 text-right text-fg-2">{fmtGb(outcome.vramPeakMib)}</td>
-                <td className={`px-3 py-2 ${failed || spill != null ? "text-danger" : "text-fg-2"}`}>{statusText(outcome)}</td>
+                <td className={`px-3 py-2 ${failed || spill != null ? "text-danger" : "text-fg-2"}`}>
+                  {statusText(outcome)}
+                </td>
               </tr>
             );
           })}
@@ -111,17 +147,31 @@ export function SpeedTable({ view, baseline, refName }: { view: SpeedRunView; ba
 function runProgress(run: FlowRun): number {
   const total = run.test.items_total ?? run.items.length;
   if (!total) return 5;
-  const done = run.items.filter((i) => ["done", "failed", "failed_oom", "failed_timeout", "failed_unsupported", "cancelled", "skipped"].includes(i.status)).length;
+  const done = run.items.filter((i) =>
+    ["done", "failed", "failed_oom", "failed_timeout", "failed_unsupported", "cancelled", "skipped"].includes(i.status)
+  ).length;
   return Math.max(5, (done / total) * 100);
 }
 
 export function RunProgress({ run }: { run: FlowRun }) {
-  const live = run.items.find((i) => !["done", "failed", "failed_oom", "failed_timeout", "failed_unsupported", "cancelled", "skipped", "queued"].includes(i.status));
+  const live = run.items.find(
+    (i) =>
+      ![
+        "done",
+        "failed",
+        "failed_oom",
+        "failed_timeout",
+        "failed_unsupported",
+        "cancelled",
+        "skipped",
+        "queued",
+      ].includes(i.status)
+  );
   return (
     <div className="flex flex-col gap-1.5" aria-live="polite">
       <ProgressBar pct={runProgress(run)} live />
       <span className="font-mono text-xs text-fg-2">
-        {run.test.status === "scheduled" ? "queued on the machine" : live?.detail ?? "running"}
+        {run.test.status === "scheduled" ? "queued on the machine" : (live?.detail ?? "running")}
       </span>
     </div>
   );
@@ -144,7 +194,12 @@ export function BaselineSection({
   const active = !!run && isActive(run.test);
   const view = speedRunView(run);
   const outcome = view?.rows[0]?.outcome ?? null;
-  const eta = estimateSpeedRunSeconds({ candidates: 1, repeats: ctx.repeats, promptTokens: w.promptTokens, nGen: w.nGen });
+  const eta = estimateSpeedRunSeconds({
+    candidates: 1,
+    repeats: ctx.repeats,
+    promptTokens: w.promptTokens,
+    nGen: w.nGen,
+  });
 
   async function start() {
     setError(null);
@@ -179,9 +234,13 @@ export function BaselineSection({
       </StepTitle>
       <p className="mb-3 text-sm text-fg-2">
         llama-server at {ctxLabel(ctx.targetCtx)} context{" "}
-        {ctx.machine === "dgpu" ? "with every layer on the GPU" : ctx.machine === "unified" ? "in the shared memory pool" : "on the CPU"} and
-        llama.cpp&apos;s own defaults: one {w.promptTokens.toLocaleString("en-US")}-token
-        prompt, then {w.nGen} generated tokens, {ctx.repeats === 1 ? "once" : `${ctx.repeats} times`}.
+        {ctx.machine === "dgpu"
+          ? "with every layer on the GPU"
+          : ctx.machine === "unified"
+            ? "in the shared memory pool"
+            : "on the CPU"}{" "}
+        and llama.cpp&apos;s own defaults: one {w.promptTokens.toLocaleString("en-US")}-token prompt, then {w.nGen}{" "}
+        generated tokens, {ctx.repeats === 1 ? "once" : `${ctx.repeats} times`}.
         {w.shrunk && ` The prompt is shortened from 4,096 so prompt + generation fit in ${ctxLabel(ctx.targetCtx)}.`}
       </p>
       <div className="flex flex-wrap items-center gap-3">
@@ -190,20 +249,40 @@ export function BaselineSection({
         </Btn>
         <span className="font-mono text-xs text-muted">{fmtDuration(eta)} incl. model load</span>
       </div>
-      {error && <div className="mt-3"><Notice tone="fail">{error}</Notice></div>}
-      {run && active && <div className="mt-3"><RunProgress run={run} /></div>}
+      {error && (
+        <div className="mt-3">
+          <Notice tone="fail">{error}</Notice>
+        </div>
+      )}
+      {run && active && (
+        <div className="mt-3">
+          <RunProgress run={run} />
+        </div>
+      )}
       {outcome && outcome.status === "done" && (
         <div className="mt-4 grid grid-cols-1 gap-3 sm:grid-cols-3">
-          <StatCard label="Generation · tg" value={readingText(outcome.tg)} sub={`tok/s · ${outcome.tg && outcome.tg.samples < 2 ? "single run, no spread" : `${outcome.tg?.samples ?? 0} runs`}`} />
-          <StatCard label="Prompt · pp" value={readingText(outcome.pp)} sub={`tok/s · ${w.promptTokens.toLocaleString("en-US")}-token prompt`} />
-          <StatCard label="VRAM peak" value={fmtGb(outcome.vramPeakMib)} sub={spill != null ? `${fmtGb(spill)} lived in system RAM` : "nothing spilled"} />
+          <StatCard
+            label="Generation · tg"
+            value={readingText(outcome.tg)}
+            sub={`tok/s · ${outcome.tg && outcome.tg.samples < 2 ? "single run, no spread" : `${outcome.tg?.samples ?? 0} runs`}`}
+          />
+          <StatCard
+            label="Prompt · pp"
+            value={readingText(outcome.pp)}
+            sub={`tok/s · ${w.promptTokens.toLocaleString("en-US")}-token prompt`}
+          />
+          <StatCard
+            label="VRAM peak"
+            value={fmtGb(outcome.vramPeakMib)}
+            sub={spill != null ? `${fmtGb(spill)} lived in system RAM` : "nothing spilled"}
+          />
         </div>
       )}
       {outcome && spill != null && (
         <div className="mt-3">
           <Notice tone="warn">
-            It ran, but {fmtGb(spill)} of its GPU memory lived in system RAM — the driver paged it out instead of failing. The context and offload
-            step finds placements that keep it on the GPU.
+            It ran, but {fmtGb(spill)} of its GPU memory lived in system RAM — the driver paged it out instead of
+            failing. The context and offload step finds placements that keep it on the GPU.
           </Notice>
         </div>
       )}
@@ -216,8 +295,8 @@ export function BaselineSection({
         </div>
       )}
       <p className="mt-3 text-xs text-muted">
-        Prompt speed through llama-server with flash attention on can read lower than llama-bench on some GPUs; every speed test here uses the same
-        harness, so the comparisons stay like for like.
+        Prompt speed through llama-server with flash attention on can read lower than llama-bench on some GPUs; every
+        speed test here uses the same harness, so the comparisons stay like for like.
       </p>
     </Panel>
   );
@@ -264,7 +343,12 @@ export function ConfirmSection({
   const view = speedRunView(run);
   const baseView = speedRunView(baselineRun);
   const list = candidates.slice(0, MAX_SPEED_CANDIDATES - 1);
-  const eta = estimateSpeedRunSeconds({ candidates: list.length + 1, repeats: ctx.repeats, promptTokens: w.promptTokens, nGen: w.nGen });
+  const eta = estimateSpeedRunSeconds({
+    candidates: list.length + 1,
+    repeats: ctx.repeats,
+    promptTokens: w.promptTokens,
+    nGen: w.nGen,
+  });
 
   async function start() {
     setError(null);
@@ -302,9 +386,9 @@ export function ConfirmSection({
       <p className="mb-3 text-sm text-fg-2">
         {intro ?? (
           <>
-            Fit maximises layers, not speed — on some cards generation peaks below full offload. Each config below gets a real load at{" "}
-            {ctxLabel(ctx.targetCtx)}, the same {w.promptTokens.toLocaleString("en-US")}-token prompt and {w.nGen} generated tokens, next to{" "}
-            {refName}.
+            Fit maximises layers, not speed — on some cards generation peaks below full offload. Each config below gets
+            a real load at {ctxLabel(ctx.targetCtx)}, the same {w.promptTokens.toLocaleString("en-US")}-token prompt and{" "}
+            {w.nGen} generated tokens, next to {refName}.
           </>
         )}
       </p>
@@ -313,7 +397,10 @@ export function ConfirmSection({
       ) : (
         <ul className="mb-3 flex flex-col border-t border-border">
           {list.map((c) => (
-            <li key={candidateKey(c)} className="flex flex-wrap items-center gap-x-4 gap-y-1 border-b border-border px-3 py-2 last:border-b-0">
+            <li
+              key={candidateKey(c)}
+              className="flex flex-wrap items-center gap-x-4 gap-y-1 border-b border-border px-3 py-2 last:border-b-0"
+            >
               <span className="min-w-0 flex-[1_1_220px]">
                 <span className="block text-sm font-medium">{c.label}</span>
                 <span className="block font-mono text-xs text-muted [overflow-wrap:anywhere]">
@@ -324,7 +411,12 @@ export function ConfirmSection({
                 </span>
               </span>
               {onRemove && (
-                <Btn kind="ghost" onClick={() => onRemove(candidateKey(c))} disabled={active} aria-label={`Remove ${c.label}`}>
+                <Btn
+                  kind="ghost"
+                  onClick={() => onRemove(candidateKey(c))}
+                  disabled={active}
+                  aria-label={`Remove ${c.label}`}
+                >
                   Remove
                 </Btn>
               )}
@@ -350,11 +442,23 @@ export function ConfirmSection({
           {disabledReason ?? `${ctx.worker.displayName} is offline — start its worker to measure.`}
         </p>
       )}
-      {error && <div className="mt-3"><Notice tone="fail">{error}</Notice></div>}
-      {run && active && <div className="mt-3"><RunProgress run={run} /></div>}
+      {error && (
+        <div className="mt-3">
+          <Notice tone="fail">{error}</Notice>
+        </div>
+      )}
+      {run && active && (
+        <div className="mt-3">
+          <RunProgress run={run} />
+        </div>
+      )}
       {view && (
         <div className="mt-4 flex flex-col gap-4">
-          <SpeedTable view={view} baseline={view.rows.some((r) => r.candidate.source === "baseline") ? view : baseView} refName={refName} />
+          <SpeedTable
+            view={view}
+            baseline={view.rows.some((r) => r.candidate.source === "baseline") ? view : baseView}
+            refName={refName}
+          />
           <SpeedBars view={view} chosen={best?.row.candidate ?? carried?.candidate ?? null} />
           {best && (
             <div className="relative bg-surface p-5 sm:px-6">
@@ -362,22 +466,35 @@ export function ConfirmSection({
               <div className="mt-2 grid grid-cols-1 gap-4 sm:grid-cols-3">
                 <div>
                   <Kicker>Generation · tg</Kicker>
-                  <div className="font-display text-[40px] font-semibold leading-none">{fmtTps(best.row.outcome.tg?.mean)}</div>
+                  <div className="font-display text-[40px] font-semibold leading-none">
+                    {fmtTps(best.row.outcome.tg?.mean)}
+                  </div>
                   <div className="text-xs text-fg-2">tok/s · {best.tgDelta}</div>
                 </div>
                 <div>
                   <Kicker>Prompt · pp</Kicker>
-                  <div className="font-display text-[40px] font-semibold leading-none">{fmtTps(best.row.outcome.pp?.mean)}</div>
+                  <div className="font-display text-[40px] font-semibold leading-none">
+                    {fmtTps(best.row.outcome.pp?.mean)}
+                  </div>
                   <div className="text-xs text-fg-2">tok/s · {w.promptTokens.toLocaleString("en-US")}-token prompt</div>
                 </div>
                 <div>
                   <Kicker>Context</Kicker>
                   <div className="font-display text-[40px] font-semibold leading-none">{ctxLabel(ctx.targetCtx)}</div>
-                  <div className="text-xs text-fg-2">{spilledMib(best.row.outcome) != null ? "spilled — see the table" : "measured, nothing spilled"}</div>
+                  <div className="text-xs text-fg-2">
+                    {spilledMib(best.row.outcome) != null ? "spilled — see the table" : "measured, nothing spilled"}
+                  </div>
                 </div>
               </div>
               <div className="mt-4">
-                <CopyCommand command={serverCommandLine(ctx.modelFile, ctx.targetCtx, best.row.candidate, weightLoadFlags(ctx.build, [best.row.outcome.error]))} />
+                <CopyCommand
+                  command={serverCommandLine(
+                    ctx.modelFile,
+                    ctx.targetCtx,
+                    best.row.candidate,
+                    weightLoadFlags(ctx.build, [best.row.outcome.error])
+                  )}
+                />
               </div>
               <p className="mt-3 text-sm text-fg-2">
                 <strong className="font-semibold text-fg">Why this one:</strong> {best.why}
@@ -390,7 +507,9 @@ export function ConfirmSection({
         <div className="mt-3">
           <Notice tone="warn">
             No config finished cleanly — see the reasons in the table.
-            {carried ? ` The next step builds on the fastest one that finished, ${carried.candidate.label}${carried.spilled ? ", which spilled" : ""}.` : ""}
+            {carried
+              ? ` The next step builds on the fastest one that finished, ${carried.candidate.label}${carried.spilled ? ", which spilled" : ""}.`
+              : ""}
           </Notice>
         </div>
       )}
@@ -400,7 +519,10 @@ export function ConfirmSection({
 
 /** The config the next step builds on: the recommendation, else (when every
  * config spilled) the fastest one that finished, flagged as spilled. */
-export function carryForward(view: SpeedRunView | null, refName?: string): { candidate: SpeedCandidate; spilled: boolean } | null {
+export function carryForward(
+  view: SpeedRunView | null,
+  refName?: string
+): { candidate: SpeedCandidate; spilled: boolean } | null {
   if (!view) return null;
   const rec = recommend(view, refName);
   if (rec) return { candidate: rec.row.candidate, spilled: false };
@@ -420,7 +542,9 @@ export function recommend(
   const clean = view.rows.filter((r) => r.outcome.status === "done" && r.outcome.tg && spilledMib(r.outcome) == null);
   if (clean.length === 0) return null;
   const base = view.rows.find((r) => r.candidate.source === "baseline")?.outcome ?? null;
-  const sorted = [...clean].sort((a, b) => (b.outcome.tg!.mean - a.outcome.tg!.mean) || ((b.outcome.pp?.mean ?? 0) - (a.outcome.pp?.mean ?? 0)));
+  const sorted = [...clean].sort(
+    (a, b) => b.outcome.tg!.mean - a.outcome.tg!.mean || (b.outcome.pp?.mean ?? 0) - (a.outcome.pp?.mean ?? 0)
+  );
   let pick = sorted[0];
   const cmp = base ? compareToBaseline(pick.outcome.tg, base.tg) : null;
   // A "winner" inside the noise doesn't replace the default when the default ran clean.

@@ -10,12 +10,20 @@ describe("memory trace", () => {
       sharedMib: 29716480 / 1048576,
     });
     expect(parseTraceLine("t=1758000000123 d=338620416 s=0")).toMatchObject({ sharedMib: 0 });
-    expect(parseTraceLine("t=1758000000123 d= s=")).toEqual({ atMs: 1758000000123, dedicatedMib: null, sharedMib: null });
+    expect(parseTraceLine("t=1758000000123 d= s=")).toEqual({
+      atMs: 1758000000123,
+      dedicatedMib: null,
+      sharedMib: null,
+    });
     expect(parseTraceLine("WARNING: something")).toBeNull();
   });
 
   it("still reads a line without shared as dedicated only", () => {
-    expect(parseTraceLine("t=1758000000123 d=338620416")).toEqual({ atMs: 1758000000123, dedicatedMib: 338620416 / 1048576, sharedMib: null });
+    expect(parseTraceLine("t=1758000000123 d=338620416")).toEqual({
+      atMs: 1758000000123,
+      dedicatedMib: 338620416 / 1048576,
+      sharedMib: null,
+    });
   });
 
   it("anchors the counter on the pid's trailing underscore and exits with either process", () => {

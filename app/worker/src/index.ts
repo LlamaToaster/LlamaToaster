@@ -85,7 +85,11 @@ try {
 
 // N4 -- ships the bundled default quality corpus into corpora/ so a quality
 // run never needs a manually placed dataset for the common case.
-ensureDefaultQualityCorpus(join(config.model_dir, "corpora"), join(__dirname, "..", "assets", "default-corpus.txt"), log);
+ensureDefaultQualityCorpus(
+  join(config.model_dir, "corpora"),
+  join(__dirname, "..", "assets", "default-corpus.txt"),
+  log
+);
 
 // run_id is always a uuid (app/server/src/routes/tests/trigger.ts's uuid()), but it also
 // names files on this machine (the run log here, raw dumps in vps-client.ts's
@@ -107,8 +111,7 @@ const detectedHardware = await detectHardware();
 // which the server refreshes daily from AMD's docs -- fetched here only when it
 // can matter (no pinned backend, an AMD GPU present). If the server can't be
 // reached, detectBackend falls back to its built-in snapshot of that list.
-const needsRocmList =
-  !config.backend && detectedHardware.gpu.some((g) => /amd|advanced micro devices/i.test(g.vendor));
+const needsRocmList = !config.backend && detectedHardware.gpu.some((g) => /amd|advanced micro devices/i.test(g.vendor));
 const rocmSupport = needsRocmList ? await getRocmSupport(config.url) : null;
 // Mutable: activating a build of another backend switches the machine to it
 // (executeActivateBuildJob), since every test picks its build by this value.
@@ -260,15 +263,11 @@ await auth.ensureAuthCredential();
 await auth.ensureMachineKeyRegistered();
 
 // Now start the reconciliation with the auth token
-void runStartupReconciliation(
-  config.model_dir,
-  localModelCache,
-  config.url,
-  authToken,
-  config.raw_json_dir
-).catch((err) => {
-  log.error(`Startup reconciliation failed: ${err instanceof Error ? err.message : String(err)}`);
-});
+void runStartupReconciliation(config.model_dir, localModelCache, config.url, authToken, config.raw_json_dir).catch(
+  (err) => {
+    log.error(`Startup reconciliation failed: ${err instanceof Error ? err.message : String(err)}`);
+  }
+);
 
 scanBuildsDir(buildsDir, machine);
 
@@ -282,7 +281,9 @@ try {
   log.warn(`could not check for leftover llama.cpp processes: ${err instanceof Error ? err.message : String(err)}`);
 }
 
-await daemon.start().catch((err) => log.warn(`daemon start failed: ${err instanceof Error ? err.message : String(err)}`));
+await daemon
+  .start()
+  .catch((err) => log.warn(`daemon start failed: ${err instanceof Error ? err.message : String(err)}`));
 heartbeat.startHeartbeatLoop();
 void daemonTelemetryLoop();
 void runQueueLoop({

@@ -94,7 +94,9 @@ export function HardwareSummary({
   // Inline: the GPU entries stay together (", "-joined) as one segment.
   const gpuItems = items.filter((it) => it.label.startsWith("GPU"));
   const segments: ReactNode[] = [
-    ...items.filter((it) => !it.label.startsWith("GPU")).map((it) => (it.label === "RAM" ? <>RAM {it.value}</> : it.value)),
+    ...items
+      .filter((it) => !it.label.startsWith("GPU"))
+      .map((it) => (it.label === "RAM" ? <>RAM {it.value}</> : it.value)),
     gpuItems.length > 0
       ? gpuItems.map((it, i) => (
           <Fragment key={i}>

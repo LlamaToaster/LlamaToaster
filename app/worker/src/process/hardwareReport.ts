@@ -48,7 +48,8 @@ export function createHardwareReport({
   async function refreshListedDevices(): Promise<void> {
     const binary = machine.activeBuild?.serverPath ?? machine.activeBuild?.path;
     if (!machine.activeBuild || !binary) return;
-    const fresh = listedDevicesBuildTag === machine.activeBuild.tag && Date.now() - listedDevicesAtMs < LISTED_DEVICES_REFRESH_MS;
+    const fresh =
+      listedDevicesBuildTag === machine.activeBuild.tag && Date.now() - listedDevicesAtMs < LISTED_DEVICES_REFRESH_MS;
     if (fresh) return;
     listedDevicesAtMs = Date.now();
     listedDevicesBuildTag = machine.activeBuild.tag;
@@ -100,7 +101,9 @@ export function createHardwareReport({
       })
       .catch((err) => {
         kvRowsFailed = { build: build.tag, atMs: Date.now() };
-        log.warn(`K/V row-list probe failed on build ${build.tag}: ${err instanceof Error ? err.message : String(err)}`);
+        log.warn(
+          `K/V row-list probe failed on build ${build.tag}: ${err instanceof Error ? err.message : String(err)}`
+        );
       })
       .finally(() => {
         kvRowsProbing = false;

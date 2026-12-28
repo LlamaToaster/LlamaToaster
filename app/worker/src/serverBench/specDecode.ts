@@ -48,7 +48,12 @@ interface SpecDecodeCheck {
 // Still logs unconditionally (not just the bad cases) so the worker's own
 // log has a permanent record, but the *return value* is what actually
 // reaches the stored run item / CSV export -- see runServerBench.
-export async function checkSpecDecodeMetrics(port: number, label: string, repeats: number, log?: BenchLogger): Promise<SpecDecodeCheck> {
+export async function checkSpecDecodeMetrics(
+  port: number,
+  label: string,
+  repeats: number,
+  log?: BenchLogger
+): Promise<SpecDecodeCheck> {
   const metrics = await fetchSpecDecodeMetrics(port);
   if (!metrics) {
     const warning =
@@ -70,6 +75,8 @@ export async function checkSpecDecodeMetrics(port: number, label: string, repeat
     log?.warn(`${label}: ${warning}`);
     return { metrics, warning };
   }
-  log?.info(`${label}: MTP draft model confirmed working -- ${metrics.accepted}/${metrics.drafted} drafted tokens accepted (${rate.toFixed(1)}%)`);
+  log?.info(
+    `${label}: MTP draft model confirmed working -- ${metrics.accepted}/${metrics.drafted} drafted tokens accepted (${rate.toFixed(1)}%)`
+  );
   return { metrics };
 }

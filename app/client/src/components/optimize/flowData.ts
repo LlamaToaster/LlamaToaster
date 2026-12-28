@@ -1,5 +1,11 @@
 import type { ResultRow, SweepConfig, TestItem } from "../../types";
-import type { SpeedCandidate, SpeedReading, SpeedRunSpec, ThreadSweepItem, ThreadSweepSpec } from "../../../../../shared/speedRun.js";
+import type {
+  SpeedCandidate,
+  SpeedReading,
+  SpeedRunSpec,
+  ThreadSweepItem,
+  ThreadSweepSpec,
+} from "../../../../../shared/speedRun.js";
 import type { FlowRun } from "./useOptimizeFlow";
 
 // Turning a flow run's items/results into the numbers the cards show.
@@ -104,12 +110,18 @@ export function threadRunView(run: FlowRun | null): ThreadRunView | null {
   const outcomes = itemOutcomes(run, spec.items.length, spec.repeats);
   return {
     spec,
-    rows: spec.items.map((item, i) => ({ item, outcome: outcomes[i], reading: item.role === "t" ? outcomes[i].tg : outcomes[i].pp })),
+    rows: spec.items.map((item, i) => ({
+      item,
+      outcome: outcomes[i],
+      reading: item.role === "t" ? outcomes[i].tg : outcomes[i].pp,
+    })),
   };
 }
 
 export function isFailed(status: ItemOutcome["status"]): boolean {
-  return status === "failed" || status === "failed_oom" || status === "failed_timeout" || status === "failed_unsupported";
+  return (
+    status === "failed" || status === "failed_oom" || status === "failed_timeout" || status === "failed_unsupported"
+  );
 }
 
 /** Spill worth mentioning: more than a quarter GB of the process's GPU memory in system RAM. */

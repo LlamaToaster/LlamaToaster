@@ -1,34 +1,34 @@
 #!/usr/bin/env node
-'use strict';
+"use strict";
 
-const { spawnSync } = require('node:child_process');
-const path = require('node:path');
-const fs = require('node:fs');
+const { spawnSync } = require("node:child_process");
+const path = require("node:path");
+const fs = require("node:fs");
 
 // app/bin/ -> the repository root, where package.json and node_modules are.
-const repoRoot = path.join(__dirname, '..', '..');
-const appDir = path.join(repoRoot, 'app');
+const repoRoot = path.join(__dirname, "..", "..");
+const appDir = path.join(repoRoot, "app");
 
 // ── tsx resolution ──────────────────────────────────────────────────────────
 // Prefer the local node_modules/.bin symlink (works for a cloned checkout);
 // fall back to a globally-installed tsx (works after `npm install -g .`).
 function resolveTsc() {
-  const isWindows = process.platform === 'win32';
-  const ext = isWindows ? '.cmd' : '';
-  const localBin = path.join(repoRoot, 'node_modules', '.bin', 'tsx' + ext);
+  const isWindows = process.platform === "win32";
+  const ext = isWindows ? ".cmd" : "";
+  const localBin = path.join(repoRoot, "node_modules", ".bin", "tsx" + ext);
   if (fs.existsSync(localBin)) {
     // .cmd files must be invoked through cmd.exe on Windows. Use an absolute
     // path — cmd.exe /c with a relative path doesn't resolve correctly.
     if (isWindows) {
-      const absBin = path.resolve(repoRoot, 'node_modules', '.bin', 'tsx.cmd');
-      return { cmd: 'cmd.exe', args: ['/c', absBin] };
+      const absBin = path.resolve(repoRoot, "node_modules", ".bin", "tsx.cmd");
+      return { cmd: "cmd.exe", args: ["/c", absBin] };
     }
     return { cmd: localBin, args: [] };
   }
 
   // Quick probe: is tsx on PATH?
-  const probe = spawnSync('tsx', ['--version'], { stdio: 'pipe' });
-  if (probe.status === 0) return { cmd: 'tsx', args: [] };
+  const probe = spawnSync("tsx", ["--version"], { stdio: "pipe" });
+  if (probe.status === 0) return { cmd: "tsx", args: [] };
 
   return null;
 }
@@ -36,9 +36,7 @@ function resolveTsc() {
 function ensureTsc() {
   const tsx = resolveTsc();
   if (!tsx) {
-    console.error(
-      'tsx not found — run "npm install" first (it installs tsx as a dependency).'
-    );
+    console.error('tsx not found — run "npm install" first (it installs tsx as a dependency).');
     process.exit(1);
   }
   return tsx;
@@ -49,9 +47,9 @@ function ensureTsc() {
 function runServer() {
   const { cmd, args } = ensureTsc();
   // Same cwd as `npm run server`: the database and run logs live there.
-  const result = spawnSync(cmd, [...args, 'app/server/src/index.ts'], {
+  const result = spawnSync(cmd, [...args, "app/server/src/index.ts"], {
     cwd: repoRoot,
-    stdio: 'inherit',
+    stdio: "inherit",
   });
   process.exit(result.status ?? 1);
 }
@@ -59,17 +57,17 @@ function runServer() {
 function runWorker() {
   const { cmd, args } = ensureTsc();
   // Same cwd as `npm run worker` (app/worker's start script does `cd ..`).
-  const result = spawnSync(cmd, [...args, 'worker/src/index.ts'], {
+  const result = spawnSync(cmd, [...args, "worker/src/index.ts"], {
     cwd: appDir,
-    stdio: 'inherit',
+    stdio: "inherit",
   });
   process.exit(result.status ?? 1);
 }
 
 function runSetup() {
-  const isWindows = process.platform === 'win32';
-  const scriptName = isWindows ? 'setup-worker.ps1' : 'setup-worker.sh';
-  const scriptPath = path.join(appDir, 'worker', scriptName);
+  const isWindows = process.platform === "win32";
+  const scriptName = isWindows ? "setup-worker.ps1" : "setup-worker.sh";
+  const scriptPath = path.join(appDir, "worker", scriptName);
 
   if (!fs.existsSync(scriptPath)) {
     console.error(`Setup script not found: ${scriptPath}`);
@@ -80,15 +78,13 @@ function runSetup() {
   const scriptArgs = process.argv.slice(3);
 
   if (isWindows) {
-    const result = spawnSync(
-      'powershell.exe',
-      ['-ExecutionPolicy', 'Bypass', '-File', scriptPath, ...scriptArgs],
-      { stdio: 'inherit' }
-    );
+    const result = spawnSync("powershell.exe", ["-ExecutionPolicy", "Bypass", "-File", scriptPath, ...scriptArgs], {
+      stdio: "inherit",
+    });
     process.exit(result.status ?? 1);
   } else {
-    const result = spawnSync('bash', [scriptPath, ...scriptArgs], {
-      stdio: 'inherit',
+    const result = spawnSync("bash", [scriptPath, ...scriptArgs], {
+      stdio: "inherit",
     });
     process.exit(result.status ?? 1);
   }
@@ -115,21 +111,21 @@ Examples:
 
 // ── dispatch ────────────────────────────────────────────────────────────────
 
-const command = process.argv[2] ?? 'server';
+const command = process.argv[2] ?? "server";
 
 switch (command) {
-  case 'server':
+  case "server":
   case undefined:
     runServer();
     break;
-  case 'worker':
+  case "worker":
     runWorker();
     break;
-  case 'setup':
+  case "setup":
     runSetup();
     break;
-  case '-h':
-  case '--help':
+  case "-h":
+  case "--help":
     showHelp();
     break;
   default:

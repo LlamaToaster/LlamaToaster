@@ -428,9 +428,7 @@ export function scoreProfiles(input: ScoringInput): ScoringResult {
     // `unverified` Max Speed card may be emitted with that gate waived,
     // visibly distinct and excluded from downstream defaults.
     const onlyStability =
-      stabilityOnlyFailures.length > 0 &&
-      tallies.suspect_samples === 0 &&
-      tallies.missing_pp_or_tg === 0;
+      stabilityOnlyFailures.length > 0 && tallies.suspect_samples === 0 && tallies.missing_pp_or_tg === 0;
     if (onlyStability) {
       const best = argmax(stabilityOnlyFailures, (c) => combined(c, weights));
       if (best) {
@@ -489,9 +487,7 @@ function emitCards(
       title: "Max Speed",
       config: best,
       unverified: false,
-      basis: `argmax of ${weights.wPP.toFixed(2)}·P̂P + ${weights.wTG.toFixed(
-        2
-      )}·T̂G — measured speed only`,
+      basis: `argmax of ${weights.wPP.toFixed(2)}·P̂P + ${weights.wTG.toFixed(2)}·T̂G — measured speed only`,
     });
   } else {
     result.hidden.push({
@@ -610,5 +606,4 @@ export function goalLabel(goals: GoalsConfig): string {
 
 // Every profile card carries this: the boundary is that quality is never
 // measured by any of these rankings.
-export const QUALITY_NOT_MEASURED_DISCLAIMER =
-  "Ranked on measured speed and memory — output quality was not measured.";
+export const QUALITY_NOT_MEASURED_DISCLAIMER = "Ranked on measured speed and memory — output quality was not measured.";

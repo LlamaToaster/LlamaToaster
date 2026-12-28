@@ -38,20 +38,13 @@ const WORKLOAD_CHOICES: { value: WorkloadShape; label: string }[] = [
   { value: "even", label: "Even" },
 ];
 
-export function GoalQuestionnaire({
-  goals,
-  onChange,
-  trainedCtx,
-  affordability,
-  unset,
-}: GoalQuestionnaireProps) {
+export function GoalQuestionnaire({ goals, onChange, trainedCtx, affordability, unset }: GoalQuestionnaireProps) {
   const [kvPresetOpen, setKvPresetOpen] = useState(false);
   const [targetText, setTargetText] = useState(goals.target_ctx != null ? String(goals.target_ctx) : "");
   const kvPresetId = useId();
   const clampId = useId();
 
-  const clamped =
-    goals.target_ctx != null && trainedCtx != null && trainedCtx > 0 && Number(targetText) > trainedCtx;
+  const clamped = goals.target_ctx != null && trainedCtx != null && trainedCtx > 0 && Number(targetText) > trainedCtx;
 
   // M2's stated default: min(32k, trained_ctx). Shown as a placeholder, not
   // written into goals.target_ctx, so an untouched field still stores null
@@ -64,10 +57,7 @@ export function GoalQuestionnaire({
   // without a maximum context, "how full" has nothing to be a fraction OF,
   // so the field stays the plain number entry below instead of inventing
   // stops against a house number.
-  const ctxStops = useMemo(
-    () => (trainedCtx != null && trainedCtx > 0 ? sliderStops(trainedCtx) : []),
-    [trainedCtx]
-  );
+  const ctxStops = useMemo(() => (trainedCtx != null && trainedCtx > 0 ? sliderStops(trainedCtx) : []), [trainedCtx]);
   // Never written to state on its own -- this only positions the thumb.
   // Unset (target_ctx == null) previews at the suggested default, same as
   // the number field's placeholder, so neither control fabricates an answer
@@ -146,7 +136,11 @@ export function GoalQuestionnaire({
               drives ranking and which cards appear
             </small>
           </span>
-          <div className="mt-2 inline-flex overflow-hidden rounded-lg border border-border-strong" role="radiogroup" aria-label="Goal">
+          <div
+            className="mt-2 inline-flex overflow-hidden rounded-lg border border-border-strong"
+            role="radiogroup"
+            aria-label="Goal"
+          >
             {GOAL_CHOICES.map((choice) => (
               <button
                 key={choice.value}
@@ -169,12 +163,14 @@ export function GoalQuestionnaire({
               without it, argmax-context degenerates into "quantize
               everything and crawl". */}
           <div
-            className={goals.goal === "max_context" ? "mt-2.5 rounded-lg border border-dashed border-border p-2.5" : "hidden"}
+            className={
+              goals.goal === "max_context" ? "mt-2.5 rounded-lg border border-dashed border-border p-2.5" : "hidden"
+            }
             aria-expanded={goals.goal === "max_context"}
           >
             <span className="text-[12px] text-muted">
-              <b className="text-fg">Usable-speed floor</b> — without it, argmax-context degenerates into
-              “quantize everything and crawl”:
+              <b className="text-fg">Usable-speed floor</b> — without it, argmax-context degenerates into “quantize
+              everything and crawl”:
             </span>
             <span className="ml-2 inline-flex gap-1.5" role="radiogroup" aria-label="Usable-speed floor">
               {SPEED_FLOOR_CHOICES.map((frac) => (
@@ -318,8 +314,7 @@ export function GoalQuestionnaire({
             {goals.target_ctx == null ? (
               <>
                 Suggested: {suggestedTarget.toLocaleString()} (min of 32 k and this model's maximum context) — left
-                blank, this stores a <span className="font-mono">target_unverified</span> marker instead of a fit
-                line.
+                blank, this stores a <span className="font-mono">target_unverified</span> marker instead of a fit line.
               </>
             ) : (
               <>Stored with the run, so scoring is reproducible without today’s defaults.</>
@@ -327,7 +322,9 @@ export function GoalQuestionnaire({
             {feasible && q8 && (
               <>
                 {" "}
-                Live feasibility: this card affords about <b className="text-fg">{formatTokens(feasible.tokens)}</b>{" "}
+                Live feasibility: this card affords about <b className="text-fg">
+                  {formatTokens(feasible.tokens)}
+                </b>{" "}
                 tokens at f16/f16 and <b className="text-fg">{formatTokens(q8.tokens)}</b> at q8_0/q8_0 · confidence{" "}
                 <b className="text-fg">{feasible.confidence}</b>.
               </>
@@ -336,7 +333,6 @@ export function GoalQuestionnaire({
               <> Affordability is unavailable for this model+machine — the estimate never fabricates a number.</>
             )}
           </p>
-
         </div>
 
         {/* Workload shape ------------------------------------------------------- */}
@@ -345,7 +341,11 @@ export function GoalQuestionnaire({
             C · Workload shape · Chat, docs, or even?
             <small className="mt-0.5 block text-[11px] font-normal text-muted">sets the pp/tg scoring weights</small>
           </span>
-          <div className="mt-2 inline-flex overflow-hidden rounded-lg border border-border-strong" role="radiogroup" aria-label="Workload shape">
+          <div
+            className="mt-2 inline-flex overflow-hidden rounded-lg border border-border-strong"
+            role="radiogroup"
+            aria-label="Workload shape"
+          >
             {WORKLOAD_CHOICES.map((choice) => (
               <button
                 key={choice.value}
@@ -369,8 +369,8 @@ export function GoalQuestionnaire({
               (wPP {WORKLOAD_WEIGHTS[goals.workload].wPP.toFixed(2)} · wTG{" "}
               {WORKLOAD_WEIGHTS[goals.workload].wTG.toFixed(2)})
             </span>
-            . Answers are stored as configuration under the root run’s <span className="font-mono">goals</span> key
-            — reproducible, never re-measured.
+            . Answers are stored as configuration under the root run’s <span className="font-mono">goals</span> key —
+            reproducible, never re-measured.
           </p>
         </div>
 

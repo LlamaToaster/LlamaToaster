@@ -104,7 +104,9 @@ export function useOptimizeFlow(workerId: string, modelId: string, urlFlowId: st
       const latestFit = (kv: boolean) =>
         [...detailed].reverse().find((r) => r.test.kind === "fit" && (stepOf(r.test) === "kv_fit") === kv) ?? null;
       const [f, k] = await Promise.all(
-        [latestFit(false), latestFit(true)].map(async (r) => (r ? { testId: r.test.id, ...(await api.getFitPoints(r.test.id)) } : null))
+        [latestFit(false), latestFit(true)].map(async (r) =>
+          r ? { testId: r.test.id, ...(await api.getFitPoints(r.test.id)) } : null
+        )
       );
       if (my !== tick.current) return;
       setFit(f);

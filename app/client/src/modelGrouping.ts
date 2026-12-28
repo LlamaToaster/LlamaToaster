@@ -189,7 +189,10 @@ export function groupHfFilesByTier(files: HfFileEntry[]): HfQuantTier[] {
       sizeBytes: f.size_bytes,
     });
   }
-  const rankOf = (chip: HfQuantChip) => (chip.kind === "mmproj" || chip.kind === "imatrix" ? Infinity : quantBitRank(extractQuant(chip.file.split("/").pop() ?? chip.file)));
+  const rankOf = (chip: HfQuantChip) =>
+    chip.kind === "mmproj" || chip.kind === "imatrix"
+      ? Infinity
+      : quantBitRank(extractQuant(chip.file.split("/").pop() ?? chip.file));
   const table = [...chips.values()].filter((c) => c.kind === "quant" || c.kind === "aux");
   const tags = auxTags(table.map((c) => ({ path: c.file, sizeBytes: c.sizeBytes, level: String(rankOf(c)) })));
   const tiers = new Map<number, HfQuantChip[]>();

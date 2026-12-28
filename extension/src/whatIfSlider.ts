@@ -52,7 +52,8 @@ function valueAt(stops: number[], t: number): number {
 }
 
 /** Where stop i sits along the bar: the right half, 50%..100%; with no own size, the whole bar. */
-const stopPct = (i: number, n: number, own: number) => (own > 0 ? 50 : 0) + (n > 1 ? (i / (n - 1)) * (own > 0 ? 50 : 100) : 0);
+const stopPct = (i: number, n: number, own: number) =>
+  (own > 0 ? 50 : 0) + (n > 1 ? (i / (n - 1)) * (own > 0 ? 50 : 100) : 0);
 
 /** Where a value sits along the whole bar, 0..100%: up to the own size the bar is
  * linear (the memory you have, 0..50%); above it the larger stops follow on a log scale. */
@@ -81,16 +82,24 @@ function linearAt(own: number, px: number, width: number): number {
   return Math.max(Math.min(MIN_MIB, own), Math.min(own, Math.round(raw / STEP) * STEP));
 }
 
-const lowest = (m: WhatIfModel) => (m.own > 0 ? Math.min(MIN_MIB, m.own) : m.stops[0] ?? 0);
+const lowest = (m: WhatIfModel) => (m.own > 0 ? Math.min(MIN_MIB, m.own) : (m.stops[0] ?? 0));
 
 /** Draws the notches, places the lever, sets the slider's aria and fills the value cell. */
-export function drawWhatIf(parts: { notches: HTMLElement; track: HTMLElement; value: HTMLElement }, m: WhatIfModel, value: number) {
+export function drawWhatIf(
+  parts: { notches: HTMLElement; track: HTMLElement; value: HTMLElement },
+  m: WhatIfModel,
+  value: number
+) {
   const { own, stops, low } = m;
   const notch = (pct: number, cls = "") => `<i${cls} style="left:${pct.toFixed(3)}%"></i>`;
-  setHtml(parts.notches, low.slice(0, -1)
-    .map((s) => notch((s / own) * 50))
-    .concat(stops.map((_, i) => notch(stopPct(i, stops.length, own), i === 0 && own > 0 ? ' class="own"' : "")))
-    .join(""));
+  setHtml(
+    parts.notches,
+    low
+      .slice(0, -1)
+      .map((s) => notch((s / own) * 50))
+      .concat(stops.map((_, i) => notch(stopPct(i, stops.length, own), i === 0 && own > 0 ? ' class="own"' : "")))
+      .join("")
+  );
   const { track } = parts;
   track.querySelector<HTMLElement>(".lever")!.style.left = `${placeOf(m, value)}%`;
   track.setAttribute("aria-valuemin", String(+(lowest(m) / 1024).toFixed(1)));
@@ -106,13 +115,21 @@ export function drawWhatIf(parts: { notches: HTMLElement; track: HTMLElement; va
     return el;
   };
   const x = own > 0 ? value / own : 0;
-  if (own > 0) parts.value.replaceChildren(span("b", "amt", size(value)), span("span", "hw", ` · ${x >= 10 ? x.toFixed(0) : x < 0.1 ? +x.toFixed(2) : +x.toFixed(1)}× yours`));
+  if (own > 0)
+    parts.value.replaceChildren(
+      span("b", "amt", size(value)),
+      span("span", "hw", ` · ${x >= 10 ? x.toFixed(0) : x < 0.1 ? +x.toFixed(2) : +x.toFixed(1)}× yours`)
+    );
   else if (stops.length && value > 0) parts.value.replaceChildren(span("b", "amt", size(value)));
   else parts.value.replaceChildren(span("span", "hw", "none"));
 }
 
 /** Pointer and keyboard on the lever's track. `pick` gets the new size; `final` is false while dragging. */
-export function wireWhatIfTrack(track: HTMLElement, current: () => { model: WhatIfModel; value: number }, pick: (mib: number, final: boolean) => void) {
+export function wireWhatIfTrack(
+  track: HTMLElement,
+  current: () => { model: WhatIfModel; value: number },
+  pick: (mib: number, final: boolean) => void
+) {
   const at = (clientX: number, final: boolean) => {
     const { own, stops } = current().model;
     if (!stops.length) return;
@@ -134,7 +151,9 @@ export function wireWhatIfTrack(track: HTMLElement, current: () => { model: What
     track.setPointerCapture(e.pointerId);
     at(e.clientX, false);
   });
-  track.addEventListener("pointermove", (e) => { if (dragging) at(e.clientX, false); });
+  track.addEventListener("pointermove", (e) => {
+    if (dragging) at(e.clientX, false);
+  });
   const end = (e: PointerEvent) => {
     if (!dragging) return;
     dragging = false;
@@ -153,7 +172,8 @@ export function wireWhatIfTrack(track: HTMLElement, current: () => { model: What
       pick(e.key === "End" ? stops[stops.length - 1] : lowest(model), true);
       return;
     }
-    const d = e.key === "ArrowRight" || e.key === "ArrowUp" ? 1 : e.key === "ArrowLeft" || e.key === "ArrowDown" ? -1 : 0;
+    const d =
+      e.key === "ArrowRight" || e.key === "ArrowUp" ? 1 : e.key === "ArrowLeft" || e.key === "ArrowDown" ? -1 : 0;
     if (!d) return;
     e.preventDefault();
     // Up to the own size: 0.1 GB (Shift: 1 GB) like the keep-free lever. Above it, notch to notch.
@@ -163,7 +183,10 @@ export function wireWhatIfTrack(track: HTMLElement, current: () => { model: What
       next = Math.max(lowest(model), Math.min(own, Math.round((cur + d * step) / STEP) * STEP));
       if (d > 0 && cur + step >= own) next = own;
     } else {
-      next = d > 0 ? stops.find((s) => s > cur + 1) ?? stops[stops.length - 1] : stops.findLast((s) => s < cur - 1) ?? stops[0];
+      next =
+        d > 0
+          ? (stops.find((s) => s > cur + 1) ?? stops[stops.length - 1])
+          : (stops.findLast((s) => s < cur - 1) ?? stops[0]);
     }
     pick(next, true);
   });

@@ -23,8 +23,24 @@ type Phase = "loading" | "ready" | "unauthorized" | "error";
 
 const BACKDROPS = [
   { key: "app", label: "Models page", bg: "#1b1611", chip: "#13100c", border: "#3d3329", fg: "#f4efe6", dark: true },
-  { key: "hf-light", label: "Hugging Face, light", bg: "#ffffff", chip: "#ffffff", border: "#e5e7eb", fg: "#374151", dark: false },
-  { key: "hf-dark", label: "Hugging Face, dark", bg: "#0b0f19", chip: "#111827", border: "#374151", fg: "#d1d5db", dark: true },
+  {
+    key: "hf-light",
+    label: "Hugging Face, light",
+    bg: "#ffffff",
+    chip: "#ffffff",
+    border: "#e5e7eb",
+    fg: "#374151",
+    dark: false,
+  },
+  {
+    key: "hf-dark",
+    label: "Hugging Face, dark",
+    bg: "#0b0f19",
+    chip: "#111827",
+    border: "#374151",
+    fg: "#d1d5db",
+    dark: true,
+  },
 ] as const;
 
 const SCALES: { scale: FitScale; title: string }[] = [
@@ -42,7 +58,13 @@ function Svg({ html }: { html: string }) {
 }
 
 function sameStyle(a: BreadMarkStyle, b: BreadMarkStyle): boolean {
-  return a.golden === b.golden && a.darkFix === b.darkFix && a.step === b.step && a.falloff === b.falloff && a.direction === b.direction;
+  return (
+    a.golden === b.golden &&
+    a.darkFix === b.darkFix &&
+    a.step === b.step &&
+    a.falloff === b.falloff &&
+    a.direction === b.direction
+  );
 }
 
 export function BreadMarks() {
@@ -98,7 +120,8 @@ export function BreadMarks() {
     }
   }
 
-  const set = <K extends keyof BreadMarkStyle>(key: K, value: BreadMarkStyle[K]) => setDraft((d) => ({ ...d, [key]: value }));
+  const set = <K extends keyof BreadMarkStyle>(key: K, value: BreadMarkStyle[K]) =>
+    setDraft((d) => ({ ...d, [key]: value }));
 
   const previews = useMemo(
     () =>
@@ -126,7 +149,8 @@ export function BreadMarks() {
     [draft]
   );
 
-  if (phase === "loading") return <div className="flex min-h-screen items-center justify-center text-sm text-muted">Loading…</div>;
+  if (phase === "loading")
+    return <div className="flex min-h-screen items-center justify-center text-sm text-muted">Loading…</div>;
   if (phase === "unauthorized") return <SignIn />;
   if (phase === "error") {
     return (
@@ -153,13 +177,21 @@ export function BreadMarks() {
           <div className="text-sm font-medium text-fg">Show bread marks on the Models page</div>
           <div className="text-xs text-muted">When off, the Models page shows the older check marks.</div>
         </div>
-        <Toggle checked={settings?.breadMarksEnabled ?? true} onChange={() => void toggleEnabled()} disabled={settings === null} />
+        <Toggle
+          checked={settings?.breadMarksEnabled ?? true}
+          onChange={() => void toggleEnabled()}
+          disabled={settings === null}
+        />
       </div>
 
       <section className="mt-5 grid gap-3 rounded-lg border border-border p-4 sm:grid-cols-2 lg:grid-cols-3">
         <label className="flex flex-col gap-1 text-sm text-fg">
           Golden slice
-          <select className={selectClass} value={draft.golden} onChange={(e) => set("golden", e.target.value as BreadMarkStyle["golden"])}>
+          <select
+            className={selectClass}
+            value={draft.golden}
+            onChange={(e) => set("golden", e.target.value as BreadMarkStyle["golden"])}
+          >
             <option value="shine">Vivid + shine</option>
             <option value="butter">Vivid + butter pat</option>
             <option value="plain">Plain</option>
@@ -167,7 +199,11 @@ export function BreadMarks() {
         </label>
         <label className="flex flex-col gap-1 text-sm text-fg">
           Dark-background fix
-          <select className={selectClass} value={draft.darkFix} onChange={(e) => set("darkFix", e.target.value as BreadMarkStyle["darkFix"])}>
+          <select
+            className={selectClass}
+            value={draft.darkFix}
+            onChange={(e) => set("darkFix", e.target.value as BreadMarkStyle["darkFix"])}
+          >
             <option value="shrink">Shrink pale slices</option>
             <option value="crust">Darker crust on pale slices</option>
             <option value="both">Both</option>
@@ -176,7 +212,11 @@ export function BreadMarks() {
         </label>
         <label className="flex flex-col gap-1 text-sm text-fg">
           Stack direction
-          <select className={selectClass} value={draft.direction} onChange={(e) => set("direction", e.target.value as BreadMarkStyle["direction"])}>
+          <select
+            className={selectClass}
+            value={draft.direction}
+            onChange={(e) => set("direction", e.target.value as BreadMarkStyle["direction"])}
+          >
             <option value="ltr">Pale to golden, left to right</option>
             <option value="rtl">Pale to golden, right to left</option>
           </select>
@@ -240,7 +280,11 @@ export function BreadMarks() {
 
       <section className="mt-6 grid gap-4 lg:grid-cols-3">
         {previews.map((b) => (
-          <div key={b.key} className="rounded-lg p-4" style={{ background: b.bg, color: b.fg, border: `1px solid ${b.border}` }}>
+          <div
+            key={b.key}
+            className="rounded-lg p-4"
+            style={{ background: b.bg, color: b.fg, border: `1px solid ${b.border}` }}
+          >
             <h2 className="text-sm font-semibold">{b.label}</h2>
             {b.scales.map((sc) => (
               <div key={sc.scale} className="mt-3">
@@ -264,7 +308,8 @@ export function BreadMarks() {
               </div>
             ))}
             <div className="mt-3 flex items-center gap-2 text-xs opacity-70">
-              <Svg html={b.dark ? uncheckedSvg(16, "#ab9f8d", "#d2c8b9") : uncheckedSvg(16, "#8a7d6a", "#6b5f50")} /> Not checked yet
+              <Svg html={b.dark ? uncheckedSvg(16, "#ab9f8d", "#d2c8b9") : uncheckedSvg(16, "#8a7d6a", "#6b5f50")} />{" "}
+              Not checked yet
             </div>
             <div className="mt-3 flex flex-wrap items-end gap-4">
               {b.big.map((html, i) => (

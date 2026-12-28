@@ -10,7 +10,12 @@ import { jobPercent } from "../jobProgress";
 // the app already polls.
 
 function modelLabel(t: Test): string {
-  return (t.model_filename ?? t.model_id).replace(/\.gguf$/i, "").split(/[\\/]/).pop() ?? t.model_id;
+  return (
+    (t.model_filename ?? t.model_id)
+      .replace(/\.gguf$/i, "")
+      .split(/[\\/]/)
+      .pop() ?? t.model_id
+  );
 }
 
 const KIND_LABEL: Record<string, string> = {
@@ -69,18 +74,36 @@ export function StatusBar({ workers, variant }: { workers: Worker[]; variant: "s
         <span
           aria-hidden="true"
           className={`h-2 w-2 rounded-full border ${
-            !head ? "border-muted bg-transparent" : busy ? "lt-pulse border-accent bg-accent" : "border-online bg-online"
+            !head
+              ? "border-muted bg-transparent"
+              : busy
+                ? "lt-pulse border-accent bg-accent"
+                : "border-online bg-online"
           }`}
         />
-        <strong className="font-medium text-fg">{head ? head.displayName : workers.length ? "No machines online" : "No machines yet"}</strong>
-        {!side && <span>{head ? (busy ? "testing" : "online") : workers.length ? "waiting for a check-in" : "add one on the Machines page"}</span>}
+        <strong className="font-medium text-fg">
+          {head ? head.displayName : workers.length ? "No machines online" : "No machines yet"}
+        </strong>
+        {!side && (
+          <span>
+            {head
+              ? busy
+                ? "testing"
+                : "online"
+              : workers.length
+                ? "waiting for a check-in"
+                : "add one on the Machines page"}
+          </span>
+        )}
       </span>
       {running && (
         <span aria-live="polite" className="inline-flex flex-wrap items-center gap-2.5">
           <Link to={`/tests/${running.id}`} className="text-fg-2 hover:text-accent">
             {KIND_LABEL[running.kind ?? ""] ? `${KIND_LABEL[running.kind ?? ""]} · ` : "Testing "}
             {modelLabel(running)}
-            {running.items_total ? ` · ${(running.items_done ?? 0) + (running.items_failed ?? 0)}/${running.items_total}` : ""}
+            {running.items_total
+              ? ` · ${(running.items_done ?? 0) + (running.items_failed ?? 0)}/${running.items_total}`
+              : ""}
           </Link>
           <span
             role="progressbar"
@@ -92,7 +115,9 @@ export function StatusBar({ workers, variant }: { workers: Worker[]; variant: "s
           >
             <span className="block h-full bg-accent" style={{ width: `${pct}%` }} />
           </span>
-          {busy?.activeJobProgress?.detail && <span className="max-w-[28ch] truncate text-muted">{busy.activeJobProgress.detail}</span>}
+          {busy?.activeJobProgress?.detail && (
+            <span className="max-w-[28ch] truncate text-muted">{busy.activeJobProgress.detail}</span>
+          )}
         </span>
       )}
       <span className={side ? "inline-flex gap-3 text-muted" : "ml-auto inline-flex gap-4 text-muted"}>

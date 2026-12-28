@@ -81,9 +81,7 @@ export const limitsRepo = {
 
   listForModelAndWorker(modelId: string, workerId: string): VerifiedLimit[] {
     return getDb()
-      .prepare(
-        `SELECT * FROM model_machine_limits WHERE model_id = ? AND worker_id = ? ORDER BY created_at DESC`
-      )
+      .prepare(`SELECT * FROM model_machine_limits WHERE model_id = ? AND worker_id = ? ORDER BY created_at DESC`)
       .all(modelId, workerId) as VerifiedLimit[];
   },
 

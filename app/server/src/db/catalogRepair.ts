@@ -92,7 +92,9 @@ export function findN3Repairs(db: Database.Database): { candidates: N3Candidate[
 }
 
 export function applyN3Repairs(db: Database.Database, candidates: N3Candidate[]): void {
-  const release = db.prepare(`UPDATE models SET created_by = NULL, hf_identity_locked = 0, metadata = '{}' WHERE id = ?`);
+  const release = db.prepare(
+    `UPDATE models SET created_by = NULL, hf_identity_locked = 0, metadata = '{}' WHERE id = ?`
+  );
   const clear = db.prepare(`UPDATE models SET source = 'local', hf_repo = NULL, hf_file = NULL WHERE id = ?`);
   db.transaction(() => {
     for (const c of candidates) {

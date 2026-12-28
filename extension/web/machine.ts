@@ -22,7 +22,10 @@ export function settings(): Settings {
     cpuOnly: prefs.memType === "cpu",
     whatIf: prefs.whatIf,
     whatIfRamMib: prefs.whatIf && prefs.whatIfRamGb != null ? Math.round(prefs.whatIfRamGb * 1024) : null,
-    whatIfVramMib: prefs.whatIf && prefs.whatIfVramGb != null && prefs.memType !== "unified" ? Math.round(prefs.whatIfVramGb * 1024) : null,
+    whatIfVramMib:
+      prefs.whatIf && prefs.whatIfVramGb != null && prefs.memType !== "unified"
+        ? Math.round(prefs.whatIfVramGb * 1024)
+        : null,
   };
 }
 

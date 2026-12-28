@@ -70,9 +70,7 @@ export const adminRepo = {
     // approval, or approved but never actually started) must not inflate
     // this, same as app/client/src/pages/Dashboard.tsx's own
     // machinesEverConnected filter.
-    const machines = scalar(
-      `SELECT COUNT(DISTINCT machine_id) AS n FROM workers WHERE last_heartbeat_at IS NOT NULL`
-    );
+    const machines = scalar(`SELECT COUNT(DISTINCT machine_id) AS n FROM workers WHERE last_heartbeat_at IS NOT NULL`);
 
     // Individual physical executions (items x repeats), not run/job rows --
     // this app's own "runs" vocabulary, see Dashboard.tsx's own totalRuns
@@ -168,9 +166,8 @@ export const adminRepo = {
   // One row of the same shape, for the console's per-test page header
   // ("whose test is this, on which machine") -- undefined for an unknown id.
   getTestSummary(id: string): AdminTestSummary | undefined {
-    const row = getDb()
-      .prepare(`${ADMIN_TEST_SUMMARY_SELECT} WHERE runs.id = ?`)
-      .get(id) as AdminTestSummaryRow | undefined;
+    const row = getDb().prepare(`${ADMIN_TEST_SUMMARY_SELECT} WHERE runs.id = ?`).get(id) as
+      AdminTestSummaryRow | undefined;
     return row ? toAdminTestSummary(row) : undefined;
   },
 
@@ -181,7 +178,13 @@ export const adminRepo = {
   listUsers(): AdminUserSummary[] {
     const rows = getDb()
       .prepare(`SELECT id, display_name, avatar_url, created_at, last_login_at FROM users ORDER BY created_at ASC`)
-      .all() as { id: string; display_name: string | null; avatar_url: string | null; created_at: number; last_login_at: number | null }[];
+      .all() as {
+      id: string;
+      display_name: string | null;
+      avatar_url: string | null;
+      created_at: number;
+      last_login_at: number | null;
+    }[];
     return rows.map((r) => ({
       id: r.id,
       displayName: r.display_name,

@@ -5,7 +5,15 @@
 // the same model's f16/f16 baseline is the fallback signal, verified against
 // the 2026-09-29 real-load sweep.
 
-import { KV_CACHE_TYPES, KV_TYPE_UNITS, kvRelativeSize, kvSizeKey, isQuantizedKv, type FitFaMode, type ParsedFitOutput } from "./fitParams.js";
+import {
+  KV_CACHE_TYPES,
+  KV_TYPE_UNITS,
+  kvRelativeSize,
+  kvSizeKey,
+  isQuantizedKv,
+  type FitFaMode,
+  type ParsedFitOutput,
+} from "./fitParams.js";
 
 export type KvSupportStatus = "ok" | "cpu_fallback" | "invalid" | "fa_disabled" | "cuda_slow";
 
@@ -67,7 +75,10 @@ export function classifyKvProbe(input: {
     return row("cpu_fallback", `attention runs on the CPU (${probe.splits} graph splits vs ${baseSplits} for f16/f16)`);
   }
   if (/cuda/i.test(backend) && fa === "on" && !CUDA_FA_VEC_PAIRS.has(`${ctk}/${ctv}`)) {
-    return row("cuda_slow", "runs on the GPU, but CUDA converts this pair to f16 on every decode step unless built with GGML_CUDA_FA_QUANTS");
+    return row(
+      "cuda_slow",
+      "runs on the GPU, but CUDA converts this pair to f16 on every decode step unless built with GGML_CUDA_FA_QUANTS"
+    );
   }
   return row("ok", null);
 }

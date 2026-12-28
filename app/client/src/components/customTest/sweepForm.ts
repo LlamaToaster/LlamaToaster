@@ -144,11 +144,7 @@ export function validateSweepShape(s: unknown): string | null {
   return null;
 }
 
-export function field<K extends keyof Sweep>(
-  sweep: Sweep,
-  setSweep: (updater: (s: Sweep) => Sweep) => void,
-  key: K
-) {
+export function field<K extends keyof Sweep>(sweep: Sweep, setSweep: (updater: (s: Sweep) => Sweep) => void, key: K) {
   return {
     value: sweep[key],
     onChange: (value: Sweep[K]) => setSweep((s) => ({ ...s, [key]: value })),

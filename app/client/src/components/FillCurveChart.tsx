@@ -124,7 +124,9 @@ export function FillCurveChart({ results, ctx }: { results: ResultRow[]; ctx?: n
                 <td className="py-1 pr-3 text-fg">
                   {last ? `${last.tps.toFixed(0)} tok/s @ ${formatTokens(last.fill)}` : "—"}
                 </td>
-                <td className="py-1 text-muted">{change != null ? `${change > 0 ? "+" : ""}${change.toFixed(0)} %` : "—"}</td>
+                <td className="py-1 text-muted">
+                  {change != null ? `${change > 0 ? "+" : ""}${change.toFixed(0)} %` : "—"}
+                </td>
               </tr>
             );
           })}

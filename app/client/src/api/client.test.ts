@@ -9,12 +9,13 @@ import { WORKER_INACCESSIBLE_MESSAGE } from "../types";
 // below fail to compile under the client's tsc --noEmit build step.
 function mockFetch(res: { status?: number; body?: string; ok?: boolean }) {
   const status = res.status ?? 200;
-  const spy = vi.fn(async (_path: string, _init?: RequestInit) =>
-    ({
-      ok: res.ok ?? (status >= 200 && status < 300),
-      status,
-      text: async () => res.body ?? "",
-    }) as unknown as Response
+  const spy = vi.fn(
+    async (_path: string, _init?: RequestInit) =>
+      ({
+        ok: res.ok ?? (status >= 200 && status < 300),
+        status,
+        text: async () => res.body ?? "",
+      }) as unknown as Response
   );
   vi.stubGlobal("fetch", spy);
   return spy;

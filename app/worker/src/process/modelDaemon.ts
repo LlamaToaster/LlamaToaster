@@ -46,18 +46,21 @@ export function createModelDaemon({
         return machine.backend;
       },
       hardware: () => currentHardware(),
-      activeServer: () => (machine.activeBuild?.serverPath ? { tag: machine.activeBuild.tag, path: machine.activeBuild.serverPath } : null),
+      activeServer: () =>
+        machine.activeBuild?.serverPath ? { tag: machine.activeBuild.tag, path: machine.activeBuild.serverPath } : null,
       helpText: (path) => readHelpText(path),
       resolveModelPath: (model) => resolveModelPath(model),
       resolveModelDirFile: (filename) => {
         const root = resolve(config.model_dir);
         const target = resolve(root, filename);
         const rel = relative(root, target);
-        if (rel === "" || rel.startsWith("..") || isAbsolute(rel)) throw new Error(`file resolves outside model_dir: ${filename}`);
+        if (rel === "" || rel.startsWith("..") || isAbsolute(rel))
+          throw new Error(`file resolves outside model_dir: ${filename}`);
         if (!existsSync(target)) throw new Error(`file not found in model_dir: ${filename}`);
         return target;
       },
-      freeMemory: async () => freeMemoryFor(currentHardware(), machine.backend, await captureFreeMemoryBaseline(machine.backend)),
+      freeMemory: async () =>
+        freeMemoryFor(currentHardware(), machine.backend, await captureFreeMemoryBaseline(machine.backend)),
       log,
       onChange: () => wakeDaemonTelemetry?.(),
     },
@@ -86,7 +89,11 @@ export function createModelDaemon({
 
   async function daemonTelemetryLoop(): Promise<void> {
     while (true) {
-      let wait = daemonWatched ? DAEMON_TICK_WATCHED_MS : daemon.holdsGpu() ? DAEMON_TICK_LOADED_MS : DAEMON_TICK_IDLE_MS;
+      let wait = daemonWatched
+        ? DAEMON_TICK_WATCHED_MS
+        : daemon.holdsGpu()
+          ? DAEMON_TICK_LOADED_MS
+          : DAEMON_TICK_IDLE_MS;
       try {
         const status = await daemon.status(daemonWatched && !activity.busy);
         const usage = daemonStore.usageBatch();

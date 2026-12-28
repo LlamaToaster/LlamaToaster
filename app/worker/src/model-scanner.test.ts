@@ -18,10 +18,12 @@ const mockFs = vi.hoisted(() => ({
   createReadStream: vi.fn(),
 }));
 
-const mockCreateHash = vi.hoisted(() => vi.fn(() => ({
-  update: vi.fn().mockReturnThis(),
-  digest: vi.fn().mockReturnValue("abc123"),
-})));
+const mockCreateHash = vi.hoisted(() =>
+  vi.fn(() => ({
+    update: vi.fn().mockReturnThis(),
+    digest: vi.fn().mockReturnValue("abc123"),
+  }))
+);
 
 const mockLocalCache = vi.hoisted(() => ({
   getAll: vi.fn().mockResolvedValue([]),
@@ -64,17 +66,25 @@ describe("model-scanner", () => {
     mockLocalCache.updateHash.mockReset();
     mockLocalCache.updateHfMatch.mockReset();
     // Default createHash returns an object with update/digest
-    mockCreateHash.mockReturnValue({ update: vi.fn().mockReturnThis(), digest: vi.fn().mockReturnValue("abc123") } as any);
+    mockCreateHash.mockReturnValue({
+      update: vi.fn().mockReturnThis(),
+      digest: vi.fn().mockReturnValue("abc123"),
+    } as any);
     // Default createReadStream returns a stream that immediately emits data+end
-    mockFs.createReadStream.mockImplementation(() => ({
-      on: vi.fn((event: string, cb: any) => {
-        if (event === "data") cb(Buffer.from("test data"));
-        if (event === "end") cb();
-        return { on: vi.fn() } as any;
-      }),
-    } as any));
+    mockFs.createReadStream.mockImplementation(
+      () =>
+        ({
+          on: vi.fn((event: string, cb: any) => {
+            if (event === "data") cb(Buffer.from("test data"));
+            if (event === "end") cb();
+            return { on: vi.fn() } as any;
+          }),
+        }) as any
+    );
     // Default statSync returns a valid file stat (plain object, no isFile method - handled defensively)
-    mockFs.statSync.mockImplementation(() => ({ size: 1000, mtimeMs: 1000, isFile: () => true, isDirectory: () => false } as any));
+    mockFs.statSync.mockImplementation(
+      () => ({ size: 1000, mtimeMs: 1000, isFile: () => true, isDirectory: () => false }) as any
+    );
     // Ensure existsSync true by default for hashing re-stat
     mockFs.existsSync.mockReturnValue(true);
   });
@@ -114,9 +124,7 @@ describe("model-scanner", () => {
 
     it("should detect unchanged files", async () => {
       mockFs.existsSync.mockReturnValue(true);
-      mockFs.readdirSync.mockReturnValue([
-        { name: "model.gguf", isFile: () => true, isDirectory: () => false },
-      ]);
+      mockFs.readdirSync.mockReturnValue([{ name: "model.gguf", isFile: () => true, isDirectory: () => false }]);
       mockFs.statSync.mockReturnValue({ size: 1000, mtimeMs: 1000 });
 
       const cachedEntry = { path: "model.gguf", size: 1000, mtime: 1000, sha256: "abc123" };
@@ -130,9 +138,7 @@ describe("model-scanner", () => {
 
     it("should detect modified files (size or mtime changed)", async () => {
       mockFs.existsSync.mockReturnValue(true);
-      mockFs.readdirSync.mockReturnValue([
-        { name: "model.gguf", isFile: () => true, isDirectory: () => false },
-      ]);
+      mockFs.readdirSync.mockReturnValue([{ name: "model.gguf", isFile: () => true, isDirectory: () => false }]);
       mockFs.statSync.mockReturnValue({ size: 1500, mtimeMs: 2000 });
 
       const cachedEntry = { path: "model.gguf", size: 1000, mtime: 1000, sha256: "abc123" };
@@ -243,7 +249,8 @@ describe("model-scanner", () => {
     });
 
     it("should batch hashes in groups of 100", async () => {
-      const fetch = vi.fn()
+      const fetch = vi
+        .fn()
         .mockResolvedValueOnce({
           ok: true,
           json: vi.fn().mockResolvedValue({
@@ -334,9 +341,9 @@ describe("model-scanner", () => {
       // skipping "hashing" here deadlocked freshly-hashed files in that
       // state forever.
       const mockCache = {
-        getAll: vi.fn().mockResolvedValue([
-          { path: "model1.gguf", sha256: "hash1", hf_model_id: undefined, state: "hashing" },
-        ]),
+        getAll: vi
+          .fn()
+          .mockResolvedValue([{ path: "model1.gguf", sha256: "hash1", hf_model_id: undefined, state: "hashing" }]),
         updateHfMatch: vi.fn().mockResolvedValue(undefined),
         updateState: vi.fn().mockResolvedValue(undefined),
       } as unknown as LocalModelCache;
@@ -373,7 +380,9 @@ describe("model-scanner", () => {
       global.fetch = vi.fn().mockResolvedValue({
         ok: true,
         json: vi.fn().mockResolvedValue({
-          results: [{ sha256: "hash1", repo_id: "old", filename: "repo/model1.gguf", revision: "main", deleted_at: deletedAt }],
+          results: [
+            { sha256: "hash1", repo_id: "old", filename: "repo/model1.gguf", revision: "main", deleted_at: deletedAt },
+          ],
         }),
       });
 
@@ -419,14 +428,19 @@ describe("model-scanner", () => {
 
       await resolveHfMetadata(mockCache, "http://localhost", "token");
 
-      expect(mockCache.updateHfMatch).toHaveBeenCalledWith("model1.gguf", "org/repo/model1.gguf", deletedAt, "hash1-new");
+      expect(mockCache.updateHfMatch).toHaveBeenCalledWith(
+        "model1.gguf",
+        "org/repo/model1.gguf",
+        deletedAt,
+        "hash1-new"
+      );
     });
 
     it("normalizes a missing replaced_by_sha256 key (old-server response) to null instead of undefined", async () => {
       const mockCache = {
-        getAll: vi.fn().mockResolvedValue([
-          { path: "model1.gguf", sha256: "hash1", hf_model_id: undefined, state: "detected" },
-        ]),
+        getAll: vi
+          .fn()
+          .mockResolvedValue([{ path: "model1.gguf", sha256: "hash1", hf_model_id: undefined, state: "detected" }]),
         updateHfMatch: vi.fn().mockResolvedValue(undefined),
         updateState: vi.fn().mockResolvedValue(undefined),
       } as unknown as LocalModelCache;
@@ -457,9 +471,7 @@ describe("model-scanner", () => {
       } as unknown as LocalModelCache;
 
       mockFs.existsSync.mockReturnValue(true);
-      mockFs.readdirSync.mockReturnValue([
-        { name: "model.gguf", isFile: () => true, isDirectory: () => false },
-      ]);
+      mockFs.readdirSync.mockReturnValue([{ name: "model.gguf", isFile: () => true, isDirectory: () => false }]);
       mockFs.statSync.mockReturnValue({ size: 1000, mtimeMs: 1000 });
 
       global.fetch = vi.fn().mockResolvedValue({

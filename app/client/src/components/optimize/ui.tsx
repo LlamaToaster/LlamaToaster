@@ -3,11 +3,25 @@ import { LtIcon } from "../ltIcons";
 
 // Small building blocks: square corners, condensed headings, few rules.
 
-export function PageHeader({ title, sub, actions, crumbs }: { title: string; sub?: ReactNode; actions?: ReactNode; crumbs?: ReactNode }) {
+export function PageHeader({
+  title,
+  sub,
+  actions,
+  crumbs,
+}: {
+  title: string;
+  sub?: ReactNode;
+  actions?: ReactNode;
+  crumbs?: ReactNode;
+}) {
   return (
     <header className="mb-5 flex flex-wrap items-end justify-between gap-4">
       <div className="min-w-0">
-        {crumbs && <nav aria-label="Breadcrumb" className="mb-2 text-sm text-muted">{crumbs}</nav>}
+        {crumbs && (
+          <nav aria-label="Breadcrumb" className="mb-2 text-sm text-muted">
+            {crumbs}
+          </nav>
+        )}
         <h1 className="m-0 font-display text-[32px] font-semibold leading-tight">{title}</h1>
         {sub && <p className="mt-1 text-fg-2">{sub}</p>}
       </div>
@@ -26,7 +40,17 @@ export function Kicker({ children, className = "" }: { children: ReactNode; clas
 
 /** A section of a page. Plain by default; `accent` marks the result the
  * section produced with the one raised surface the page gets. */
-export function Panel({ children, className = "", accent = false, id }: { children: ReactNode; className?: string; accent?: boolean; id?: string }) {
+export function Panel({
+  children,
+  className = "",
+  accent = false,
+  id,
+}: {
+  children: ReactNode;
+  className?: string;
+  accent?: boolean;
+  id?: string;
+}) {
   return (
     <section id={id} className={`${accent ? "bg-surface p-5 sm:px-6" : "border-t border-border pt-6"} ${className}`}>
       {children}
@@ -55,7 +79,8 @@ export function Btn({
   children,
   ...rest
 }: { kind?: BtnKind; big?: boolean } & ButtonHTMLAttributes<HTMLButtonElement>) {
-  const base = "inline-flex items-center justify-center gap-2 border px-3.5 text-sm font-medium transition-colors disabled:opacity-45";
+  const base =
+    "inline-flex items-center justify-center gap-2 border px-3.5 text-sm font-medium transition-colors disabled:opacity-45";
   const size = big ? "min-h-12 px-5 font-display text-lg font-semibold" : "min-h-10";
   const look =
     kind === "primary"
@@ -107,7 +132,17 @@ export function Seg<T extends string | number>({
   );
 }
 
-export function StatCard({ label, value, sub, wide = false }: { label: string; value: ReactNode; sub?: ReactNode; wide?: boolean }) {
+export function StatCard({
+  label,
+  value,
+  sub,
+  wide = false,
+}: {
+  label: string;
+  value: ReactNode;
+  sub?: ReactNode;
+  wide?: boolean;
+}) {
   return (
     <div className={`flex min-w-0 flex-col gap-0.5 ${wide ? "sm:col-span-2" : ""}`}>
       <Kicker>{label}</Kicker>
@@ -120,10 +155,19 @@ export function StatCard({ label, value, sub, wide = false }: { label: string; v
 export function Notice({ tone = "info", children }: { tone?: "info" | "warn" | "fail"; children: ReactNode }) {
   // Warnings and failures keep a tint (they are status); plain information
   // is just text with an icon.
-  const cls = tone === "fail" ? "bg-danger-bg px-3 py-2.5 text-fg" : tone === "warn" ? "bg-accent-tint px-3 py-2.5 text-fg" : "py-1 text-fg-2";
+  const cls =
+    tone === "fail"
+      ? "bg-danger-bg px-3 py-2.5 text-fg"
+      : tone === "warn"
+        ? "bg-accent-tint px-3 py-2.5 text-fg"
+        : "py-1 text-fg-2";
   return (
     <div role={tone === "fail" ? "alert" : undefined} className={`flex items-start gap-2.5 text-sm ${cls}`}>
-      <LtIcon name={tone === "info" ? "chip" : "warn"} className={`mt-0.5 flex-none ${tone === "fail" ? "text-danger" : tone === "warn" ? "text-accent" : "text-muted"}`} size={16} />
+      <LtIcon
+        name={tone === "info" ? "chip" : "warn"}
+        className={`mt-0.5 flex-none ${tone === "fail" ? "text-danger" : tone === "warn" ? "text-accent" : "text-muted"}`}
+        size={16}
+      />
       <div className="min-w-0">{children}</div>
     </div>
   );
@@ -155,7 +199,6 @@ export function CopyCommand({ command }: { command: string }) {
     </div>
   );
 }
-
 
 export function CopyButton({ text }: { text: string }) {
   const [copied, setCopied] = useState(false);

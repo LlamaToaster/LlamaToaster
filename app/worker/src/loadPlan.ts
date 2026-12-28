@@ -59,14 +59,26 @@ type ModelFacts = Pick<GgufInfo, "n_layer" | "tensor_layer_bytes" | "kv_layout" 
 const FIT_MIN_CTX = 4096;
 
 /** RAM the load holds, with the table whole or only the rows a micro-batch reads. */
-export function hostNeedMib(facts: ModelFacts, place: LoadPlacement, free: FreeMemory, wholeTable: boolean): number | null {
+export function hostNeedMib(
+  facts: ModelFacts,
+  place: LoadPlacement,
+  free: FreeMemory,
+  wholeTable: boolean
+): number | null {
   const n = facts.n_layer;
   const b = facts.tensor_layer_bytes;
   if (n == null || n <= 0 || !b) return null;
   const ngl = place.gpuLayers == null || place.gpuLayers < 0 ? n + 1 : place.gpuLayers;
   const weights = placeWeightPools(b, n, ngl, place.nCpuMoe, wholeTable);
   const ctx = place.ctx ?? (free.shared ? (facts.trained_ctx ?? FIT_MIN_CTX) : FIT_MIN_CTX);
-  const kv = (facts.kv_layout && estimateKvLayoutMib(facts.kv_layout, { tokens: ctx, cacheTypeK: place.cacheTypeK, cacheTypeV: place.cacheTypeV })) || 0;
+  const kv =
+    (facts.kv_layout &&
+      estimateKvLayoutMib(facts.kv_layout, {
+        tokens: ctx,
+        cacheTypeK: place.cacheTypeK,
+        cacheTypeV: place.cacheTypeV,
+      })) ||
+    0;
   const all = (weights.gpuBytes + weights.cpuBytes) / BYTES_PER_MIB + kv + VRAM_ESTIMATE_FIXED_OVERHEAD_MIB;
   if (free.shared) return all;
   // What was asked to stay in RAM, and at least what the card has no room for.
@@ -98,17 +110,28 @@ export function lazyChangesLoad(facts: ModelFacts, free: FreeMemory, backend: Ba
 
 /** llama-fit-params counts a lookup table whole whatever --lazy-mode says (b13412).
  * Its answer with the table read by row, when only that fits the free RAM. */
-export function fitWithTableByRow(parsed: ParsedFitOutput, facts: ModelFacts, ramMib: number | null, unified: boolean): ParsedFitOutput {
+export function fitWithTableByRow(
+  parsed: ParsedFitOutput,
+  facts: ModelFacts,
+  ramMib: number | null,
+  unified: boolean
+): ParsedFitOutput {
   const host = parsed.chosen?.host?.selfMib ?? parsed.projectedHostMib;
   if (host == null || ramMib == null || !canReadByRow(facts)) return parsed;
-  const device = unified ? (parsed.chosen?.devices.reduce((sum, d) => sum + (d.selfMib ?? 0), 0) ?? parsed.projectedDeviceMib ?? 0) : 0;
+  const device = unified
+    ? (parsed.chosen?.devices.reduce((sum, d) => sum + (d.selfMib ?? 0), 0) ?? parsed.projectedDeviceMib ?? 0)
+    : 0;
   if (host + device + RAM_HEADROOM_MIB <= ramMib) return parsed;
   const b = facts.tensor_layer_bytes!;
-  const less = (mib: number) => Math.max(0, Math.round(mib - ((b.row_tables ?? 0) - rowTablesMinBytes(b)) / BYTES_PER_MIB));
+  const less = (mib: number) =>
+    Math.max(0, Math.round(mib - ((b.row_tables ?? 0) - rowTablesMinBytes(b)) / BYTES_PER_MIB));
   return {
     ...parsed,
     projectedHostMib: parsed.projectedHostMib != null ? less(parsed.projectedHostMib) : parsed.projectedHostMib,
-    chosen: parsed.chosen?.host?.selfMib != null ? { ...parsed.chosen, host: { ...parsed.chosen.host, selfMib: less(parsed.chosen.host.selfMib) } } : parsed.chosen,
+    chosen:
+      parsed.chosen?.host?.selfMib != null
+        ? { ...parsed.chosen, host: { ...parsed.chosen.host, selfMib: less(parsed.chosen.host.selfMib) } }
+        : parsed.chosen,
   };
 }
 
@@ -134,11 +157,7 @@ export function modelFacts(modelPath: string): Promise<GgufInfo> {
 
 type FreeBefore = { ram_free_before_mib: number | null; vram_free_before_mib: number | null };
 
-export function freeMemoryFor(
-  hardware: HardwareLike,
-  backend: Backend,
-  before: FreeBefore
-): FreeMemory {
+export function freeMemoryFor(hardware: HardwareLike, backend: Backend, before: FreeBefore): FreeMemory {
   const shared = backend === "cpu" || pickGpu(hardware, backend).unified;
   return { ramMib: before.ram_free_before_mib || null, vramMib: shared ? null : before.vram_free_before_mib, shared };
 }
@@ -164,7 +183,11 @@ export async function testLoadArgs(input: {
   if (!(await supportsFlag(input.binaryPath, LAZY_ARGS[0]).catch(() => false))) return none;
   const facts = await modelFacts(input.modelPath);
   if (!canReadByRow(facts)) return none;
-  const free = freeMemoryFor(input.hardware, input.backend, typeof input.before === "function" ? await input.before() : input.before);
+  const free = freeMemoryFor(
+    input.hardware,
+    input.backend,
+    typeof input.before === "function" ? await input.before() : input.before
+  );
   const plan = planLoad(
     facts,
     {
@@ -179,7 +202,10 @@ export async function testLoadArgs(input: {
   if (!plan.lazy) return none;
   const args = [...LAZY_ARGS];
   if (!lazyChangesLoad(facts, free, input.backend)) return { args };
-  return { args, note: "the model's lookup table (n-gram or per-layer embeddings) did not fit in free RAM, so its rows were read from the file (--lazy-mode on)" };
+  return {
+    args,
+    note: "the model's lookup table (n-gram or per-layer embeddings) did not fit in free RAM, so its rows were read from the file (--lazy-mode on)",
+  };
 }
 
 /** Two notes on one result, either of which may be missing. */

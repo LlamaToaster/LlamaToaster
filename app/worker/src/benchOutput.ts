@@ -62,7 +62,12 @@ export function computeResidentLayers(
   }
   if (exactOnly) return { layers: null, exact: false };
   return {
-    layers: estimateResidentGpuLayersFromBufferSizes(info.gpu_layers_loaded, info.total_model_layers, buffers.gpuMib, buffers.cpuMib),
+    layers: estimateResidentGpuLayersFromBufferSizes(
+      info.gpu_layers_loaded,
+      info.total_model_layers,
+      buffers.gpuMib,
+      buffers.cpuMib
+    ),
     exact: false,
   };
 }
@@ -116,7 +121,12 @@ export function filterDiagnosticOutput(stderr: string): string {
 // used only in log output (see the startup GPU: line and formatDeviceSelection
 // below), never in backend_device_name itself, which stays just the plain
 // name since that's what feeds TestDetail.tsx's "<name> (<backend>)" label.
-export function formatGpuEntry(g: { model: string; vendor: string; vram_mb?: number | null; vram_dynamic?: boolean }): string {
+export function formatGpuEntry(g: {
+  model: string;
+  vendor: string;
+  vram_mb?: number | null;
+  vram_dynamic?: boolean;
+}): string {
   const name = g.model || g.vendor || "unknown";
   if (g.vram_mb == null) return name;
   const vram = g.vram_mb >= 1024 ? `${(g.vram_mb / 1024).toFixed(1)} GB` : `${g.vram_mb} MB`;
@@ -154,9 +164,7 @@ export function formatRunLogHeader(
   const installed = getInstalledBuild(machine.buildsDir, build.tag);
   const buildLine = installed ? `${build.tag} (${installed.asset_name})` : build.tag;
   const gpuLine =
-    machine.hardware.gpu.length > 0
-      ? machine.hardware.gpu.map((g) => formatGpuEntry(g)).join(", ")
-      : "none detected";
+    machine.hardware.gpu.length > 0 ? machine.hardware.gpu.map((g) => formatGpuEntry(g)).join(", ") : "none detected";
   const ramLine =
     machine.hardware.mem_total_bytes != null
       ? `${Math.round(machine.hardware.mem_total_bytes / (1024 * 1024))}MiB`
@@ -354,8 +362,10 @@ export function formatMemoryLines(stats: SampleStats, baseline: FreeMemoryBaseli
   if (stats.vram_total_used_peak_mib != null) vramParts.push(`used_peak=${stats.vram_total_used_peak_mib}MiB`);
   if (stats.vram_process_avg_mib != null) vramParts.push(`proc_avg=${stats.vram_process_avg_mib}MiB`);
   if (stats.vram_process_peak_mib != null) vramParts.push(`proc_peak=${stats.vram_process_peak_mib}MiB`);
-  if (stats.vram_total_shared_peak_mib != null) vramParts.push(`shared_used_peak=${stats.vram_total_shared_peak_mib}MiB`);
-  if (stats.vram_process_shared_peak_mib != null) vramParts.push(`proc_shared_peak=${stats.vram_process_shared_peak_mib}MiB`);
+  if (stats.vram_total_shared_peak_mib != null)
+    vramParts.push(`shared_used_peak=${stats.vram_total_shared_peak_mib}MiB`);
+  if (stats.vram_process_shared_peak_mib != null)
+    vramParts.push(`proc_shared_peak=${stats.vram_process_shared_peak_mib}MiB`);
   if (vramParts.length === 0) return [ramLine, "vram: unavailable"];
   const accuracy = stats.vram_peak_mib != null ? stats.vram_peak_accuracy : baseline.gpu_memory_total_accuracy;
   const source = stats.vram_peak_source ?? baseline.gpu_memory_total_source;

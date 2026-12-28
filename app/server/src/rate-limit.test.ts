@@ -21,17 +21,17 @@ beforeAll(async () => {
   app = Fastify({ logger: false });
   await app.register(fastifyRateLimit, { global: false });
 
-  app.get(
-    "/ip-limited",
-    { config: { rateLimit: { max: 2, timeWindow: "1 minute" } } },
-    async () => ({ ok: true })
-  );
+  app.get("/ip-limited", { config: { rateLimit: { max: 2, timeWindow: "1 minute" } } }, async () => ({ ok: true }));
 
   app.get<{ Querystring: { as?: string } }>(
     "/key-limited",
     {
       config: {
-        rateLimit: { max: 2, timeWindow: "1 minute", keyGenerator: (req) => (req.query as { as?: string }).as ?? req.ip },
+        rateLimit: {
+          max: 2,
+          timeWindow: "1 minute",
+          keyGenerator: (req) => (req.query as { as?: string }).as ?? req.ip,
+        },
       },
     },
     async () => ({ ok: true })

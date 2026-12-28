@@ -23,7 +23,7 @@ const ADMIN_HOST = "supervise.test.local";
 
 let app: FastifyInstance;
 let baseUrl: string;
-let repo: typeof import("../db/repo.js")["repo"];
+let repo: (typeof import("../db/repo.js"))["repo"];
 let hashToken: (t: string) => string;
 
 // GitHub's real token/profile endpoints are never reached from a test --
@@ -52,7 +52,10 @@ beforeAll(async () => {
 
   global.fetch = (async (url: Parameters<typeof fetch>[0], init?: RequestInit) => {
     const urlStr = typeof url === "string" ? url : url instanceof URL ? url.toString() : (url as Request).url;
-    if (urlStr.startsWith("https://github.com/login/oauth/access_token") || urlStr.startsWith("https://api.github.com/user")) {
+    if (
+      urlStr.startsWith("https://github.com/login/oauth/access_token") ||
+      urlStr.startsWith("https://api.github.com/user")
+    ) {
       providerSignals.push(init?.signal ?? undefined);
     }
     if (urlStr.startsWith("https://github.com/login/oauth/access_token")) {
@@ -287,7 +290,9 @@ describe("GET /auth/:provider/callback", () => {
     mockProfileBody = { id: 9014, login: "attacker-2-alt", avatar_url: null };
     const res = await fetch(`${baseUrl}/auth/github/callback?code=x&state=${s.state}`, {
       redirect: "manual",
-      headers: { cookie: `oauth_state=${s.stateCookie}; oauth_link_user=${victim.userId}; lt_session=${attacker.token}` },
+      headers: {
+        cookie: `oauth_state=${s.stateCookie}; oauth_link_user=${victim.userId}; lt_session=${attacker.token}`,
+      },
     });
     expect(res.headers.get("location")).toBe("/app/settings?linked=1");
     expect(repo.userRepo.findByIdentity("github", "9014")?.id).toBe(attacker.userId);
@@ -347,7 +352,9 @@ describe("GET /auth/:provider/callback", () => {
     const s = await startLogin({ cookie: `lt_session=${owner.token}` }, "?link=1");
     // Nothing else can age the row -- expire it directly.
     const { getDb } = await import("../db/migrate.js");
-    getDb().prepare(`UPDATE oauth_link_intents SET expires_at = ?`).run(Date.now() - 1);
+    getDb()
+      .prepare(`UPDATE oauth_link_intents SET expires_at = ?`)
+      .run(Date.now() - 1);
     expect(repo.sessionRepo.pruneExpiredLinkIntents()).toBeGreaterThanOrEqual(1);
     mockProfileBody = { id: 9026, login: "stale", avatar_url: null };
     const res = await callback(s, owner.token);
@@ -396,7 +403,9 @@ describe("admin origin OAuth branch", () => {
     expect(cookieValue(res, "oauth_link_user")).toBeUndefined();
     const { getDb } = await import("../db/migrate.js");
     const state = new URL(res.headers.get("location")!).searchParams.get("state")!;
-    expect(getDb().prepare(`SELECT 1 FROM oauth_link_intents WHERE state_hash = ?`).get(hashToken(state))).toBeUndefined();
+    expect(
+      getDb().prepare(`SELECT 1 FROM oauth_link_intents WHERE state_hash = ?`).get(hashToken(state))
+    ).toBeUndefined();
   });
 
   it("a superadmin-listed identity WITH an existing account gets a session and lands on the admin SPA's own root", async () => {

@@ -3,17 +3,49 @@ import { ctxRoller } from "./ctxTween";
 import { keepRow } from "./keepRow";
 import { setHtml } from "./trustedHtml";
 import { mergeApps } from "./appNames";
-import { keepAppsFrom, primaryGpu, ramLabel, type HelperApp, type HelperGpu, type HelperMemory, type HelperRam, type HelperResult } from "./helper";
+import {
+  keepAppsFrom,
+  primaryGpu,
+  ramLabel,
+  type HelperApp,
+  type HelperGpu,
+  type HelperMemory,
+  type HelperRam,
+  type HelperResult,
+} from "./helper";
 import { detectGpu, givenRamMib, memoryPicture, readCpu, readRam, type MemoryPicture, type RamSize } from "./hardware";
 import { isFirefox, sidebarAction } from "./platform";
 import { drawWhatIf, whatIfModel, wireWhatIfTrack, type WhatIfModel } from "./whatIfSlider";
-import { CTX_SLIDER_MAX, thinTicks, ctxFromSlider, ctxLabel, getGpu, getSettings, setSettings, sliderFromCtx, ticksHtml, type GpuInfo, type MarginMode, type Settings } from "./settings";
+import {
+  CTX_SLIDER_MAX,
+  thinTicks,
+  ctxFromSlider,
+  ctxLabel,
+  getGpu,
+  getSettings,
+  setSettings,
+  sliderFromCtx,
+  ticksHtml,
+  type GpuInfo,
+  type MarginMode,
+  type Settings,
+} from "./settings";
 import { gradeSvg } from "../../shared/breadMarks";
 import { fitGradeLegendLabel, fitGrades } from "../../shared/fitGrade";
 import { loadsTablesWhole, memoryScale } from "./fit";
 import { THEME_KEY, applyTheme, readTheme, saveTheme, type Theme } from "./theme";
 import { browserFor, flagsPageUrl } from "./flags";
-import { getVramStore, rememberVram, savedVram, setManualVram, setVramMode, vramKey, vramMode, type VramSource, type VramStore } from "./vramMemory";
+import {
+  getVramStore,
+  rememberVram,
+  savedVram,
+  setManualVram,
+  setVramMode,
+  vramKey,
+  vramMode,
+  type VramSource,
+  type VramStore,
+} from "./vramMemory";
 
 const $ = <T extends HTMLElement = HTMLElement>(id: string) => document.getElementById(id) as T;
 const gb = (mib: number, digits = 1) => `${(mib / 1024).toFixed(digits)} GiB`;
@@ -69,7 +101,8 @@ function setBar(id: string, llama: number, other: number, total: number, apps: H
     })
   );
   oi.title = `in use ${gb(other)}${apps.length ? ` · of which ${apps.map((a) => `${a.name} ${gb(a.mib)}`).join(", ")}` : ""}`;
-  $(id).title = `${llama > 0 ? `LlamaToaster ${gb(llama)} · ` : ""}in use ${gb(other)} · free ${gb(Math.max(0, total - llama - other))}`;
+  $(id).title =
+    `${llama > 0 ? `LlamaToaster ${gb(llama)} · ` : ""}in use ${gb(other)} · free ${gb(Math.max(0, total - llama - other))}`;
 }
 
 /** The helper's app list for a bar: above the bar's threshold, LlamaToaster's own llama.cpp left out (it has the yellow segment). */
@@ -121,9 +154,15 @@ function renderLegend(mem: MemoryPicture) {
   const scale = memoryScale(mem);
   const dark = readTheme() === "dark";
   // Built from constants in shared/breadMarks.ts and shared/fitGrade.ts.
-  setHtml($("fitLegend"), fitGrades(scale, loadsTablesWhole(mem))
-    .map((g) => `<span class="mark">${gradeSvg(scale, g, { px: 14, dark })}</span><span>${fitGradeLegendLabel(scale, g)}</span>`)
-    .join(""));
+  setHtml(
+    $("fitLegend"),
+    fitGrades(scale, loadsTablesWhole(mem))
+      .map(
+        (g) =>
+          `<span class="mark">${gradeSvg(scale, g, { px: 14, dark })}</span><span>${fitGradeLegendLabel(scale, g)}</span>`
+      )
+      .join("")
+  );
 }
 
 /** Fills a value cell: plain strings are dimmed hardware names, [text] is a bold memory amount. */
@@ -134,7 +173,7 @@ function parts(id: string, ...bits: (string | [string])[]) {
       el.className = Array.isArray(b) ? "amt" : "hw";
       el.textContent = Array.isArray(b) ? b[0] : b;
       return el;
-    }),
+    })
   );
 }
 
@@ -142,9 +181,12 @@ function parts(id: string, ...bits: (string | [string])[]) {
 function helperReason(r: HelperResult | null): string {
   if (r?.ok) return "";
   // Chrome refuses a host that doesn't list this extension's ID: the helper was registered before that ID was added.
-  if (r && /forbidden|not allowed/i.test(r.error)) return "The local helper on this machine needs an update for this extension. Re-run in a terminal:";
-  if (firefox && (!r || r.missing)) return "Firefox can't see your RAM, your GPU's model or its memory. This optional helper reads them, and which apps use them. Run in a terminal:";
-  if (!r || r.missing) return "Your browser can't see GPU memory. This optional helper reads free VRAM and which apps use it. Run in a terminal:";
+  if (r && /forbidden|not allowed/i.test(r.error))
+    return "The local helper on this machine needs an update for this extension. Re-run in a terminal:";
+  if (firefox && (!r || r.missing))
+    return "Firefox can't see your RAM, your GPU's model or its memory. This optional helper reads them, and which apps use them. Run in a terminal:";
+  if (!r || r.missing)
+    return "Your browser can't see GPU memory. This optional helper reads free VRAM and which apps use it. Run in a terminal:";
   return `Local helper error (${r.error}). Re-run to update:`;
 }
 
@@ -164,7 +206,9 @@ async function renderMemory() {
   const mode = vramMode(store, cardName());
   const mem = memoryPicture(gpu, ram, { ...settings, whatIf: false }, helper, saved);
   void rememberLive(mem);
-  const llamaRam = ram ? Math.min(helperRes?.ok ? helperRes.reading.llamaRamMib : 0, ram.totalMib - ram.availableMib) : 0;
+  const llamaRam = ram
+    ? Math.min(helperRes?.ok ? helperRes.reading.llamaRamMib : 0, ram.totalMib - ram.availableMib)
+    : 0;
   renderWhatIf(mem, ram, llamaRam);
 
   const type = ramLabel(ramInfo);
@@ -173,20 +217,39 @@ async function renderMemory() {
   $("ramInput").hidden = !typingRam;
   $("ram").hidden = typingRam;
   const ramField = $<HTMLInputElement>("ramTotal");
-  if (typingRam && document.activeElement !== ramField) ramField.value = given != null ? String(+(given / 1024).toFixed(1)) : "";
+  if (typingRam && document.activeElement !== ramField)
+    ramField.value = given != null ? String(+(given / 1024).toFixed(1)) : "";
   $("ramSrc").textContent = settings.ramMib == null && given != null ? SAVED_PILL.hf : "";
   if (read) parts("ram", [gb(read.availableMib)], " free of ", [size(read.totalMib)], ...(type ? [` · ${type}`] : []));
   else parts("ram", "…");
   $("ramBar").classList.toggle("unknown", !ram);
   if (!ram) setBar("ramBar", 0, 0, 1);
   $("ram").title = ramInfo ? "" : "RAM type and speed come from the optional local helper";
-  if (ram) setBar("ramBar", llamaRam, ram.totalMib - ram.availableMib - llamaRam, ram.totalMib, barApps(helperRes?.ok ? helperRes.reading.topRam : null, APP_MIN_MIB.ram));
+  if (ram)
+    setBar(
+      "ramBar",
+      llamaRam,
+      ram.totalMib - ram.availableMib - llamaRam,
+      ram.totalMib,
+      barApps(helperRes?.ok ? helperRes.reading.topRam : null, APP_MIN_MIB.ram)
+    );
 
   // GPU: name · VRAM size (or the memory kind when there is no own VRAM).
   // Without the helper, a software renderer means Chrome lost its GPU: say how to get it back.
   const chromeNoGpu = !helper && !!gpu?.softwareRenderer;
-  const name = helper?.name ?? (chromeNoGpu ? `none found · restart ${firefox ? "Firefox" : "Chrome"}` : gpu?.noGpu ? "none found" : gpu?.name ?? "unknown");
-  $("gpu").title = !helper && gpu?.modelHidden ? "Firefox doesn't tell extensions the exact model. The local helper reads it." : chromeNoGpu ? `${firefox ? "Firefox" : "Chrome"} is drawing without its GPU. Restart it; if it stays this way, update the GPU driver. Installing the local helper reads the card directly.` : "";
+  const name =
+    helper?.name ??
+    (chromeNoGpu
+      ? `none found · restart ${firefox ? "Firefox" : "Chrome"}`
+      : gpu?.noGpu
+        ? "none found"
+        : (gpu?.name ?? "unknown"));
+  $("gpu").title =
+    !helper && gpu?.modelHidden
+      ? "Firefox doesn't tell extensions the exact model. The local helper reads it."
+      : chromeNoGpu
+        ? `${firefox ? "Firefox" : "Chrome"} is drawing without its GPU. Restart it; if it stays this way, update the GPU driver. Installing the local helper reads the card directly.`
+        : "";
   const vram = vramSize(mem);
   if (mem.kind === "vram" && vram != null) parts("gpu", `${name} · ${size(vram)}`);
   else parts("gpu", name);
@@ -213,37 +276,71 @@ async function renderMemory() {
         : "enter";
   src.className = `pill${mem.vramUnknown ? " warn" : mem.measured || mem.totalFromBrowser ? " ok" : ""}`;
   if (choosing) {
-    $("vramModeAuto").textContent = `Auto · ${mode === "manual" ? autoSourceLabel(store) : src.textContent === "enter" ? "not found" : src.textContent}`;
+    $("vramModeAuto").textContent =
+      `Auto · ${mode === "manual" ? autoSourceLabel(store) : src.textContent === "enter" ? "not found" : src.textContent}`;
     if (document.activeElement !== modeSel) modeSel.value = mode;
   }
 
   renderLegend(mem);
 
   // "Auto" says what it found.
-  const auto = memoryPicture(gpu, ram, { ...settings, whatIf: false, cpuOnly: false, unifiedOverride: null }, helper, saved).kind;
-  $("kindAuto").textContent = `Auto · ${auto === "vram" ? "Dedicated VRAM" : auto === "unified" ? "Unified (shared memory)" : "CPU only"}`;
-  $<HTMLSelectElement>("kind").value = settings.cpuOnly ? "cpu" : settings.unifiedOverride == null ? "auto" : settings.unifiedOverride ? "unified" : "vram";
-
+  const auto = memoryPicture(
+    gpu,
+    ram,
+    { ...settings, whatIf: false, cpuOnly: false, unifiedOverride: null },
+    helper,
+    saved
+  ).kind;
+  $("kindAuto").textContent =
+    `Auto · ${auto === "vram" ? "Dedicated VRAM" : auto === "unified" ? "Unified (shared memory)" : "CPU only"}`;
+  $<HTMLSelectElement>("kind").value = settings.cpuOnly
+    ? "cpu"
+    : settings.unifiedOverride == null
+      ? "auto"
+      : settings.unifiedOverride
+        ? "unified"
+        : "vram";
 
   // Unified memory is one pool: one "Memory" bar under the GPU row, on the scale of the whole RAM, with the
   // part the GPU can reach striped. The RAM bar above it and its lever go; the GPU's lever is the only one.
   const uni = mem.kind === "unified" && ram != null && !typingRam;
   $("ramReal").hidden = uni;
-  $("availLabel").textContent = uni ? "Memory" : mem.kind === "unified" ? "GPU can use" : mem.kind === "cpu" ? "Model memory" : "VRAM";
+  $("availLabel").textContent = uni
+    ? "Memory"
+    : mem.kind === "unified"
+      ? "GPU can use"
+      : mem.kind === "cpu"
+        ? "Model memory"
+        : "VRAM";
   // CPU only: no GPU memory to describe, so the row goes (RAM has its own above).
   $("vramRow").hidden = mem.kind === "cpu";
   if (mem.kind === "cpu") parts("vramAvail", "");
   else if (mem.vramUnknown) parts("vramAvail", "");
   // Without a reading of what other apps hold, "free" would only repeat the total: show the size alone.
   else if (mem.kind === "vram" && !mem.measured) parts("vramAvail", [size(mem.deviceTotalMib)]);
-  else if (uni) parts("vramAvail", [gb(ram.availableMib)], " free of ", [size(ram.totalMib)], ...(type ? [` · ${type}`] : []));
+  else if (uni)
+    parts("vramAvail", [gb(ram.availableMib)], " free of ", [size(ram.totalMib)], ...(type ? [` · ${type}`] : []));
   else parts("vramAvail", [gb(mem.deviceFreeMib)], " free of ", [size(mem.deviceTotalMib)]);
   // VRAM: free vs in use. LlamaToaster's own llama.cpp counts as in use here.
   // With no size known the bar is a hatched empty slot (.unknown) and has no lever (renderKeep hides it without a model).
   $("vramBar").classList.toggle("unknown", mem.kind !== "cpu" && mem.vramUnknown);
   if (mem.vramUnknown) setBar("vramBar", 0, 0, 1, []);
-  else if (uni) setBar("vramBar", llamaRam, ram.totalMib - ram.availableMib - llamaRam, ram.totalMib, barApps(helperRes?.ok ? helperRes.reading.topRam : null, APP_MIN_MIB.ram, helper?.apps));
-  else setBar("vramBar", 0, deviceInUseMib(mem), mem.deviceTotalMib, mem.measured ? barApps(helper?.apps, APP_MIN_MIB.vram) : []);
+  else if (uni)
+    setBar(
+      "vramBar",
+      llamaRam,
+      ram.totalMib - ram.availableMib - llamaRam,
+      ram.totalMib,
+      barApps(helperRes?.ok ? helperRes.reading.topRam : null, APP_MIN_MIB.ram, helper?.apps)
+    );
+  else
+    setBar(
+      "vramBar",
+      0,
+      deviceInUseMib(mem),
+      mem.deviceTotalMib,
+      mem.measured ? barApps(helper?.apps, APP_MIN_MIB.vram) : []
+    );
   $("vramBar").style.display = mem.kind === "cpu" ? "none" : "";
   // Stripes up to the GPU's limit; none when it can use (nearly) all of RAM, where they would only cover the bar.
   const reachShare = uni && ram.totalMib > 0 ? mem.deviceTotalMib / ram.totalMib : 1;
@@ -270,9 +367,10 @@ async function renderMemory() {
   note.className = "note";
   if (workerUp) {
     // The helper may take a moment to answer: the offer above disappears and this line takes its place.
-    note.textContent = firefox && !read
-      ? "The local helper on this machine is too old to read RAM for Firefox. Re-run its install command to update it."
-      : "Local helper is installed: memory is read automatically.";
+    note.textContent =
+      firefox && !read
+        ? "The local helper on this machine is too old to read RAM for Firefox. Re-run its install command to update it."
+        : "Local helper is installed: memory is read automatically.";
   } else note.textContent = "";
   // How the "GPU can use" share was found: a hover on its legend entry, and only while no helper reads it.
   const reachTip = workerUp
@@ -283,7 +381,14 @@ async function renderMemory() {
   $("legendReach").title = reachTip;
 
   keepModels.ram = ram
-    ? { total: ram.totalMib, base: ram.totalMib, inUse: ram.totalMib - ram.availableMib, mode: settings.ramMarginMode, fixed: settings.ramMarginMib, estimate: false }
+    ? {
+        total: ram.totalMib,
+        base: ram.totalMib,
+        inUse: ram.totalMib - ram.availableMib,
+        mode: settings.ramMarginMode,
+        fixed: settings.ramMarginMib,
+        estimate: false,
+      }
     : null;
   const gpuBase = mem.kind === "cpu" ? 0 : deviceBudget(mem, { ...settings, marginMode: "preset" }).freeMib;
   keepModels.vram =
@@ -291,15 +396,22 @@ async function renderMemory() {
       ? null
       : uni
         ? // On the whole-RAM bar, like a card's VRAM: the model may fill the whole bar less what is kept free (0 at the right end); "in use now" sits where RAM in use starts.
-          { total: ram.totalMib, base: ram.totalMib, inUse: Math.max(0, ram.totalMib - mem.deviceFreeMib), mode: settings.marginMode, fixed: settings.marginMib, estimate: false }
+          {
+            total: ram.totalMib,
+            base: ram.totalMib,
+            inUse: Math.max(0, ram.totalMib - mem.deviceFreeMib),
+            mode: settings.marginMode,
+            fixed: settings.marginMib,
+            estimate: false,
+          }
         : {
-          total: mem.deviceTotalMib,
-          base: gpuBase,
-          inUse: deviceInUseMib(mem),
-          mode: settings.marginMode,
-          fixed: settings.marginMib,
-          estimate: !mem.measured && mem.kind === "vram",
-        };
+            total: mem.deviceTotalMib,
+            base: gpuBase,
+            inUse: deviceInUseMib(mem),
+            mode: settings.marginMode,
+            fixed: settings.marginMib,
+            estimate: !mem.measured && mem.kind === "vram",
+          };
   if (keepDragging !== "ram") renderKeep("ram");
   if (keepDragging !== "vram") renderKeep("vram");
 }
@@ -330,26 +442,51 @@ function renderWhatIf(real: MemoryPicture, ram: RamSize | null, llamaRam: number
   $("whatIfRamLabel").textContent = unified ? "Unified memory" : "RAM";
 
   // Left half: this machine as the common bars draw it (free / in use).
-  if (ram) setBar("whatIfReal_ram", llamaRam, ram.totalMib - ram.availableMib - llamaRam, ram.totalMib, barApps(helperRes?.ok ? helperRes.reading.topRam : null, APP_MIN_MIB.ram));
-  setBar("whatIfReal_vram", 0, deviceInUseMib(real), ownVram, real.measured ? barApps(helper?.apps, APP_MIN_MIB.vram) : []);
+  if (ram)
+    setBar(
+      "whatIfReal_ram",
+      llamaRam,
+      ram.totalMib - ram.availableMib - llamaRam,
+      ram.totalMib,
+      barApps(helperRes?.ok ? helperRes.reading.topRam : null, APP_MIN_MIB.ram)
+    );
+  setBar(
+    "whatIfReal_vram",
+    0,
+    deviceInUseMib(real),
+    ownVram,
+    real.measured ? barApps(helper?.apps, APP_MIN_MIB.vram) : []
+  );
   $("whatIfReal_ram").classList.toggle("empty", whatIfModels.ram.own <= 0);
   $("whatIfReal_vram").classList.toggle("empty", ownVram <= 0);
 
   // Right half: the possible sizes, brighter up to the lever.
   for (const id of ["ram", "vram"] as const) {
     const track = $(`whatIf_${id}`);
-    drawWhatIf({ notches: $(`whatIfNotches_${id}`), track, value: $(`whatIfVal_${id}`) }, whatIfModels[id], whatIfValue(id));
+    drawWhatIf(
+      { notches: $(`whatIfNotches_${id}`), track, value: $(`whatIfVal_${id}`) },
+      whatIfModels[id],
+      whatIfValue(id)
+    );
     track.title = `Imagined ${id === "ram" ? "RAM" : "VRAM"} size`;
   }
   const note = unified ? "The GPU share follows the unified memory size. " : "";
-  $("whatIfNote").textContent = `${note}Marks on open pages are checked against this imagined machine, with all of it free.`;
+  $("whatIfNote").textContent =
+    `${note}Marks on open pages are checked against this imagined machine, with all of it free.`;
 }
 
 function wireWhatIf() {
-  $<HTMLInputElement>("whatIfOn").addEventListener("change", (e) => void save({ whatIf: (e.target as HTMLInputElement).checked }, true));
+  $<HTMLInputElement>("whatIfOn").addEventListener(
+    "change",
+    (e) => void save({ whatIf: (e.target as HTMLInputElement).checked }, true)
+  );
   for (const id of ["ram", "vram"] as const) {
     const key = id === "ram" ? "whatIfRamMib" : "whatIfVramMib";
-    wireWhatIfTrack($(`whatIf_${id}`), () => ({ model: whatIfModels[id], value: whatIfValue(id) }), (mib, final) => void save({ [key]: mib } as Partial<Settings>, final));
+    wireWhatIfTrack(
+      $(`whatIf_${id}`),
+      () => ({ model: whatIfModels[id], value: whatIfValue(id) }),
+      (mib, final) => void save({ [key]: mib } as Partial<Settings>, final)
+    );
   }
 }
 
@@ -417,7 +554,8 @@ function renderKeep(id: KeepId) {
 }
 
 function keepPatch(id: KeepId, choice: number | "current"): Partial<Settings> {
-  if (id === "ram") return choice === "current" ? { ramMarginMode: "current" } : { ramMarginMode: "preset", ramMarginMib: choice };
+  if (id === "ram")
+    return choice === "current" ? { ramMarginMode: "current" } : { ramMarginMode: "preset", ramMarginMib: choice };
   return choice === "current" ? { marginMode: "current" } : { marginMode: "preset", marginMib: choice };
 }
 
@@ -509,7 +647,8 @@ const NEXT_MODE: Record<Settings["mode"], Settings["mode"]> = { off: "manual", m
 function renderFit() {
   const lever = $("lever");
   lever.dataset.mode = settings.mode;
-  for (const el of lever.querySelectorAll<HTMLElement>(".toggle-label")) el.setAttribute("aria-checked", String(el.dataset.mode === settings.mode));
+  for (const el of lever.querySelectorAll<HTMLElement>(".toggle-label"))
+    el.setAttribute("aria-checked", String(el.dataset.mode === settings.mode));
   $("fit").classList.toggle("is-off", settings.mode === "off");
   $("modeNote").textContent = MODE_NOTES[settings.mode];
 
@@ -556,12 +695,15 @@ function setFill(slider: HTMLInputElement) {
 function renderDock() {
   const b = $("dock");
   b.textContent = inPanel ? "Hide sidebar" : firefox ? "Sidebar" : "Side panel";
-  b.title = inPanel ? "Close the side panel; the toolbar button opens LlamaToaster as a popup again" : `Open in ${firefox ? "Firefox's sidebar" : "Chrome's side panel"}: it stays open next to the page instead of covering it`;
+  b.title = inPanel
+    ? "Close the side panel; the toolbar button opens LlamaToaster as a popup again"
+    : `Open in ${firefox ? "Firefox's sidebar" : "Chrome's side panel"}: it stays open next to the page instead of covering it`;
 }
 
 // The theme button flips night <-> day; its icon shows the theme it switches to.
 const THEME_ICONS: Record<Theme, string> = {
-  light: '<svg viewBox="0 0 16 16" width="16" height="16" aria-hidden="true"><circle cx="8" cy="8" r="3" fill="currentColor"/><path d="M8 1v2M8 13v2M1 8h2M13 8h2M3.05 3.05l1.4 1.4M11.55 11.55l1.4 1.4M3.05 12.95l1.4-1.4M11.55 4.45l1.4-1.4" stroke="currentColor" stroke-width="1.5" stroke-linecap="round"/></svg>',
+  light:
+    '<svg viewBox="0 0 16 16" width="16" height="16" aria-hidden="true"><circle cx="8" cy="8" r="3" fill="currentColor"/><path d="M8 1v2M8 13v2M1 8h2M13 8h2M3.05 3.05l1.4 1.4M11.55 11.55l1.4 1.4M3.05 12.95l1.4-1.4M11.55 4.45l1.4-1.4" stroke="currentColor" stroke-width="1.5" stroke-linecap="round"/></svg>',
   dark: '<svg viewBox="0 0 16 16" width="16" height="16" aria-hidden="true"><path d="M13.6 10.4A6 6 0 0 1 5.6 2.4a6 6 0 1 0 8 8z" fill="currentColor"/></svg>',
 };
 function renderTheme() {
@@ -583,12 +725,15 @@ function wireTips() {
   for (const host of document.querySelectorAll<HTMLElement>("[data-tip]")) {
     const control = host.matches("button, input, [tabindex]") ? host : host.querySelector<HTMLElement>("input, button");
     const tip = host.dataset.tip;
-    if (control && tip && tip.trim() !== (control.getAttribute("aria-label") ?? host.textContent ?? "").trim()) control.setAttribute("aria-description", tip);
+    if (control && tip && tip.trim() !== (control.getAttribute("aria-label") ?? host.textContent ?? "").trim())
+      control.setAttribute("aria-description", tip);
   }
   const body = document.body;
   document.addEventListener("keydown", (e) => {
     // Only when a tip is up: otherwise Escape keeps its usual job (closing the popup).
-    const showing = document.querySelector("[data-tip]:hover, [data-tip]:focus-visible, [data-tip]:has(:focus-visible), .vram-hint:hover, .vram-hint:focus-within");
+    const showing = document.querySelector(
+      "[data-tip]:hover, [data-tip]:focus-visible, [data-tip]:has(:focus-visible), .vram-hint:hover, .vram-hint:focus-within"
+    );
     if (e.key === "Escape" && showing && !body.classList.contains("tips-off")) {
       body.classList.add("tips-off");
       e.preventDefault();
@@ -660,7 +805,10 @@ async function main() {
 
   setHtml($("ticks"), ticksHtml());
   // The dot under the handle is found from the scale's width, which changes with the side panel.
-  new ResizeObserver(() => { thinTicks($("ticks"), "quiet"); setFill($<HTMLInputElement>("ctx")); }).observe($("ticks"));
+  new ResizeObserver(() => {
+    thinTicks($("ticks"), "quiet");
+    setFill($<HTMLInputElement>("ctx"));
+  }).observe($("ticks"));
   wireWhatIf();
 
   // Off / Manual / Auto: a rotary knob. The knob turns one stop; each word picks its position.
@@ -683,11 +831,20 @@ async function main() {
     if (c) void save({ ctx: c }, true);
   });
   $<HTMLInputElement>("ctx").addEventListener("pointerdown", () => (sliderDragging = true));
-  for (const ev of ["pointerup", "pointercancel"]) window.addEventListener(ev, () => { sliderDragging = false; });
+  for (const ev of ["pointerup", "pointercancel"])
+    window.addEventListener(ev, () => {
+      sliderDragging = false;
+    });
   // Releasing the slider (or the popup closing) saves straight away.
   $<HTMLInputElement>("ctx").addEventListener("change", () => void save({}, true));
-  $<HTMLInputElement>("moreDetails").addEventListener("change", (e) => void save({ moreDetails: (e.target as HTMLInputElement).checked }, true));
-  $<HTMLInputElement>("hideNotices").addEventListener("change", (e) => void save({ hideNotices: (e.target as HTMLInputElement).checked }, true));
+  $<HTMLInputElement>("moreDetails").addEventListener(
+    "change",
+    (e) => void save({ moreDetails: (e.target as HTMLInputElement).checked }, true)
+  );
+  $<HTMLInputElement>("hideNotices").addEventListener(
+    "change",
+    (e) => void save({ hideNotices: (e.target as HTMLInputElement).checked }, true)
+  );
   window.addEventListener("pagehide", () => {
     if (flushTimer) void flush();
   });
@@ -731,7 +888,9 @@ async function main() {
   });
   $<HTMLInputElement>("vramTotal").addEventListener("change", (e) => {
     const v = Math.min(999, parseFloat((e.target as HTMLInputElement).value));
-    void setManualVram(cardName(), Number.isFinite(v) && v > 0 ? Math.round(v * 1024) : null).then(() => renderMemory());
+    void setManualVram(cardName(), Number.isFinite(v) && v > 0 ? Math.round(v * 1024) : null).then(() =>
+      renderMemory()
+    );
   });
 
   // Side panel: open it from the popup's click (it needs the user gesture,
@@ -742,7 +901,9 @@ async function main() {
       // Firefox closes this page (popup or sidebar) as soon as the sidebar opens or closes, before a
       // setting could be saved from here: the background saves it.
       void chrome.runtime.sendMessage({ type: "dock", on: !inPanel });
-      (inPanel ? sidebar.close() : sidebar.open()).then(() => window.close()).catch((err) => console.warn("LlamaToaster: could not move the sidebar", err));
+      (inPanel ? sidebar.close() : sidebar.open())
+        .then(() => window.close())
+        .catch((err) => console.warn("LlamaToaster: could not move the sidebar", err));
       return;
     }
     if (inPanel) {
@@ -803,7 +964,7 @@ async function main() {
           $("helperCopy").textContent = "Copy";
         }, 1600);
       },
-      () => {},
+      () => {}
     );
   });
 
@@ -833,8 +994,15 @@ async function main() {
     // Through the service worker: it holds the extension's one helper port (background.ts).
     const r: HelperResult = await chrome.runtime
       .sendMessage({ type: "helperRead", ram: askRam, apps: asked })
-      .then((x: HelperResult | undefined): HelperResult => x ?? { ok: false, missing: false, error: "no reply from the service worker" })
-      .catch((e: unknown): HelperResult => ({ ok: false, missing: false, error: e instanceof Error ? e.message : String(e) }));
+      .then(
+        (x: HelperResult | undefined): HelperResult =>
+          x ?? { ok: false, missing: false, error: "no reply from the service worker" }
+      )
+      .catch((e: unknown): HelperResult => ({
+        ok: false,
+        missing: false,
+        error: e instanceof Error ? e.message : String(e),
+      }));
     helperRes = r.ok ? { ok: true, reading: keepAppsFrom(r.reading, prev, asked) } : r;
     helper = helperRes.ok ? primaryGpu(helperRes.reading) : null;
     helperMemory = helperRes.ok ? helperRes.reading.memory : null;

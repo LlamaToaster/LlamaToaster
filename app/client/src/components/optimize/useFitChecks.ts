@@ -21,7 +21,11 @@ export function useFitChecks(
   // Only a discrete GPU's verdict reads a fit answer (machine.ts modelVerdict).
   const kind = worker ? machineKind(worker) : null;
   const enabled =
-    !!worker && !!kind?.hasGpu && !kind.unified && worker.status !== "offline" && (worker.capabilities ?? []).includes("fit-check-v1");
+    !!worker &&
+    !!kind?.hasGpu &&
+    !kind.unified &&
+    worker.status !== "offline" &&
+    (worker.capabilities ?? []).includes("fit-check-v1");
   const workerId = worker?.id;
 
   // ctx -> model ids, stable across renders that do not change the set.
@@ -87,7 +91,8 @@ export function useFitChecks(
   const answer = (modelId: string, ctx: number): FitAnswer | null => {
     const r = results[`${modelId}@${ctx}`];
     const p = r?.point;
-    if (!p || p.layers_gpu == null || p.layers_total == null || p.dev_used_mib == null || p.host_used_mib == null) return null;
+    if (!p || p.layers_gpu == null || p.layers_total == null || p.dev_used_mib == null || p.host_used_mib == null)
+      return null;
     return {
       layers_gpu: p.layers_gpu,
       layers_total: p.layers_total,

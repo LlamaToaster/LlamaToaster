@@ -183,9 +183,7 @@ async function readGenericGpuMemory(pid: number | undefined): Promise<GpuMemoryR
 // a worker process's lifetime.
 let cachedWindowsTotalMib: number | null | undefined;
 
-async function readWindowsVram(
-  pid: number | undefined
-): Promise<{
+async function readWindowsVram(pid: number | undefined): Promise<{
   sample: VramSample;
   usedSharedMib: number | null;
   processMib: number | null;
@@ -299,9 +297,7 @@ export function windowsUsedMemoryCommand(pid: number | undefined): string {
   ].join("; ");
 }
 
-async function readWindowsUsedMib(
-  pid: number | undefined
-): Promise<{
+async function readWindowsUsedMib(pid: number | undefined): Promise<{
   usedMib: number | null;
   usedSharedMib: number | null;
   processMib: number | null;

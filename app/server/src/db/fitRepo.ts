@@ -5,7 +5,13 @@ import { getDb } from "./migrate.js";
 import type { FitPoint } from "../../../../shared/fitParams.js";
 import type { KvSupportRow, KvSupportStatus } from "../../../../shared/kvSupport.js";
 import { fitLevel, type FitMemory } from "../../../../shared/fitLevel.js";
-import type { FitCeiling, FitCheckResult, FitCheckSource, ModelFitReport, ModelFitResult } from "../../../../shared/types.js";
+import type {
+  FitCeiling,
+  FitCheckResult,
+  FitCheckSource,
+  ModelFitReport,
+  ModelFitResult,
+} from "../../../../shared/types.js";
 
 /** Answers one machine keeps; the oldest go first. A worker can only write its
  * own rows, so this only bounds what a broken one can pile up. */
@@ -109,14 +115,43 @@ export const fitRepo = {
     const tx = db.transaction(() => {
       for (const p of input.points) {
         stmt.run(
-          input.run_id, input.worker_id, input.model_id, p.ctx, p.fa, p.ctk, p.ctv, p.margin_mib, p.verdict, p.reason,
-          p.ngl, p.layers_gpu, p.layers_total, p.overflow_layers, p.ot, p.dev_used_mib, p.dev_free_mib, p.host_used_mib,
-          p.total_mib, p.kv_mib, p.compute_mib, p.need_all_gpu_mib, p.splits, p.fa_disabled ? 1 : 0, p.n_expert,
-          p.n_expert_used, p.inferred ? 1 : 0, p.raw_args, p.error, input.build, now
+          input.run_id,
+          input.worker_id,
+          input.model_id,
+          p.ctx,
+          p.fa,
+          p.ctk,
+          p.ctv,
+          p.margin_mib,
+          p.verdict,
+          p.reason,
+          p.ngl,
+          p.layers_gpu,
+          p.layers_total,
+          p.overflow_layers,
+          p.ot,
+          p.dev_used_mib,
+          p.dev_free_mib,
+          p.host_used_mib,
+          p.total_mib,
+          p.kv_mib,
+          p.compute_mib,
+          p.need_all_gpu_mib,
+          p.splits,
+          p.fa_disabled ? 1 : 0,
+          p.n_expert,
+          p.n_expert_used,
+          p.inferred ? 1 : 0,
+          p.raw_args,
+          p.error,
+          input.build,
+          now
         );
       }
       if (input.max_rows !== undefined) {
-        const { n } = db.prepare(`SELECT COUNT(*) AS n FROM fit_points WHERE run_id = ?`).get(input.run_id) as { n: number };
+        const { n } = db.prepare(`SELECT COUNT(*) AS n FROM fit_points WHERE run_id = ?`).get(input.run_id) as {
+          n: number;
+        };
         if (n > input.max_rows) throw new FitPointLimitError(input.max_rows);
       }
     });
@@ -131,7 +166,14 @@ export const fitRepo = {
     return rows.map(mapPoint);
   },
 
-  upsertKv(input: { worker_id: string; build: string; backend: string; model_id: string; run_id: string; rows: KvSupportRow[] }): number {
+  upsertKv(input: {
+    worker_id: string;
+    build: string;
+    backend: string;
+    model_id: string;
+    run_id: string;
+    rows: KvSupportRow[];
+  }): number {
     const db = getDb();
     const stmt = db.prepare(
       `INSERT INTO kv_support (worker_id, llama_cpp_build, backend, model_id, ctk, ctv, fa, status, splits, baseline_splits, detail, run_id, checked_at)
@@ -143,7 +185,21 @@ export const fitRepo = {
     const now = Date.now();
     db.transaction(() => {
       for (const r of input.rows) {
-        stmt.run(input.worker_id, input.build, input.backend, input.model_id, r.ctk, r.ctv, r.fa, r.status, r.splits, r.baseline_splits, r.detail, input.run_id, now);
+        stmt.run(
+          input.worker_id,
+          input.build,
+          input.backend,
+          input.model_id,
+          r.ctk,
+          r.ctv,
+          r.fa,
+          r.status,
+          r.splits,
+          r.baseline_splits,
+          r.detail,
+          input.run_id,
+          now
+        );
       }
     })();
     return input.rows.length;

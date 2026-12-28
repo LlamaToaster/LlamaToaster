@@ -79,7 +79,18 @@ export function Models() {
       hfSortField,
       hfSortDir,
     });
-  }, [authorFilter, familyFilter, paramsLoIndex, paramsHiIndex, sortField, sortDir, hfParamsLoIndex, hfParamsHiIndex, hfSortField, hfSortDir]);
+  }, [
+    authorFilter,
+    familyFilter,
+    paramsLoIndex,
+    paramsHiIndex,
+    sortField,
+    sortDir,
+    hfParamsLoIndex,
+    hfParamsHiIndex,
+    hfSortField,
+    hfSortDir,
+  ]);
 
   function toggleWorkerOpen(workerId: string, isOpen: boolean) {
     setOpenWorkerIds((ids) => {
@@ -124,10 +135,9 @@ export function Models() {
       )}
       <h1 className="m-0 font-display text-[32px] font-semibold leading-tight text-fg">Models</h1>
       <p className="mt-1 text-sm text-muted">
-        The model catalog (filenames and metadata) is shared across every user, so downloads can be
-        deduplicated — a filename you register or download may be visible to others. Benchmark
-        results reach other users only as averages, never with your name, account or hostname. An
-        average may come from a single machine.
+        The model catalog (filenames and metadata) is shared across every user, so downloads can be deduplicated — a
+        filename you register or download may be visible to others. Benchmark results reach other users only as
+        averages, never with your name, account or hostname. An average may come from a single machine.
       </p>
 
       <div className="mt-6">

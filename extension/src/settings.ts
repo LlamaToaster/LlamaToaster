@@ -154,4 +154,3 @@ export async function getGpu(): Promise<GpuInfo | null> {
   const { gpu } = await chrome.storage.local.get("gpu");
   return (gpu as GpuInfo | undefined) ?? null;
 }
-

@@ -22,11 +22,7 @@ import { formatRelativeTime } from "../utils";
 // the collapsed "Add a machine" summary, wired to this same state) can be
 // passed in via `enrolment`; when omitted (the /device route's standalone
 // use) this component creates its own.
-export function AddMachinePanel({
-  enrolment,
-}: {
-  enrolment?: ReturnType<typeof useDeviceEnrolment>;
-}) {
+export function AddMachinePanel({ enrolment }: { enrolment?: ReturnType<typeof useDeviceEnrolment> }) {
   // Pre-selected from the browser's own OS
   // so the right setup command is already showing on first paint --
   // still just the tab's initial value, so a click on WIN / LINUX / MACOS above
@@ -44,11 +40,10 @@ export function AddMachinePanel({
   return (
     <div className="max-w-2xl">
       <p className="text-sm text-muted">
-        Run the first command on the GPU box you want to connect — it installs everything and
-        registers a <code className="font-mono text-fg">toaster</code> command you'll use from
-        then on. Setting a machine up for the first time (or reconnecting one whose session was
-        revoked) prints a one-time code — enter that code below once it appears. A plain restart
-        doesn't need this page at all.
+        Run the first command on the GPU box you want to connect — it installs everything and registers a{" "}
+        <code className="font-mono text-fg">toaster</code> command you'll use from then on. Setting a machine up for the
+        first time (or reconnecting one whose session was revoked) prints a one-time code — enter that code below once
+        it appears. A plain restart doesn't need this page at all.
       </p>
 
       <div className="mt-6 flex items-center gap-1.5">
@@ -83,9 +78,7 @@ export function AddMachinePanel({
               <p className="mt-1 text-xs leading-relaxed text-muted">{scenario.desc}</p>
             </div>
             <div className="flex items-start gap-3 border-t border-border bg-bg px-3 py-2.5">
-              <code className="flex-1 whitespace-pre-wrap break-all font-mono text-xs text-fg">
-                {scenario.cmd[os]}
-              </code>
+              <code className="flex-1 whitespace-pre-wrap break-all font-mono text-xs text-fg">{scenario.cmd[os]}</code>
               {/* Only on the install command, which pipes a URL straight into
                   a shell -- see SetupScenario.sourceUrl. */}
               {scenario.sourceUrl && (
@@ -145,8 +138,8 @@ export function AddMachinePanel({
 
           {!error && validCode && status?.state === "not_found" && (
             <p className="mt-2 text-sm text-muted">
-              No pending code found for that — check it was typed correctly, or it may have
-              expired (codes last 15 minutes).
+              No pending code found for that — check it was typed correctly, or it may have expired (codes last 15
+              minutes).
             </p>
           )}
 
@@ -158,14 +151,11 @@ export function AddMachinePanel({
             <div className="mt-4 bg-surface p-4">
               <div className="flex items-center gap-2.5">
                 <IconServer width={20} height={20} className="text-muted" />
-                <span className="text-base font-semibold text-fg">
-                  {status.machine.hostname ?? "unknown host"}
-                </span>
+                <span className="text-base font-semibold text-fg">{status.machine.hostname ?? "unknown host"}</span>
               </div>
               <div className="mt-1 text-xs text-muted">
-                {[status.machine.platform, status.machine.arch, status.machine.gpu]
-                  .filter(Boolean)
-                  .join(" · ") || "no machine details reported"}
+                {[status.machine.platform, status.machine.arch, status.machine.gpu].filter(Boolean).join(" · ") ||
+                  "no machine details reported"}
               </div>
               {status.possibleDuplicate ? (
                 <div className="mt-3 flex items-start gap-2 rounded-md bg-warning-bg px-2.5 py-2 text-xs text-warning">
@@ -177,20 +167,20 @@ export function AddMachinePanel({
                       : status.possibleDuplicate.hostnameMatch
                         ? "same name"
                         : "looks like the same hardware, different name"}
-                    ){status.possibleDuplicate.lastHeartbeatAt != null
+                    )
+                    {status.possibleDuplicate.lastHeartbeatAt != null
                       ? `, last seen ${formatRelativeTime(new Date(status.possibleDuplicate.lastHeartbeatAt).toISOString())}`
                       : ", never connected"}
-                    . Merge to reconnect it to that same worker and keep its history, or add it as a new,
-                    separate one.
+                    . Merge to reconnect it to that same worker and keep its history, or add it as a new, separate one.
                   </span>
                 </div>
               ) : status.reconnectOf ? (
                 <div className="mt-3 flex items-start gap-2 rounded-md bg-warning-bg px-2.5 py-2 text-xs text-warning">
                   <IconInfo width={14} height={14} className="mt-0.5 flex-none" />
                   <span>
-                    This reconnects your existing machine "{status.reconnectOf.displayName}". Approving it ends
-                    that machine's current connection and hands its identity to the install showing this code, so
-                    only approve a code you just saw on that machine yourself.
+                    This reconnects your existing machine "{status.reconnectOf.displayName}". Approving it ends that
+                    machine's current connection and hands its identity to the install showing this code, so only
+                    approve a code you just saw on that machine yourself.
                   </span>
                 </div>
               ) : (

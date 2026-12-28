@@ -26,7 +26,13 @@ describe("goals normalization (M2)", () => {
       workload: "chat",
       kv_preset: "comprehensive",
     });
-    expect(g).toEqual({ goal: "max_context", target_ctx: 65536, speed_floor_frac: 0.5, workload: "chat", kv_preset: "comprehensive" });
+    expect(g).toEqual({
+      goal: "max_context",
+      target_ctx: 65536,
+      speed_floor_frac: 0.5,
+      workload: "chat",
+      kv_preset: "comprehensive",
+    });
   });
 
   it("coerces garbage to defaults rather than fabricating answers", () => {

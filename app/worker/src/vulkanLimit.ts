@@ -23,7 +23,8 @@ export function parseVulkanBufferLimits(stdout: string): VulkanBufferLimit[] {
     const buf = /maxBufferSize\s*=\s*(\S+)/.exec(section)?.[1];
     const alloc = /maxMemoryAllocationSize\s*=\s*(\S+)/.exec(section)?.[1];
     const bytes = buf ? num(buf) : alloc ? num(alloc) : NaN;
-    if (name && Number.isFinite(bytes) && bytes > 0) out.push({ name, max_buffer_mib: Math.floor(bytes / (1024 * 1024)) });
+    if (name && Number.isFinite(bytes) && bytes > 0)
+      out.push({ name, max_buffer_mib: Math.floor(bytes / (1024 * 1024)) });
   }
   return out;
 }
@@ -31,7 +32,11 @@ export function parseVulkanBufferLimits(stdout: string): VulkanBufferLimit[] {
 /** Limits for every Vulkan device; empty when vulkaninfo is missing or fails. */
 export async function readVulkanBufferLimits(): Promise<VulkanBufferLimit[]> {
   try {
-    const { stdout } = await execFileAsync("vulkaninfo", [], { timeout: 20_000, encoding: "utf8", maxBuffer: 64 * 1024 * 1024 });
+    const { stdout } = await execFileAsync("vulkaninfo", [], {
+      timeout: 20_000,
+      encoding: "utf8",
+      maxBuffer: 64 * 1024 * 1024,
+    });
     return parseVulkanBufferLimits(stdout);
   } catch {
     return [];
@@ -39,9 +44,16 @@ export async function readVulkanBufferLimits(): Promise<VulkanBufferLimit[]> {
 }
 
 /** Puts each device's limit on the GPU entry whose model names it. */
-export function withVulkanLimits<G extends { model: string }>(gpu: G[], limits: VulkanBufferLimit[]): (G & { vulkan_max_buffer_mib?: number })[] {
+export function withVulkanLimits<G extends { model: string }>(
+  gpu: G[],
+  limits: VulkanBufferLimit[]
+): (G & { vulkan_max_buffer_mib?: number })[] {
   if (!limits.length) return gpu;
-  const norm = (s: string) => s.toLowerCase().replace(/\(.*?\)|[^a-z0-9]+/g, " ").trim();
+  const norm = (s: string) =>
+    s
+      .toLowerCase()
+      .replace(/\(.*?\)|[^a-z0-9]+/g, " ")
+      .trim();
   return gpu.map((g) => {
     const m = limits.find((l) => norm(l.name).includes(norm(g.model)) || norm(g.model).includes(norm(l.name)));
     return m ? { ...g, vulkan_max_buffer_mib: m.max_buffer_mib } : g;

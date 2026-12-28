@@ -41,14 +41,26 @@ describe("remote media", () => {
     ["a part with no type", chat({ image_url: { url: "http://10.0.0.1/" } })],
     ["video", chat({ type: "video_url", video_url: { url: "http://10.0.0.1/v.mp4" } })],
     ["audio", chat({ type: "audio_url", audio_url: { url: "http://10.0.0.1/a.wav" } })],
-    ["responses, nested", { input: [{ role: "user", content: [{ type: "input_image", image_url: "http://10.0.0.1/x.png" }] }] }],
+    [
+      "responses, nested",
+      { input: [{ role: "user", content: [{ type: "input_image", image_url: "http://10.0.0.1/x.png" }] }] },
+    ],
     ["responses, direct", { input: [{ type: "input_image", image_url: "http://10.0.0.1/x.png" }] }],
     ["anthropic", chat({ type: "image", source: { type: "url", url: "http://10.0.0.1/x.png" } })],
-    ["inside a tool result", chat({ type: "tool_result", content: [{ type: "image", source: { type: "url", url: "http://10.0.0.1/x.png" } }] })],
+    [
+      "inside a tool result",
+      chat({
+        type: "tool_result",
+        content: [{ type: "image", source: { type: "url", url: "http://10.0.0.1/x.png" } }],
+      }),
+    ],
     ["file scheme", chat({ type: "image_url", image_url: { url: "file:///etc/passwd" } })],
     ["other case", chat({ type: "image_url", image_url: { url: "HTTP://10.0.0.1/" } })],
     // The fields llama-server itself reads for audio and video.
-    ["input_audio data", chat({ type: "input_audio", input_audio: { data: "http://192.168.1.1/a.wav", format: "wav" } })],
+    [
+      "input_audio data",
+      chat({ type: "input_audio", input_audio: { data: "http://192.168.1.1/a.wav", format: "wav" } }),
+    ],
     ["input_audio url", chat({ type: "input_audio", input_audio: { url: "http://192.168.1.1/a.wav" } })],
     ["input_video url", chat({ type: "input_video", input_video: { url: "http://192.168.1.1/v.mp4" } })],
     ["input_video data", chat({ type: "input_video", input_video: { data: "https://192.168.1.1/v.mp4" } })],
@@ -58,7 +70,15 @@ describe("remote media", () => {
     // llama-server keeps a function_call_output's image parts as image_url ones.
     [
       "a function call output's image",
-      { input: [{ type: "function_call_output", call_id: "c1", output: [{ type: "input_image", image_url: "http://192.168.1.1/x.png" }] }] },
+      {
+        input: [
+          {
+            type: "function_call_output",
+            call_id: "c1",
+            output: [{ type: "input_image", image_url: "http://192.168.1.1/x.png" }],
+          },
+        ],
+      },
     ],
   ])("finds %s", (_name, body) => {
     expect(findRemoteMedia(body as Record<string, unknown>)).toBeTruthy();
@@ -69,20 +89,51 @@ describe("remote media", () => {
     ["inline, upper case", chat({ type: "image_url", image_url: { url: "DATA:image/png;base64,AAAA" } })],
     ["anthropic inline", chat({ type: "image", source: { type: "base64", data: "AAAA" } })],
     // OpenAI's input_audio format carries raw base64, not a data: URL.
-    ["inline audio, raw base64", chat({ type: "input_audio", input_audio: { data: "UklGRiQAAABXQVZFZm10", format: "wav" } })],
+    [
+      "inline audio, raw base64",
+      chat({ type: "input_audio", input_audio: { data: "UklGRiQAAABXQVZFZm10", format: "wav" } }),
+    ],
     ["inline video, data URL", chat({ type: "video_url", video_url: { data: "data:video/mp4;base64,AAAA" } })],
     ["inline video, url field", chat({ type: "input_video", input_video: { url: "data:video/mp4;base64,AAAA" } })],
-    ["a function call output naming a URL", { input: [{ type: "function_call_output", call_id: "c1", output: "fetched http://example.com" }] }],
+    [
+      "a function call output naming a URL",
+      { input: [{ type: "function_call_output", call_id: "c1", output: "fetched http://example.com" }] },
+    ],
     [
       "a function call output's text part",
-      { input: [{ type: "function_call_output", call_id: "c1", output: [{ type: "input_text", text: "http://example.com/x.png" }] }] },
+      {
+        input: [
+          {
+            type: "function_call_output",
+            call_id: "c1",
+            output: [{ type: "input_text", text: "http://example.com/x.png" }],
+          },
+        ],
+      },
     ],
     ["a URL in plain text", { messages: [{ role: "user", content: "read http://example.com" }] }],
     ["a text part naming a URL", chat({ type: "text", text: "http://example.com/x.png" })],
     // An agent's web_fetch tool: refusing these would break ordinary agents.
-    ["an anthropic tool call's arguments", chat({ type: "tool_use", name: "web_fetch", input: { url: "http://example.com", image_url: "http://example.com/x.png" } })],
-    ["an openai tool call's arguments", { messages: [{ role: "assistant", tool_calls: [{ function: { name: "f", arguments: '{"image_url":"http://x"}' } }] }] }],
-    ["a tool schema", { messages: [], tools: [{ function: { parameters: { properties: { image_url: { type: "string" } } } } }] }],
+    [
+      "an anthropic tool call's arguments",
+      chat({
+        type: "tool_use",
+        name: "web_fetch",
+        input: { url: "http://example.com", image_url: "http://example.com/x.png" },
+      }),
+    ],
+    [
+      "an openai tool call's arguments",
+      {
+        messages: [
+          { role: "assistant", tool_calls: [{ function: { name: "f", arguments: '{"image_url":"http://x"}' } }] },
+        ],
+      },
+    ],
+    [
+      "a tool schema",
+      { messages: [], tools: [{ function: { parameters: { properties: { image_url: { type: "string" } } } } }] },
+    ],
     ["no messages", { prompt: "hello" }],
     ["a string input", { input: "hello" }],
   ])("leaves %s alone", (_name, body) => {
@@ -101,7 +152,17 @@ function gatewayHarness(respond: (res: ServerResponse, body: Record<string, unkn
     req.on("end", () => respond(res, JSON.parse(Buffer.concat(chunks).toString() || "{}") as Record<string, unknown>));
   });
   const gateway = new DaemonGateway({
-    upstream: () => (state.up ? { port: (upstream.address() as { port: number }).port, key: "k", alias: "m", modelId: "sha", loadHash: "h", createdAt: 1 } : null),
+    upstream: () =>
+      state.up
+        ? {
+            port: (upstream.address() as { port: number }).port,
+            key: "k",
+            alias: "m",
+            modelId: "sha",
+            loadHash: "h",
+            createdAt: 1,
+          }
+        : null,
     unavailable: () => ({ message: "no model", retryAfterSeconds: 30 }),
     sampling: () => null,
     keyHashes: () => [],
@@ -128,15 +189,23 @@ function gatewayHarness(respond: (res: ServerResponse, body: Record<string, unkn
   };
 }
 
-const okBody = JSON.stringify({ timings: { cache_n: 0, prompt_n: 40, prompt_ms: 10, predicted_n: 9, predicted_ms: 20 } });
+const okBody = JSON.stringify({
+  timings: { cache_n: 0, prompt_n: 40, prompt_ms: 10, predicted_n: 9, predicted_ms: 20 },
+});
 const send = (port: number, body: unknown) =>
-  fetch(`http://127.0.0.1:${port}/v1/chat/completions`, { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify(body) });
+  fetch(`http://127.0.0.1:${port}/v1/chat/completions`, {
+    method: "POST",
+    headers: { "content-type": "application/json" },
+    body: JSON.stringify(body),
+  });
 
 describe("gateway", () => {
   it("refuses a remote image before llama-server can fetch it", async () => {
     const h = gatewayHarness((res) => res.end(okBody));
     const port = await h.start();
-    const res = await send(port, { messages: [{ role: "user", content: [{ type: "image_url", image_url: { url: "http://10.0.0.1/x.png" } }] }] });
+    const res = await send(port, {
+      messages: [{ role: "user", content: [{ type: "image_url", image_url: { url: "http://10.0.0.1/x.png" } }] }],
+    });
     expect(res.status).toBe(400);
     expect(((await res.json()) as { error: { message: string } }).error.message).toContain("data: URL");
     expect(h.requests()).toBe(0);
@@ -154,7 +223,9 @@ describe("gateway", () => {
     const reply = await new Promise<string>((resolve) => {
       const body = "{}";
       const s = connect(port, "127.0.0.1", () => {
-        s.write(`POST /v1/chat/completions HTTP/1.1\r\nHost: 127.0.0.1\r\nContent-Type: application/json\r\nContent-Length: ${body.length}\r\n\r\n`);
+        s.write(
+          `POST /v1/chat/completions HTTP/1.1\r\nHost: 127.0.0.1\r\nContent-Type: application/json\r\nContent-Length: ${body.length}\r\n\r\n`
+        );
         setTimeout(() => {
           h.state.up = false;
           s.write(body);
@@ -185,7 +256,11 @@ describe("gateway", () => {
     const a = await freePort();
     const b = await freePort();
     await h.gateway.apply({ host: "127.0.0.1", port: a, cors_origins: [], autostart: false });
-    await Promise.all([h.gateway.apply({ host: "127.0.0.1", port: b, cors_origins: [], autostart: false }), h.gateway.stop(), h.gateway.apply({ host: "127.0.0.1", port: b, cors_origins: [], autostart: false })]);
+    await Promise.all([
+      h.gateway.apply({ host: "127.0.0.1", port: b, cors_origins: [], autostart: false }),
+      h.gateway.stop(),
+      h.gateway.apply({ host: "127.0.0.1", port: b, cors_origins: [], autostart: false }),
+    ]);
     expect(h.gateway.status()).toMatchObject({ listening: true, port: b });
     await expect(fetch(`http://127.0.0.1:${a}/health`)).rejects.toThrow();
   });
@@ -247,7 +322,12 @@ class FakeProc extends EventEmitter {
 const spec = (over: Partial<DaemonLoadSpec> = {}): DaemonLoadSpec => ({
   model_id: "a",
   model_name: "a.gguf",
-  model: { id: "a", hf_file: "a.gguf", filename: "a.gguf", source: "huggingface" } as unknown as DaemonLoadSpec["model"],
+  model: {
+    id: "a",
+    hf_file: "a.gguf",
+    filename: "a.gguf",
+    source: "huggingface",
+  } as unknown as DaemonLoadSpec["model"],
   alias: "a",
   settings: {},
   sampling: { values: {} },
@@ -317,7 +397,10 @@ describe("manager", () => {
     const { manager, procs } = managerHarness((proc, n, port) => {
       if (n > 1) return healthy(proc, port);
       setTimeout(() => {
-        proc.stderr.emit("data", Buffer.from("0.1 E srv    start: couldn't bind HTTP server socket, hostname: 127.0.0.1, port: 1\n"));
+        proc.stderr.emit(
+          "data",
+          Buffer.from("0.1 E srv    start: couldn't bind HTTP server socket, hostname: 127.0.0.1, port: 1\n")
+        );
         proc.die(1);
       }, 5);
     });
@@ -360,7 +443,12 @@ describe("manager", () => {
 
   it("reports the projector and draft model, so the page can offer a reload", async () => {
     const { manager } = managerHarness((proc, _n, port) => healthy(proc, port));
-    await manager.load(spec({ mmproj_filename: "mmproj.gguf", draft_model: { id: "d", hf_file: "d.gguf" } as unknown as DaemonLoadSpec["model"] }));
+    await manager.load(
+      spec({
+        mmproj_filename: "mmproj.gguf",
+        draft_model: { id: "d", hf_file: "d.gguf" } as unknown as DaemonLoadSpec["model"],
+      })
+    );
     expect(await manager.status(false)).toMatchObject({ mmproj_filename: "mmproj.gguf", draft_model_id: "d" });
   });
 });
@@ -390,7 +478,8 @@ describe("choosing the GPU", () => {
 describe("the spill check", () => {
   const buffers = { deviceMib: 1098, contextMib: 235, byDeviceMib: {}, hostPinnedMib: 0 };
   /** Dedicated readings, each with the same shared one (none by default). */
-  const seen = (dedicated: number[], sharedMib: number | null = null) => dedicated.map((dedicatedMib) => ({ dedicatedMib, sharedMib }));
+  const seen = (dedicated: number[], sharedMib: number | null = null) =>
+    dedicated.map((dedicatedMib) => ({ dedicatedMib, sharedMib }));
 
   it("claims nothing from a single reading", () => {
     expect(spillFromReadings(buffers, seen([900])).measured).toBe(false);
@@ -422,27 +511,45 @@ describe("the spill check", () => {
 
     it("finds the spill the buffers alone hide", () => {
       expect(spillFromReadings(cuda40, seen([1954, 1954], 744)).measured).toBe(false);
-      expect(spillFromReadings(cuda40, seen([1954, 1954], 744), baseline)).toMatchObject({ measured: true, spilled: true, inSystemRamMib: 634 });
+      expect(spillFromReadings(cuda40, seen([1954, 1954], 744), baseline)).toMatchObject({
+        measured: true,
+        spilled: true,
+        inSystemRamMib: 634,
+      });
     });
 
     it("measures a load that did not spill as clean, not unknown", () => {
-      expect(spillFromReadings(cuda24, seen([1905, 1905], 110), baseline)).toMatchObject({ measured: true, spilled: false });
+      expect(spillFromReadings(cuda24, seen([1905, 1905], 110), baseline)).toMatchObject({
+        measured: true,
+        spilled: false,
+      });
     });
 
     // RX 6600 XT, no layers on the GPU: 5MiB less overhead than the anchor had.
     it("does not call a smaller overhead a spill when shared memory did not grow", () => {
-      const v = spillFromReadings({ deviceMib: 78, contextMib: 78, hostPinnedMib: 23 }, seen([80, 80], 24), { mib: 7, sharedMib: 1, toleranceMib: 0 });
+      const v = spillFromReadings({ deviceMib: 78, contextMib: 78, hostPinnedMib: 23 }, seen([80, 80], 24), {
+        mib: 7,
+        sharedMib: 1,
+        toleranceMib: 0,
+      });
       expect(v).toMatchObject({ measured: true, spilled: false });
     });
 
     it("widens the tolerance by either counter's movement", () => {
-      const moving = [{ dedicatedMib: 1954, sharedMib: 744 }, { dedicatedMib: 1954, sharedMib: 1500 }];
+      const moving = [
+        { dedicatedMib: 1954, sharedMib: 744 },
+        { dedicatedMib: 1954, sharedMib: 1500 },
+      ];
       expect(spillFromReadings(cuda40, moving, baseline).spilled).toBe(false);
       expect(spillFromReadings(cuda40, seen([1200, 1954], 744), baseline).spilled).toBe(false);
     });
 
     it("still reports VRAM holding less than the buffers, whatever the baseline says", () => {
-      expect(spillFromReadings(buffers, seen([1050, 1050], 5), baseline)).toMatchObject({ measured: true, spilled: true, inSystemRamMib: 48 });
+      expect(spillFromReadings(buffers, seen([1050, 1050], 5), baseline)).toMatchObject({
+        measured: true,
+        spilled: true,
+        inSystemRamMib: 48,
+      });
     });
 
     it("claims nothing from one reading, or with no shared memory to confirm it", () => {
@@ -458,7 +565,9 @@ describe("the spill check", () => {
     l.feed("ggml_vulkan: Failed to allocate pinned memory (vk::Device::allocateMemory: ErrorOutOfDeviceMemory)\n");
     const report = parseGpuBufferReport(l.report().bufferLines.join("\n"))!;
     expect(report).toMatchObject({ deviceMib: 500, pinnedRefusalsUnsized: 1 });
-    expect(spillFromReadings(report, seen([600, 600], 900), { mib: 300, sharedMib: 0, toleranceMib: 0 }).measured).toBe(false);
+    expect(spillFromReadings(report, seen([600, 600], 900), { mib: 300, sharedMib: 0, toleranceMib: 0 }).measured).toBe(
+      false
+    );
   });
 });
 

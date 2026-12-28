@@ -25,7 +25,10 @@ export function parseMetalLimitMib(stdout: string): number | null {
 export async function readMetalLimitMib(): Promise<number | null> {
   if (osPlatform() !== "darwin") return null;
   try {
-    const { stdout } = await execFileAsync("osascript", ["-l", "JavaScript", "-e", SCRIPT], { timeout: 15_000, encoding: "utf8" });
+    const { stdout } = await execFileAsync("osascript", ["-l", "JavaScript", "-e", SCRIPT], {
+      timeout: 15_000,
+      encoding: "utf8",
+    });
     return parseMetalLimitMib(stdout);
   } catch {
     return null;

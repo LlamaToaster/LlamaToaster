@@ -114,10 +114,18 @@ export function ProbeFrontier({ testId, refreshKey }: { testId: string; refreshK
   const outcome = useMemo(() => outcomeFrom(rows ?? [], "frontier"), [rows]);
   const curve = useMemo(() => outcome?.curve ?? [], [outcome]);
   const hasFit = curve.some((s) => s.fit != null);
-  const freeMib = useMemo(() => (rows ?? []).find((r) => r.list_devices_free_mib != null)?.list_devices_free_mib ?? null, [rows]);
+  const freeMib = useMemo(
+    () => (rows ?? []).find((r) => r.list_devices_free_mib != null)?.list_devices_free_mib ?? null,
+    [rows]
+  );
   // The full loads at a point, newest last -- figures shown are the first's.
   const loadsAt = (ctx: number, ngl: number | null) =>
-    ngl == null ? [] : (rows ?? []).filter((r) => r.candidate_ctx === ctx && r.ngl === ngl && r.load_kind !== "claim_stop" && r.load_kind !== "claim_only");
+    ngl == null
+      ? []
+      : (rows ?? []).filter(
+          (r) =>
+            r.candidate_ctx === ctx && r.ngl === ngl && r.load_kind !== "claim_stop" && r.load_kind !== "claim_only"
+        );
 
   const chartConfig = useMemo(() => {
     const fg = cssVar("--color-fg", "#e8e8e8");
@@ -143,9 +151,21 @@ export function ProbeFrontier({ testId, refreshKey }: { testId: string; refreshK
         labels: curve.map((s) => tokens(s.ctx)),
         datasets: [
           ...(hasFit
-            ? [line("claim fits free VRAM", curve.map((s) => (s.fit?.resolved ? s.fit.value : null)), warning, true)]
+            ? [
+                line(
+                  "claim fits free VRAM",
+                  curve.map((s) => (s.fit?.resolved ? s.fit.value : null)),
+                  warning,
+                  true
+                ),
+              ]
             : []),
-          line("no spill", curve.map((s) => (s.clean.resolved ? s.clean.value : null)), accent, false),
+          line(
+            "no spill",
+            curve.map((s) => (s.clean.resolved ? s.clean.value : null)),
+            accent,
+            false
+          ),
         ],
       },
       options: {
@@ -155,7 +175,11 @@ export function ProbeFrontier({ testId, refreshKey }: { testId: string; refreshK
           legend: { display: true, labels: { color: muted } },
         },
         scales: {
-          x: { title: { display: true, text: "context (tokens)", color: muted }, ticks: { color: muted }, grid: { color: grid } },
+          x: {
+            title: { display: true, text: "context (tokens)", color: muted },
+            ticks: { color: muted },
+            grid: { color: grid },
+          },
           y: {
             beginAtZero: true,
             title: { display: true, text: "layers on GPU", color: muted },
@@ -180,13 +204,13 @@ export function ProbeFrontier({ testId, refreshKey }: { testId: string; refreshK
     <div className="border-t border-border pt-4">
       <h3 className="text-[12.5px] font-semibold text-fg">Layers against context</h3>
       <p className="mt-1 text-[11px] leading-relaxed text-muted">
-        Two answers per context, smallest context first. <span className="text-fg">No spill</span>: the most layers whose GPU
-        memory all stayed in VRAM, loaded twice to confirm, and never more than the smaller context held.{" "}
+        Two answers per context, smallest context first. <span className="text-fg">No spill</span>: the most layers
+        whose GPU memory all stayed in VRAM, loaded twice to confirm, and never more than the smaller context held.{" "}
         {hasFit && (
           <>
-            <span className="text-fg">Claim fits free VRAM</span>: the most layers whose llama.cpp GPU claim stayed below the{" "}
-            {freeMib != null ? `${Math.round(freeMib).toLocaleString()} MiB` : "free VRAM"} llama-server --list-devices reported
-            before the first load.
+            <span className="text-fg">Claim fits free VRAM</span>: the most layers whose llama.cpp GPU claim stayed
+            below the {freeMib != null ? `${Math.round(freeMib).toLocaleString()} MiB` : "free VRAM"} llama-server
+            --list-devices reported before the first load.
           </>
         )}
         {!hasFit && <>This probe had no --list-devices free VRAM reading, so only the no-spill answer was searched.</>}
@@ -198,14 +222,14 @@ export function ProbeFrontier({ testId, refreshKey }: { testId: string; refreshK
       )}
       {legacy && (
         <p className="mt-1.5 text-[11px] font-semibold text-warning">
-          This probe was recorded by an earlier version of the context test. Its loads are shown under today's two-answer
-          rules, which chose a different order, so some contexts may read as not measured.
+          This probe was recorded by an earlier version of the context test. Its loads are shown under today's
+          two-answer rules, which chose a different order, so some contexts may read as not measured.
         </p>
       )}
       {unfinished && !legacy && (
         <p className="mt-1.5 text-[11px] font-semibold text-warning">
-          The probe stopped before the search finished (its load budget ran out, or it was stopped). Contexts marked "not
-          measured" were never settled.
+          The probe stopped before the search finished (its load budget ran out, or it was stopped). Contexts marked
+          "not measured" were never settled.
         </p>
       )}
 
@@ -238,24 +262,34 @@ export function ProbeFrontier({ testId, refreshKey }: { testId: string; refreshK
                       </span>
                     )}
                     {stop.clean.control === "pending" && (
-                      <span className="ml-1.5 text-warning" title="Loaded once only -- the confirming second load never ran.">
+                      <span
+                        className="ml-1.5 text-warning"
+                        title="Loaded once only -- the confirming second load never ran."
+                      >
                         unconfirmed
                       </span>
                     )}
                     {stop.clean.resolved && stop.clean.value != null && !stop.clean.judged && (
-                      <span className="ml-1.5 text-warning" title="Where this load's memory went was never measured on this worker.">
+                      <span
+                        className="ml-1.5 text-warning"
+                        title="Where this load's memory went was never measured on this worker."
+                      >
                         ⚠
                       </span>
                     )}
                   </td>
                   {hasFit && (
-                    <td className="py-1 pr-3 tabular-nums text-fg">{stop.fit ? answer(stop.fit.value, stop.fit.resolved) : "—"}</td>
+                    <td className="py-1 pr-3 tabular-nums text-fg">
+                      {stop.fit ? answer(stop.fit.value, stop.fit.resolved) : "—"}
+                    </td>
                   )}
                   <td className="py-1 pr-3 text-muted" title={SOURCE_NOTE[stop.clean.source]}>
                     {stop.clean.source === "unmeasured" ? "not measured" : stop.clean.source}
                   </td>
                   <td className="py-1 pr-3 tabular-nums text-muted">
-                    {at?.vram_process_peak_mib != null ? `${Math.round(at.vram_process_peak_mib).toLocaleString()} MiB` : "—"}
+                    {at?.vram_process_peak_mib != null
+                      ? `${Math.round(at.vram_process_peak_mib).toLocaleString()} MiB`
+                      : "—"}
                   </td>
                 </tr>
               );
@@ -266,8 +300,8 @@ export function ProbeFrontier({ testId, refreshKey }: { testId: string; refreshK
 
       {anyUnjudged && (
         <p className="mt-2 text-[11px] leading-relaxed text-warning">
-          ⚠ Some answers rest on loads whose memory placement was never measured on this worker — the model loaded, but part
-          of it may be sitting in system RAM.
+          ⚠ Some answers rest on loads whose memory placement was never measured on this worker — the model loaded, but
+          part of it may be sitting in system RAM.
         </p>
       )}
     </div>

@@ -80,8 +80,16 @@ const CURVE_ITEM: SweepItem = {
 function expectStorable(rows: IngestResultInput[]) {
   expect(rows.length).toBeGreaterThan(0);
   for (const row of rows) {
-    for (const label of [row.cache_type_k, row.cache_type_v, row.flash_attn, row.mtp]) expect(isResultLabel(label), label).toBe(true);
-    expect(row).toMatchObject({ n_threads: 6, n_gpu_layers: 29, batch_size: 2048, ubatch_size: 512, cache_type_k: "q8_0", cache_type_v: "f16" });
+    for (const label of [row.cache_type_k, row.cache_type_v, row.flash_attn, row.mtp])
+      expect(isResultLabel(label), label).toBe(true);
+    expect(row).toMatchObject({
+      n_threads: 6,
+      n_gpu_layers: 29,
+      batch_size: 2048,
+      ubatch_size: 512,
+      cache_type_k: "q8_0",
+      cache_type_v: "f16",
+    });
   }
 }
 
@@ -358,7 +366,16 @@ describe("N5 knee ladder execution", () => {
         slot: input.slot ?? 0,
       };
     };
-    await executeKneeLadder({ item: CURVE_ITEM, nPrompt: 64, nGen: 8, repeats: 1, slots: [4], port: 1, fillerBlocks: BLOCKS, completion });
+    await executeKneeLadder({
+      item: CURVE_ITEM,
+      nPrompt: 64,
+      nGen: 8,
+      repeats: 1,
+      slots: [4],
+      port: 1,
+      fillerBlocks: BLOCKS,
+      completion,
+    });
     expect(new Set(prompts).size).toBe(4);
   });
 });
@@ -367,7 +384,14 @@ describe("N5 knee ladder execution", () => {
 // shared/probeLadder.test.ts); what stays here is the per-rung verdict, which
 // is about one load rather than about the search.
 describe("N2 probe success rule", () => {
-  const base = { oom: false, vramPeakMib: 7000, gpuTotalMib: 8176, generated: true, genTps: 11, estimatedVramMib: null };
+  const base = {
+    oom: false,
+    vramPeakMib: 7000,
+    gpuTotalMib: 8176,
+    generated: true,
+    genTps: 11,
+    estimatedVramMib: null,
+  };
 
   // The 1 tok/s floor is gone. It rejected a placement on a rate measured over
   // the probe's short fixed request -- a number that describes a nearly empty
@@ -392,7 +416,10 @@ describe("N2 probe success rule", () => {
   });
 
   it("treats a spill past the adapter total as failure", () => {
-    expect(probeSucceeded({ ...base, vramPeakMib: 9000, gpuTotalMib: 8192, ngl: 0 })).toMatchObject({ ok: false, spill: true });
+    expect(probeSucceeded({ ...base, vramPeakMib: 9000, gpuTotalMib: 8192, ngl: 0 })).toMatchObject({
+      ok: false,
+      spill: true,
+    });
   });
 
   it("passes a clean load", () => {
@@ -413,7 +440,10 @@ describe("N2 probe success rule", () => {
 
     it("passes a load whose GPU buffers are all in VRAM", () => {
       const result = probeSucceeded({
-        ...base, ngl: 4, gpuBuffers: { deviceMib: 2001.57, contextMib: 263.01 }, loadedDedicatedMib: 2017.33,
+        ...base,
+        ngl: 4,
+        gpuBuffers: { deviceMib: 2001.57, contextMib: 263.01 },
+        loadedDedicatedMib: 2017.33,
         loadedDedicatedJitterMib: 3,
       });
       expect(result).toMatchObject({ ok: true, vramDiscrepancy: false, failCause: null });
@@ -432,7 +462,10 @@ describe("N2 probe success rule", () => {
     // 234MiB of a 1,069MiB compute buffer in system RAM at 262,144 tokens.
     it("fails a context-sized spill as the cache's, so the search tries a smaller context", () => {
       const result = probeSucceeded({
-        ...base, ngl: 4, gpuBuffers: { deviceMib: 3319.56, contextMib: 1581 }, loadedDedicatedMib: 3085.23,
+        ...base,
+        ngl: 4,
+        gpuBuffers: { deviceMib: 3319.56, contextMib: 1581 },
+        loadedDedicatedMib: 3085.23,
         loadedDedicatedJitterMib: 0,
       });
       expect(result).toMatchObject({ ok: false, failCause: "cache" });
@@ -441,7 +474,10 @@ describe("N2 probe success rule", () => {
 
     it("measures a load with no layers on the GPU too", () => {
       const result = probeSucceeded({
-        ...base, ngl: 0, gpuBuffers: { deviceMib: 1069, contextMib: 1069 }, loadedDedicatedMib: 822.35,
+        ...base,
+        ngl: 0,
+        gpuBuffers: { deviceMib: 1069, contextMib: 1069 },
+        loadedDedicatedMib: 822.35,
         loadedDedicatedJitterMib: 0,
       });
       expect(result).toMatchObject({ ok: false, failCause: "cache" });
@@ -451,7 +487,10 @@ describe("N2 probe success rule", () => {
     // context's own buffers -- but no smaller context exists to try.
     it("files a spill at the smallest context under the layers, and says why", () => {
       const rerun = {
-        ...base, ngl: 8, gpuBuffers: { deviceMib: 3634.7, contextMib: 215.51 }, loadedDedicatedMib: 3446,
+        ...base,
+        ngl: 8,
+        gpuBuffers: { deviceMib: 3634.7, contextMib: 215.51 },
+        loadedDedicatedMib: 3446,
         loadedDedicatedJitterMib: 2,
       };
       expect(probeSucceeded(rerun).failCause).toBe("cache");
@@ -463,7 +502,10 @@ describe("N2 probe success rule", () => {
 
     it("does not call a difference the counter itself could not resolve a spill", () => {
       const result = probeSucceeded({
-        ...base, ngl: 4, gpuBuffers: { deviceMib: 2000, contextMib: 263 }, loadedDedicatedMib: 1980,
+        ...base,
+        ngl: 4,
+        gpuBuffers: { deviceMib: 2000, contextMib: 263 },
+        loadedDedicatedMib: 1980,
         loadedDedicatedJitterMib: 40,
       });
       expect(result.ok).toBe(true);
@@ -471,8 +513,13 @@ describe("N2 probe success rule", () => {
 
     it("does not consult the estimate once the spill was measured", () => {
       const result = probeSucceeded({
-        ...base, ngl: 26, estimatedVramMib: 27000, vramProcessPeakMib: 2017,
-        gpuBuffers: { deviceMib: 2001.57, contextMib: 263.01 }, loadedDedicatedMib: 2017.33, loadedDedicatedJitterMib: 0,
+        ...base,
+        ngl: 26,
+        estimatedVramMib: 27000,
+        vramProcessPeakMib: 2017,
+        gpuBuffers: { deviceMib: 2001.57, contextMib: 263.01 },
+        loadedDedicatedMib: 2017.33,
+        loadedDedicatedJitterMib: 0,
       });
       expect(result).toMatchObject({ ok: true, vramDiscrepancy: false });
     });
@@ -496,7 +543,10 @@ describe("N2 probe success rule", () => {
   describe("where the spill cannot be measured", () => {
     it.each([
       ["no buffer report", { gpuBuffers: null, loadedDedicatedMib: 2000 }],
-      ["no per-process VRAM reading", { gpuBuffers: { deviceMib: 3634.7, contextMib: 215.51 }, loadedDedicatedMib: null }],
+      [
+        "no per-process VRAM reading",
+        { gpuBuffers: { deviceMib: 3634.7, contextMib: 215.51 }, loadedDedicatedMib: null },
+      ],
       ["nothing placed on a GPU", { gpuBuffers: { deviceMib: 0, contextMib: 0 }, loadedDedicatedMib: 0 }],
     ])("stays unmeasured with %s, and passes", (_label, spill) => {
       const result = probeSucceeded({ ...base, ngl: 8, ...spill });
@@ -508,7 +558,14 @@ describe("N2 probe success rule", () => {
     // the estimate needs far more than the card has, but an estimate cannot tell
     // a real fallback from a pessimistic one, so this stays a warning.
     it("flags an inferred discrepancy as a warning only", () => {
-      const result = probeSucceeded({ ...base, vramPeakMib: 6544, gpuTotalMib: 8192, genTps: 6.8, ngl: 41, estimatedVramMib: 27435 });
+      const result = probeSucceeded({
+        ...base,
+        vramPeakMib: 6544,
+        gpuTotalMib: 8192,
+        genTps: 6.8,
+        ngl: 41,
+        estimatedVramMib: 27435,
+      });
       expect(result).toMatchObject({ ok: true, vramDiscrepancy: true });
       expect(result.gpuSpill.measured).toBe(false);
     });
@@ -522,7 +579,10 @@ describe("N2 probe success rule", () => {
     });
 
     it("infers nothing when ngl is 0", () => {
-      expect(probeSucceeded({ ...base, vramPeakMib: 1791, gpuTotalMib: 8192, ngl: 0, estimatedVramMib: 22315 }).vramDiscrepancy).toBe(false);
+      expect(
+        probeSucceeded({ ...base, vramPeakMib: 1791, gpuTotalMib: 8192, ngl: 0, estimatedVramMib: 22315 })
+          .vramDiscrepancy
+      ).toBe(false);
     });
   });
 });
@@ -539,8 +599,16 @@ describe("failedForHostBackedLayers", () => {
 
   it("agrees with probeSucceeded on the rung it failed", () => {
     const result = probeSucceeded({
-      oom: false, vramPeakMib: 4322, gpuTotalMib: 8176, generated: true, genTps: 11.8, ngl: 8, estimatedVramMib: null,
-      gpuBuffers: { deviceMib: 3634.7, contextMib: 215.51 }, loadedDedicatedMib: 2806.27, loadedDedicatedJitterMib: 0,
+      oom: false,
+      vramPeakMib: 4322,
+      gpuTotalMib: 8176,
+      generated: true,
+      genTps: 11.8,
+      ngl: 8,
+      estimatedVramMib: null,
+      gpuBuffers: { deviceMib: 3634.7, contextMib: 215.51 },
+      loadedDedicatedMib: 2806.27,
+      loadedDedicatedJitterMib: 0,
     });
     expect(failedForHostBackedLayers({ ok: result.ok, hostBackedFailCause: result.failCause })).toBe(true);
   });
@@ -744,11 +812,17 @@ describe("diedAfterPinnedRefusal", () => {
     const vulkanRefused = "ggml_vulkan: Failed to allocate pinned memory\n";
     const crash = "ROCm error: unspecified launch failure\n";
     expect(diedAfterPinnedRefusal(rocmRefused + crash)).toBe(true);
-    expect(diedAfterPinnedRefusal(vulkanRefused + "llama_model_load: error loading model: vk::Queue::submit: ErrorOutOfDeviceMemory\n")).toBe(true);
+    expect(
+      diedAfterPinnedRefusal(
+        vulkanRefused + "llama_model_load: error loading model: vk::Queue::submit: ErrorOutOfDeviceMemory\n"
+      )
+    ).toBe(true);
     expect(diedAfterPinnedRefusal(crash)).toBe(false);
     expect(diedAfterPinnedRefusal("ggml_vulkan: Device memory allocation of size 333451264 failed.\n")).toBe(false);
     // the crash's own 1 MiB trace is not a refusal
-    expect(diedAfterPinnedRefusal("failed to allocate 1.00 MiB of pinned memory: unspecified launch failure\n" + crash)).toBe(false);
+    expect(
+      diedAfterPinnedRefusal("failed to allocate 1.00 MiB of pinned memory: unspecified launch failure\n" + crash)
+    ).toBe(false);
   });
 });
 
@@ -758,7 +832,10 @@ describe("diedAfterPinnedRefusal", () => {
 // ladder for months.
 describe("parser-failure recovery", () => {
   const parserError = () =>
-    new LlamaServerOutputError("rejected", "The model produced output that does not match the expected Content-only format");
+    new LlamaServerOutputError(
+      "rejected",
+      "The model produced output that does not match the expected Content-only format"
+    );
 
   const sample = (): StreamSample => ({
     ttftMs: 10,
@@ -785,8 +862,14 @@ describe("parser-failure recovery", () => {
   it("retries on a DIFFERENT prompt, because an identical greedy retry provably fails identically", async () => {
     const { completion, seen } = recorder(1);
     const out = await completeWithRetries({
-      completion, port: 1, tokenCount: 64, offset: 0, nonce: 0,
-      blocks: BLOCKS, nPredict: 8, cachePrompt: false,
+      completion,
+      port: 1,
+      tokenCount: 64,
+      offset: 0,
+      nonce: 0,
+      blocks: BLOCKS,
+      nPredict: 8,
+      cachePrompt: false,
     });
     expect(out.grammarConstrained).toBe(false);
     expect(seen).toHaveLength(2);
@@ -797,8 +880,14 @@ describe("parser-failure recovery", () => {
   it("falls back to a grammar only after every unconstrained attempt is rejected, and says so", async () => {
     const { completion, seen } = recorder(3);
     const out = await completeWithRetries({
-      completion, port: 1, tokenCount: 64, offset: 0, nonce: 0,
-      blocks: BLOCKS, nPredict: 8, cachePrompt: false,
+      completion,
+      port: 1,
+      tokenCount: 64,
+      offset: 0,
+      nonce: 0,
+      blocks: BLOCKS,
+      nPredict: 8,
+      cachePrompt: false,
     });
     expect(out.grammarConstrained).toBe(true);
     expect(seen).toHaveLength(4);
@@ -814,8 +903,14 @@ describe("parser-failure recovery", () => {
     };
     await expect(
       completeWithRetries({
-        completion, port: 1, tokenCount: 64, offset: 0, nonce: 0,
-        blocks: BLOCKS, nPredict: 8, cachePrompt: false,
+        completion,
+        port: 1,
+        tokenCount: 64,
+        offset: 0,
+        nonce: 0,
+        blocks: BLOCKS,
+        nPredict: 8,
+        cachePrompt: false,
       })
     ).rejects.toBeInstanceOf(LlamaServerOutputError);
   });
@@ -828,8 +923,14 @@ describe("parser-failure recovery", () => {
     };
     await expect(
       completeWithRetries({
-        completion, port: 1, tokenCount: 64, offset: 0, nonce: 0,
-        blocks: BLOCKS, nPredict: 8, cachePrompt: false,
+        completion,
+        port: 1,
+        tokenCount: 64,
+        offset: 0,
+        nonce: 0,
+        blocks: BLOCKS,
+        nPredict: 8,
+        cachePrompt: false,
       })
     ).rejects.toThrow("503");
     expect(calls).toBe(1);
@@ -909,7 +1010,9 @@ describe("streamedCompletion / llama-server SSE error frames", () => {
     );
     const call = streamedCompletion({ port: 1, promptTokens: [1], nPredict: 1, cachePrompt: false });
     await expect(call).rejects.toBeInstanceOf(LlamaServerOutputError);
-    await expect(call).rejects.toThrow("llama-server reported an error during generation: something else entirely broke");
+    await expect(call).rejects.toThrow(
+      "llama-server reported an error during generation: something else entirely broke"
+    );
     await expect(call).rejects.not.toThrow(/Content-only/);
   });
 
@@ -938,7 +1041,13 @@ describe("streamedCompletion / llama-server SSE error frames", () => {
         return sseResponse([{ content: "a", tokens_predicted: 1, timings: { prompt_n: 2, prompt_ms: 5 } }]);
       })
     );
-    await streamedCompletion({ port: 1, promptTokens: [1, 2], nPredict: 1, cachePrompt: true, grammar: "root ::= [a-z]+" });
+    await streamedCompletion({
+      port: 1,
+      promptTokens: [1, 2],
+      nPredict: 1,
+      cachePrompt: true,
+      grammar: "root ::= [a-z]+",
+    });
     await streamedCompletion({ port: 1, promptTokens: [1, 2], nPredict: 1, cachePrompt: false });
     expect(bodies[0].grammar).toBe("root ::= [a-z]+");
     expect(bodies[0].ignore_eos).toBe(false);
@@ -1011,7 +1120,10 @@ describe("toProbeAttemptReport", () => {
 
   it("passes nulls through as nulls rather than dropping the keys", () => {
     const report = toProbeAttemptReport({
-      ...outcome, ppTps: null, ttftMs: null, gpuInSystemRamMib: null,
+      ...outcome,
+      ppTps: null,
+      ttftMs: null,
+      gpuInSystemRamMib: null,
     }) as unknown as Record<string, unknown>;
     expect("pp_tps" in report).toBe(true);
     expect(report.pp_tps).toBeNull();
@@ -1168,9 +1280,26 @@ describe("curve-point row sample fields", () => {
       const promptMs = (promptN / 310) * 1000;
       // The second repeat's decode timer collapses (the ~1e6 tok/s class).
       const predictedMs = call++ === 1 ? 0.001 : (input.nPredict / 40) * 1000;
-      return { ttftMs: promptMs, e2eMs: promptMs + predictedMs, tokensPredicted: input.nPredict, promptN, promptMs, predictedN: input.nPredict, predictedMs, slot: 0 };
+      return {
+        ttftMs: promptMs,
+        e2eMs: promptMs + predictedMs,
+        tokensPredicted: input.nPredict,
+        promptN,
+        promptMs,
+        predictedN: input.nPredict,
+        predictedMs,
+        slot: 0,
+      };
     };
-    const execution = await executeCurvePoint({ item: CURVE_ITEM, effectiveCtx: 1024, nGen: 64, repeats: 5, port: 1, fillerBlocks: BLOCKS, completion });
+    const execution = await executeCurvePoint({
+      item: CURVE_ITEM,
+      effectiveCtx: 1024,
+      nGen: 64,
+      repeats: 5,
+      port: 1,
+      fillerBlocks: BLOCKS,
+      completion,
+    });
     const tg = execution.results.find((r) => r.test_type === "tg")!;
     expect(tg.sample_count).toBe(5);
     expect(tg.suspect_count).toBe(1);

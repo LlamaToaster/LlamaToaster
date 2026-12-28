@@ -70,7 +70,16 @@ export interface SpeedRunSpec {
 export const MAX_SPEED_CANDIDATES = 8;
 
 export function baselineCandidate(): SpeedCandidate {
-  return { label: "Default settings", source: "baseline", ngl: BASELINE_NGL, ot: null, ctk: "f16", ctv: "f16", fa: "auto", threads: null };
+  return {
+    label: "Default settings",
+    source: "baseline",
+    ngl: BASELINE_NGL,
+    ot: null,
+    ctk: "f16",
+    ctv: "f16",
+    fa: "auto",
+    threads: null,
+  };
 }
 
 /** llama-server's own -b / -ub defaults. */
@@ -153,11 +162,20 @@ export function weightLoadFlags(build: string | null, notes: readonly (string | 
 }
 
 /** Copyable llama-server command line for a candidate. */
-export function serverCommandLine(modelFile: string, ctx: number, c: SpeedCandidate, loadFlags: readonly string[] = []): string {
-  return ["llama-server", "-m", modelFile, "-c", String(ctx), ...candidateServerFlags(c), ...loadFlags, "--fit", "off"].map(shellQuote).join(" ");
+export function serverCommandLine(
+  modelFile: string,
+  ctx: number,
+  c: SpeedCandidate,
+  loadFlags: readonly string[] = []
+): string {
+  return ["llama-server", "-m", modelFile, "-c", String(ctx), ...candidateServerFlags(c), ...loadFlags, "--fit", "off"]
+    .map(shellQuote)
+    .join(" ");
 }
 
-export function candidateKey(c: Pick<SpeedCandidate, "ngl" | "ot" | "ctk" | "ctv" | "fa" | "threads" | "b" | "ub">): string {
+export function candidateKey(
+  c: Pick<SpeedCandidate, "ngl" | "ot" | "ctk" | "ctv" | "fa" | "threads" | "b" | "ub">
+): string {
   const key: unknown[] = [c.ngl, c.ot ?? "", c.ctk, c.ctv, c.fa, c.threads ?? null];
   // Appended only when set, so keys stored before batch sizes existed still match.
   if (hasBatchArgs(c)) key.push(c.b ?? DEFAULT_BATCH, c.ub ?? DEFAULT_UBATCH);
@@ -254,24 +272,28 @@ function threadArgsError(t: unknown, field: string): string | null {
   if (!t || typeof t !== "object") return `${field} must be an object or null`;
   const a = t as Record<string, unknown>;
   for (const k of ["t", "tb"] as const) {
-    if (!Number.isInteger(a[k]) || (a[k] as number) < 1 || (a[k] as number) > 1024) return `${field}.${k} must be an integer in [1, 1024]`;
+    if (!Number.isInteger(a[k]) || (a[k] as number) < 1 || (a[k] as number) > 1024)
+      return `${field}.${k} must be an integer in [1, 1024]`;
   }
   for (const k of ["mask", "maskBatch"] as const) {
-    if (a[k] !== null && (typeof a[k] !== "string" || !MASK_RE.test(a[k] as string))) return `${field}.${k} must be a hex mask or null`;
+    if (a[k] !== null && (typeof a[k] !== "string" || !MASK_RE.test(a[k] as string)))
+      return `${field}.${k} must be a hex mask or null`;
   }
   if (typeof a.strict !== "boolean") return `${field}.strict must be a boolean`;
   return null;
 }
 
 function placementError(c: Record<string, unknown>, field: string, faAllowed: readonly string[]): string | null {
-  if (!Number.isInteger(c.ngl) || (c.ngl as number) < 0 || (c.ngl as number) > 999) return `${field}.ngl must be an integer in [0, 999]`;
+  if (!Number.isInteger(c.ngl) || (c.ngl as number) < 0 || (c.ngl as number) > 999)
+    return `${field}.ngl must be an integer in [0, 999]`;
   if (c.ot !== null && c.ot !== undefined && (typeof c.ot !== "string" || c.ot.length > 64_000 || !OT_RE.test(c.ot))) {
     return `${field}.ot must be a tensor-override list (pattern=BUFFER, comma-separated)`;
   }
   if (typeof c.ctk !== "string" || !CACHE_TYPES.has(c.ctk) || typeof c.ctv !== "string" || !CACHE_TYPES.has(c.ctv)) {
     return `${field}.ctk/ctv must be non-f32 cache types`;
   }
-  if (typeof c.fa !== "string" || !faAllowed.includes(c.fa)) return `${field}.fa must be one of ${faAllowed.join(", ")}`;
+  if (typeof c.fa !== "string" || !faAllowed.includes(c.fa))
+    return `${field}.fa must be one of ${faAllowed.join(", ")}`;
   return null;
 }
 
@@ -286,7 +308,8 @@ export function validateSpeedRunSpec(raw: unknown, trainedCtx: number | null): s
   if (s.prompt_tokens !== w.promptTokens || s.n_gen !== w.nGen) {
     return `speed_run must measure a ${w.promptTokens}-token prompt and ${w.nGen} generated tokens at this context`;
   }
-  if (!isSpeedRepeats(s.repeats)) return `speed_run.repeats must be an integer between ${SPEED_MIN_REPEATS} and ${SPEED_MAX_REPEATS}`;
+  if (!isSpeedRepeats(s.repeats))
+    return `speed_run.repeats must be an integer between ${SPEED_MIN_REPEATS} and ${SPEED_MAX_REPEATS}`;
   if (!Array.isArray(s.candidates) || s.candidates.length === 0 || s.candidates.length > MAX_SPEED_CANDIDATES) {
     return `speed_run.candidates must list 1..${MAX_SPEED_CANDIDATES} configs`;
   }
@@ -294,8 +317,10 @@ export function validateSpeedRunSpec(raw: unknown, trainedCtx: number | null): s
     const c = s.candidates[i] as Record<string, unknown>;
     const field = `speed_run.candidates[${i}]`;
     if (!c || typeof c !== "object") return `${field} must be an object`;
-    if (typeof c.label !== "string" || c.label.length === 0 || c.label.length > 200) return `${field}.label must be a short string`;
-    if (!["baseline", "fit", "fit_kv", "fit_ctx", "probe", "user"].includes(c.source as string)) return `${field}.source is not recognised`;
+    if (typeof c.label !== "string" || c.label.length === 0 || c.label.length > 200)
+      return `${field}.label must be a short string`;
+    if (!["baseline", "fit", "fit_kv", "fit_ctx", "probe", "user"].includes(c.source as string))
+      return `${field}.source is not recognised`;
     const pe = placementError(c, field, ["on", "off", "auto"]);
     if (pe) return pe;
     const te = threadArgsError(c.threads ?? null, `${field}.threads`);
@@ -327,7 +352,8 @@ export function validateThreadSweepSpec(raw: unknown): string | null {
   if (!s.placement || typeof s.placement !== "object") return "thread_sweep.placement must be an object";
   const pe = placementError(s.placement as Record<string, unknown>, "thread_sweep.placement", ["on", "off"]);
   if (pe) return pe;
-  if (!isSpeedRepeats(s.repeats)) return `thread_sweep.repeats must be an integer between ${SPEED_MIN_REPEATS} and ${SPEED_MAX_REPEATS}`;
+  if (!isSpeedRepeats(s.repeats))
+    return `thread_sweep.repeats must be an integer between ${SPEED_MIN_REPEATS} and ${SPEED_MAX_REPEATS}`;
   if (!Array.isArray(s.items) || s.items.length === 0 || s.items.length > MAX_THREAD_SWEEP_ITEMS) {
     return `thread_sweep.items must list 1..${MAX_THREAD_SWEEP_ITEMS} candidates`;
   }
@@ -338,8 +364,10 @@ export function validateThreadSweepSpec(raw: unknown): string | null {
     if (it.role !== "t" && it.role !== "tb") return `${field}.role must be t or tb`;
     if (!THREAD_KINDS.has(it.kind as string)) return `${field}.kind is not recognised`;
     if (typeof it.label !== "string" || it.label.length > 100) return `${field}.label must be a short string`;
-    if (!Number.isInteger(it.threads) || (it.threads as number) < 1 || (it.threads as number) > 1024) return `${field}.threads must be in [1, 1024]`;
-    if (it.mask !== null && (typeof it.mask !== "string" || !MASK_RE.test(it.mask))) return `${field}.mask must be a hex mask or null`;
+    if (!Number.isInteger(it.threads) || (it.threads as number) < 1 || (it.threads as number) > 1024)
+      return `${field}.threads must be in [1, 1024]`;
+    if (it.mask !== null && (typeof it.mask !== "string" || !MASK_RE.test(it.mask)))
+      return `${field}.mask must be a hex mask or null`;
     if (typeof it.strict !== "boolean") return `${field}.strict must be a boolean`;
   }
   return null;

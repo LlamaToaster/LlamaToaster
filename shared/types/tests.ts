@@ -392,7 +392,16 @@ export interface TriggerPayload {
 // Which step of the optimization flow a run is.
 // kv_fit / kv_confirm / batch are the 7-step flow's KV and batch-size stages:
 // the KV map rides kind "fit", the other two are speed runs.
-export const FLOW_STEPS = ["baseline", "fit", "real_load", "threads", "confirm", "kv_fit", "kv_confirm", "batch"] as const;
+export const FLOW_STEPS = [
+  "baseline",
+  "fit",
+  "real_load",
+  "threads",
+  "confirm",
+  "kv_fit",
+  "kv_confirm",
+  "batch",
+] as const;
 export type FlowStep = (typeof FLOW_STEPS)[number];
 
 export interface ProbeTriggerSpec {

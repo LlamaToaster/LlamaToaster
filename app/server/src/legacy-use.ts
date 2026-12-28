@@ -10,7 +10,12 @@ const lastLogged = new Map<string, number>();
 
 export type LegacyKind = "runs-path" | "shared-token";
 
-export function noteLegacyUse(log: FastifyBaseLogger, kind: LegacyKind, key: string, detail: Record<string, unknown>): void {
+export function noteLegacyUse(
+  log: FastifyBaseLogger,
+  kind: LegacyKind,
+  key: string,
+  detail: Record<string, unknown>
+): void {
   const now = Date.now();
   const mapKey = `${kind}|${key}`;
   const last = lastLogged.get(mapKey);
@@ -30,6 +35,9 @@ export function logLegacyRunsPaths(app: FastifyInstance): void {
   app.addHook("onRequest", async (req) => {
     const route = req.routeOptions.url;
     if (!route?.startsWith("/api/runs")) return;
-    noteLegacyUse(req.log, "runs-path", `${req.method} ${route} ${req.ip}`, { route: `${req.method} ${route}`, ip: req.ip });
+    noteLegacyUse(req.log, "runs-path", `${req.method} ${route} ${req.ip}`, {
+      route: `${req.method} ${route}`,
+      ip: req.ip,
+    });
   });
 }

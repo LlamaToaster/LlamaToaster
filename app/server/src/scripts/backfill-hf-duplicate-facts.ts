@@ -74,7 +74,9 @@ function repoRevision(repoId: string): string {
 }
 
 async function main(): Promise<void> {
-  console.log(`[backfill-duplicate-facts] DB_PATH: ${process.env.DB_PATH ?? "(default -- likely wrong, check orchestrator.env)"}`);
+  console.log(
+    `[backfill-duplicate-facts] DB_PATH: ${process.env.DB_PATH ?? "(default -- likely wrong, check orchestrator.env)"}`
+  );
   console.log(`[backfill-duplicate-facts] HF_TOKEN configured: ${isHfTokenConfigured() ? "yes" : "no"}`);
 
   const collisionIds = findCollisionRepoIds();

@@ -281,9 +281,7 @@ export async function runBench(input: BenchRunInput): Promise<BenchResult> {
   const timeoutMs = input.timeoutMs ?? DEFAULT_TIMEOUT_MS;
   const log = input.log;
   return new Promise((resolve) => {
-    log?.info(
-      `spawning llama-bench: ${input.llamaBenchPath} (backend=${input.backend}, idleTimeoutMs=${timeoutMs})`
-    );
+    log?.info(`spawning llama-bench: ${input.llamaBenchPath} (backend=${input.backend}, idleTimeoutMs=${timeoutMs})`);
     log?.debug(`llama-bench args: ${args.join(" ")}`);
     const startedAt = Date.now();
     // Spawn the executable directly (no manual `cmd /c` wrapping): Node's own

@@ -75,7 +75,9 @@ function capToConfiguredTier(bucket: RateLimitBucket, quota: number): number {
   // Honor platform-health decreases (quota < cap) but never exceed the
   // configured Free/Anonymous ceiling unless env override is set.
   if (quota > cap) {
-    log.debug(`[hf-rate-limit] capping learned ${bucket} quota ${quota} -> ${cap} (Free/Anonymous ceiling; set HF_${bucket.toUpperCase()}_RATE_LIMIT to override)`);
+    log.debug(
+      `[hf-rate-limit] capping learned ${bucket} quota ${quota} -> ${cap} (Free/Anonymous ceiling; set HF_${bucket.toUpperCase()}_RATE_LIMIT to override)`
+    );
     return cap;
   }
   return quota;
@@ -202,7 +204,10 @@ function extractHeader(headers: Headers, name: string): string | null {
   return headers.get(name) ?? headers.get(name.toLowerCase()) ?? headers.get(name.toUpperCase());
 }
 
-function parseRateLimitHeaders(bucket: RateLimitBucket, headers: Headers): { remaining?: number; resetSec?: number; quota?: number; windowSec?: number } {
+function parseRateLimitHeaders(
+  bucket: RateLimitBucket,
+  headers: Headers
+): { remaining?: number; resetSec?: number; quota?: number; windowSec?: number } {
   const out: { remaining?: number; resetSec?: number; quota?: number; windowSec?: number } = {};
   const rl = extractHeader(headers, "ratelimit") ?? extractHeader(headers, "RateLimit");
   const policy = extractHeader(headers, "ratelimit-policy") ?? extractHeader(headers, "RateLimit-Policy");
@@ -212,7 +217,11 @@ function parseRateLimitHeaders(bucket: RateLimitBucket, headers: Headers): { rem
   // If header is grouped as "api|pages|resolvers", it applies to api bucket too.
   // We check both the direct bucket mention and the grouped mention.
   const mentionsBucket = (s: string | null) =>
-    !!s && (s.includes(`"${bucket}"`) || s.includes(bucket) || (bucket === "api" && s.includes("api|pages|resolvers")) || (bucket === "resolvers" && s.includes("api|pages|resolvers")));
+    !!s &&
+    (s.includes(`"${bucket}"`) ||
+      s.includes(bucket) ||
+      (bucket === "api" && s.includes("api|pages|resolvers")) ||
+      (bucket === "resolvers" && s.includes("api|pages|resolvers")));
 
   if (rl) {
     // remaining: r=123 -- only apply if header actually mentions this bucket
@@ -280,7 +289,9 @@ function parseRateLimitHeaders(bucket: RateLimitBucket, headers: Headers): { rem
   const relevantToBucket = mentionsBucket(rl) || mentionsBucket(policy);
   if (combined && relevantToBucket && out.remaining == null && out.resetSec == null && out.quota == null) {
     // Header present but unparseable (e.g. future format change) -- log at debug
-    log.debug(`[hf-rate-limit] unparseable headers for ${bucket}: rl=${JSON.stringify(rl)} policy=${JSON.stringify(policy)}`);
+    log.debug(
+      `[hf-rate-limit] unparseable headers for ${bucket}: rl=${JSON.stringify(rl)} policy=${JSON.stringify(policy)}`
+    );
   }
   return out;
 }
@@ -299,7 +310,9 @@ export function recordRateLimit(bucket: RateLimitBucket, headers: Headers): void
       state.limit = effectiveQuota;
       state.learned = true;
       changed = true;
-      log.info(`[hf-rate-limit] learned ${bucket} quota q=${parsed.quota}→${effectiveQuota} (was ${old})${parsed.windowSec ? ` w=${parsed.windowSec}s` : ""}`);
+      log.info(
+        `[hf-rate-limit] learned ${bucket} quota q=${parsed.quota}→${effectiveQuota} (was ${old})${parsed.windowSec ? ` w=${parsed.windowSec}s` : ""}`
+      );
     } else {
       state.learned = true;
     }
@@ -357,7 +370,11 @@ export async function acquireRateLimitSlot(bucket: RateLimitBucket, reason: stri
     }
 
     // Respect a recent 429's resetAt before admitting anything.
-    if (state.resetAtMs && now < state.resetAtMs && (state.remaining === 0 || state.entries.length >= state.limit - SAFETY_MARGIN)) {
+    if (
+      state.resetAtMs &&
+      now < state.resetAtMs &&
+      (state.remaining === 0 || state.entries.length >= state.limit - SAFETY_MARGIN)
+    ) {
       const waitMs = state.resetAtMs - now + jitterMs();
       log.warn(`[hf-rate-limit] ${bucket} in 429 backoff -- sleeping ${Math.ceil(waitMs / 1000)}s until window reset`);
       await sleep(waitMs);
@@ -383,7 +400,9 @@ export async function acquireRateLimitSlot(bucket: RateLimitBucket, reason: stri
       // Room available -- admit.
       admit(state, now, reason);
       if (process.env.LOG_LEVEL === "debug") {
-        log.debug(`[hf-rate-limit] ${bucket} admitted (reason=${reason}) ${state.entries.length}/${state.limit} in window`);
+        log.debug(
+          `[hf-rate-limit] ${bucket} admitted (reason=${reason}) ${state.entries.length}/${state.limit} in window`
+        );
       }
       return;
     }
@@ -406,7 +425,10 @@ export async function acquireRateLimitSlot(bucket: RateLimitBucket, reason: stri
   }
 }
 
-export function getRateLimitStatus(): Record<RateLimitBucket, { limit: number; remaining?: number; resetInSec?: number; usedInWindow: number }> {
+export function getRateLimitStatus(): Record<
+  RateLimitBucket,
+  { limit: number; remaining?: number; resetInSec?: number; usedInWindow: number }
+> {
   const now = Date.now();
   const out: Record<string, { limit: number; remaining?: number; resetInSec?: number; usedInWindow: number }> = {};
   for (const b of ["api", "resolvers"] as RateLimitBucket[]) {
@@ -419,7 +441,10 @@ export function getRateLimitStatus(): Record<RateLimitBucket, { limit: number; r
       usedInWindow: s.entries.length,
     };
   }
-  return out as Record<RateLimitBucket, { limit: number; remaining?: number; resetInSec?: number; usedInWindow: number }>;
+  return out as Record<
+    RateLimitBucket,
+    { limit: number; remaining?: number; resetInSec?: number; usedInWindow: number }
+  >;
 }
 
 // Exported for tests: reset internal state (not for production use).

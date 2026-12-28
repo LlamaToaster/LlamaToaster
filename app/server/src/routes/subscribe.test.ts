@@ -12,9 +12,9 @@ process.env.PUBLIC_URL = "https://llamatoaster.com";
 
 let app: FastifyInstance;
 let baseUrl: string;
-let subscriberRepo: typeof import("../db/betaRepo.js")["subscriberRepo"];
-let setMailSenderForTest: typeof import("../mailer.js")["setMailSenderForTest"];
-let setBrevoSyncForTest: typeof import("../mailer.js")["setBrevoSyncForTest"];
+let subscriberRepo: (typeof import("../db/betaRepo.js"))["subscriberRepo"];
+let setMailSenderForTest: (typeof import("../mailer.js"))["setMailSenderForTest"];
+let setBrevoSyncForTest: (typeof import("../mailer.js"))["setBrevoSyncForTest"];
 const HEADERS = { "content-type": "application/json", origin: "https://llamatoaster.com" };
 const sent: MailMessage[] = [];
 const brevoEvents: Array<{ action: "subscribe" | "unsubscribe"; email: string }> = [];
@@ -28,7 +28,11 @@ async function pressButton(path: string): Promise<Response> {
   const page = await (await fetch(`${baseUrl}${path}`)).text();
   const action = page.match(/<form method="post" action="([^"]+)"/)![1]!.replace(/&amp;/g, "&");
   const token = page.match(/name="token" value="([^"]+)"/)![1]!;
-  return fetch(`${baseUrl}${action}`, { method: "POST", headers: FORM, body: new URLSearchParams({ token }).toString() });
+  return fetch(`${baseUrl}${action}`, {
+    method: "POST",
+    headers: FORM,
+    body: new URLSearchParams({ token }).toString(),
+  });
 }
 
 beforeAll(async () => {
@@ -175,8 +179,12 @@ describe("double opt-in email subscription", () => {
       body: JSON.stringify({ email: "bob@example.com" }),
     });
     expect(sub.status).toBe(200);
-    const confirmPath = sent[0]!.text.match(/https:\/\/llamatoaster\.com(\/api\/subscribe\/confirm\?token=[^\s]+)/)![1]!;
-    const unsubPath = sent[0]!.text.match(/https:\/\/llamatoaster\.com(\/api\/subscribe\/unsubscribe\?token=[^\s]+)/)![1]!;
+    const confirmPath = sent[0]!.text.match(
+      /https:\/\/llamatoaster\.com(\/api\/subscribe\/confirm\?token=[^\s]+)/
+    )![1]!;
+    const unsubPath = sent[0]!.text.match(
+      /https:\/\/llamatoaster\.com(\/api\/subscribe\/unsubscribe\?token=[^\s]+)/
+    )![1]!;
 
     const confirmed = await pressButton(confirmPath);
     expect(confirmed.status).toBe(200);
@@ -197,7 +205,9 @@ describe("double opt-in email subscription", () => {
   it("turns away requests that don't come from the site's own page", async () => {
     const json = { "content-type": "application/json" };
     expect((await post("dave@example.com", "203.0.113.1", json)).status).toBe(403);
-    expect((await post("dave@example.com", "203.0.113.1", { ...json, origin: "https://evil.example" })).status).toBe(403);
+    expect((await post("dave@example.com", "203.0.113.1", { ...json, origin: "https://evil.example" })).status).toBe(
+      403
+    );
     expect((await post("dave@example.com", "203.0.113.1", { ...json, origin: "null" })).status).toBe(403);
     expect(sent).toHaveLength(0);
   });
@@ -295,14 +305,21 @@ describe("confirm and unsubscribe links survive mail scanners", () => {
   it("takes the RFC 8058 one-click POST a mail client sends", async () => {
     const { confirmPath, unsubPath } = await signup("one-click@example.com");
     await pressButton(confirmPath);
-    const res = await fetch(`${baseUrl}${unsubPath}`, { method: "POST", headers: FORM, body: "List-Unsubscribe=One-Click" });
+    const res = await fetch(`${baseUrl}${unsubPath}`, {
+      method: "POST",
+      headers: FORM,
+      body: "List-Unsubscribe=One-Click",
+    });
     expect(res.status).toBe(200);
     expect(subscriberRepo.listConfirmedEmails()).not.toContain("one-click@example.com");
   });
 });
 
 describe("what the signup flow logs", () => {
-  async function logsOfOneSignup(email: string, sender: () => Promise<{ delivered: boolean; transport: string }>): Promise<string> {
+  async function logsOfOneSignup(
+    email: string,
+    sender: () => Promise<{ delivered: boolean; transport: string }>
+  ): Promise<string> {
     const lines: string[] = [];
     const logged = Fastify({ logger: { level: "info", stream: { write: (l: string) => void lines.push(l) } } });
     await logged.register((await import("./subscribe.js")).subscribeRoutes);
@@ -327,7 +344,10 @@ describe("what the signup flow logs", () => {
 
   // PUBLIC_URL is https://llamatoaster.com in this file, as in production.
   it("on a public site, logs neither the address nor a working confirm link when no mailer is set", async () => {
-    const log = await logsOfOneSignup("private-person@example.org", async () => ({ delivered: false, transport: "none" }));
+    const log = await logsOfOneSignup("private-person@example.org", async () => ({
+      delivered: false,
+      transport: "none",
+    }));
     expect(log).toContain("mailer not configured");
     expect(log).not.toContain("private-person");
     expect(log).not.toContain("token=");
@@ -337,7 +357,10 @@ describe("what the signup flow logs", () => {
   it("on a local site, logs the confirm link so a developer can confirm without a mailer", async () => {
     vi.stubEnv("PUBLIC_URL", "http://localhost:8787");
     try {
-      const log = await logsOfOneSignup("dev-person@example.org", async () => ({ delivered: false, transport: "none" }));
+      const log = await logsOfOneSignup("dev-person@example.org", async () => ({
+        delivered: false,
+        transport: "none",
+      }));
       expect(log).toContain("http://localhost:8787/api/subscribe/confirm?token=");
       expect(log).not.toContain("dev-person");
     } finally {

@@ -59,7 +59,6 @@ export function stripAnsi(s: string): string {
   return s.replace(ANSI_SGR_RE, "");
 }
 
-
 // Optional extra sink, active only while a run is in flight (see
 // app/worker/src/index.ts's /run handler) -- every line that clears the level
 // filter below is *also* appended here, in addition to the console and the
@@ -95,7 +94,7 @@ function logFilePath(dir: string): string {
 
 function format(level: LogLevel, parts: unknown[]): string {
   const msg = parts
-    .map((p) => (typeof p === "string" ? p : p instanceof Error ? p.stack ?? p.message : JSON.stringify(p)))
+    .map((p) => (typeof p === "string" ? p : p instanceof Error ? (p.stack ?? p.message) : JSON.stringify(p)))
     .join(" ");
   return `${new Date().toISOString()} [${level.toUpperCase()}] ${msg}`;
 }

@@ -80,13 +80,22 @@ export function hiddenModel(raw: string): { name: string; unified: boolean } | n
   if (/apple/i.test(standIn)) return { name: "Apple silicon", unified: true };
   // "Radeon HD 3200 Graphics" stands for Radeon graphics without a model number: the integrated ones.
   const unified = /Radeon HD 3200/i.test(standIn) || looksUnified(standIn, null);
-  const maker = /nvidia|geforce|quadro/i.test(standIn) ? "NVIDIA" : /radeon|amd/i.test(standIn) ? "AMD" : /intel/i.test(standIn) ? "Intel" : /adreno/i.test(standIn) ? "Qualcomm" : null;
+  const maker = /nvidia|geforce|quadro/i.test(standIn)
+    ? "NVIDIA"
+    : /radeon|amd/i.test(standIn)
+      ? "AMD"
+      : /intel/i.test(standIn)
+        ? "Intel"
+        : /adreno/i.test(standIn)
+          ? "Qualcomm"
+          : null;
   return { name: `${maker ? `${maker} ` : ""}${unified ? "integrated graphics" : "graphics card"}`, unified };
 }
 
 function webglRenderer(): string | null {
   try {
-    const canvas = typeof OffscreenCanvas !== "undefined" ? new OffscreenCanvas(1, 1) : document.createElement("canvas");
+    const canvas =
+      typeof OffscreenCanvas !== "undefined" ? new OffscreenCanvas(1, 1) : document.createElement("canvas");
     const gl = (canvas as HTMLCanvasElement).getContext("webgl") as WebGLRenderingContext | null;
     if (!gl) return null;
     // Firefox gives the same string either way, and logs a deprecation warning on the page for the extension.
@@ -109,7 +118,8 @@ export function vramFromHeaps(heaps: unknown): number | null {
   if (!Array.isArray(heaps)) return null;
   let bytes = 0;
   for (const h of heaps as ({ size?: unknown; properties?: unknown } | null)[]) {
-    if (typeof h?.size === "number" && typeof h.properties === "number" && (h.properties & DEVICE_LOCAL_HEAP) !== 0) bytes += h.size;
+    if (typeof h?.size === "number" && typeof h.properties === "number" && (h.properties & DEVICE_LOCAL_HEAP) !== 0)
+      bytes += h.size;
   }
   return bytes > 0 ? Math.round(bytes / 1048576) : null;
 }
@@ -138,11 +148,16 @@ export async function detectGpu(): Promise<GpuInfo> {
   // extension's Errors list when a page asks and none answers, even though it is caught.
   try {
     const gpu = (navigator as Navigator & { gpu?: GPU }).gpu;
-    const adapter = gpu ? await gpu.requestAdapter(/Windows/.test(navigator.userAgent) ? undefined : { powerPreference: "high-performance" }) : null;
+    const adapter = gpu
+      ? await gpu.requestAdapter(
+          /Windows/.test(navigator.userAgent) ? undefined : { powerPreference: "high-performance" }
+        )
+      : null;
     if (!adapter) {
       if (!renderer) noGpu = true;
     } else {
-      const info = adapter.info as (GPUAdapterInfo & { isFallbackAdapter?: boolean; memoryHeaps?: unknown; type?: unknown }) | undefined;
+      const info = adapter.info as
+        (GPUAdapterInfo & { isFallbackAdapter?: boolean; memoryHeaps?: unknown; type?: unknown }) | undefined;
       if (!renderer) {
         vendor = info?.vendor || null;
         architecture = info?.architecture || null;
@@ -153,7 +168,8 @@ export async function detectGpu(): Promise<GpuInfo> {
       integrated = integratedFromType(info?.type);
       const maxBuffer = adapter.limits?.maxBufferSize;
       // Firefox rounds its limits down to a few common steps, so there it says nothing about the driver.
-      if (typeof maxBuffer === "number" && maxBuffer > 0 && !isFirefox()) maxBufferMib = Math.floor(maxBuffer / 1048576);
+      if (typeof maxBuffer === "number" && maxBuffer > 0 && !isFirefox())
+        maxBufferMib = Math.floor(maxBuffer / 1048576);
     }
   } catch {
     // No WebGPU: fall back on WebGL alone.
@@ -266,13 +282,22 @@ export function givenRamMib(s: Settings): number | null {
 }
 
 /** The RAM the fit counts with: a reading, else the size the user gave, all of it taken as free. */
-function ramSizes(ram: Pick<RamReading, "totalMib" | "availableMib"> | null, s: Settings): { total: number | null; avail: number | null } {
+function ramSizes(
+  ram: Pick<RamReading, "totalMib" | "availableMib"> | null,
+  s: Settings
+): { total: number | null; avail: number | null } {
   if (ram?.totalMib != null) return { total: ram.totalMib, avail: ram.availableMib };
   const given = givenRamMib(s);
   return { total: given, avail: given };
 }
 
-export function memoryPicture(gpu: GpuInfo | null, ram: Pick<RamReading, "totalMib" | "availableMib"> | null, s: Settings, helper: HelperGpu | null = null, saved: SavedVram = null): MemoryPicture {
+export function memoryPicture(
+  gpu: GpuInfo | null,
+  ram: Pick<RamReading, "totalMib" | "availableMib"> | null,
+  s: Settings,
+  helper: HelperGpu | null = null,
+  saved: SavedVram = null
+): MemoryPicture {
   const found = realPicture(gpu, ram, s, helper, saved);
   const apple = helper?.vendor === "Apple" || /apple/i.test(`${gpu?.vendor ?? ""} ${gpu?.name ?? ""}`);
   const real = apple && found.kind !== "cpu" ? { ...found, faKvF16: true } : found;
@@ -285,7 +310,15 @@ export function memoryPicture(gpu: GpuInfo | null, ram: Pick<RamReading, "totalM
 export function whatIfPicture(real: MemoryPicture, s: Settings): MemoryPicture {
   const ram = s.whatIfRamMib ?? real.ramTotalMib;
   const vram = s.whatIfVramMib ?? (real.kind === "unified" ? null : real.deviceTotalMib);
-  const out: MemoryPicture = { ...real, ramTotalMib: ram, ramAvailableMib: ram, vramUnknown: false, measured: false, totalFromBrowser: false, totalFromSaved: undefined };
+  const out: MemoryPicture = {
+    ...real,
+    ramTotalMib: ram,
+    ramAvailableMib: ram,
+    vramUnknown: false,
+    measured: false,
+    totalFromBrowser: false,
+    totalFromSaved: undefined,
+  };
   if (real.kind === "unified") {
     // Unified memory follows the imagined RAM (the GPU keeps its share, 67-81% on Apple).
     const share = real.ramTotalMib ? real.deviceTotalMib / real.ramTotalMib : 1;
@@ -296,7 +329,13 @@ export function whatIfPicture(real: MemoryPicture, s: Settings): MemoryPicture {
   return { ...out, kind: dev > 0 ? "vram" : "cpu", deviceTotalMib: dev, deviceFreeMib: dev };
 }
 
-function realPicture(gpu: GpuInfo | null, ram: Pick<RamReading, "totalMib" | "availableMib"> | null, s: Settings, helper: HelperGpu | null, saved: SavedVram): MemoryPicture {
+function realPicture(
+  gpu: GpuInfo | null,
+  ram: Pick<RamReading, "totalMib" | "availableMib"> | null,
+  s: Settings,
+  helper: HelperGpu | null,
+  saved: SavedVram
+): MemoryPicture {
   const { total: ramTotal, avail: ramAvail } = ramSizes(ram, s);
   // Manual: the typed size beats the helper's measured dedicated VRAM (shared memory has no size to type).
   const pinned = !!saved?.pinned && !!helper && !helper.integrated && helper.vendor !== "Apple" && !!gpu && !gpu.noGpu;
@@ -308,15 +347,27 @@ function realPicture(gpu: GpuInfo | null, ram: Pick<RamReading, "totalMib" | "av
       // its working-set limit: the helper's reading, else an estimate from RAM size and macOS version).
       const apple = helper.vendor === "Apple";
       const pool = helper.sharedTotalMib ?? ramTotal ?? 0;
-      const total = apple ? Math.min(pool, helper.gpuLimitMib ?? estimateMetalWorkingSetMib(pool, macosMajor(helper.macosVersion))) : pool;
+      const total = apple
+        ? Math.min(pool, helper.gpuLimitMib ?? estimateMetalWorkingSetMib(pool, macosMajor(helper.macosVersion)))
+        : pool;
       const used = helper.sharedUsedMib ?? 0;
       const free = Math.max(0, Math.min(total, pool - used, ramAvail ?? Infinity));
-      return { kind: "unified", deviceTotalMib: total, deviceFreeMib: free, ...base, fastUnified: apple || isFastUnified([helper.name]), ...pooledFrom(helper) };
+      return {
+        kind: "unified",
+        deviceTotalMib: total,
+        deviceFreeMib: free,
+        ...base,
+        fastUnified: apple || isFastUnified([helper.name]),
+        ...pooledFrom(helper),
+      };
     }
     // The worker's measured total is the first source: nothing else overrides it.
     const total = helper.dedicatedTotalMib;
     const used = helper.dedicatedUsedMib ?? 0;
-    return withTensorLimit({ kind: "vram", deviceTotalMib: total, deviceFreeMib: Math.max(0, total - used), ...base, ...pooledFrom(helper) }, gpu);
+    return withTensorLimit(
+      { kind: "vram", deviceTotalMib: total, deviceFreeMib: Math.max(0, total - used), ...base, ...pooledFrom(helper) },
+      gpu
+    );
   }
   return withTensorLimit(estimatedPicture(gpu, ram, s, saved), gpu);
 }
@@ -337,10 +388,24 @@ export function withTensorLimit(mem: MemoryPicture, gpu: GpuInfo | null): Memory
   return { ...mem, noScaledOnGpu: true, ...(limit ? { maxTensorMib: limit } : {}) };
 }
 
-function estimatedPicture(gpu: GpuInfo | null, ram: Pick<RamReading, "totalMib" | "availableMib"> | null, s: Settings, saved: SavedVram): MemoryPicture {
+function estimatedPicture(
+  gpu: GpuInfo | null,
+  ram: Pick<RamReading, "totalMib" | "availableMib"> | null,
+  s: Settings,
+  saved: SavedVram
+): MemoryPicture {
   const { total: ramTotal, avail: ramAvail } = ramSizes(ram, s);
   const noGpu = s.cpuOnly || !gpu || gpu.noGpu;
-  if (noGpu) return { kind: "cpu", deviceTotalMib: 0, deviceFreeMib: 0, ramTotalMib: ramTotal, ramAvailableMib: ramAvail, vramUnknown: false, measured: false };
+  if (noGpu)
+    return {
+      kind: "cpu",
+      deviceTotalMib: 0,
+      deviceFreeMib: 0,
+      ramTotalMib: ramTotal,
+      ramAvailableMib: ramAvail,
+      vramUnknown: false,
+      measured: false,
+    };
   const unified = s.unifiedOverride ?? gpu.unified;
   if (unified) {
     // Metal's working-set budget is estimated from RAM size (Apple publishes no formula; the browser cannot see
@@ -367,7 +432,16 @@ function estimatedPicture(gpu: GpuInfo | null, ram: Pick<RamReading, "totalMib" 
   // In Manual the typed size wins over the browser's reading too; none typed yet means unknown.
   const browserTotal = saved?.pinned ? null : (gpu.vramMib ?? null);
   const total = saved?.pinned ? (saved.mib > 0 ? saved.mib : null) : (browserTotal ?? saved?.mib ?? null);
-  if (total == null) return { kind: "vram", deviceTotalMib: 0, deviceFreeMib: 0, ramTotalMib: ramTotal, ramAvailableMib: ramAvail, vramUnknown: true, measured: false };
+  if (total == null)
+    return {
+      kind: "vram",
+      deviceTotalMib: 0,
+      deviceFreeMib: 0,
+      ramTotalMib: ramTotal,
+      ramAvailableMib: ramAvail,
+      vramUnknown: true,
+      measured: false,
+    };
   return {
     kind: "vram",
     deviceTotalMib: total,

@@ -91,12 +91,23 @@ function formatOffloadForLog(
   if (!offload.main) return "unknown (no offload line seen)";
   // Exact per-layer count when the build printed its assignment lines, byte-
   // ratio estimate otherwise -- mirrors benchOutput.ts's computeResidentLayers.
-  const residentSuffix = (info: OffloadInfo | null | undefined, buffers: ModelBufferSizes | null | undefined): string => {
+  const residentSuffix = (
+    info: OffloadInfo | null | undefined,
+    buffers: ModelBufferSizes | null | undefined
+  ): string => {
     if (!info || info.gpu_layers_loaded <= 0 || !buffers) return "";
     const resident =
       buffers.gpu_layers_exact != null
         ? { layers: Math.min(buffers.gpu_layers_exact, info.gpu_layers_loaded), exact: true }
-        : { layers: estimateResidentGpuLayersFromBufferSizes(info.gpu_layers_loaded, info.total_model_layers, buffers.gpuMib, buffers.cpuMib), exact: false };
+        : {
+            layers: estimateResidentGpuLayersFromBufferSizes(
+              info.gpu_layers_loaded,
+              info.total_model_layers,
+              buffers.gpuMib,
+              buffers.cpuMib
+            ),
+            exact: false,
+          };
     if (resident.layers == null || resident.layers === info.gpu_layers_loaded) return "";
     return resident.exact
       ? `[${resident.layers}/${info.total_model_layers} layers on GPU]`
@@ -232,7 +243,9 @@ export async function runServerBench(input: ServerBenchRunInput): Promise<BenchR
     try {
       await runCompletion(input.port, item.n_prompt, item.n_gen, timeoutMs, preferredOffset, fillerBlocks);
     } catch (err) {
-      log?.warn(`${label}: warm-up request failed (${err instanceof Error ? err.message : String(err)}) -- continuing with the timed repeats`);
+      log?.warn(
+        `${label}: warm-up request failed (${err instanceof Error ? err.message : String(err)}) -- continuing with the timed repeats`
+      );
     }
 
     const ppSamples: number[] = [];
@@ -283,7 +296,11 @@ export async function runServerBench(input: ServerBenchRunInput): Promise<BenchR
       // watchdog above gets a fresh timeoutMs to let this one finish.
       clearTimeout(timer);
       armTimer();
-      input.onProgress?.(waitPhase, `run ${rep}/${input.repeats}`, waitPhase === "processing" ? lastPpLive : lastTgLive);
+      input.onProgress?.(
+        waitPhase,
+        `run ${rep}/${input.repeats}`,
+        waitPhase === "processing" ? lastPpLive : lastTgLive
+      );
       let outcome: CompletionOutcome | undefined;
       const candidates = buildOffsetCandidates(preferredOffset, MAX_COMPLETION_ATTEMPTS);
       for (let attempt = 1; ; attempt++) {
@@ -318,7 +335,12 @@ export async function runServerBench(input: ServerBenchRunInput): Promise<BenchR
       );
       let ppSuspectThisRep = false;
       if (item.n_prompt > 0) {
-        const pp = evaluateRate(timings.prompt_n, timings.prompt_ms, timings.prompt_per_second, MAX_PLAUSIBLE_PP_TOKENS_PER_SECOND);
+        const pp = evaluateRate(
+          timings.prompt_n,
+          timings.prompt_ms,
+          timings.prompt_per_second,
+          MAX_PLAUSIBLE_PP_TOKENS_PER_SECOND
+        );
         if (pp == null) {
           // Not computable at all -- prompt_ms itself can't be trusted for
           // the wall-clock fallback's subtraction below either (see
@@ -345,7 +367,12 @@ export async function runServerBench(input: ServerBenchRunInput): Promise<BenchR
         }
       }
       if (item.n_gen > 0) {
-        const tg = evaluateRate(timings.predicted_n, timings.predicted_ms, timings.predicted_per_second, MAX_PLAUSIBLE_TG_TOKENS_PER_SECOND);
+        const tg = evaluateRate(
+          timings.predicted_n,
+          timings.predicted_ms,
+          timings.predicted_per_second,
+          MAX_PLAUSIBLE_TG_TOKENS_PER_SECOND
+        );
         // Server-side reading missing or caught by the known timer bug --
         // try the wall-clock cross-check before falling back to reporting
         // the suspect/absent value as-is. Only ever *replaces* a bad
@@ -395,10 +422,14 @@ export async function runServerBench(input: ServerBenchRunInput): Promise<BenchR
       if (bothPhasesPresent) waitPhase = waitPhase === "processing" ? "generating" : "processing";
     }
     if (item.n_prompt > 0 && ppSamples.length === 0 && ppSuspectSamples.length === 0) {
-      log?.warn(`${label}: every pp repeat across ${input.repeats} repeat(s) produced no computable reading at all -- pp speed unknown for this item`);
+      log?.warn(
+        `${label}: every pp repeat across ${input.repeats} repeat(s) produced no computable reading at all -- pp speed unknown for this item`
+      );
     }
     if (item.n_gen > 0 && tgSamples.length === 0 && tgSuspectSamples.length === 0) {
-      log?.warn(`${label}: every tg repeat across ${input.repeats} repeat(s) produced no computable reading at all -- tg speed unknown for this item`);
+      log?.warn(
+        `${label}: every tg repeat across ${input.repeats} repeat(s) produced no computable reading at all -- tg speed unknown for this item`
+      );
     }
 
     // Queried before stopServer below tears the process down -- /metrics is
@@ -550,7 +581,9 @@ export async function runServerBench(input: ServerBenchRunInput): Promise<BenchR
     proc.kill("SIGKILL");
     const exitResult = await Promise.race([
       closed,
-      new Promise<{ code: null; signal: null }>((r) => setTimeout(() => r({ code: null, signal: null }), STOP_GRACE_MS)),
+      new Promise<{ code: null; signal: null }>((r) =>
+        setTimeout(() => r({ code: null, signal: null }), STOP_GRACE_MS)
+      ),
     ]);
     stderr = collapseTensorLoadSpam(stderr);
     return {

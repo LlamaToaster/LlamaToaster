@@ -106,7 +106,12 @@ export async function postProbeResult(
 // measurements.ts's own comment on the route). Best-effort, short timeout:
 // on failure the caller just proceeds without dedup, exactly as if this
 // probe weren't part of a batch at all.
-export async function getProbeDedup(url: string, token: string, runId: string, timeoutMs = 5000): Promise<ProbeDedupPoint[]> {
+export async function getProbeDedup(
+  url: string,
+  token: string,
+  runId: string,
+  timeoutMs = 5000
+): Promise<ProbeDedupPoint[]> {
   const res = await fetch(`${url}/api/tests/${runId}/probe-dedup`, {
     headers: { ...authHeader(token) },
     signal: AbortSignal.timeout(timeoutMs),
@@ -396,7 +401,11 @@ export async function pushTestLog(
 // A one-time nonce to sign with this machine's key (app/worker/src/machine-key.ts)
 // before startDeviceEnrolment, so an owned machine can reconnect without a
 // human re-approving it.
-export async function requestDeviceChallenge(url: string, machineId: string, timeoutMs = 10_000): Promise<DeviceChallengeResponse> {
+export async function requestDeviceChallenge(
+  url: string,
+  machineId: string,
+  timeoutMs = 10_000
+): Promise<DeviceChallengeResponse> {
   const res = await fetch(`${url}/api/device/challenge`, {
     method: "POST",
     headers: { "content-type": "application/json" },
@@ -453,9 +462,7 @@ export async function startDeviceEnrolment(
 }
 
 export type DeviceTokenPoll =
-  | { state: "approved"; session_token: string; refresh_token: string }
-  | { state: "pending" }
-  | { state: "expired" };
+  { state: "approved"; session_token: string; refresh_token: string } | { state: "pending" } | { state: "expired" };
 
 // One poll of the device flow -- the caller loops this on its
 // own `interval` cadence (from DeviceStartResponse) until "approved" or

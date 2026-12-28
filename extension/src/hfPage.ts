@@ -12,7 +12,24 @@ export function pageIsDark(doc: Document): boolean {
 }
 
 // First path parts that are Hugging Face's own pages, not a user or organisation.
-const RESERVED = new Set(["models", "datasets", "spaces", "docs", "blog", "settings", "organizations", "papers", "collections", "join", "login", "pricing", "enterprise", "learn", "tasks", "api"]);
+const RESERVED = new Set([
+  "models",
+  "datasets",
+  "spaces",
+  "docs",
+  "blog",
+  "settings",
+  "organizations",
+  "papers",
+  "collections",
+  "join",
+  "login",
+  "pricing",
+  "enterprise",
+  "learn",
+  "tasks",
+  "api",
+]);
 
 /** "owner/name" on a model repo's main page, else null. */
 export function repoFromPath(pathname: string): string | null {
@@ -26,7 +43,9 @@ const GGUF_ROW = 'div[class*="group/gguf"]';
 /** The quant chips to mark: those Hugging Face shows (not inside an inert copy), without
  * badged files that are clearly not a model by themselves (mayBeModel). */
 export function findChipButtons(root: ParentNode): HTMLElement[] {
-  return [...root.querySelectorAll<HTMLElement>(`${GGUF_ROW} button`)].filter((b) => !b.closest("[inert]") && b.querySelector("span")).filter((b, _, all) => !hfBadge(b) || mayBeModel(b, all));
+  return [...root.querySelectorAll<HTMLElement>(`${GGUF_ROW} button`)]
+    .filter((b) => !b.closest("[inert]") && b.querySelector("span"))
+    .filter((b, _, all) => !hfBadge(b) || mayBeModel(b, all));
 }
 
 /** Hugging Face tags chips of files that are not a model by themselves with a
@@ -36,7 +55,11 @@ export function findChipButtons(root: ParentNode): HTMLElement[] {
  * name, so whole models named "…-MTP-Q4_K_M" have the badge too (mayBeModel). */
 const AUX_BADGES = new Set([...HF_AUX_LABELS, "mmproj", "imatrix"].map((l) => l.toLowerCase()));
 export function hfBadge(btn: HTMLElement): HTMLSpanElement | null {
-  return [...btn.querySelectorAll<HTMLSpanElement>("span:not(.lt-badge)")].find((s) => AUX_BADGES.has((s.textContent ?? "").trim().toLowerCase())) ?? null;
+  return (
+    [...btn.querySelectorAll<HTMLSpanElement>("span:not(.lt-badge)")].find((s) =>
+      AUX_BADGES.has((s.textContent ?? "").trim().toLowerCase())
+    ) ?? null
+  );
 }
 
 /** A badged chip as big as the models beside it: its header is read to tell.
@@ -64,7 +87,9 @@ export function chipGb(btn: HTMLElement): number | null {
 /** The quant name on the chip ("Q4_K_M"), without Hugging Face's badge or our own spans. */
 export function chipLabel(btn: HTMLElement): string {
   const badge = hfBadge(btn);
-  return ([...btn.querySelectorAll("span:not(.lt-mark):not(.lt-badge)")].find((s) => s !== badge)?.textContent ?? "").trim();
+  return (
+    [...btn.querySelectorAll("span:not(.lt-mark):not(.lt-badge)")].find((s) => s !== badge)?.textContent ?? ""
+  ).trim();
 }
 
 /** The GGUF box around a chip, and its heading row ("Hardware compatibility" + log in / your hardware). */
@@ -72,6 +97,8 @@ export function hardwareHead(chipButton: HTMLElement): { box: HTMLElement; head:
   const grid = chipButton.closest(GGUF_ROW)?.parentElement;
   const box = grid?.parentElement;
   if (!grid || !box) return null;
-  const head = [...box.children].find((el): el is HTMLElement => el !== grid && el instanceof HTMLElement && !el.contains(grid)) ?? null;
+  const head =
+    [...box.children].find((el): el is HTMLElement => el !== grid && el instanceof HTMLElement && !el.contains(grid)) ??
+    null;
   return { box, head };
 }

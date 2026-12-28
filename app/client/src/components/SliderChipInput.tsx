@@ -72,10 +72,7 @@ export function SliderChipInput({
           .slice()
           .sort((a, b) => a - b)
           .map((n) => (
-            <span
-              key={n}
-              className="flex items-center gap-1 rounded-md bg-accent/15 px-2 py-0.5 text-sm text-accent"
-            >
+            <span key={n} className="flex items-center gap-1 rounded-md bg-accent/15 px-2 py-0.5 text-sm text-accent">
               {n}
               <button
                 type="button"

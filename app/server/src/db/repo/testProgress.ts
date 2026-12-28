@@ -106,9 +106,9 @@ export const testProgressRepo = {
     // owner as its parent run (results.user_id, unlike run_items',
     // isn't set at creation time -- results rows don't exist until an item
     // goes terminal, here).
-    const runUserId = (
-      database.prepare(`SELECT user_id FROM runs WHERE id = ?`).get(runId) as { user_id: string | null } | undefined
-    )?.user_id ?? null;
+    const runUserId =
+      (database.prepare(`SELECT user_id FROM runs WHERE id = ?`).get(runId) as { user_id: string | null } | undefined)
+        ?.user_id ?? null;
 
     const tx = database.transaction(() => {
       const now = Date.now();
@@ -119,9 +119,8 @@ export const testProgressRepo = {
       // and a later re-run failing doesn't undo them. Other transitions
       // (e.g. a stopped item the worker had in fact finished: cancelled ->
       // done) still apply.
-      const current = database
-        .prepare(`SELECT status FROM run_items WHERE run_id = ? AND idx = ?`)
-        .get(runId, idx) as { status: string } | undefined;
+      const current = database.prepare(`SELECT status FROM run_items WHERE run_id = ? AND idx = ?`).get(runId, idx) as
+        { status: string } | undefined;
       if (!current || current.status === "done" || current.status === input.status) return;
       database
         .prepare(
@@ -304,7 +303,8 @@ export const testProgressRepo = {
       // A run that already finished (stopped, reconciled) keeps its outcome:
       // this late report still records the item and its results above, but
       // re-finalizing would rewrite completed_at and relabel the stop.
-      const runStatus = (database.prepare(`SELECT status FROM runs WHERE id = ?`).get(runId) as { status: string }).status;
+      const runStatus = (database.prepare(`SELECT status FROM runs WHERE id = ?`).get(runId) as { status: string })
+        .status;
       if (runStatus !== "running" && runStatus !== "scheduled") return;
       if (this.countUnfinishedItems(runId) === 0) {
         this.finalizeTest(runId, now);
@@ -412,9 +412,10 @@ export const testProgressRepo = {
       const failedCount = counts.total - counts.done - counts.skipped;
       if (failedCount > 0) {
         error = `${failedCount} of ${counts.total} test${counts.total === 1 ? "" : "s"} failed`;
-        const reasons = [counts.oom > 0 ? `${counts.oom} OOM` : null, counts.timeout > 0 ? `${counts.timeout} timed out` : null].filter(
-          Boolean
-        );
+        const reasons = [
+          counts.oom > 0 ? `${counts.oom} OOM` : null,
+          counts.timeout > 0 ? `${counts.timeout} timed out` : null,
+        ].filter(Boolean);
         if (reasons.length > 0) error += ` (${reasons.join(", ")})`;
         if (counts.skipped > 0) error += `, ${counts.skipped} skipped`;
       }

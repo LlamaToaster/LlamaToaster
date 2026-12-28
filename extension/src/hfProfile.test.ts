@@ -1,5 +1,13 @@
 import { describe, expect, it } from "vitest";
-import { hfRamMib, hfVramMib, matchHfCard, matchHfMaker, pageHardware, skuCore, type HfHardwareItem } from "./hfProfile";
+import {
+  hfRamMib,
+  hfVramMib,
+  matchHfCard,
+  matchHfMaker,
+  pageHardware,
+  skuCore,
+  type HfHardwareItem,
+} from "./hfProfile";
 
 const ITEMS: HfHardwareItem[] = [
   { sku: ["GPU", "NVIDIA", "RTX 3090"], mem: 24, num: 2 },
@@ -54,7 +62,12 @@ describe("hfVramMib", () => {
 });
 
 describe("hfRamMib", () => {
-  const cpu = (mem: number, isPrimary?: boolean): HfHardwareItem => ({ sku: ["CPU", "AMD", "Ryzen Zen 3 5000 (Ryzen 5)"], mem, num: 1, isPrimary });
+  const cpu = (mem: number, isPrimary?: boolean): HfHardwareItem => ({
+    sku: ["CPU", "AMD", "Ryzen Zen 3 5000 (Ryzen 5)"],
+    mem,
+    num: 1,
+    isPrimary,
+  });
   it("reads the RAM picked with the processor, never a card's or a Mac's memory", () => {
     expect(hfRamMib([...ITEMS, cpu(32, true)], false)).toBe(32 * 1024);
     expect(hfRamMib(ITEMS, false)).toBeNull();
@@ -73,7 +86,8 @@ describe("pageHardware", () => {
   /** A page as far as pageHardware looks: elements with a data-props attribute. */
   const page = (...props: unknown[]) =>
     ({
-      querySelectorAll: () => props.map((p) => ({ getAttribute: () => (typeof p === "string" ? p : JSON.stringify(p)) })),
+      querySelectorAll: () =>
+        props.map((p) => ({ getAttribute: () => (typeof p === "string" ? p : JSON.stringify(p)) })),
     }) as unknown as ParentNode;
   it("reads the signed-in user's list from the page's own data", () => {
     expect(pageHardware(page({ authLight: { u: { hardwareItems: ITEMS } } }))).toEqual(ITEMS);
@@ -82,7 +96,9 @@ describe("pageHardware", () => {
     expect(pageHardware(page({ author: { hardwareItems: ITEMS } }, { u: { hardwareItems: ITEMS } }))).toEqual([]);
   });
   it("skips data it can't read, and is empty when nobody is signed in", () => {
-    expect(pageHardware(page("{not json", { authLight: { u: { hardwareItems: [null, ITEMS[0]] } } }))).toEqual([ITEMS[0]]);
+    expect(pageHardware(page("{not json", { authLight: { u: { hardwareItems: [null, ITEMS[0]] } } }))).toEqual([
+      ITEMS[0],
+    ]);
     expect(pageHardware(page({ authLight: {} }, "null"))).toEqual([]);
     expect(pageHardware(page())).toEqual([]);
   });

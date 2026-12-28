@@ -10,7 +10,10 @@ export const LEASE_MS = 60_000; // ~6 missed heartbeats
 
 export type WorkerStatus = "offline" | "busy" | "idle";
 
-export function deriveWorkerStatus(w: { last_heartbeat_at: number | null; active_job_id: string | null }): WorkerStatus {
+export function deriveWorkerStatus(w: {
+  last_heartbeat_at: number | null;
+  active_job_id: string | null;
+}): WorkerStatus {
   if (!w.last_heartbeat_at || Date.now() - w.last_heartbeat_at > OFFLINE_AFTER_MS) return "offline";
   return w.active_job_id ? "busy" : "idle";
 }

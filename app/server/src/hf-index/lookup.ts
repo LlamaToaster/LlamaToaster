@@ -28,9 +28,11 @@ function fetchHfIndexRowsByHash(hashes: string[]): HfIndexRow[] {
   if (hashes.length === 0) return [];
   const placeholders = hashes.map(() => "?").join(",");
   return getDb()
-    .prepare(`SELECT sha256, repo_id, filename, revision, file_size, last_seen, deleted_at, replaced_by_sha256, renamed_to
+    .prepare(
+      `SELECT sha256, repo_id, filename, revision, file_size, last_seen, deleted_at, replaced_by_sha256, renamed_to
                FROM hf_gguf_index
-               WHERE sha256 IN (${placeholders})`)
+               WHERE sha256 IN (${placeholders})`
+    )
     .all(...hashes) as HfIndexRow[];
 }
 

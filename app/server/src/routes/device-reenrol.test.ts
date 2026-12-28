@@ -15,9 +15,9 @@ process.env.DB_PATH = join(tmpDir, "test.db");
 
 let app: FastifyInstance;
 let baseUrl: string;
-let repo: typeof import("../db/repo.js")["repo"];
+let repo: (typeof import("../db/repo.js"))["repo"];
 let hashToken: (t: string) => string;
-let getDb: typeof import("../db/migrate.js")["getDb"];
+let getDb: (typeof import("../db/migrate.js"))["getDb"];
 let MAX_PENDING_REENROLMENTS: number;
 
 beforeAll(async () => {
@@ -86,10 +86,16 @@ async function challenge(machineId: string): Promise<string> {
 
 async function signedStart(machineId: string, key: MachineKeyPair): Promise<StartResponse> {
   const nonce = await challenge(machineId);
-  return start(machineId, { public_key: key.publicKeyPem, nonce, signature: signReenrol(key.privateKeyPem, nonce, machineId) });
+  return start(machineId, {
+    public_key: key.publicKeyPem,
+    nonce,
+    signature: signReenrol(key.privateKeyPem, nonce, machineId),
+  });
 }
 
-async function redeem(deviceCode: string): Promise<{ status: number; body: { session_token?: string; error?: string } }> {
+async function redeem(
+  deviceCode: string
+): Promise<{ status: number; body: { session_token?: string; error?: string } }> {
   const res = await postJson("/api/device/token", { device_code: deviceCode });
   return { status: res.status, body: (await res.json()) as { session_token?: string; error?: string } };
 }
@@ -97,7 +103,11 @@ async function redeem(deviceCode: string): Promise<{ status: number; body: { ses
 let userSeq = 0;
 function newUser(): { id: string; token: string } {
   userSeq += 1;
-  const user = repo.userRepo.upsertByIdentity("github", { providerUserId: `reenrol-${userSeq}`, login: `u${userSeq}`, avatarUrl: null });
+  const user = repo.userRepo.upsertByIdentity("github", {
+    providerUserId: `reenrol-${userSeq}`,
+    login: `u${userSeq}`,
+    avatarUrl: null,
+  });
   const { token } = repo.sessionRepo.create(user.id, { label: "browser" });
   return { id: user.id, token };
 }
@@ -145,7 +155,9 @@ describe("machine_id alone gets nothing", () => {
     for (let i = 0; i < 100; i++) await start("c1-flood", { hostname: `evil-${i}` });
     expect(workerRow(workerId)).toEqual(before);
     expect(sessionAlive(workerToken)).toBe(true);
-    const queued = getDb().prepare(`SELECT COUNT(*) AS n FROM worker_reenrolments WHERE worker_id = ?`).get(workerId) as { n: number };
+    const queued = getDb()
+      .prepare(`SELECT COUNT(*) AS n FROM worker_reenrolments WHERE worker_id = ?`)
+      .get(workerId) as { n: number };
     expect(queued.n).toBe(MAX_PENDING_REENROLMENTS);
   });
 
@@ -170,12 +182,16 @@ describe("owner-approved reconnect", () => {
     const newKey = generateMachineKey();
     const attempt = await start("owner-reconnect", { public_key: newKey.publicKeyPem });
 
-    const status = await fetch(`${baseUrl}/api/device/status?user_code=${attempt.user_code}`, { headers: authed(owner.token) });
+    const status = await fetch(`${baseUrl}/api/device/status?user_code=${attempt.user_code}`, {
+      headers: authed(owner.token),
+    });
     const statusBody = (await status.json()) as { state: string; reconnectOf?: { id: string } };
     expect(statusBody.state).toBe("pending");
     expect(statusBody.reconnectOf?.id).toBe(workerId);
 
-    expect((await postJson("/api/device/approve", { user_code: attempt.user_code }, authed(owner.token))).status).toBe(200);
+    expect((await postJson("/api/device/approve", { user_code: attempt.user_code }, authed(owner.token))).status).toBe(
+      200
+    );
     // Approval alone doesn't cut the old install off -- redemption does.
     expect(sessionAlive(workerToken)).toBe(true);
 
@@ -196,7 +212,9 @@ describe("owner-approved reconnect", () => {
     await enrolWithKey("owner-only", owner, generateMachineKey());
     const attempt = await start("owner-only");
 
-    const status = await fetch(`${baseUrl}/api/device/status?user_code=${attempt.user_code}`, { headers: authed(stranger.token) });
+    const status = await fetch(`${baseUrl}/api/device/status?user_code=${attempt.user_code}`, {
+      headers: authed(stranger.token),
+    });
     expect((await status.json()) as { state: string }).toEqual({ state: "not_found" });
     const res = await postJson("/api/device/approve", { user_code: attempt.user_code }, authed(stranger.token));
     expect(res.status).toBe(403);
@@ -233,7 +251,11 @@ describe("signed reconnect (proof of the machine key)", () => {
     const key = generateMachineKey();
     await enrolWithKey("signed-replay", newUser(), key);
     const nonce = await challenge("signed-replay");
-    const body = { public_key: key.publicKeyPem, nonce, signature: signReenrol(key.privateKeyPem, nonce, "signed-replay") };
+    const body = {
+      public_key: key.publicKeyPem,
+      nonce,
+      signature: signReenrol(key.privateKeyPem, nonce, "signed-replay"),
+    };
     expect((await start("signed-replay", body)).approved).toBe(true);
     expect((await start("signed-replay", body)).approved).toBeUndefined();
   });
@@ -242,7 +264,10 @@ describe("signed reconnect (proof of the machine key)", () => {
     const key = generateMachineKey();
     await enrolWithKey("signed-other", newUser(), key);
     const nonce = await challenge("some-other-machine");
-    const attempt = await start("signed-other", { nonce, signature: signReenrol(key.privateKeyPem, nonce, "signed-other") });
+    const attempt = await start("signed-other", {
+      nonce,
+      signature: signReenrol(key.privateKeyPem, nonce, "signed-other"),
+    });
     expect(attempt.approved).toBeUndefined();
   });
 
@@ -250,8 +275,13 @@ describe("signed reconnect (proof of the machine key)", () => {
     const key = generateMachineKey();
     await enrolWithKey("signed-expired", newUser(), key);
     const nonce = await challenge("signed-expired");
-    getDb().prepare(`UPDATE device_challenges SET expires_at = ? WHERE nonce_hash = ?`).run(Date.now() - 1, hashToken(nonce));
-    const attempt = await start("signed-expired", { nonce, signature: signReenrol(key.privateKeyPem, nonce, "signed-expired") });
+    getDb()
+      .prepare(`UPDATE device_challenges SET expires_at = ? WHERE nonce_hash = ?`)
+      .run(Date.now() - 1, hashToken(nonce));
+    const attempt = await start("signed-expired", {
+      nonce,
+      signature: signReenrol(key.privateKeyPem, nonce, "signed-expired"),
+    });
     expect(attempt.approved).toBeUndefined();
   });
 
@@ -265,7 +295,9 @@ describe("signed reconnect (proof of the machine key)", () => {
     const key = generateMachineKey();
     await enrolWithKey("signed-no-domain", newUser(), key);
     const nonce = await challenge("signed-no-domain");
-    const bare = sign(null, Buffer.from(`${nonce}\nsigned-no-domain`), createPrivateKey(key.privateKeyPem)).toString("base64");
+    const bare = sign(null, Buffer.from(`${nonce}\nsigned-no-domain`), createPrivateKey(key.privateKeyPem)).toString(
+      "base64"
+    );
     expect((await start("signed-no-domain", { nonce, signature: bare })).approved).toBeUndefined();
   });
 
@@ -295,7 +327,10 @@ describe("revocation needs the owner again", () => {
     const { workerId, workerToken } = await enrolWithKey("revoke-one", owner, key);
     const session = repo.sessionRepo.getByTokenHash(hashToken(workerToken))!;
 
-    const res = await fetch(`${baseUrl}/api/sessions/${session.id}`, { method: "DELETE", headers: authed(owner.token) });
+    const res = await fetch(`${baseUrl}/api/sessions/${session.id}`, {
+      method: "DELETE",
+      headers: authed(owner.token),
+    });
     expect(res.status).toBe(200);
     expect(repo.workerRepo.getEnrolmentById(workerId)?.publicKey).toBeNull();
     expect((await signedStart("revoke-one", key)).approved).toBeUndefined();
@@ -319,11 +354,17 @@ describe("revocation needs the owner again", () => {
     const { refresh_token } = (await firstRes.json()) as { refresh_token: string };
     const workerId = repo.workerRepo.getByMachineId("revoke-replay")!.id;
 
-    expect((await fetch(`${baseUrl}/api/auth/refresh`, { method: "POST", headers: authed(refresh_token) })).status).toBe(200);
+    expect(
+      (await fetch(`${baseUrl}/api/auth/refresh`, { method: "POST", headers: authed(refresh_token) })).status
+    ).toBe(200);
     // The same (now previous) refresh token again, past the lost-response
     // grace window = replay.
-    getDb().prepare(`UPDATE sessions SET rotated_at = ? WHERE prev_refresh_hash = ?`).run(Date.now() - 120_000, hashToken(refresh_token));
-    expect((await fetch(`${baseUrl}/api/auth/refresh`, { method: "POST", headers: authed(refresh_token) })).status).toBe(401);
+    getDb()
+      .prepare(`UPDATE sessions SET rotated_at = ? WHERE prev_refresh_hash = ?`)
+      .run(Date.now() - 120_000, hashToken(refresh_token));
+    expect(
+      (await fetch(`${baseUrl}/api/auth/refresh`, { method: "POST", headers: authed(refresh_token) })).status
+    ).toBe(401);
     expect(repo.workerRepo.getEnrolmentById(workerId)?.publicKey).toBeNull();
     expect((await signedStart("revoke-replay", key)).approved).toBeUndefined();
   });
@@ -358,7 +399,11 @@ describe("POST /api/worker/register-key (machines enrolled before keys)", () => 
     const again = await postJson("/api/worker/register-key", { public_key: key.publicKeyPem }, authed(workerToken));
     expect(((await again.json()) as { registered: boolean }).registered).toBe(false);
 
-    const other = await postJson("/api/worker/register-key", { public_key: generateMachineKey().publicKeyPem }, authed(workerToken));
+    const other = await postJson(
+      "/api/worker/register-key",
+      { public_key: generateMachineKey().publicKeyPem },
+      authed(workerToken)
+    );
     expect(other.status).toBe(409);
     expect(repo.workerRepo.getEnrolmentById(workerId)?.publicKey).toBe(key.publicKeyPem);
 
@@ -369,7 +414,9 @@ describe("POST /api/worker/register-key (machines enrolled before keys)", () => 
   it("refuses a user session and a missing token", async () => {
     const { owner } = await legacyEnrol("tofu-2");
     const key = generateMachineKey();
-    expect((await postJson("/api/worker/register-key", { public_key: key.publicKeyPem }, authed(owner.token))).status).toBe(401);
+    expect(
+      (await postJson("/api/worker/register-key", { public_key: key.publicKeyPem }, authed(owner.token))).status
+    ).toBe(401);
     expect((await postJson("/api/worker/register-key", { public_key: key.publicKeyPem })).status).toBe(401);
   });
 

@@ -52,9 +52,7 @@ function extractArchive(archivePath: string, destDir: string): Promise<string> {
     const proc = spawn("tar", ["-xzf", relArchive], { cwd: destDir, windowsHide: true });
     let stderr = "";
     proc.stderr?.on("data", (d) => (stderr += d.toString()));
-    proc.on("error", (err) =>
-      reject(new Error(`failed to spawn tar (is it on PATH?): ${err.message}`))
-    );
+    proc.on("error", (err) => reject(new Error(`failed to spawn tar (is it on PATH?): ${err.message}`)));
     proc.on("close", () => {
       // Deliberately not gating on tar's exit code: a real archive can
       // contain entries (e.g. Unix symlinks alongside .so files in Linux
@@ -135,7 +133,13 @@ export function assertAllowedDownloadUrl(url: string, tag: string): void {
   }
   const prefix = `/ggml-org/llama.cpp/releases/download/${tag}/`;
   const asset = parsed.pathname.startsWith(prefix) ? parsed.pathname.slice(prefix.length) : "";
-  if (parsed.protocol !== "https:" || parsed.hostname !== "github.com" || !asset || asset.includes("/") || asset.includes("..")) {
+  if (
+    parsed.protocol !== "https:" ||
+    parsed.hostname !== "github.com" ||
+    !asset ||
+    asset.includes("/") ||
+    asset.includes("..")
+  ) {
     throw new Error(`download url is not a llama.cpp release asset for ${tag}: ${url}`);
   }
 }
@@ -206,10 +210,7 @@ export function listInstalledBuilds(buildsDir: string): InstalledBuildInfo[] {
   return out.sort((a, b) => b.installed_at - a.installed_at);
 }
 
-export function getInstalledBuild(
-  buildsDir: string,
-  tag: string
-): InstalledBuildInfo | null {
+export function getInstalledBuild(buildsDir: string, tag: string): InstalledBuildInfo | null {
   return listInstalledBuilds(buildsDir).find((b) => b.tag === tag) ?? null;
 }
 
@@ -239,8 +240,7 @@ async function downloadArchive(
   // Header total wins when present (GitHub always sends one for release
   // assets); the payload's GitHub-reported size is the fallback so the very
   // first chunks already have a denominator for the progress bar.
-  const fileTotal =
-    Number.isFinite(contentLength) && contentLength > 0 ? contentLength : expectedSize;
+  const fileTotal = Number.isFinite(contentLength) && contentLength > 0 ? contentLength : expectedSize;
   let bytes = 0;
   const tracker = new Transform({
     transform(chunk: Buffer, _enc, cb) {
@@ -297,10 +297,7 @@ export async function installBuild(opts: {
     return mainTotal + (cudartTotal ?? 0);
   };
 
-  const tmpArchive = join(
-    opts.buildsDir,
-    `.${opts.tag}.download${archiveExtension(opts.assetName)}`
-  );
+  const tmpArchive = join(opts.buildsDir, `.${opts.tag}.download${archiveExtension(opts.assetName)}`);
   const tmpCudartArchive = opts.cudartName
     ? join(opts.buildsDir, `.${opts.tag}.download-cudart${archiveExtension(opts.cudartName)}`)
     : null;
@@ -450,11 +447,7 @@ export function reconcileBuildsDir(buildsDir: string): InstalledBuildInfo[] {
       const installedAt = statSync(dir).mtimeMs;
       writeFileSync(
         join(dir, MANIFEST_NAME),
-        JSON.stringify(
-          { tag: entry.name, asset_name: "(imported)", installed_at: installedAt },
-          null,
-          2
-        ),
+        JSON.stringify({ tag: entry.name, asset_name: "(imported)", installed_at: installedAt }, null, 2),
         "utf8"
       );
       imported.push({

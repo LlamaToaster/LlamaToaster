@@ -526,11 +526,11 @@ function claimGuidedNgl(
  * Nothing loaded yet: the opener if given, else the cap itself -- which in the
  * Wizard is the context below's answer, usually clean again in one load.
  */
-function cleanStep(input: {
-  cap: number | null;
-  cleanOf: (p: number) => boolean | null;
-  opener?: number | null;
-}): { value: number | null; resolved: boolean; next: number | null } {
+function cleanStep(input: { cap: number | null; cleanOf: (p: number) => boolean | null; opener?: number | null }): {
+  value: number | null;
+  resolved: boolean;
+  next: number | null;
+} {
   const { cap, cleanOf } = input;
   if (cap == null || cap < 0) return { value: null, resolved: true, next: null };
 
@@ -596,7 +596,8 @@ function keepContextOutcome(
   let fit: LadderRung | null = null;
   if (free != null) {
     const step = fitStep({ history: here, ctx, nglMax, free, ceiling: null, opener: seed });
-    if (!step.state.resolved) return { next: step.next == null ? null : { ctx, ngl: step.next }, clean: null, fit: null };
+    if (!step.state.resolved)
+      return { next: step.next == null ? null : { ctx, ngl: step.next }, clean: null, fit: null };
     if (step.state.value == null) return { next: null, clean: null, fit: null };
     cap = step.state.value;
     fit = { ctx, ngl: cap };
@@ -821,7 +822,10 @@ function frontierOutcome(
   }
 
   const last = curve[curve.length - 1];
-  const next = last && last.clean.control === "pending" && last.clean.value != null ? { ctx: last.ctx, ngl: last.clean.value } : null;
+  const next =
+    last && last.clean.control === "pending" && last.clean.value != null
+      ? { ctx: last.ctx, ngl: last.clean.value }
+      : null;
   return summarise(curve, next, null);
 }
 

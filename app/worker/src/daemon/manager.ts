@@ -9,8 +9,26 @@ import { existsSync } from "node:fs";
 import { createServer } from "node:net";
 import { networkInterfaces, platform } from "node:os";
 import { resolve as resolvePath } from "node:path";
-import { buildLoadArgs, EMPTY_SAMPLING, LOAD_SETTINGS, SAMPLING_SETTINGS, unsupportedSettings, validateLoadSettings, ALIAS_PATTERN, type SamplingSettings, type SettingValues } from "../../../../shared/daemonSettings.js";
-import type { DaemonActualLoad, DaemonConfig, DaemonInterface, DaemonLoadSpec, DaemonMemorySnapshot, DaemonPhase, DaemonStatus } from "../../../../shared/daemonTypes.js";
+import {
+  buildLoadArgs,
+  EMPTY_SAMPLING,
+  LOAD_SETTINGS,
+  SAMPLING_SETTINGS,
+  unsupportedSettings,
+  validateLoadSettings,
+  ALIAS_PATTERN,
+  type SamplingSettings,
+  type SettingValues,
+} from "../../../../shared/daemonSettings.js";
+import type {
+  DaemonActualLoad,
+  DaemonConfig,
+  DaemonInterface,
+  DaemonLoadSpec,
+  DaemonMemorySnapshot,
+  DaemonPhase,
+  DaemonStatus,
+} from "../../../../shared/daemonTypes.js";
 import type { DaemonUsageRow } from "../../../../shared/daemonUsage.js";
 import type { Backend, Model } from "../../../../shared/types.js";
 import { helpHasFlag, modelLoadArgsFromHelp } from "../binary-probe.js";
@@ -109,7 +127,16 @@ function stableJson(value: unknown): string {
 /** Usage rows from different placements must not be plotted as one curve. */
 export function loadHash(spec: DaemonLoadSpec, buildTag: string, lazyTable = false): string {
   return createHash("sha256")
-    .update(stableJson({ model: spec.model_id, build: buildTag, settings: spec.settings, lazy_table: lazyTable || undefined, mmproj: spec.mmproj_filename ?? null, draft: spec.draft_model?.id ?? null }))
+    .update(
+      stableJson({
+        model: spec.model_id,
+        build: buildTag,
+        settings: spec.settings,
+        lazy_table: lazyTable || undefined,
+        mmproj: spec.mmproj_filename ?? null,
+        draft: spec.draft_model?.id ?? null,
+      })
+    )
     .digest("hex")
     .slice(0, 16);
 }
@@ -145,7 +172,10 @@ export class DaemonManager {
   // This process's GPU memory since it last settled, for the spill check.
   private settledReadings: SettledReading[] = [];
 
-  constructor(private readonly host: DaemonHost, private readonly store: DaemonStore) {
+  constructor(
+    private readonly host: DaemonHost,
+    private readonly store: DaemonStore
+  ) {
     this.gateway = new DaemonGateway({
       upstream: () => this.upstream(),
       unavailable: () => this.unavailable(),
@@ -198,7 +228,14 @@ export class DaemonManager {
   private upstream(): GatewayUpstream | null {
     const r = this.running;
     if (!r || (this.phase !== "ready" && this.phase !== "sleeping")) return null;
-    return { port: r.port, key: r.key, alias: r.spec.alias, modelId: r.spec.model_id, loadHash: r.loadHash, createdAt: r.loadedAt };
+    return {
+      port: r.port,
+      key: r.key,
+      alias: r.spec.alias,
+      modelId: r.spec.model_id,
+      loadHash: r.loadHash,
+      createdAt: r.loadedAt,
+    };
   }
 
   private unavailable(): { message: string; retryAfterSeconds: number } {
@@ -206,7 +243,10 @@ export class DaemonManager {
       case "loading":
         return { message: "The model is loading.", retryAfterSeconds: 5 };
       case "suspended":
-        return { message: "The model is unloaded while a test runs on this machine. It comes back afterwards.", retryAfterSeconds: 60 };
+        return {
+          message: "The model is unloaded while a test runs on this machine. It comes back afterwards.",
+          retryAfterSeconds: 60,
+        };
       case "stopping":
         return { message: "The model is being unloaded.", retryAfterSeconds: 30 };
       default:
@@ -251,12 +291,17 @@ export class DaemonManager {
       throw new Error(`${spec.model_name} is not on this machine. Download it on the Models page first.`);
     }
     const args = [
-      "--model", modelPath,
-      "--host", "127.0.0.1",
-      "--port", String(port),
-      "--alias", spec.alias,
+      "--model",
+      modelPath,
+      "--host",
+      "127.0.0.1",
+      "--port",
+      String(port),
+      "--alias",
+      spec.alias,
       // 5 prints request bodies. See logParse.ts.
-      "--verbosity", "4",
+      "--verbosity",
+      "4",
     ];
     // Stops downloads, which a model already on disk has no need of. It does not stop
     // llama-server fetching an image URL from a request: see mediaUrls.ts for that.
@@ -282,7 +327,11 @@ export class DaemonManager {
   /** How the weights are held in RAM where the settings leave it open: locked, as in a
    * test, with a lookup table that does not fit read from the file. A model too large
    * for RAM even so keeps the build's own default, a memory map, which can still run. */
-  private async weightLoading(values: SettingValues, help: string, modelPath: string): Promise<Omit<BuiltArgs, "files">> {
+  private async weightLoading(
+    values: SettingValues,
+    help: string,
+    modelPath: string
+  ): Promise<Omit<BuiltArgs, "files">> {
     const lock = values.load_mode === undefined ? modelLoadArgsFromHelp(help) : [];
     const free = await this.host.freeMemory?.().catch(() => null);
     if (!free) return { args: lock, lazyTable: false, note: null };
@@ -291,8 +340,10 @@ export class DaemonManager {
     const plan = planLoad(
       facts,
       {
-        gpuLayers: this.host.backend === "cpu" ? 0 : typeof layers === "string" && /^\d+$/.test(layers) ? Number(layers) : null,
-        nCpuMoe: values.cpu_moe === true ? (facts.n_layer ?? 0) : typeof values.n_cpu_moe === "number" ? values.n_cpu_moe : 0,
+        gpuLayers:
+          this.host.backend === "cpu" ? 0 : typeof layers === "string" && /^\d+$/.test(layers) ? Number(layers) : null,
+        nCpuMoe:
+          values.cpu_moe === true ? (facts.n_layer ?? 0) : typeof values.n_cpu_moe === "number" ? values.n_cpu_moe : 0,
         ctx: typeof values.ctx_size === "number" && values.ctx_size > 0 ? values.ctx_size : null,
         cacheTypeK: typeof values.cache_type_k === "string" ? values.cache_type_k : "f16",
         cacheTypeV: typeof values.cache_type_v === "string" ? values.cache_type_v : "f16",
@@ -302,9 +353,19 @@ export class DaemonManager {
     const lazy = plan.lazy && values.lazy_mode === undefined && helpHasFlag(help, LAZY_ARGS[0]);
     const lazyTable = lazy && lazyChangesLoad(facts, free, this.host.backend);
     const notes: string[] = [];
-    if (lazyTable) notes.push("The model's lookup table (n-gram or per-layer embeddings) does not fit in free RAM, so it is read from the file as needed.");
-    if (!plan.weightsFit && lock.length > 0) notes.push("The model needs more RAM than is free, so its weights are not locked there and may be read from the disk while it runs.");
-    return { args: [...(plan.weightsFit ? lock : []), ...(lazy ? LAZY_ARGS : [])], lazyTable, note: notes.join(" ") || null };
+    if (lazyTable)
+      notes.push(
+        "The model's lookup table (n-gram or per-layer embeddings) does not fit in free RAM, so it is read from the file as needed."
+      );
+    if (!plan.weightsFit && lock.length > 0)
+      notes.push(
+        "The model needs more RAM than is free, so its weights are not locked there and may be read from the disk while it runs."
+      );
+    return {
+      args: [...(plan.weightsFit ? lock : []), ...(lazy ? LAZY_ARGS : [])],
+      lazyTable,
+      note: notes.join(" ") || null,
+    };
   }
 
   private supportedKeysFromHelp(help: string): string[] {
@@ -321,7 +382,10 @@ export class DaemonManager {
   }
 
   /** Runs the load to ready. A running model goes first: one model at a time. */
-  load(spec: DaemonLoadSpec, opts: { onSpawn?: (proc: ChildProcess) => void; isCancelled?: () => boolean } = {}): Promise<void> {
+  load(
+    spec: DaemonLoadSpec,
+    opts: { onSpawn?: (proc: ChildProcess) => void; isCancelled?: () => boolean } = {}
+  ): Promise<void> {
     this.interrupts++;
     return this.withLock(async () => {
       await this.stopRunning();
@@ -353,7 +417,10 @@ export class DaemonManager {
       if (!spec) return;
       this.suspendedSpec = spec;
       this.pendingRestore = true;
-      this.setPhase("suspended", `Unloaded for a ${jobType.replace(/_/g, " ")} job. Comes back when the queue is clear.`);
+      this.setPhase(
+        "suspended",
+        `Unloaded for a ${jobType.replace(/_/g, " ")} job. Comes back when the queue is clear.`
+      );
       if (this.running) {
         await this.stopRunning();
         this.host.log.info(`daemon: unloaded ${spec.alias} for a ${jobType} job`);
@@ -406,7 +473,11 @@ export class DaemonManager {
     this.host.onChange?.();
   }
 
-  private async startProcess(spec: DaemonLoadSpec, opts: { onSpawn?: (proc: ChildProcess) => void; isCancelled?: () => boolean }, attempt = 0): Promise<void> {
+  private async startProcess(
+    spec: DaemonLoadSpec,
+    opts: { onSpawn?: (proc: ChildProcess) => void; isCancelled?: () => boolean },
+    attempt = 0
+  ): Promise<void> {
     const server = this.host.activeServer();
     if (!server) {
       this.setPhase("failed", "This machine has no llama-server build. Install one on the Machines page.");
@@ -514,7 +585,10 @@ export class DaemonManager {
     this.restarts = this.restarts.filter((at) => now - at < CRASH_WINDOW_MS);
     const reason = `llama-server stopped unexpectedly (${signal ? `signal ${signal}` : `exit code ${code}`}).`;
     if (this.restarts.length >= MAX_CRASH_RESTARTS) {
-      this.setPhase("crashed", `${reason} It crashed ${MAX_CRASH_RESTARTS + 1} times in ${CRASH_WINDOW_MS / 60_000} minutes, so it was left down.`);
+      this.setPhase(
+        "crashed",
+        `${reason} It crashed ${MAX_CRASH_RESTARTS + 1} times in ${CRASH_WINDOW_MS / 60_000} minutes, so it was left down.`
+      );
       return;
     }
     this.restarts.push(now);
@@ -534,7 +608,8 @@ export class DaemonManager {
   private async stopRunning(): Promise<void> {
     const r = this.running;
     if (!r) return;
-    if (this.phase === "ready" || this.phase === "sleeping") this.setPhase("stopping", "Letting running requests finish.");
+    if (this.phase === "ready" || this.phase === "sleeping")
+      this.setPhase("stopping", "Letting running requests finish.");
     // New requests see no upstream from here on. Ones already forwarded hold their
     // own socket and get DRAIN_MS to finish.
     this.running = null;
@@ -688,7 +763,7 @@ export class DaemonManager {
       supported_settings: await this.supportedSettings(),
       restarts: this.restarts.length,
       usage_dropped: this.store.usageDropped,
-      autostart_model_id: this.store.config?.gateway.autostart ? this.store.lastSpec?.model_id ?? null : null,
+      autostart_model_id: this.store.config?.gateway.autostart ? (this.store.lastSpec?.model_id ?? null) : null,
       memory,
     };
   }

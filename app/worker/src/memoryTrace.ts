@@ -56,7 +56,8 @@ export function parseTraceLine(line: string): MemoryReading | null {
     dedicatedMib: dedicated != null && Number.isFinite(dedicated) && dedicated > 0 ? dedicated / (1024 * 1024) : null,
     // Zero is a real shared reading once dedicated is there (nothing backed by
     // system RAM); dedicated's own absence is what says the instance is missing.
-    sharedMib: shared != null && Number.isFinite(shared) && dedicated != null && dedicated > 0 ? shared / (1024 * 1024) : null,
+    sharedMib:
+      shared != null && Number.isFinite(shared) && dedicated != null && dedicated > 0 ? shared / (1024 * 1024) : null,
   };
 }
 

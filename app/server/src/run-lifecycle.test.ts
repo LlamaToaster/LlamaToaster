@@ -15,9 +15,9 @@ process.env.DB_PATH = join(tmpDir, "test.db");
 
 let repo: typeof RepoType;
 let getDb: typeof GetDbType;
-let runMaintenanceSweep: typeof import("./reaper.js")["runMaintenanceSweep"];
+let runMaintenanceSweep: (typeof import("./reaper.js"))["runMaintenanceSweep"];
 let ORPHANED_RUN_GRACE_MS: number;
-let expandSweep: typeof import("../../../shared/sweep.js")["expandSweep"];
+let expandSweep: (typeof import("../../../shared/sweep.js"))["expandSweep"];
 
 const silentLog = { warn: () => {} };
 let workerId: string;

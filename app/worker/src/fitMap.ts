@@ -123,10 +123,32 @@ export function kvRowsComplete(rows: readonly KvSupportRow[] | undefined): boole
 
 function errorPoint(ctx: number, fa: FitFaMode, ctk: string, ctv: string, margin: number, message: string): FitPoint {
   return {
-    ctx, fa, ctk, ctv, margin_mib: margin, verdict: "error", reason: null, ngl: null, layers_gpu: null, layers_total: null,
-    overflow_layers: 0, ot: null, dev_used_mib: null, dev_free_mib: null, host_used_mib: null, total_mib: null, kv_mib: null,
-    compute_mib: null, need_all_gpu_mib: null, splits: null, fa_disabled: false, n_expert: null, n_expert_used: null,
-    inferred: false, raw_args: null, error: message,
+    ctx,
+    fa,
+    ctk,
+    ctv,
+    margin_mib: margin,
+    verdict: "error",
+    reason: null,
+    ngl: null,
+    layers_gpu: null,
+    layers_total: null,
+    overflow_layers: 0,
+    ot: null,
+    dev_used_mib: null,
+    dev_free_mib: null,
+    host_used_mib: null,
+    total_mib: null,
+    kv_mib: null,
+    compute_mib: null,
+    need_all_gpu_mib: null,
+    splits: null,
+    fa_disabled: false,
+    n_expert: null,
+    n_expert_used: null,
+    inferred: false,
+    raw_args: null,
+    error: message,
   };
 }
 
@@ -140,24 +162,49 @@ export async function runFitMap(input: FitMapInput): Promise<FitMapOutcome> {
   let calls = 0;
   const reuseKv = spec.kv_detect && kvRowsComplete(input.kvKnown);
   // Group count is only known after detection; estimate 12 until then.
-  let total = stops.length * FA_MODES.length + (spec.kv_detect && !reuseKv ? 128 : 0) + (spec.kv_fit ? 12 * stops.length : 0);
+  let total =
+    stops.length * FA_MODES.length + (spec.kv_detect && !reuseKv ? 128 : 0) + (spec.kv_fit ? 12 * stops.length : 0);
   let done = 0;
   const tick = (detail: string) => report.progress(done, Math.max(total, done), detail);
 
   const fitOne = async (ctx: number, fa: FitFaMode, ctk: string, ctv: string): Promise<void> => {
     await input.waitWhilePaused?.();
-    const args = buildFitArgs({ modelPath: input.modelPath, ctx, fa, ctk, ctv, marginMib: margin, deviceArgs: input.deviceArgs });
+    const args = buildFitArgs({
+      modelPath: input.modelPath,
+      ctx,
+      fa,
+      ctk,
+      ctv,
+      marginMib: margin,
+      deviceArgs: input.deviceArgs,
+    });
     calls++;
     const res = await call(args);
     // A stop kills the call, so what it printed is not an answer.
     if (input.shouldStop()) return;
     let p: FitPoint;
     if (res.timedOut) {
-      p = errorPoint(ctx, fa, ctk, ctv, margin, `llama-fit-params gave no answer within ${Math.round(FIT_CALL_TIMEOUT_MS / 1000)} s`);
+      p = errorPoint(
+        ctx,
+        fa,
+        ctk,
+        ctv,
+        margin,
+        `llama-fit-params gave no answer within ${Math.round(FIT_CALL_TIMEOUT_MS / 1000)} s`
+      );
     } else {
       const parsed = parseFitOutput(res.stdout, res.log);
-      p = fitPointFromOutput(parsed, { ctx, fa, ctk, ctv, marginMib: margin, ramBudgetMib: input.ramBudgetMib, cpuOnly });
-      if (p.verdict === "error" && !p.error) p.error = `llama-fit-params exited ${res.code ?? "abnormally"} without an answer`;
+      p = fitPointFromOutput(parsed, {
+        ctx,
+        fa,
+        ctk,
+        ctv,
+        marginMib: margin,
+        ramBudgetMib: input.ramBudgetMib,
+        cpuOnly,
+      });
+      if (p.verdict === "error" && !p.error)
+        p.error = `llama-fit-params exited ${res.code ?? "abnormally"} without an answer`;
     }
     log?.info(
       `fit ${ctk}/${ctv} FA ${fa} @${ctx}: ${p.verdict}${p.reason ? ` (${p.reason})` : ""}` +
@@ -193,7 +240,15 @@ export async function runFitMap(input: FitMapInput): Promise<FitMapOutcome> {
           await input.waitWhilePaused?.();
           calls++;
           const res = await call(
-            buildFitArgs({ modelPath: input.modelPath, ctx: KV_PROBE_CTX, fa, ctk, ctv, kvProbe: true, deviceArgs: input.deviceArgs })
+            buildFitArgs({
+              modelPath: input.modelPath,
+              ctx: KV_PROBE_CTX,
+              fa,
+              ctk,
+              ctv,
+              kvProbe: true,
+              deviceArgs: input.deviceArgs,
+            })
           );
           done++;
           return parseFitOutput(res.stdout, res.log);
@@ -203,7 +258,10 @@ export async function runFitMap(input: FitMapInput): Promise<FitMapOutcome> {
         const baseline = await probe("f16", "f16");
         for (const [ctk, ctv] of kvCandidatePairs()) {
           if (input.shouldStop()) return { points, kv, calls, stopped: true };
-          const parsed = ctk === "f16" && ctv === "f16" ? baseline : (tick(`KV support · FA ${fa} · ${ctk} / ${ctv}`), await probe(ctk, ctv));
+          const parsed =
+            ctk === "f16" && ctv === "f16"
+              ? baseline
+              : (tick(`KV support · FA ${fa} · ${ctk} / ${ctv}`), await probe(ctk, ctv));
           // The server keeps these rows and reuses them, so a killed call must not become one.
           if (input.shouldStop()) return { points, kv, calls, stopped: true };
           const row = classifyKvProbe({ ctk, ctv, fa, probe: parsed, baseline, backend: input.backend });

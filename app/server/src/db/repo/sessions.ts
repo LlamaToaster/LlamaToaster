@@ -96,8 +96,7 @@ export const sessionRepo = {
   // (already-rotated-away) one means it was captured and reused.
   getByPrevRefreshHash(hash: string): SessionRecord | undefined {
     const row = getDb().prepare(`SELECT * FROM sessions WHERE prev_refresh_hash = ?`).get(hash) as
-      | SessionRow
-      | undefined;
+      SessionRow | undefined;
     return row ? mapSession(row) : undefined;
   },
 
@@ -107,8 +106,7 @@ export const sessionRepo = {
   rotate(sessionId: string): { token: string; refresh: string; expiresAt: number } {
     const database = getDb();
     const current = database.prepare(`SELECT refresh_hash FROM sessions WHERE id = ?`).get(sessionId) as
-      | { refresh_hash: string | null }
-      | undefined;
+      { refresh_hash: string | null } | undefined;
     const token = generateSessionId();
     const refresh = generateRefreshToken();
     const now = Date.now();
@@ -177,9 +175,7 @@ export const sessionRepo = {
     const now = Date.now();
     const expiresAt = now + 30 * 24 * 3600 * 1000;
     getDb()
-      .prepare(
-        `UPDATE sessions SET token_hash = ?, expires_at = ?, last_seen_at = ? WHERE id = ?`
-      )
+      .prepare(`UPDATE sessions SET token_hash = ?, expires_at = ?, last_seen_at = ? WHERE id = ?`)
       .run(hashToken(token), expiresAt, now, sessionId);
     return { token, expiresAt };
   },
@@ -191,7 +187,9 @@ export const sessionRepo = {
     const now = Date.now();
     if (session.lastSeenAt && now - session.lastSeenAt < 3600_000) return;
     const expiresAt = now + (session.isWorker ? 90 : 30) * 24 * 3600 * 1000;
-    getDb().prepare(`UPDATE sessions SET last_seen_at = ?, expires_at = ? WHERE id = ?`).run(now, expiresAt, session.id);
+    getDb()
+      .prepare(`UPDATE sessions SET last_seen_at = ?, expires_at = ? WHERE id = ?`)
+      .run(now, expiresAt, session.id);
   },
 
   // Maintenance sweep: expired-session pruning, without which sessions

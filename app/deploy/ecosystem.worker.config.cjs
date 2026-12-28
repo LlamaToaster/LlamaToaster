@@ -25,7 +25,8 @@ const repoRoot = path.join(__dirname, "..", "..");
 // absolute path, since this worker's config lives OUTSIDE this repo
 // checkout. Matches llamatoaster-worker.service's own placeholder so the PM2
 // and systemd paths stay interchangeable.
-const WORKER_CONFIG_PATH = process.env.LLAMATOASTER_VPS_WORKER_CONFIG || "/home/ubuntu/.llamatoaster-worker/config.json";
+const WORKER_CONFIG_PATH =
+  process.env.LLAMATOASTER_VPS_WORKER_CONFIG || "/home/ubuntu/.llamatoaster-worker/config.json";
 
 if (!fs.existsSync(WORKER_CONFIG_PATH)) {
   console.error(

@@ -14,7 +14,7 @@ process.env.DB_PATH = join(tmpDir, "test.db");
 
 let app: FastifyInstance;
 let baseUrl: string;
-let repo: typeof import("../db/repo.js")["repo"];
+let repo: (typeof import("../db/repo.js"))["repo"];
 
 beforeAll(async () => {
   ({ repo } = await import("../db/repo.js"));
@@ -126,7 +126,11 @@ describe("GET /api/results/export cross-user isolation", () => {
   it("results.user_id is actually populated by the real write path (regression guard)", () => {
     const owner = { userId: "regression-check-owner" };
     // upsertByIdentity needed for the FK -- createTest's user_id references users(id).
-    const user = repo.userRepo.upsertByIdentity("github", { providerUserId: "regression-check", login: "r", avatarUrl: null });
+    const user = repo.userRepo.upsertByIdentity("github", {
+      providerUserId: "regression-check",
+      login: "r",
+      avatarUrl: null,
+    });
     createOwnedResult({ userId: user.id }, "regression-check-run");
     const rows = repo.getResultsForTest("regression-check-run");
     expect(rows.length).toBe(1);

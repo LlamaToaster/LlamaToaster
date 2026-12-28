@@ -145,7 +145,10 @@ const TOOLS = [
       parameters: {
         type: "object",
         properties: {
-          model_id: { type: "string", description: "Filter to one model's sha256 id (see the Registered models section above)." },
+          model_id: {
+            type: "string",
+            description: "Filter to one model's sha256 id (see the Registered models section above).",
+          },
           backend: { type: "string", description: "e.g. 'cuda', 'vulkan', 'metal', 'cpu'." },
           platform: { type: "string", description: "e.g. 'linux', 'darwin', 'win32'." },
           gpu_model: { type: "string", description: "e.g. 'RTX 4090'." },
@@ -311,8 +314,15 @@ async function callProviderWithFallback(
         // returned to the caller.
         const bodyText = await upstream.text().catch(() => "");
         lastResponse?.body?.cancel().catch(() => {});
-        lastResponse = new Response(bodyText, { status: upstream.status, statusText: upstream.statusText, headers: upstream.headers });
-        log.warn({ model, attempt, status: upstream.status, body: bodyText.slice(0, 2000) }, "ai chat: model attempt failed");
+        lastResponse = new Response(bodyText, {
+          status: upstream.status,
+          statusText: upstream.statusText,
+          headers: upstream.headers,
+        });
+        log.warn(
+          { model, attempt, status: upstream.status, body: bodyText.slice(0, 2000) },
+          "ai chat: model attempt failed"
+        );
       } catch (err) {
         if (outerSignal.aborted) throw err;
         lastError = err;
@@ -442,7 +452,7 @@ const SERVER_SYSTEM_PROMPT =
   "Grounding: you have search_huggingface_gguf_models and list_huggingface_gguf_files tools. Your " +
   "training data's knowledge of model releases is stale — treat any belief about whether a model " +
   "exists yet, its parameter count, or its file size as unverified until a tool confirms it this " +
-  "turn. Never say a model \"isn't released yet\" or \"isn't available\" based on memory; search " +
+  'turn. Never say a model "isn\'t released yet" or "isn\'t available" based on memory; search ' +
   "first. If a tool call fails or returns nothing useful, say so plainly instead of falling back to " +
   "a guess.\n\n" +
   "Community data: you also have list_community_facets and get_community_aggregates, which return " +
@@ -536,7 +546,8 @@ function resultsSummary(userId: string | undefined): string {
       `${r.n_gpu_layers} (${r.gpu_layers_loaded ?? "?"}/${r.total_model_layers ?? "?"}${r.gpu_layers_resident_est != null ? `, ~${r.gpu_layers_resident_est} resident` : ""}) | ${r.batch_size} | ${r.ubatch_size} | ${r.cache_type_k} | ${r.cache_type_v} | ${formatFlashAttn(r.flash_attn)} | ` +
       `${r.avg_tps.toFixed(2)} | ${r.ram_peak_mib} | ${r.vram_peak_mib ?? "n/a"} | ${r.gpu_memory_total_mib ?? "n/a"}`
   );
-  const scope = rows.length > capped.length ? `most recent ${capped.length} of ${rows.length} total` : `${rows.length} total`;
+  const scope =
+    rows.length > capped.length ? `most recent ${capped.length} of ${rows.length} total` : `${rows.length} total`;
   return `(${scope})\n${header}\n${lines.join("\n")}`;
 }
 
@@ -575,7 +586,10 @@ export async function aiRoutes(app: FastifyInstance): Promise<void> {
       ? (() => {
           const { day, hour } = utcDayAndHour(Date.now());
           return {
-            remainingHour: Math.max(0, AI_LIMITS.perUserPerHour - repo.aiUsageRepo.getHourCount(authed.user.id, day, hour)),
+            remainingHour: Math.max(
+              0,
+              AI_LIMITS.perUserPerHour - repo.aiUsageRepo.getHourCount(authed.user.id, day, hour)
+            ),
             remainingDay: Math.max(0, AI_LIMITS.perUserPerDay - repo.aiUsageRepo.getUserDayCount(authed.user.id, day)),
           };
         })()
@@ -595,7 +609,8 @@ export async function aiRoutes(app: FastifyInstance): Promise<void> {
     const config = aiConfig();
     if (!config) {
       return reply.code(501).send({
-        error: "AI assistant not configured on this server -- set AI_API_KEY, AI_BASE_URL, and AI_MODEL in a .env file at the repo root, then restart the server.",
+        error:
+          "AI assistant not configured on this server -- set AI_API_KEY, AI_BASE_URL, and AI_MODEL in a .env file at the repo root, then restart the server.",
       });
     }
     const rawMessages = request.body?.messages;
@@ -615,7 +630,10 @@ export async function aiRoutes(app: FastifyInstance): Promise<void> {
       .filter((m) => m.role !== "system")
       .map((m) => ({ role: m.role, content: m.content }));
     if (userMessages.length !== rawMessages.length) {
-      request.log.warn({ discarded: rawMessages.length - userMessages.length }, "ai chat: client-supplied system message(s) discarded");
+      request.log.warn(
+        { discarded: rawMessages.length - userMessages.length },
+        "ai chat: client-supplied system message(s) discarded"
+      );
     }
 
     if (userMessages.length > AI_LIMITS.maxMessages) {
@@ -715,8 +733,12 @@ export async function aiRoutes(app: FastifyInstance): Promise<void> {
       if (!upstream.ok) {
         const text = await upstream.text().catch(() => "");
         const message = extractProviderErrorMessage(text) || `AI provider returned ${upstream.status}`;
-        const prefix = upstream.status === 401 || upstream.status === 403 ? "AI provider rejected the configured API key: " : "";
-        request.log.error({ round, model: usedModel, status: upstream.status, text }, "ai chat: provider returned an error");
+        const prefix =
+          upstream.status === 401 || upstream.status === 403 ? "AI provider rejected the configured API key: " : "";
+        request.log.error(
+          { round, model: usedModel, status: upstream.status, text },
+          "ai chat: provider returned an error"
+        );
         return reply.code(upstream.status || 502).send({ error: `${prefix}${message}` });
       }
       if (!upstream.body) {
@@ -747,7 +769,7 @@ export async function aiRoutes(app: FastifyInstance): Promise<void> {
 
           if (delta.tool_calls) {
             for (const tc of delta.tool_calls) {
-              let key: string = typeof tc.index === "number" ? `idx:${tc.index}` : lastFragmentKey ?? "idx:0";
+              let key: string = typeof tc.index === "number" ? `idx:${tc.index}` : (lastFragmentKey ?? "idx:0");
               const existing = toolCallFragments.get(key);
               // A key already holding a fragment with a *different* call id
               // than this chunk means two distinct parallel tool calls

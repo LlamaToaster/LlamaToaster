@@ -44,7 +44,9 @@ export function FitCheckDialog({
 }) {
   // With no machine named, the only one that could answer is the obvious choice.
   const online = workers.filter((w) => w.status !== "offline");
-  const [workerId, setWorkerId] = useState(request.workerId ?? (online.length === 1 ? online[0].id : workers.length === 1 ? workers[0].id : ""));
+  const [workerId, setWorkerId] = useState(
+    request.workerId ?? (online.length === 1 ? online[0].id : workers.length === 1 ? workers[0].id : "")
+  );
   const [plan, setPlan] = useState<ModelFitPlan | null>(null);
   const [planError, setPlanError] = useState("");
   const [submitting, setSubmitting] = useState(false);
@@ -88,7 +90,8 @@ export function FitCheckDialog({
   const showingResult = !!request.showResult && !recheck && !!firstAnswer;
 
   // A group's button only asks for what has no answer yet; "Check again" asks for all.
-  const todo = recheck || request.scope === "one" ? request.items : request.items.filter((i) => !answer(i) || answer(i)?.error);
+  const todo =
+    recheck || request.scope === "one" ? request.items : request.items.filter((i) => !answer(i) || answer(i)?.error);
   const toDownload = workerId ? todo.filter((i) => !i.isLocalOn(workerId)) : todo;
   const perFile = headerDownloadMib(1);
   const totalMib = toDownload.reduce((sum, i) => sum + headerDownloadMib(i.shards), 0);
@@ -102,7 +105,11 @@ export function FitCheckDialog({
     setSubmitError("");
     try {
       onMachineChosen?.(workerId);
-      await fit.request(workerId, todo.map((i) => ({ key: i.key, target: i.target })), { autoInstall: needsInstall, force: recheck });
+      await fit.request(
+        workerId,
+        todo.map((i) => ({ key: i.key, target: i.target })),
+        { autoInstall: needsInstall, force: recheck }
+      );
       onClose();
     } catch (err) {
       setSubmitError(err instanceof Error ? err.message : String(err));
@@ -111,7 +118,11 @@ export function FitCheckDialog({
   }
 
   const buildsLink = (label: string) => (
-    <Link to={`/workers#machine-${encodeURIComponent(workerId)}`} className="text-accent hover:underline" onClick={onClose}>
+    <Link
+      to={`/workers#machine-${encodeURIComponent(workerId)}`}
+      className="text-accent hover:underline"
+      onClick={onClose}
+    >
       {label}
     </Link>
   );
@@ -158,28 +169,41 @@ export function FitCheckDialog({
             )}
             {workers.length === 0 && (
               <p className="mt-3 text-danger">
-                No machine connected yet. <Link to="/workers" className="text-accent hover:underline" onClick={onClose}>Add a machine</Link> to check this model.
+                No machine connected yet.{" "}
+                <Link to="/workers" className="text-accent hover:underline" onClick={onClose}>
+                  Add a machine
+                </Link>{" "}
+                to check this model.
               </p>
             )}
 
             {allAnswered ? (
-              <p className="mt-3">Every quant here already has an answer for {machine?.displayName ?? "this machine"}.</p>
+              <p className="mt-3">
+                Every quant here already has an answer for {machine?.displayName ?? "this machine"}.
+              </p>
             ) : toDownload.length === 0 && workerId ? (
               <p className="mt-3">
-                {request.scope === "one" ? "This file is" : "These files are"} already on {machine?.displayName ?? "this machine"}, so nothing needs to be downloaded.
+                {request.scope === "one" ? "This file is" : "These files are"} already on{" "}
+                {machine?.displayName ?? "this machine"}, so nothing needs to be downloaded.
               </p>
             ) : request.scope === "one" ? (
               <p className="mt-3">
-                To detect whether this model can run on the machine, several MBs (about {Math.round(totalMib)} MB) will be downloaded. The whole file isn&apos;t needed.
+                To detect whether this model can run on the machine, several MBs (about {Math.round(totalMib)} MB) will
+                be downloaded. The whole file isn&apos;t needed.
               </p>
             ) : (
               <p className="mt-3">
-                About {perFile} MB for every model ({toDownload.length} of them, about {Math.round(totalMib)} MB in total) will be downloaded and analyzed. The whole files aren&apos;t needed.
-                {toDownload.length < todo.length && ` ${todo.length - toDownload.length} already on the machine need no download.`} Each takes from a few seconds to about half a minute.
+                About {perFile} MB for every model ({toDownload.length} of them, about {Math.round(totalMib)} MB in
+                total) will be downloaded and analyzed. The whole files aren&apos;t needed.
+                {toDownload.length < todo.length &&
+                  ` ${todo.length - toDownload.length} already on the machine need no download.`}{" "}
+                Each takes from a few seconds to about half a minute.
               </p>
             )}
             {toDownload.length > 0 && !allAnswered && (
-              <p className="mt-2 text-muted">Files go to a temp folder on the machine and are deleted right after the check.</p>
+              <p className="mt-2 text-muted">
+                Files go to a temp folder on the machine and are deleted right after the check.
+              </p>
             )}
 
             {planError && <p className="mt-3 text-danger">{planError}</p>}
@@ -189,21 +213,31 @@ export function FitCheckDialog({
                 {!plan.online ? (
                   <p className="m-0 text-danger">This machine is offline.</p>
                 ) : !plan.capable ? (
-                  <p className="m-0 text-danger">This machine runs an older worker. Update it to check whether a model fits.</p>
+                  <p className="m-0 text-danger">
+                    This machine runs an older worker. Update it to check whether a model fits.
+                  </p>
                 ) : !plan.build ? (
                   <p className="m-0 text-danger">
-                    {plan.build_error ?? "No llama.cpp build available."} You can {buildsLink("install one in the machine's settings")}.
+                    {plan.build_error ?? "No llama.cpp build available."} You can{" "}
+                    {buildsLink("install one in the machine's settings")}.
                   </p>
                 ) : needsInstall ? (
                   <>
                     <p className="m-0">
-                      llama.cpp is needed and no suitable build was detected. The most recent one, <b>{plan.build.tag}</b>
-                      {plan.build.size_bytes ? ` (${formatBytes(plan.build.size_bytes)})` : ""}, will be downloaded automatically and used.
+                      llama.cpp is needed and no suitable build was detected. The most recent one,{" "}
+                      <b>{plan.build.tag}</b>
+                      {plan.build.size_bytes ? ` (${formatBytes(plan.build.size_bytes)})` : ""}, will be downloaded
+                      automatically and used.
                     </p>
                     <p className="m-0 mt-1">
-                      {plan.build.backend === plan.detected_backend ? "Auto-detected backend" : "Backend chosen for this machine"}: <b>{plan.build.backend}</b>
+                      {plan.build.backend === plan.detected_backend
+                        ? "Auto-detected backend"
+                        : "Backend chosen for this machine"}
+                      : <b>{plan.build.backend}</b>
                     </p>
-                    <p className="m-0 mt-1 text-muted">You can download another build or backend manually in the {buildsLink("machine's settings")}.</p>
+                    <p className="m-0 mt-1 text-muted">
+                      You can download another build or backend manually in the {buildsLink("machine's settings")}.
+                    </p>
                   </>
                 ) : (
                   <p className="m-0">
@@ -211,7 +245,11 @@ export function FitCheckDialog({
                     <span className="text-muted">{buildsLink("Change build or backend")}</span>
                   </p>
                 )}
-                {plan.online && plan.busy && <p className="m-0 mt-1 text-muted">The machine is busy: this waits in its queue until the current job ends.</p>}
+                {plan.online && plan.busy && (
+                  <p className="m-0 mt-1 text-muted">
+                    The machine is busy: this waits in its queue until the current job ends.
+                  </p>
+                )}
               </div>
             )}
           </>
@@ -221,15 +259,28 @@ export function FitCheckDialog({
         {submitError && <p className="mt-2 text-danger">{submitError}</p>}
 
         <div className="mt-4 flex flex-wrap justify-end gap-2">
-          <button type="button" onClick={onClose} className="rounded-lg border border-border-strong px-3 py-1.5 text-muted hover:border-accent/40 hover:text-accent">
+          <button
+            type="button"
+            onClick={onClose}
+            className="rounded-lg border border-border-strong px-3 py-1.5 text-muted hover:border-accent/40 hover:text-accent"
+          >
             {showingResult || allAnswered ? "Close" : "Cancel"}
           </button>
           {showingResult || allAnswered ? (
-            <button type="button" onClick={() => setRecheck(true)} className="rounded-lg bg-accent px-4 py-1.5 font-semibold text-accent-fg">
+            <button
+              type="button"
+              onClick={() => setRecheck(true)}
+              className="rounded-lg bg-accent px-4 py-1.5 font-semibold text-accent-fg"
+            >
               Check again
             </button>
           ) : (
-            <button type="button" disabled={!canStart} onClick={() => void start()} className="rounded-lg bg-accent px-4 py-1.5 font-semibold text-accent-fg disabled:opacity-50">
+            <button
+              type="button"
+              disabled={!canStart}
+              onClick={() => void start()}
+              className="rounded-lg bg-accent px-4 py-1.5 font-semibold text-accent-fg disabled:opacity-50"
+            >
               {submitting ? "Starting…" : toDownload.length > 0 ? "Download and check" : "Check"}
             </button>
           )}

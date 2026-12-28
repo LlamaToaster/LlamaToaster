@@ -3,7 +3,9 @@ import { buildCurve, buildLadder, deriveKnee, CURVE_LADDER, type CurveSourceRow 
 
 let seq = 0;
 
-function row(over: Partial<CurveSourceRow> & { test_type: "pp" | "tg"; n_prompt: number; avg_tps: number }): CurveSourceRow {
+function row(
+  over: Partial<CurveSourceRow> & { test_type: "pp" | "tg"; n_prompt: number; avg_tps: number }
+): CurveSourceRow {
   return {
     id: `r${seq++}`,
     run_id: over.run_id ?? "run-1",
@@ -41,8 +43,22 @@ describe("N1 context curves", () => {
   it("keys points on effective context (n_depth + n_prompt), so both engines land on one x-axis", () => {
     // Different runs, as they would be in practice: one llama-bench depth
     // sweep, one llama-server curve point.
-    const benchRow = row({ test_type: "tg", n_prompt: 512, n_depth: 16_384, avg_tps: 38, created_at: 1, run_id: "bench-run" });
-    const serverRow = row({ test_type: "tg", n_prompt: 16_896, n_depth: 0, avg_tps: 38.4, created_at: 2, run_id: "server-run" });
+    const benchRow = row({
+      test_type: "tg",
+      n_prompt: 512,
+      n_depth: 16_384,
+      avg_tps: 38,
+      created_at: 1,
+      run_id: "bench-run",
+    });
+    const serverRow = row({
+      test_type: "tg",
+      n_prompt: 16_896,
+      n_depth: 0,
+      avg_tps: 38.4,
+      created_at: 2,
+      run_id: "server-run",
+    });
     const curve = buildCurve([benchRow, serverRow]);
     expect(curve.map((p) => p.effectiveCtx)).toEqual([16_896, 16_896]);
   });
@@ -74,7 +90,6 @@ describe("N1 context curves", () => {
     expect(curve).toHaveLength(2);
     expect(curve.every((p) => p.effectiveCtx === 8_192)).toBe(true);
   });
-
 });
 
 describe("N1 sizing ladder", () => {

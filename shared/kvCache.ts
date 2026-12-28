@@ -184,9 +184,7 @@ export function kvBytesPerToken(g: KvGeometry): KvBytesPerToken {
 // Forward direction, in MiB: what a KV cache of `tokens` tokens costs across
 // `parallelSlots` slots. Null when the geometry can't produce a number --
 // callers annotate with "unknown", never a fabricated figure.
-export function estimateKvCacheMib(
-  g: KvGeometry & { tokens: number; parallelSlots?: number }
-): number | null {
+export function estimateKvCacheMib(g: KvGeometry & { tokens: number; parallelSlots?: number }): number | null {
   const perToken = kvBytesPerToken(g);
   if (perToken.bytes == null || g.tokens <= 0) return null;
   return (perToken.bytes * g.tokens * Math.max(1, g.parallelSlots ?? 1)) / BYTES_PER_MIB;

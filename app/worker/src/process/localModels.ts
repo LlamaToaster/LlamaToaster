@@ -48,7 +48,7 @@ export function createLocalModels({
 
   // The containment rule, then chooseModelPath over this machine's file cache.
   async function chooseLocalModel(model: Model, opts: { exactOnly?: boolean }) {
-    const name = model.source === "local" ? model.filename : model.hf_file ?? model.filename;
+    const name = model.source === "local" ? model.filename : (model.hf_file ?? model.filename);
     if (!name) {
       throw new Error(`model ${model.id} has no filename to resolve (source=${model.source})`);
     }
@@ -59,7 +59,13 @@ export function createLocalModels({
       throw new Error(`model filename resolves outside model_dir: ${name}`);
     }
     const entries = await localModelCache.getAll();
-    const choice = chooseModelPath(model, name.split(sep).join("/"), entries, (p) => existsSync(resolve(root, p)), opts);
+    const choice = chooseModelPath(
+      model,
+      name.split(sep).join("/"),
+      entries,
+      (p) => existsSync(resolve(root, p)),
+      opts
+    );
     if (choice.kind === "found") {
       const chosen = relative(root, resolve(root, choice.path));
       if (chosen.startsWith("..") || isAbsolute(chosen)) {
@@ -79,7 +85,11 @@ export function createLocalModels({
 
   // A path llama-fit-params can size: the model file when this machine has it,
   // else a sparse placeholder holding its real header (app/worker/src/headerFit.ts).
-  async function modelPathOrHeader(model: Model, slot: string, opts: { exactOnly?: boolean } = {}): Promise<PreparedModel> {
+  async function modelPathOrHeader(
+    model: Model,
+    slot: string,
+    opts: { exactOnly?: boolean } = {}
+  ): Promise<PreparedModel> {
     // A file that is known or suspected to be some other file doesn't count as
     // this model when its header can answer instead.
     const { choice, name, root, direct } = await chooseLocalModel(model, opts);
@@ -96,7 +106,9 @@ export function createLocalModels({
     }
     if (!model.hf_repo || !model.hf_file) {
       if (choice.kind === "different") {
-        throw new Error(`the file at ${name} is not this model, and the model has no Hugging Face source to size it from`);
+        throw new Error(
+          `the file at ${name} is not this model, and the model has no Hugging Face source to size it from`
+        );
       }
       throw new Error(`model file not found at ${direct}, and the model has no Hugging Face source to size it from`);
     }

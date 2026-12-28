@@ -15,7 +15,10 @@ const none: StepFacts = {
   hasRuns: {},
 };
 
-const lockedIds = (f: StepFacts) => stepStates(f).filter((s) => s.locked).map((s) => s.id);
+const lockedIds = (f: StepFacts) =>
+  stepStates(f)
+    .filter((s) => s.locked)
+    .map((s) => s.id);
 
 describe("stepStates", () => {
   it("only the machine step is open on an empty page", () => {
@@ -30,7 +33,15 @@ describe("stepStates", () => {
   });
 
   it("KV and batch open once there is a placement to build on", () => {
-    const f = { ...none, hasMachine: true, machineReady: true, hasModel: true, hasTargetCtx: true, fitAnswered: true, baselineDone: true };
+    const f = {
+      ...none,
+      hasMachine: true,
+      machineReady: true,
+      hasModel: true,
+      hasTargetCtx: true,
+      fitAnswered: true,
+      baselineDone: true,
+    };
     expect(lockedIds(f)).toEqual(["kv", "batch"]);
     expect(defaultStep(stepStates(f))).toBe("offload");
     const placed = { ...f, hasPlacement: true, placementDone: true };
@@ -44,7 +55,19 @@ describe("stepStates", () => {
   });
 
   it("everything done opens the last step", () => {
-    const all = { ...none, hasMachine: true, machineReady: true, hasModel: true, hasTargetCtx: true, fitAnswered: true, baselineDone: true, hasPlacement: true, placementDone: true, kvDone: true, batchDone: true };
+    const all = {
+      ...none,
+      hasMachine: true,
+      machineReady: true,
+      hasModel: true,
+      hasTargetCtx: true,
+      fitAnswered: true,
+      baselineDone: true,
+      hasPlacement: true,
+      placementDone: true,
+      kvDone: true,
+      batchDone: true,
+    };
     expect(defaultStep(stepStates(all))).toBe("batch");
   });
 

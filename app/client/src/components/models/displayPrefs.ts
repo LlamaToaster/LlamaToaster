@@ -86,8 +86,10 @@ export function loadDisplayPrefs(): DisplayPrefs {
   }
   const lastStop = PARAMS_STOPS.length - 1;
   const str = (v: unknown) => (typeof v === "string" ? v : "");
-  const idx = (v: unknown, def: number) => (typeof v === "number" && Number.isInteger(v) && v >= 0 && v <= lastStop ? v : def);
-  const oneOf = <T extends string>(v: unknown, allowed: readonly T[], def: T): T => (allowed.includes(v as T) ? (v as T) : def);
+  const idx = (v: unknown, def: number) =>
+    typeof v === "number" && Number.isInteger(v) && v >= 0 && v <= lastStop ? v : def;
+  const oneOf = <T extends string>(v: unknown, allowed: readonly T[], def: T): T =>
+    allowed.includes(v as T) ? (v as T) : def;
   const range = (loV: unknown, hiV: unknown): [number, number] => {
     const lo = idx(loV, 0);
     const hi = idx(hiV, lastStop);
@@ -101,11 +103,19 @@ export function loadDisplayPrefs(): DisplayPrefs {
     familyFilter: str(stored.familyFilter),
     paramsLoIndex,
     paramsHiIndex,
-    sortField: oneOf(stored.sortField, SORT_OPTIONS.map((o) => o.value), "created"),
+    sortField: oneOf(
+      stored.sortField,
+      SORT_OPTIONS.map((o) => o.value),
+      "created"
+    ),
     sortDir: oneOf(stored.sortDir, dirs, "desc"),
     hfParamsLoIndex,
     hfParamsHiIndex,
-    hfSortField: oneOf(stored.hfSortField, HF_SORT_OPTIONS.map((o) => o.value), "relevance"),
+    hfSortField: oneOf(
+      stored.hfSortField,
+      HF_SORT_OPTIONS.map((o) => o.value),
+      "relevance"
+    ),
     hfSortDir: oneOf(stored.hfSortDir, dirs, "desc"),
   };
 }

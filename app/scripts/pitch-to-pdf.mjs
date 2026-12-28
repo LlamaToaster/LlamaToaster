@@ -62,15 +62,29 @@ function extract(raw) {
     if (l.startsWith("### ")) {
       const t = l.slice(4).trim();
       if (!o.headline) o.headline = t;
-      else { section = { title: t, lines: [] }; o.sections.push(section); }
+      else {
+        section = { title: t, lines: [] };
+        o.sections.push(section);
+      }
       continue;
     }
-    if (l.startsWith("## ")) { o.kicker = l.slice(3).trim(); continue; }
+    if (l.startsWith("## ")) {
+      o.kicker = l.slice(3).trim();
+      continue;
+    }
     if (l.startsWith("|") && l.endsWith("|")) {
-      o.table.push(l.split("|").slice(1, -1).map((c) => c.trim()));
+      o.table.push(
+        l
+          .split("|")
+          .slice(1, -1)
+          .map((c) => c.trim())
+      );
       continue;
     }
-    if (l.startsWith("- ")) { o.bullets.push(l.slice(2).trim()); continue; }
+    if (l.startsWith("- ")) {
+      o.bullets.push(l.slice(2).trim());
+      continue;
+    }
     if (section) section.lines.push(l);
     else o.paras.push(l);
   }
@@ -80,9 +94,15 @@ function extract(raw) {
 function parseSlides(md) {
   const slides = [];
   let cur = [];
-  const flush = () => { if (cur.length) slides.push(cur); cur = []; };
+  const flush = () => {
+    if (cur.length) slides.push(cur);
+    cur = [];
+  };
   for (const line of md.split(/\r?\n/)) {
-    if (line.trim() === "---") { flush(); continue; }
+    if (line.trim() === "---") {
+      flush();
+      continue;
+    }
     cur.push(line);
   }
   flush();
@@ -92,8 +112,7 @@ function parseSlides(md) {
 function dotGrid(w, h, step, r, color) {
   const dots = [];
   for (let x = step / 2; x < w; x += step)
-    for (let y = step / 2; y < h; y += step)
-      dots.push(`<circle cx="${x.toFixed(1)}" cy="${y.toFixed(1)}" r="${r}"/>`);
+    for (let y = step / 2; y < h; y += step) dots.push(`<circle cx="${x.toFixed(1)}" cy="${y.toFixed(1)}" r="${r}"/>`);
   return `<svg class="bg-dots" width="${w}" height="${h}" viewBox="0 0 ${w} ${h}" fill="${color}">${dots.join("")}</svg>`;
 }
 
@@ -444,7 +463,7 @@ function catalogGrid(w, h, step) {
   const hotR = Math.floor(rows * 0.38);
   const cells = [];
   let seed = 7;
-  const rnd = () => ((seed = (seed * 1103515245 + 12345) & 0x7fffffff) / 0x7fffffff);
+  const rnd = () => (seed = (seed * 1103515245 + 12345) & 0x7fffffff) / 0x7fffffff;
   for (let r = 0; r < rows; r++) {
     for (let c = 0; c < cols; c++) {
       const x = c * step + 1;
@@ -452,7 +471,9 @@ function catalogGrid(w, h, step) {
       const s = step - 4;
       if (r === hotR && c === hotC) continue;
       const a = 0.05 + rnd() * 0.09;
-      cells.push(`<rect x="${x}" y="${y}" width="${s}" height="${s}" rx="3" fill="rgba(244,246,251,${a.toFixed(3)})"/>`);
+      cells.push(
+        `<rect x="${x}" y="${y}" width="${s}" height="${s}" rx="3" fill="rgba(244,246,251,${a.toFixed(3)})"/>`
+      );
     }
   }
   const hx = hotC * step + 1;
@@ -532,29 +553,43 @@ ${footerBlock(index, total)}
 
 function configSlide(o, index, total) {
   const AXES = [
-    "context length", "threads", "GPU offload", "MoE layers", "batch", "µbatch",
-    "K cache", "V cache", "flash attention", "MTP", "KV depth",
+    "context length",
+    "threads",
+    "GPU offload",
+    "MoE layers",
+    "batch",
+    "µbatch",
+    "K cache",
+    "V cache",
+    "flash attention",
+    "MTP",
+    "KV depth",
   ];
-  const axisHtml = AXES.map((a, i) =>
-    `<span class="chip${i === 2 || i === 10 ? " vip" : ""}">${esc(a)}</span>`
-  ).join("");
+  const axisHtml = AXES.map((a, i) => `<span class="chip${i === 2 || i === 10 ? " vip" : ""}">${esc(a)}</span>`).join(
+    ""
+  );
   // "»" marks the section's closing punch -- without it a trailing line is
   // indistinguishable from more body copy for the pain above it.
   const pains = [];
   const closers = [];
   for (const s of o.sections) {
     for (const l of s.lines) {
-      if (l.startsWith("»")) { closers.push(l.slice(1).trim()); continue; }
+      if (l.startsWith("»")) {
+        closers.push(l.slice(1).trim());
+        continue;
+      }
       const m = l.match(/^([❶❷❸])\s*(.*)$/);
       if (m) pains.push({ n: m[1], t: m[2], s: "" });
       else if (pains.length) pains[pains.length - 1].s += (pains[pains.length - 1].s ? " " : "") + l;
     }
   }
   const painHtml = pains
-    .map((p, i) => `<div class="pain">
+    .map(
+      (p, i) => `<div class="pain">
   <div class="pn">${String(i + 1).padStart(2, "0")}</div>
   <div class="pain-body"><b>${inline(p.t)}</b><span>${inline(p.s)}</span></div>
-</div>`)
+</div>`
+    )
     .join("");
   return `<section class="slide" id="slide-${index + 1}">
 ${glowLayer("g-tr")}
@@ -627,7 +662,10 @@ function whySlide(o, index, total) {
       return { t: (t || "").trim(), s: s ? `→ ${s.trim()}` : "" };
     });
   const trapHtml = traps
-    .map((x) => `<div class="xrow"><div class="xmark">✗</div><div class="xbody"><b>${inline(x.t)}</b><br>${inline(x.s)}</div></div>`)
+    .map(
+      (x) =>
+        `<div class="xrow"><div class="xmark">✗</div><div class="xbody"><b>${inline(x.t)}</b><br>${inline(x.s)}</div></div>`
+    )
     .join("");
   const head = o.paras.filter((p) => !p.startsWith("»")).slice(0, 5);
   // "»" marks the bridge line into the product -- the one sentence on this
@@ -681,7 +719,10 @@ function fixSlide(o, index, total) {
     { i: "VRAM", t: "Low Memory", s: "leaves the most headroom on the card" },
   ];
   const profHtml = profs
-    .map((p) => `<div class="card prof"><div class="pr-i">${p.i}</div><div class="pr-t">${esc(p.t)}</div><div class="pr-s">${esc(p.s)}</div></div>`)
+    .map(
+      (p) =>
+        `<div class="card prof"><div class="pr-i">${p.i}</div><div class="pr-t">${esc(p.t)}</div><div class="pr-s">${esc(p.s)}</div></div>`
+    )
     .join("");
   const left = o.paras;
   return `<section class="slide" id="slide-${index + 1}">
@@ -713,12 +754,13 @@ function builtSlide(o, index, total) {
     .map((p) => {
       const body = p.replace(/^⚙\s*/, "");
       const dash = body.indexOf("—");
-      return dash === -1
-        ? { t: body, s: "" }
-        : { t: body.slice(0, dash).trim(), s: body.slice(dash + 1).trim() };
+      return dash === -1 ? { t: body, s: "" } : { t: body.slice(0, dash).trim(), s: body.slice(dash + 1).trim() };
     });
   const cellHtml = cells
-    .map((c) => `<div class="card bcell"><div class="bi">✓</div><div><div class="bt">${inline(c.t)}</div><div class="bs">${inline(c.s)}</div></div></div>`)
+    .map(
+      (c) =>
+        `<div class="card bcell"><div class="bi">✓</div><div><div class="bt">${inline(c.t)}</div><div class="bs">${inline(c.s)}</div></div></div>`
+    )
     .join("");
   return `<section class="slide" id="slide-${index + 1}">
 ${glowLayer("g-br")}
@@ -803,12 +845,27 @@ ${footerBlock(index, total)}
 
 function askSlide(o, index, total) {
   const dirs = [
-    { n: "01", t: "Connect your machine", s: "One command. Pull-only — nothing to port-forward, no manual llama.cpp build." },
-    { n: "02", t: "Find your optimal config", s: "State intent — goal × workload × target context — and get the profile that wins on your box." },
-    { n: "03", t: "Build the shared catalog together", s: "Every validated test becomes part of a public, searchable record." },
+    {
+      n: "01",
+      t: "Connect your machine",
+      s: "One command. Pull-only — nothing to port-forward, no manual llama.cpp build.",
+    },
+    {
+      n: "02",
+      t: "Find your optimal config",
+      s: "State intent — goal × workload × target context — and get the profile that wins on your box.",
+    },
+    {
+      n: "03",
+      t: "Build the shared catalog together",
+      s: "Every validated test becomes part of a public, searchable record.",
+    },
   ];
   const dirHtml = dirs
-    .map((d) => `<div class="card adir"><div class="ad-n">${d.n}</div><div class="ad-t">${esc(d.t)}</div><div class="ad-s">${esc(d.s)}</div></div>`)
+    .map(
+      (d) =>
+        `<div class="card adir"><div class="ad-n">${d.n}</div><div class="ad-t">${esc(d.t)}</div><div class="ad-s">${esc(d.s)}</div></div>`
+    )
     .join("");
   return `<section class="slide ask" id="slide-${index + 1}">
 ${glowLayer("g-center")}
@@ -874,16 +931,38 @@ ${footerBlock(index, total)}
 }
 
 const RENDERERS_FULL = [
-  coverSlide, catalogSlide, configSlide, missingSlide, whySlide,
-  fixSlide, builtSlide, trustSlide, sitsSlide, askSlide,
+  coverSlide,
+  catalogSlide,
+  configSlide,
+  missingSlide,
+  whySlide,
+  fixSlide,
+  builtSlide,
+  trustSlide,
+  sitsSlide,
+  askSlide,
 ];
 const RENDERERS_NOTRUST = [
-  coverSlide, catalogSlide, configSlide, missingSlide, whySlide,
-  fixSlide, builtSlide, sitsSlide, askSlide,
+  coverSlide,
+  catalogSlide,
+  configSlide,
+  missingSlide,
+  whySlide,
+  fixSlide,
+  builtSlide,
+  sitsSlide,
+  askSlide,
 ];
 const RENDERERS_COMBINED = [
-  coverSlide, catalogSlide, configSlide, missingSlide, whySlide,
-  fixSlide, builtSlide, trustSitsSlide, askSlide,
+  coverSlide,
+  catalogSlide,
+  configSlide,
+  missingSlide,
+  whySlide,
+  fixSlide,
+  builtSlide,
+  trustSitsSlide,
+  askSlide,
 ];
 const VARIANTS = {
   full: RENDERERS_FULL,
@@ -956,7 +1035,9 @@ function runBrowser(extra, url) {
   }
   const profile = join(tmpdir(), `lt-pitch-v3-${Date.now()}-${Math.round(Math.random() * 1e6)}`);
   const res = launch(browser, profile, extra, url);
-  try { rmSync(profile, { recursive: true, force: true }); } catch {}
+  try {
+    rmSync(profile, { recursive: true, force: true });
+  } catch {}
   if (res.error) {
     console.error(`browser spawn failed (${res.error.code}): ${browser}`);
     process.exit(1);
@@ -1007,7 +1088,7 @@ function writeTempHtml(mdText, renderers) {
 function main() {
   const args = process.argv.slice(2);
   const vIdx = args.indexOf("--variant");
-  const variant = (vIdx !== -1 && args.length > vIdx + 1) ? args[vIdx + 1] : "full";
+  const variant = vIdx !== -1 && args.length > vIdx + 1 ? args[vIdx + 1] : "full";
   if (vIdx !== -1) args.splice(vIdx, 2);
   const renderers = VARIANTS[variant] || RENDERERS;
 
@@ -1024,7 +1105,10 @@ function main() {
     const outDir = resolve(args[2]);
     mkdirSync(outDir, { recursive: true });
     const total = parseSlides(mdText).length;
-    const picks = args.slice(3).filter((a) => /^\d+$/.test(a)).map(Number);
+    const picks = args
+      .slice(3)
+      .filter((a) => /^\d+$/.test(a))
+      .map(Number);
     const shots = picks.length ? picks : Array.from({ length: total }, (_, i) => i + 1);
     for (const n of shots) {
       if (n < 1 || n > total) continue;
@@ -1032,7 +1116,9 @@ function main() {
       screenshotSlide(tmpHtml, png, n);
       console.log(`shot: ${png}`);
     }
-    try { rmSync(tmpHtml, { force: true }); } catch {}
+    try {
+      rmSync(tmpHtml, { force: true });
+    } catch {}
     console.log(`slides rendered: ${total}`);
     return;
   }
@@ -1042,9 +1128,13 @@ function main() {
     const outPdf = resolve(args[1]);
     const mdText = readFileSync(inPath, "utf8");
     const tmpHtml = writeTempHtml(mdText, renderers);
-    console.log(`Rendering ${basename(inPath)} -> ${outPdf} (${parseSlides(mdText).length} slides, variant ${variant})`);
+    console.log(
+      `Rendering ${basename(inPath)} -> ${outPdf} (${parseSlides(mdText).length} slides, variant ${variant})`
+    );
     printPdf(tmpHtml, outPdf);
-    try { rmSync(tmpHtml, { force: true }); } catch {}
+    try {
+      rmSync(tmpHtml, { force: true });
+    } catch {}
     console.log(`PDF written: ${outPdf}`);
     return;
   }

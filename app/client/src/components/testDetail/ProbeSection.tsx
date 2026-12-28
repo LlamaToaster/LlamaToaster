@@ -38,37 +38,37 @@ export function ProbeSection({
     <section className="mt-6">
       <h2 className="text-sm font-semibold text-muted">Context tests</h2>
       <div className="mt-3 flex flex-col gap-5">
-        {members.length > 1
-          ? members.map((m) => (
-              <div key={m.id}>
-                <div className="mb-1.5 flex flex-wrap items-center gap-2">
-                  <StatusCircle tone={MEMBER_CIRCLE_TONE[m.status]} />
-                  <span className="text-[12.5px] font-semibold text-fg">{memberChipLabel(m)}</span>
-                  <TestStatusPill status={m.status} />
-                  {m.id !== testId && (
-                    <Link to={testPath(m.id)} className="text-xs text-accent hover:underline">
-                      Open ↗
-                    </Link>
-                  )}
-                </div>
-                {m.status === "scheduled" ? (
-                  <p className="rounded-xl border border-border bg-surface p-4 text-sm text-muted">
-                    Queued, waiting its turn behind another scenario on this worker…
-                  </p>
-                ) : (
-                  <div className="flex flex-col gap-3">
-                    {probeMode(m) === "frontier" && <ProbeFrontier testId={m.id} refreshKey={refreshKey} />}
-                    <ProbeAttempts testId={m.id} refreshKey={refreshKey} />
-                  </div>
+        {members.length > 1 ? (
+          members.map((m) => (
+            <div key={m.id}>
+              <div className="mb-1.5 flex flex-wrap items-center gap-2">
+                <StatusCircle tone={MEMBER_CIRCLE_TONE[m.status]} />
+                <span className="text-[12.5px] font-semibold text-fg">{memberChipLabel(m)}</span>
+                <TestStatusPill status={m.status} />
+                {m.id !== testId && (
+                  <Link to={testPath(m.id)} className="text-xs text-accent hover:underline">
+                    Open ↗
+                  </Link>
                 )}
               </div>
-            ))
-          : (
-              <div className="flex flex-col gap-3">
-                {probeMode(run) === "frontier" && <ProbeFrontier testId={testId} refreshKey={refreshKey} />}
-                <ProbeAttempts testId={testId} refreshKey={refreshKey} />
-              </div>
-            )}
+              {m.status === "scheduled" ? (
+                <p className="rounded-xl border border-border bg-surface p-4 text-sm text-muted">
+                  Queued, waiting its turn behind another scenario on this worker…
+                </p>
+              ) : (
+                <div className="flex flex-col gap-3">
+                  {probeMode(m) === "frontier" && <ProbeFrontier testId={m.id} refreshKey={refreshKey} />}
+                  <ProbeAttempts testId={m.id} refreshKey={refreshKey} />
+                </div>
+              )}
+            </div>
+          ))
+        ) : (
+          <div className="flex flex-col gap-3">
+            {probeMode(run) === "frontier" && <ProbeFrontier testId={testId} refreshKey={refreshKey} />}
+            <ProbeAttempts testId={testId} refreshKey={refreshKey} />
+          </div>
+        )}
       </div>
     </section>
   );

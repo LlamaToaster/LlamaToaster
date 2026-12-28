@@ -28,7 +28,7 @@ export function formatShare(share: number | null | undefined): string {
 }
 
 export function modelFilename(m: Model): string {
-  return m.source === "local" ? m.filename ?? m.id : m.hf_file ?? m.filename ?? m.id;
+  return m.source === "local" ? (m.filename ?? m.id) : (m.hf_file ?? m.filename ?? m.id);
 }
 
 export function modelLabel(m: Model): string {
@@ -37,7 +37,10 @@ export function modelLabel(m: Model): string {
 
 function fileForModel(m: Model, files: ModelDirFile[]): ModelDirFile | undefined {
   const name = modelFilename(m);
-  return files.find((f) => f.path === name) ?? (/^[0-9a-f]{64}$/.test(m.id) ? files.find((f) => f.sha256?.toLowerCase() === m.id) : undefined);
+  return (
+    files.find((f) => f.path === name) ??
+    (/^[0-9a-f]{64}$/.test(m.id) ? files.find((f) => f.sha256?.toLowerCase() === m.id) : undefined)
+  );
 }
 
 const MMPROJ_FILE = /mmproj/i;
@@ -45,17 +48,22 @@ const MMPROJ_FILE = /mmproj/i;
 /** Models this machine can load: on its disk, and not a vision projector. */
 export function modelsOnMachine(models: Model[], worker: Worker | undefined): Model[] {
   const files = worker?.modelFiles ?? [];
-  return models.filter((m) => !MMPROJ_FILE.test(modelFilename(m)) && fileForModel(m, files) != null).sort((a, b) => modelLabel(a).localeCompare(modelLabel(b)));
+  return models
+    .filter((m) => !MMPROJ_FILE.test(modelFilename(m)) && fileForModel(m, files) != null)
+    .sort((a, b) => modelLabel(a).localeCompare(modelLabel(b)));
 }
 
 export function projectorFiles(worker: Worker | undefined): string[] {
-  return (worker?.modelFiles ?? []).filter((f) => MMPROJ_FILE.test(f.path)).map((f) => f.path).sort();
+  return (worker?.modelFiles ?? [])
+    .filter((f) => MMPROJ_FILE.test(f.path))
+    .map((f) => f.path)
+    .sort();
 }
 
 /** The URL an agent uses. A bind to every interface has no one address, so it
  * names the machine's first one. */
 export function baseUrl(host: string, port: number, status: DaemonStatus | null): string {
-  const shown = host === ALL_INTERFACES_HOST ? status?.interfaces[0]?.address ?? "<this machine's address>" : host;
+  const shown = host === ALL_INTERFACES_HOST ? (status?.interfaces[0]?.address ?? "<this machine's address>") : host;
   return `http://${shown}:${port}/v1`;
 }
 
@@ -81,7 +89,11 @@ export function canUnload(phase: DaemonPhase | undefined): boolean {
 }
 
 function stable(values: SettingValues): string {
-  return JSON.stringify(Object.keys(values).sort().map((k) => [k, values[k]]));
+  return JSON.stringify(
+    Object.keys(values)
+      .sort()
+      .map((k) => [k, values[k]])
+  );
 }
 
 /** Does the form differ from what is running, so a reload would change anything? */
@@ -95,7 +107,11 @@ export interface BreakdownPart {
 }
 
 /** What the app's share holds, with whatever llama.cpp did not account for as "Other". */
-export function withRemainder(parts: { label: string; mib: number | null }[], appMib: number | null, remainderLabel: string): BreakdownPart[] {
+export function withRemainder(
+  parts: { label: string; mib: number | null }[],
+  appMib: number | null,
+  remainderLabel: string
+): BreakdownPart[] {
   const known = parts.filter((p): p is BreakdownPart => p.mib != null && p.mib > 0);
   if (appMib == null) return known;
   const rest = appMib - known.reduce((sum, p) => sum + p.mib, 0);
@@ -104,7 +120,17 @@ export function withRemainder(parts: { label: string; mib: number | null }[], ap
 }
 
 /** One line for a load configuration in the usage picker. */
-export function loadSummary(load: { settings: SettingValues; actual: { gpu_layers: number | null; total_layers: number | null; n_ctx: number | null; n_slots: number | null } | null; build_tag: string | null; requests: number }): string {
+export function loadSummary(load: {
+  settings: SettingValues;
+  actual: {
+    gpu_layers: number | null;
+    total_layers: number | null;
+    n_ctx: number | null;
+    n_slots: number | null;
+  } | null;
+  build_tag: string | null;
+  requests: number;
+}): string {
   const parts: string[] = [];
   const a = load.actual;
   if (a?.gpu_layers != null) parts.push(`${a.gpu_layers}${a.total_layers != null ? `/${a.total_layers}` : ""} layers`);

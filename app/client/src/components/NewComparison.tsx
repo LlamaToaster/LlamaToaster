@@ -35,8 +35,14 @@ export function NewComparison({ onCreated }: { onCreated: (comparisonId: string)
 
   useEffect(() => {
     if (!open) return;
-    api.listWorkers().then(setWorkers).catch(() => {});
-    api.listModels().then(setModels).catch(() => {});
+    api
+      .listWorkers()
+      .then(setWorkers)
+      .catch(() => {});
+    api
+      .listModels()
+      .then(setModels)
+      .catch(() => {});
   }, [open]);
 
   const worker = workers.find((w) => w.id === workerId);
@@ -164,9 +170,9 @@ export function NewComparison({ onCreated }: { onCreated: (comparisonId: string)
         </button>
       </div>
       <p className="mt-1 text-[11px] leading-relaxed text-muted">
-        Select {MIN_COMPARISON_MEMBERS}–{MAX_COMPARISON_MEMBERS} models already downloaded to one machine. Same
-        worker, build, and grid for every member — the model file is the only variable, so a fairness check blocks
-        anything else that drifts.
+        Select {MIN_COMPARISON_MEMBERS}–{MAX_COMPARISON_MEMBERS} models already downloaded to one machine. Same worker,
+        build, and grid for every member — the model file is the only variable, so a fairness check blocks anything else
+        that drifts.
       </p>
 
       <div className="mt-3 grid gap-3 sm:grid-cols-2">
@@ -204,9 +210,7 @@ export function NewComparison({ onCreated }: { onCreated: (comparisonId: string)
 
       {workerId && (
         <div className="mt-3">
-          <span className="text-xs text-muted">
-            Models already on this machine ({availableModels.length} found)
-          </span>
+          <span className="text-xs text-muted">Models already on this machine ({availableModels.length} found)</span>
           {availableModels.length === 0 ? (
             <p className="mt-1 text-[11px] text-muted">
               This machine hasn't reported any downloaded model files with a hash yet — nothing here qualifies as
@@ -300,7 +304,9 @@ export function NewComparison({ onCreated }: { onCreated: (comparisonId: string)
         disabled={busy || !worker || selectedModelIds.length < MIN_COMPARISON_MEMBERS}
         className="mt-3 rounded-lg bg-accent px-4 py-1.5 text-sm font-semibold text-accent-fg disabled:opacity-50"
       >
-        {busy ? "Starting…" : `Start comparison (${selectedModelIds.length} model${selectedModelIds.length === 1 ? "" : "s"})`}
+        {busy
+          ? "Starting…"
+          : `Start comparison (${selectedModelIds.length} model${selectedModelIds.length === 1 ? "" : "s"})`}
       </button>
 
       {msg && <p className="mt-2 text-[11px] text-muted">{msg}</p>}

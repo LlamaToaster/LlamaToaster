@@ -23,7 +23,9 @@ export function findComparisonReference(
     }
     comparisonReference = existingMembers[0];
     if (comparisonReference && comparisonReference.model_id === body.model_id) {
-      return { error: "that model is already a member of this comparison -- the variable being compared is the model file" };
+      return {
+        error: "that model is already a member of this comparison -- the variable being compared is the model file",
+      };
     }
   }
   return { reference: comparisonReference };

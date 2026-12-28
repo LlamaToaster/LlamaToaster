@@ -9,7 +9,13 @@ describe("fromExtensionPage", () => {
     expect(fromExtensionPage({ id: ID, url: `${ORIGIN}popup.html` }, ID, ORIGIN)).toBe(true);
     expect(fromExtensionPage({ id: ID, url: `${ORIGIN}panel.html` }, ID, ORIGIN)).toBe(true);
     const moz = "moz-extension://6b1c3f0e-0000-4000-8000-000000000000/";
-    expect(fromExtensionPage({ id: "extension@llamatoaster.com", url: `${moz}panel.html` }, "extension@llamatoaster.com", moz)).toBe(true);
+    expect(
+      fromExtensionPage(
+        { id: "extension@llamatoaster.com", url: `${moz}panel.html` },
+        "extension@llamatoaster.com",
+        moz
+      )
+    ).toBe(true);
   });
 
   it("refuses the content script, another extension and a sender without a URL", () => {

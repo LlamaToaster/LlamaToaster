@@ -63,7 +63,9 @@ try {
         providerLogin: isNumeric ? null : cleaned,
         note,
       });
-      console.log(`Added: ${entry.id} (${entry.providerLogin ? `@${entry.providerLogin}` : `id:${entry.providerUserId}`})`);
+      console.log(
+        `Added: ${entry.id} (${entry.providerLogin ? `@${entry.providerLogin}` : `id:${entry.providerUserId}`})`
+      );
       break;
     }
     case "requests": {
@@ -109,7 +111,9 @@ try {
     }
     default: {
       console.error(`Unknown command: ${cmd}`);
-      console.error("Commands: status | enable | disable | list | add <login|id> [note] | requests | approve <id|login> [note] | remove <id|login>");
+      console.error(
+        "Commands: status | enable | disable | list | add <login|id> [note] | requests | approve <id|login> [note] | remove <id|login>"
+      );
       process.exit(1);
     }
   }

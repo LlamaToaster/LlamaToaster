@@ -36,9 +36,7 @@ describe("slot accounting (N1/N5)", () => {
   });
 
   it("counts depth toward per-slot demand", () => {
-    expect(contextSizeForSlots({ slots: 1, nDepth: 16_384, nPrompt: 512, nGen: 128 })).toBe(
-      16_384 + 512 + 128 + 256
-    );
+    expect(contextSizeForSlots({ slots: 1, nDepth: 16_384, nPrompt: 512, nGen: 128 })).toBe(16_384 + 512 + 128 + 256);
   });
 });
 
@@ -130,15 +128,17 @@ describe("stream summaries (raw samples, never a server aggregate)", () => {
   });
 
   it("sums per-stream rates into the aggregate -- the streams ran simultaneously", () => {
-    const batch: StreamSample[] = [0, 1, 2, 3].map((slot) => sample({
-      ttftMs: 1_000,
-      e2eMs: 11_000,
-      tokensPredicted: 250,
-      predictedN: 250,
-      predictedMs: 10_000,
-      promptMs: 900,
-      slot,
-    }));
+    const batch: StreamSample[] = [0, 1, 2, 3].map((slot) =>
+      sample({
+        ttftMs: 1_000,
+        e2eMs: 11_000,
+        tokensPredicted: 250,
+        predictedN: 250,
+        predictedMs: 10_000,
+        promptMs: 900,
+        slot,
+      })
+    );
     const summary = summarizeStreams(batch);
     expect(summary.perStreamTps).toBeCloseTo(25, 6);
     expect(summary.aggregateTps).toBeCloseTo(100, 6);

@@ -185,7 +185,10 @@ export const testRepo = {
     return row ? mapTest(row) : undefined;
   },
 
-  getTestWithResults(userId: string | undefined, id: string): { run: Test; results: ResultRow[]; items: TestItem[] } | undefined {
+  getTestWithResults(
+    userId: string | undefined,
+    id: string
+  ): { run: Test; results: ResultRow[]; items: TestItem[] } | undefined {
     const run = this.getTest(userId, id);
     if (!run) return undefined;
     const results = resultRepo.getResultsForTest(id);
@@ -253,8 +256,7 @@ export const testRepo = {
          ORDER BY started_at DESC LIMIT 1`
       )
       .get(userId ?? null, userId ?? null, modelId, workerId, kind ?? null, kind ?? null) as
-      | { id: string; kind: string | null }
-      | undefined;
+      { id: string; kind: string | null } | undefined;
   },
 
   // Chain quotas -- ≤ 3 active roots per user; probes are exempt from
@@ -277,9 +279,7 @@ export const testRepo = {
   // root. Depth counts tuning→refine→sweep links; standalone roots are depth 0.
   getChainDepth(rootRunId: string): number {
     const rows = getDb()
-      .prepare(
-        `SELECT id, config FROM runs WHERE root_run_id = ? AND (root_run_id IS NOT NULL)`
-      )
+      .prepare(`SELECT id, config FROM runs WHERE root_run_id = ? AND (root_run_id IS NOT NULL)`)
       .all(rootRunId) as { id: string; config: string }[];
     let maxDepth = 1;
     for (const row of rows) {
@@ -295,8 +295,7 @@ export const testRepo = {
 
   getTestOwnerId(runId: string): string | null | undefined {
     const row = getDb().prepare(`SELECT user_id FROM runs WHERE id = ?`).get(runId) as
-      | { user_id: string | null }
-      | undefined;
+      { user_id: string | null } | undefined;
     return row?.user_id;
   },
 
@@ -320,9 +319,9 @@ export const testRepo = {
   },
 
   listComparisonMemberRepeats(comparisonId: string): number[] {
-    const rows = getDb()
-      .prepare(`SELECT config FROM runs WHERE comparison_id = ?`)
-      .all(comparisonId) as { config: string }[];
+    const rows = getDb().prepare(`SELECT config FROM runs WHERE comparison_id = ?`).all(comparisonId) as {
+      config: string;
+    }[];
     const repeats: number[] = [];
     for (const row of rows) {
       try {

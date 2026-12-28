@@ -12,7 +12,10 @@ describe("extraQuant", () => {
     expect(extraQuant(file)).toBe(quant);
   });
 
-  it.each(["model.gguf", "m-Q2_g64.gguf", "m-PQ4_0.gguf", "m-APTQ1_0.gguf", "mNVFP4x.gguf"])("leaves %s unnamed", (file) => {
-    expect(extraQuant(file)).toBeNull();
-  });
+  it.each(["model.gguf", "m-Q2_g64.gguf", "m-PQ4_0.gguf", "m-APTQ1_0.gguf", "mNVFP4x.gguf"])(
+    "leaves %s unnamed",
+    (file) => {
+      expect(extraQuant(file)).toBeNull();
+    }
+  );
 });

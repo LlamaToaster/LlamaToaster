@@ -40,7 +40,12 @@ function testMatchesWorker(r: Test, worker: Worker): boolean {
 }
 
 function modelLabel(t: Test): string {
-  return (t.model_filename ?? t.model_id).replace(/\.gguf$/i, "").split(/[\\/]/).pop() ?? t.model_id;
+  return (
+    (t.model_filename ?? t.model_id)
+      .replace(/\.gguf$/i, "")
+      .split(/[\\/]/)
+      .pop() ?? t.model_id
+  );
 }
 
 function MachineCard({
@@ -64,7 +69,9 @@ function MachineCard({
   const queued = mine.filter((r) => r.status === "scheduled").length;
   const last = mine.find((r) => r.status !== "running" && r.status !== "scheduled");
   const gpu = worker.hardware?.gpu[0];
-  const vramTotal = worker.vram?.ok ? worker.vram.gpu_memory_total_mib : gpu?.vram_listed_total_mb ?? gpu?.vram_mb ?? null;
+  const vramTotal = worker.vram?.ok
+    ? worker.vram.gpu_memory_total_mib
+    : (gpu?.vram_listed_total_mb ?? gpu?.vram_mb ?? null);
   const vramFree = worker.vram?.ok ? worker.vram.vram_free_before_mib : null;
   const ramTotal = worker.hardware?.mem_total_bytes ? worker.hardware.mem_total_bytes / 1048576 : null;
   const ramFree = worker.vram?.ram_free_before_mib ?? null;
@@ -78,7 +85,9 @@ function MachineCard({
   const stateLabel = testing ? "Testing" : offline ? "Offline" : queued ? `Online · ${queued} queued` : "Online · idle";
 
   return (
-    <article className={`relative flex flex-col gap-3 border-t-2 pt-4 ${testing ? "border-accent" : "border-border"} ${hidden ? "border-dashed opacity-60" : ""}`}>
+    <article
+      className={`relative flex flex-col gap-3 border-t-2 pt-4 ${testing ? "border-accent" : "border-border"} ${hidden ? "border-dashed opacity-60" : ""}`}
+    >
       {testing && (
         <span aria-hidden="true" className="absolute -top-3.5 right-6 flex gap-1.5">
           <span className="lt-steam block h-3 w-0.5 bg-muted" />
@@ -96,7 +105,9 @@ function MachineCard({
         </span>
       </div>
       <p className="m-0 font-mono text-xs leading-relaxed text-muted">
-        {gpu ? `${gpu.model}${vramTotal ? ` · ${(vramTotal / 1024).toFixed(0)} GB` : ""} · ${worker.backend ?? "?"}` : `No GPU · ${worker.backend ?? "cpu"} backend`}
+        {gpu
+          ? `${gpu.model}${vramTotal ? ` · ${(vramTotal / 1024).toFixed(0)} GB` : ""} · ${worker.backend ?? "?"}`
+          : `No GPU · ${worker.backend ?? "cpu"} backend`}
         <br />
         {worker.hardware?.os?.name ?? platformLabel(worker.platform)}
         {worker.hardware?.cpu.brand ? ` · ${worker.hardware.cpu.brand.replace(/\s+\d+-Core Processor$/, "")}` : ""}
@@ -105,7 +116,11 @@ function MachineCard({
       <div>
         <div className="flex justify-between font-mono text-xs text-muted">
           <span>{memLabel}</span>
-          <span>{offline || used == null || total == null ? `— / ${total ? (total / 1024).toFixed(1) : "?"} GB` : `${(used / 1024).toFixed(1)} / ${(total / 1024).toFixed(1)} GB`}</span>
+          <span>
+            {offline || used == null || total == null
+              ? `— / ${total ? (total / 1024).toFixed(1) : "?"} GB`
+              : `${(used / 1024).toFixed(1)} / ${(total / 1024).toFixed(1)} GB`}
+          </span>
         </div>
         <div aria-hidden="true" className="mt-1 h-3 bg-surface-raised p-0.5">
           <span className="block h-full bg-muted" style={{ width: `${offline ? 0 : pct}%` }} />
@@ -113,7 +128,9 @@ function MachineCard({
       </div>
       {testing ? (
         <div>
-          <p className="m-0 text-sm text-fg">{active ? `${modelLabel(active)} · ${kindLabel(active)}` : progress?.phase ?? "working"}</p>
+          <p className="m-0 text-sm text-fg">
+            {active ? `${modelLabel(active)} · ${kindLabel(active)}` : (progress?.phase ?? "working")}
+          </p>
           <div className="mt-1.5 h-2 bg-surface-raised">
             <span className="lt-progress-fill block h-full" style={{ width: `${Math.max(5, progressPct)}%` }} />
           </div>
@@ -203,7 +220,13 @@ export function Dashboard() {
             ? "No machines yet."
             : allOffline
               ? "No machine online right now."
-              : [counts.testing && `${counts.testing} testing`, counts.online && `${counts.online} online`, counts.offline && `${counts.offline} offline`].filter(Boolean).join(" · ")
+              : [
+                  counts.testing && `${counts.testing} testing`,
+                  counts.online && `${counts.online} online`,
+                  counts.offline && `${counts.offline} offline`,
+                ]
+                  .filter(Boolean)
+                  .join(" · ")
         }
         actions={
           <Link
@@ -222,10 +245,16 @@ export function Dashboard() {
           <div className="flex-[1_1_280px]">
             <h2 className="m-0 font-display text-lg font-semibold">Every bay is cold</h2>
             <p className="m-0 mt-0.5 text-fg-2">
-              No machine is checking in.{queuedTotal ? ` Your ${queuedTotal} queued test${queuedTotal === 1 ? "" : "s"} start as soon as one comes back online.` : ""}
+              No machine is checking in.
+              {queuedTotal
+                ? ` Your ${queuedTotal} queued test${queuedTotal === 1 ? "" : "s"} start as soon as one comes back online.`
+                : ""}
             </p>
           </div>
-          <Link to="/workers" className="border border-border-strong px-3.5 py-2 text-sm font-medium hover:border-accent hover:text-accent">
+          <Link
+            to="/workers"
+            className="border border-border-strong px-3.5 py-2 text-sm font-medium hover:border-accent hover:text-accent"
+          >
             Reconnect a machine
           </Link>
         </div>
@@ -233,10 +262,17 @@ export function Dashboard() {
 
       <section aria-labelledby="h-machines">
         <div className="mb-3 flex flex-wrap items-baseline justify-between gap-2">
-          <h2 id="h-machines" className="m-0 font-display text-lg font-semibold">My machines</h2>
+          <h2 id="h-machines" className="m-0 font-display text-lg font-semibold">
+            My machines
+          </h2>
           {hiddenWorkerIds.length > 0 && (
             <label className="flex items-center gap-1.5 text-xs text-muted">
-              <input type="checkbox" checked={showHidden} onChange={(e) => setShowHidden(e.target.checked)} className="h-3.5 w-3.5 accent-[var(--color-accent)]" />
+              <input
+                type="checkbox"
+                checked={showHidden}
+                onChange={(e) => setShowHidden(e.target.checked)}
+                className="h-3.5 w-3.5 accent-[var(--color-accent)]"
+              />
               Show hidden ({hiddenWorkerIds.length})
             </label>
           )}
@@ -253,11 +289,18 @@ export function Dashboard() {
             />
           ))}
           <article className="flex flex-col justify-center gap-2 border-t-2 border-dashed border-border pt-4">
-            <h3 className="m-0 font-display text-lg font-semibold">{loaded && workers.length === 0 ? "No machines yet" : "Empty bay"}</h3>
+            <h3 className="m-0 font-display text-lg font-semibold">
+              {loaded && workers.length === 0 ? "No machines yet" : "Empty bay"}
+            </h3>
             <p className="m-0 text-fg-2">
-              {loaded && workers.length === 0 ? "LlamaToaster runs benchmarks on your own hardware — connecting one takes a minute." : "Add another machine with a one-time enrolment code."}
+              {loaded && workers.length === 0
+                ? "LlamaToaster runs benchmarks on your own hardware — connecting one takes a minute."
+                : "Add another machine with a one-time enrolment code."}
             </p>
-            <Link to="/device" className="self-start border border-border-strong px-3.5 py-2 text-sm font-medium hover:border-accent hover:text-accent">
+            <Link
+              to="/device"
+              className="self-start border border-border-strong px-3.5 py-2 text-sm font-medium hover:border-accent hover:text-accent"
+            >
               Add machine
             </Link>
           </article>
@@ -266,7 +309,9 @@ export function Dashboard() {
 
       <section aria-labelledby="h-recent" className="mt-10">
         <div className="flex items-center justify-between gap-3 border-b border-border pb-3">
-          <h2 id="h-recent" className="m-0 font-display text-lg font-semibold">Recent tests</h2>
+          <h2 id="h-recent" className="m-0 font-display text-lg font-semibold">
+            Recent tests
+          </h2>
           <Link to="/tests" className="text-sm font-medium text-accent">
             All tests
           </Link>
@@ -276,7 +321,10 @@ export function Dashboard() {
           {recent.map((t) => {
             const st = testStatusView(t);
             return (
-              <li key={t.id} className="flex flex-wrap items-center gap-x-4 gap-y-1 border-b border-border py-2.5 last:border-b-0">
+              <li
+                key={t.id}
+                className="flex flex-wrap items-center gap-x-4 gap-y-1 border-b border-border py-2.5 last:border-b-0"
+              >
                 <div className="min-w-0 flex-[1_1_200px]">
                   <Link to={`/tests/${t.id}`} className="text-sm font-medium text-fg hover:text-accent">
                     {modelLabel(t)}
@@ -291,7 +339,7 @@ export function Dashboard() {
                 </span>
                 {t.items_total ? (
                   <span className="flex-[1_0_100%] font-mono text-xs text-fg-2">
-                    {(t.items_done ?? 0)} of {t.items_total} done{t.items_failed ? ` · ${t.items_failed} failed` : ""}
+                    {t.items_done ?? 0} of {t.items_total} done{t.items_failed ? ` · ${t.items_failed} failed` : ""}
                   </span>
                 ) : null}
               </li>
@@ -306,8 +354,8 @@ export function Dashboard() {
 
       {stats && (
         <p className="mt-6 font-mono text-xs text-muted">
-          Platform: {stats.users} users · {stats.machines} machines · {stats.modelsTested} models tested · {stats.quants} quants · {stats.tests} tests ·{" "}
-          {stats.runs} runs
+          Platform: {stats.users} users · {stats.machines} machines · {stats.modelsTested} models tested ·{" "}
+          {stats.quants} quants · {stats.tests} tests · {stats.runs} runs
         </p>
       )}
     </div>

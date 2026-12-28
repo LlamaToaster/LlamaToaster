@@ -36,7 +36,15 @@ function isActive(item: NavItem, pathname: string): boolean {
   return [item.to, ...(item.also ?? [])].some((p) => pathname === p || pathname.startsWith(p + "/"));
 }
 
-export function NavList({ authEnabled, onNavigate, large }: { authEnabled: boolean; onNavigate?: () => void; large?: boolean }) {
+export function NavList({
+  authEnabled,
+  onNavigate,
+  large,
+}: {
+  authEnabled: boolean;
+  onNavigate?: () => void;
+  large?: boolean;
+}) {
   const { pathname } = useLocation();
   return (
     <>

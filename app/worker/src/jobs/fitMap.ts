@@ -11,7 +11,11 @@ import { TICK_INTERVAL_MS, type WorkerServices, sleep, type PreparedModel } from
 // Steps 1 / 1' / 4 / 5: llama-fit-params only, no model load. Points stream
 // to the server in small batches as they come in; the run's single item
 // carries progress and the final outcome.
-export async function executeFitMapJob(worker: WorkerServices, job: JobControl, payload: FitMapJobPayload): Promise<void> {
+export async function executeFitMapJob(
+  worker: WorkerServices,
+  job: JobControl,
+  payload: FitMapJobPayload
+): Promise<void> {
   const resolvedBuild = getInstalledBuild(worker.buildsDir, payload.llama_cpp_build);
   if (!resolvedBuild) throw new Error(`build ${payload.llama_cpp_build} is not installed on this worker`);
   const runId = payload.run_id;
@@ -35,11 +39,17 @@ export async function executeFitMapJob(worker: WorkerServices, job: JobControl, 
   }
   const modelPath = prepared.path;
   if (prepared.source === "header") {
-    log.info(`run ${runId}: ${payload.model.hf_file} is not on this machine -- sizing it from its header (${Math.round(prepared.fetchedBytes / 1048576)} MiB fetched)`);
+    log.info(
+      `run ${runId}: ${payload.model.hf_file} is not on this machine -- sizing it from its header (${Math.round(prepared.fetchedBytes / 1048576)} MiB fetched)`
+    );
   }
   const spec = payload.spec;
   const deviceArgs =
-    spec.machine === "cpu" ? ["-dev", "none"] : payload.main_gpu != null ? ["-sm", "none", "-mg", String(payload.main_gpu)] : [];
+    spec.machine === "cpu"
+      ? ["-dev", "none"]
+      : payload.main_gpu != null
+        ? ["-sm", "none", "-mg", String(payload.main_gpu)]
+        : [];
   log.info(
     `run ${runId}: fit map -- ${spec.machine}, margin ${spec.margin_mib} MiB, contexts ${spec.ctx_stops.join("/")}, ` +
       `KV detection ${spec.kv_detect ? "on" : "off"}, KV map ${spec.kv_fit ? "on" : "off"}`
@@ -60,7 +70,9 @@ export async function executeFitMapJob(worker: WorkerServices, job: JobControl, 
     while (pending.length > 0) {
       const batch = pending.slice(0, FIT_POINTS_PER_POST);
       try {
-        await worker.withAuth((token) => postFitPoints(worker.url, token, runId, { machine_id: worker.machineId, points: batch }));
+        await worker.withAuth((token) =>
+          postFitPoints(worker.url, token, runId, { machine_id: worker.machineId, points: batch })
+        );
         pending = pending.slice(batch.length);
       } catch (err) {
         const status = err instanceof HttpError ? err.status : null;
@@ -100,16 +112,25 @@ export async function executeFitMapJob(worker: WorkerServices, job: JobControl, 
           // per-size points that follow are posted regardless.
           for (let attempt = 0; attempt < 3; attempt++) {
             try {
-              await worker.withAuth((token) => postKvSupport(worker.url, token, runId, { machine_id: worker.machineId, rows }));
+              await worker.withAuth((token) =>
+                postKvSupport(worker.url, token, runId, { machine_id: worker.machineId, rows })
+              );
               return;
             } catch (err) {
-              log.warn(`KV support post failed (attempt ${attempt + 1}/3): ${err instanceof Error ? err.message : String(err)}`);
+              log.warn(
+                `KV support post failed (attempt ${attempt + 1}/3): ${err instanceof Error ? err.message : String(err)}`
+              );
               await sleep(1000 * (attempt + 1));
             }
           }
         },
         progress: (done, total, detail) => {
-          worker.updateJobReport({ phase: "benchmarking", item_idx: 0, items_total: 1, detail: `${detail} (${done}/${total})` });
+          worker.updateJobReport({
+            phase: "benchmarking",
+            item_idx: 0,
+            items_total: 1,
+            detail: `${detail} (${done}/${total})`,
+          });
           const now = Date.now();
           if (now - lastTick < TICK_INTERVAL_MS) return;
           lastTick = now;
@@ -122,12 +143,17 @@ export async function executeFitMapJob(worker: WorkerServices, job: JobControl, 
     });
     for (let attempt = 0; attempt < 3 && pending.length > 0; attempt++) await flush(true);
     const answered = outcome.points.filter((p) => p.verdict !== "error").length;
-    log.info(`run ${runId}: fit map finished -- ${outcome.calls} calls, ${answered}/${outcome.points.length} points answered`);
+    log.info(
+      `run ${runId}: fit map finished -- ${outcome.calls} calls, ${answered}/${outcome.points.length} points answered`
+    );
     if (outcome.stopped) {
       await worker.safeItemTerminal(runId, 0, { status: "cancelled", error: "cancelled by user" });
     } else if (answered === 0) {
       const firstError = outcome.points.find((p) => p.error)?.error ?? "no answers";
-      await worker.safeItemTerminal(runId, 0, { status: "failed", error: `llama-fit-params produced no usable answer: ${firstError}` });
+      await worker.safeItemTerminal(runId, 0, {
+        status: "failed",
+        error: `llama-fit-params produced no usable answer: ${firstError}`,
+      });
     } else {
       await worker.safeItemTerminal(runId, 0, { status: "done" });
     }

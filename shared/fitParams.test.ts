@@ -15,7 +15,10 @@ import {
 
 const dir = join(__dirname, "__fixtures__", "fit");
 function fixture(name: string) {
-  return parseFitOutput(readFileSync(join(dir, `${name}.stdout`), "utf8"), readFileSync(join(dir, `${name}.log`), "utf8"));
+  return parseFitOutput(
+    readFileSync(join(dir, `${name}.stdout`), "utf8"),
+    readFileSync(join(dir, `${name}.log`), "utf8")
+  );
 }
 const ctx = (over: Partial<Parameters<typeof fitPointFromOutput>[1]> = {}) => ({
   ctx: 32768,
@@ -45,7 +48,15 @@ describe("buildFitArgs", () => {
     expect(a).toContain("-v");
   });
   it("passes -ngl 99 on a KV probe so fit skips its search", () => {
-    const a = buildFitArgs({ modelPath: "m", ctx: 4096, fa: "off", ctk: "q8_0", ctv: "f16", kvProbe: true, deviceArgs: ["-dev", "none"] });
+    const a = buildFitArgs({
+      modelPath: "m",
+      ctx: 4096,
+      fa: "off",
+      ctk: "q8_0",
+      ctv: "f16",
+      kvProbe: true,
+      deviceArgs: ["-dev", "none"],
+    });
     expect(a.join(" ")).toContain("-ngl 99");
     expect(a).not.toContain("-fitt");
     expect(a.slice(-2)).toEqual(["-dev", "none"]);
@@ -121,8 +132,13 @@ describe("parseFitOutput + fitPointFromOutput on real b11226 logs", () => {
       "0.00.820.246 I common_params_fit_impl:   - Vulkan0 (AMD Radeon RX 6600 XT): 33 layers ( 3 overflowing),   6616 MiB used,    762 MiB free",
       "0.00.820.250 I common_fit_params: successfully fit params to free device memory",
     ].join("\n");
-    const p = parseFitOutput("-c 8192 -ngl 33 -ot \"blk\\.30\\.ffn_(gate|up|gate_up|down).*=CPU,blk\\.31\\.ffn_(up|down|gate_up|gate)_(ch|)exps=CPU\"\n", log);
-    expect(p.finalDevices).toEqual([{ name: "Vulkan0 (AMD Radeon RX 6600 XT)", layers: 33, overflowing: 3, usedMib: 6616, freeMib: 762 }]);
+    const p = parseFitOutput(
+      '-c 8192 -ngl 33 -ot "blk\\.30\\.ffn_(gate|up|gate_up|down).*=CPU,blk\\.31\\.ffn_(up|down|gate_up|gate)_(ch|)exps=CPU"\n',
+      log
+    );
+    expect(p.finalDevices).toEqual([
+      { name: "Vulkan0 (AMD Radeon RX 6600 XT)", layers: 33, overflowing: 3, usedMib: 6616, freeMib: 762 },
+    ]);
   });
 
   it("gemma-4 MoE (fused gate_up experts)", () => {

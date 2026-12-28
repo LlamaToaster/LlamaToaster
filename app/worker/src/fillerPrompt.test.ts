@@ -66,9 +66,7 @@ describe("filler prompt construction", () => {
 
   // N5 spaces nonces as `nonce + repeat * 1000`.
   it("keeps N5's repeat-spaced nonces distinct", () => {
-    const prompts = new Set(
-      [0, 1000, 2000, 3000].map((nonce) => buildPromptTokens(128, 0, nonce, BLOCKS).join(","))
-    );
+    const prompts = new Set([0, 1000, 2000, 3000].map((nonce) => buildPromptTokens(128, 0, nonce, BLOCKS).join(",")));
     expect(prompts.size).toBe(4);
   });
 

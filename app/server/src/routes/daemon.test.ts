@@ -9,13 +9,13 @@ const tmpDir = mkdtempSync(join(tmpdir(), "llamatoaster-daemon-route-test-"));
 process.env.DB_PATH = join(tmpDir, "test.db");
 process.env.WORKER_SHARED_TOKEN = "route-test-secret";
 
-let sweepLiveState: typeof import("./daemon.js")["sweepLiveState"];
-let liveStateSizes: typeof import("./daemon.js")["liveStateSizes"];
+let sweepLiveState: (typeof import("./daemon.js"))["sweepLiveState"];
+let liveStateSizes: (typeof import("./daemon.js"))["liveStateSizes"];
 let app: FastifyInstance;
 let baseUrl: string;
-let repo: typeof import("../db/repo.js")["repo"];
-let daemonRepo: typeof import("../db/daemonRepo.js")["daemonRepo"];
-let getDb: typeof import("../db/migrate.js")["getDb"];
+let repo: (typeof import("../db/repo.js"))["repo"];
+let daemonRepo: (typeof import("../db/daemonRepo.js"))["daemonRepo"];
+let getDb: (typeof import("../db/migrate.js"))["getDb"];
 
 const MACHINE = "serve-machine";
 
@@ -35,13 +35,21 @@ function workerState(capabilities = ["daemon-v1"]) {
 async function send(method: string, path: string, body?: unknown, token?: string) {
   return fetch(`${baseUrl}${path}`, {
     method,
-    headers: { ...(body !== undefined ? { "content-type": "application/json" } : {}), ...(token ? { authorization: `Bearer ${token}` } : {}) },
+    headers: {
+      ...(body !== undefined ? { "content-type": "application/json" } : {}),
+      ...(token ? { authorization: `Bearer ${token}` } : {}),
+    },
     body: body !== undefined ? JSON.stringify(body) : undefined,
   });
 }
 
 function telemetry(extra: Record<string, unknown> = {}) {
-  return send("POST", "/api/worker/daemon/telemetry", { machine_id: MACHINE, hostname: MACHINE, config_version: 0, ...extra }, "route-test-secret");
+  return send(
+    "POST",
+    "/api/worker/daemon/telemetry",
+    { machine_id: MACHINE, hostname: MACHINE, config_version: 0, ...extra },
+    "route-test-secret"
+  );
 }
 
 const status = (over: Record<string, unknown> = {}) => ({
@@ -112,7 +120,15 @@ beforeAll(async () => {
   const res = await send("POST", "/api/worker/heartbeat", workerState(), "route-test-secret");
   workerId = ((await res.json()) as { worker_id: string }).worker_id;
 
-  repo.registerModel({ id: "model-1", source: "huggingface", hf_repo: "org/repo", hf_file: "a.gguf", filename: "a.gguf", size_bytes: 1, metadata: {} });
+  repo.registerModel({
+    id: "model-1",
+    source: "huggingface",
+    hf_repo: "org/repo",
+    hf_file: "a.gguf",
+    filename: "a.gguf",
+    size_bytes: 1,
+    metadata: {},
+  });
 });
 
 afterAll(async () => {
@@ -126,7 +142,11 @@ afterAll(async () => {
 
 describe("telemetry", () => {
   it("opens no port on a machine that never used the page", async () => {
-    const body = (await (await telemetry({ status: status({ phase: "idle", model_id: null, load_hash: null, settings: null, actual: null }) })).json()) as { config?: unknown };
+    const body = (await (
+      await telemetry({
+        status: status({ phase: "idle", model_id: null, load_hash: null, settings: null, actual: null }),
+      })
+    ).json()) as { config?: unknown };
     expect(body.config).toBeUndefined();
   });
 
@@ -143,7 +163,9 @@ describe("telemetry", () => {
 
   it("drops a malformed status instead of storing it", async () => {
     await telemetry({ status: status({ phase: "hacked" }) });
-    const view = (await (await send("GET", `/api/workers/${workerId}/daemon`)).json()) as { status: { phase: string } | null };
+    const view = (await (await send("GET", `/api/workers/${workerId}/daemon`)).json()) as {
+      status: { phase: string } | null;
+    };
     expect(view.status?.phase).not.toBe("hacked");
   });
 
@@ -154,12 +176,17 @@ describe("telemetry", () => {
     await telemetry({ usage: [row] });
     const count = getDb().prepare(`SELECT COUNT(*) AS n FROM daemon_usage WHERE id = 'dup'`).get() as { n: number };
     expect(count.n).toBe(1);
-    expect((getDb().prepare(`SELECT COUNT(*) AS n FROM daemon_usage WHERE id = 'bad'`).get() as { n: number }).n).toBe(0);
+    expect((getDb().prepare(`SELECT COUNT(*) AS n FROM daemon_usage WHERE id = 'bad'`).get() as { n: number }).n).toBe(
+      0
+    );
   });
 
   it("has no column that could hold text from a request", () => {
-    const columns = (getDb().prepare(`PRAGMA table_info(daemon_usage)`).all() as { name: string; type: string }[]);
-    const text = columns.filter((c) => c.type === "TEXT").map((c) => c.name).sort();
+    const columns = getDb().prepare(`PRAGMA table_info(daemon_usage)`).all() as { name: string; type: string }[];
+    const text = columns
+      .filter((c) => c.type === "TEXT")
+      .map((c) => c.name)
+      .sort();
     expect(text).toEqual(["endpoint", "id", "load_hash", "model_id", "worker_id"]);
   });
 });
@@ -182,61 +209,116 @@ describe("load and unload", () => {
   });
 
   it("queues a load with a default identifier, a config, and remembers the settings", async () => {
-    const res = await send("POST", `/api/workers/${workerId}/daemon/load`, { model_id: "model-1", settings: { ctx_size: 8192 }, sampling: { values: { temperature: 0.4 } } });
+    const res = await send("POST", `/api/workers/${workerId}/daemon/load`, {
+      model_id: "model-1",
+      settings: { ctx_size: 8192 },
+      sampling: { values: { temperature: 0.4 } },
+    });
     expect(res.status).toBe(202);
     const claimed = await send("POST", "/api/worker/queue", workerState(), "route-test-secret");
-    const job = (await claimed.json()) as { type: string; job_id: string; payload: { spec: { alias: string; settings: unknown }; config: { gateway: { host: string; port: number } } } };
+    const job = (await claimed.json()) as {
+      type: string;
+      job_id: string;
+      payload: { spec: { alias: string; settings: unknown }; config: { gateway: { host: string; port: number } } };
+    };
     expect(job.type).toBe("daemon_load");
     expect(job.payload.spec.alias).toBe("a");
     expect(job.payload.spec.settings).toEqual({ ctx_size: 8192 });
     expect(job.payload.config.gateway).toMatchObject({ host: "127.0.0.1", port: 8642 });
-    const saved = (await (await send("GET", `/api/workers/${workerId}/daemon/models/model-1/settings`)).json()) as { settings: { settings: unknown; sampling: unknown } };
+    const saved = (await (await send("GET", `/api/workers/${workerId}/daemon/models/model-1/settings`)).json()) as {
+      settings: { settings: unknown; sampling: unknown };
+    };
     expect(saved.settings.settings).toEqual({ ctx_size: 8192 });
     expect(saved.settings.sampling).toEqual({ values: { temperature: 0.4 } });
 
-    const view = (await (await send("GET", `/api/workers/${workerId}/daemon`)).json()) as { pending_job: { type: string; status: string } };
+    const view = (await (await send("GET", `/api/workers/${workerId}/daemon`)).json()) as {
+      pending_job: { type: string; status: string };
+    };
     expect(view.pending_job).toMatchObject({ type: "daemon_load", status: "claimed" });
 
     // A second click supersedes: the running load is told to stop.
     await send("POST", `/api/workers/${workerId}/daemon/unload`);
-    const hb = (await (await send("POST", "/api/worker/heartbeat", { ...workerState(), active_job: { job_id: job.job_id, phase: "loading" } }, "route-test-secret")).json()) as { control: { cancel_job_ids: string[] } };
+    const hb = (await (
+      await send(
+        "POST",
+        "/api/worker/heartbeat",
+        { ...workerState(), active_job: { job_id: job.job_id, phase: "loading" } },
+        "route-test-secret"
+      )
+    ).json()) as { control: { cancel_job_ids: string[] } };
     expect(hb.control.cancel_job_ids).toContain(job.job_id);
-    await send("POST", `/api/worker/jobs/${job.job_id}/complete`, { ok: false, error: "load cancelled", machine_id: MACHINE }, "route-test-secret");
+    await send(
+      "POST",
+      `/api/worker/jobs/${job.job_id}/complete`,
+      { ok: false, error: "load cancelled", machine_id: MACHINE },
+      "route-test-secret"
+    );
   });
 
   it("is last-wins across pending jobs", async () => {
     await send("POST", `/api/workers/${workerId}/daemon/load`, { model_id: "model-1" });
     await send("POST", `/api/workers/${workerId}/daemon/load`, { model_id: "model-1" });
     await send("POST", `/api/workers/${workerId}/daemon/unload`);
-    const pending = getDb().prepare(`SELECT job_type FROM worker_jobs WHERE worker_id = ? AND status = 'pending' AND job_type LIKE 'daemon_%'`).all(workerId) as { job_type: string }[];
+    const pending = getDb()
+      .prepare(
+        `SELECT job_type FROM worker_jobs WHERE worker_id = ? AND status = 'pending' AND job_type LIKE 'daemon_%'`
+      )
+      .all(workerId) as { job_type: string }[];
     expect(pending.map((p) => p.job_type)).toEqual(["daemon_unload"]);
-    const claimed = (await (await send("POST", "/api/worker/queue", workerState(), "route-test-secret")).json()) as { job_id: string };
-    await send("POST", `/api/worker/jobs/${claimed.job_id}/complete`, { ok: true, machine_id: MACHINE }, "route-test-secret");
+    const claimed = (await (await send("POST", "/api/worker/queue", workerState(), "route-test-secret")).json()) as {
+      job_id: string;
+    };
+    await send(
+      "POST",
+      `/api/worker/jobs/${claimed.job_id}/complete`,
+      { ok: true, machine_id: MACHINE },
+      "route-test-secret"
+    );
   });
 
   it("delivers config once the worker is behind, with hashes and live sampling", async () => {
-    const created = (await (await send("POST", `/api/workers/${workerId}/daemon/keys`, { name: "agent" })).json()) as { key: string };
-    await send("PUT", `/api/workers/${workerId}/daemon/sampling`, { model_id: "model-1", sampling: { values: { top_k: 11 } } });
-    const body = (await (await telemetry({ status: status() })).json()) as { config: { version: number; key_hashes: string[]; sampling: { values: unknown }; sampling_model_id: string } };
+    const created = (await (await send("POST", `/api/workers/${workerId}/daemon/keys`, { name: "agent" })).json()) as {
+      key: string;
+    };
+    await send("PUT", `/api/workers/${workerId}/daemon/sampling`, {
+      model_id: "model-1",
+      sampling: { values: { top_k: 11 } },
+    });
+    const body = (await (await telemetry({ status: status() })).json()) as {
+      config: { version: number; key_hashes: string[]; sampling: { values: unknown }; sampling_model_id: string };
+    };
     expect(body.config.key_hashes).toContain(createHash("sha256").update(created.key).digest("hex"));
     expect(JSON.stringify(body.config)).not.toContain(created.key);
     expect(body.config.sampling).toEqual({ values: { top_k: 11 } });
     expect(body.config.sampling_model_id).toBe("model-1");
-    const again = (await (await telemetry({ status: status(), config_version: body.config.version, config_model_id: "model-1" })).json()) as { config?: unknown };
+    const again = (await (
+      await telemetry({ status: status(), config_version: body.config.version, config_model_id: "model-1" })
+    ).json()) as { config?: unknown };
     expect(again.config).toBeUndefined();
   });
 
   it("resends config when the worker's is for another model, at the same version", async () => {
     const first = (await (await telemetry({ status: status() })).json()) as { config: { version: number } };
-    const wrongModel = (await (await telemetry({ status: status(), config_version: first.config.version, config_model_id: "another-model" })).json()) as { config?: { sampling_model_id: string } };
+    const wrongModel = (await (
+      await telemetry({ status: status(), config_version: first.config.version, config_model_id: "another-model" })
+    ).json()) as { config?: { sampling_model_id: string } };
     expect(wrongModel.config?.sampling_model_id).toBe("model-1");
   });
 });
 
 describe("storing telemetry", () => {
   it("accepts the stopping phase and the fields a reload compares", async () => {
-    await telemetry({ status: status({ phase: "stopping", mmproj_filename: "p.gguf", draft_model_id: "d", memory: { at: 1, ram: { total: 1, app: 1, other: 0, free: 0 }, gpu_count: 2, breakdown: {}, spill: {} } }) });
-    const view = (await (await send("GET", `/api/workers/${workerId}/daemon`)).json()) as { status: { phase: string; mmproj_filename: string; draft_model_id: string; memory: { gpu_count: number } } };
+    await telemetry({
+      status: status({
+        phase: "stopping",
+        mmproj_filename: "p.gguf",
+        draft_model_id: "d",
+        memory: { at: 1, ram: { total: 1, app: 1, other: 0, free: 0 }, gpu_count: 2, breakdown: {}, spill: {} },
+      }),
+    });
+    const view = (await (await send("GET", `/api/workers/${workerId}/daemon`)).json()) as {
+      status: { phase: string; mmproj_filename: string; draft_model_id: string; memory: { gpu_count: number } };
+    };
     expect(view.status).toMatchObject({ phase: "stopping", mmproj_filename: "p.gguf", draft_model_id: "d" });
     expect(view.status.memory.gpu_count).toBe(2);
     await telemetry({ status: status() });
@@ -272,7 +354,9 @@ describe("storing telemetry", () => {
 
 describe("gateway settings and keys", () => {
   it("shows a key once, and never after", async () => {
-    const created = (await (await send("POST", `/api/workers/${workerId}/daemon/keys`, { name: "shown once" })).json()) as { id: string; key: string; prefix: string };
+    const created = (await (
+      await send("POST", `/api/workers/${workerId}/daemon/keys`, { name: "shown once" })
+    ).json()) as { id: string; key: string; prefix: string };
     expect(created.key).toMatch(/^lt-/);
     const view = await (await send("GET", `/api/workers/${workerId}/daemon`)).text();
     expect(view).not.toContain(created.key);
@@ -287,7 +371,9 @@ describe("gateway settings and keys", () => {
 
     const created = (await (await send("POST", `/api/workers/${workerId}/daemon/keys`, {})).json()) as { id: string };
     expect((await send("PUT", `/api/workers/${workerId}/daemon/gateway`, open)).status).toBe(200);
-    const revoked = (await (await send("DELETE", `/api/workers/${workerId}/daemon/keys/${created.id}`)).json()) as { gateway: { host: string } };
+    const revoked = (await (await send("DELETE", `/api/workers/${workerId}/daemon/keys/${created.id}`)).json()) as {
+      gateway: { host: string };
+    };
     expect(revoked.gateway.host).toBe("127.0.0.1");
     expect(daemonRepo.activeKeyHashes(workerId)).toEqual([]);
   });
@@ -307,7 +393,13 @@ describe("usage", () => {
       ],
     });
     const res = await send("GET", `/api/workers/${workerId}/daemon/usage?model_id=model-1&load_hash=hash-2`);
-    const body = (await res.json()) as { loads: { load_hash: string; requests: number }[]; profile: { requests: number; workload: unknown }; curve: unknown[]; points: unknown[]; concurrent_excluded: number };
+    const body = (await res.json()) as {
+      loads: { load_hash: string; requests: number }[];
+      profile: { requests: number; workload: unknown };
+      curve: unknown[];
+      points: unknown[];
+      concurrent_excluded: number;
+    };
     expect(body.profile.requests).toBe(26);
     expect(body.profile.workload).not.toBeNull();
     expect(body.points).toHaveLength(25);
@@ -315,28 +407,38 @@ describe("usage", () => {
     expect(body.curve.length).toBeGreaterThan(0);
     expect(body.loads.find((l) => l.load_hash === "hash-2")?.requests).toBe(26);
 
-    const all = (await (await send("GET", `/api/workers/${workerId}/daemon/usage?model_id=model-1&load_hash=hash-2&include_concurrent=1`)).json()) as { points: unknown[]; concurrent_excluded: number };
+    const all = (await (
+      await send("GET", `/api/workers/${workerId}/daemon/usage?model_id=model-1&load_hash=hash-2&include_concurrent=1`)
+    ).json()) as { points: unknown[]; concurrent_excluded: number };
     expect(all.points).toHaveLength(26);
     expect(all.concurrent_excluded).toBe(0);
   });
 
   it("can be cleared", async () => {
     await telemetry({ usage: [usageRow()] });
-    const res = (await (await send("DELETE", `/api/workers/${workerId}/daemon/usage?model_id=model-1`)).json()) as { removed: number };
+    const res = (await (await send("DELETE", `/api/workers/${workerId}/daemon/usage?model_id=model-1`)).json()) as {
+      removed: number;
+    };
     expect(res.removed).toBeGreaterThan(0);
-    const body = (await (await send("GET", `/api/workers/${workerId}/daemon/usage?model_id=model-1`)).json()) as { profile: { requests: number } };
+    const body = (await (await send("GET", `/api/workers/${workerId}/daemon/usage?model_id=model-1`)).json()) as {
+      profile: { requests: number };
+    };
     expect(body.profile.requests).toBe(0);
   });
 
   it("prunes by age and cascades with the machine", async () => {
     await telemetry({ usage: [usageRow({ id: "old", at: Date.now() - 100 * 86_400_000 }), usageRow({ id: "new" })] });
     expect(daemonRepo.pruneUsage()).toBeGreaterThanOrEqual(1);
-    const ids = (getDb().prepare(`SELECT id FROM daemon_usage WHERE worker_id = ?`).all(workerId) as { id: string }[]).map((r) => r.id);
+    const ids = (
+      getDb().prepare(`SELECT id FROM daemon_usage WHERE worker_id = ?`).all(workerId) as { id: string }[]
+    ).map((r) => r.id);
     expect(ids).toContain("new");
     expect(ids).not.toContain("old");
     repo.workerRepo.deleteWorker(workerId);
     for (const table of ["daemon_usage", "daemon_config", "daemon_api_keys", "daemon_model_settings", "daemon_loads"]) {
-      expect((getDb().prepare(`SELECT COUNT(*) AS n FROM ${table} WHERE worker_id = ?`).get(workerId) as { n: number }).n).toBe(0);
+      expect(
+        (getDb().prepare(`SELECT COUNT(*) AS n FROM ${table} WHERE worker_id = ?`).get(workerId) as { n: number }).n
+      ).toBe(0);
     }
     expect(existsSync(tmpDir)).toBe(true);
   });
@@ -345,7 +447,8 @@ describe("usage", () => {
 // The load hash comes from the worker, and each new one used to
 // add a row that nothing charged, capped or pruned.
 describe("load history stays bounded", () => {
-  const loadRows = (workerId: string) => getDb().prepare(`SELECT load_hash FROM daemon_loads WHERE worker_id = ?`).all(workerId) as { load_hash: string }[];
+  const loadRows = (workerId: string) =>
+    getDb().prepare(`SELECT load_hash FROM daemon_loads WHERE worker_id = ?`).all(workerId) as { load_hash: string }[];
   const workerId = () => repo.workerRepo.getByMachineId(MACHINE)!.id;
 
   it("a new load waits out an exhausted budget, and the report still succeeds", async () => {
@@ -367,19 +470,29 @@ describe("load history stays bounded", () => {
     const prev = process.env.INGEST_BYTES_PER_HOUR;
     process.env.INGEST_BYTES_PER_HOUR = "1";
     try {
-      await telemetry({ status: status({ load_hash: "e6-known", actual: { gpu_layers: 7, total_layers: 10, n_ctx: 4096, n_slots: 4 } }) });
+      await telemetry({
+        status: status({ load_hash: "e6-known", actual: { gpu_layers: 7, total_layers: 10, n_ctx: 4096, n_slots: 4 } }),
+      });
     } finally {
       if (prev === undefined) delete process.env.INGEST_BYTES_PER_HOUR;
       else process.env.INGEST_BYTES_PER_HOUR = prev;
     }
-    const row = getDb().prepare(`SELECT actual_json FROM daemon_loads WHERE worker_id = ? AND load_hash = 'e6-known'`).get(workerId()) as { actual_json: string };
+    const row = getDb()
+      .prepare(`SELECT actual_json FROM daemon_loads WHERE worker_id = ? AND load_hash = 'e6-known'`)
+      .get(workerId()) as { actual_json: string };
     expect(JSON.parse(row.actual_json).gpu_layers).toBe(7);
   });
 
   it("keeps the newest loads per machine", async () => {
     const { MAX_LOADS_PER_WORKER } = await import("../db/daemonRepo.js");
     const id = repo.workerRepo.getOrCreateByMachineId("e6-cap", "e6-cap").id;
-    const load = (hash: string) => ({ load_hash: hash, model_id: "m", build_tag: "b", settings: { ctx_size: 1 }, actual: null });
+    const load = (hash: string) => ({
+      load_hash: hash,
+      model_id: "m",
+      build_tag: "b",
+      settings: { ctx_size: 1 },
+      actual: null,
+    });
     for (let i = 0; i < MAX_LOADS_PER_WORKER + 20; i++) daemonRepo.recordLoad(id, load(`hash-${i}`));
     const hashes = loadRows(id).map((r) => r.load_hash);
     expect(hashes).toHaveLength(MAX_LOADS_PER_WORKER);
@@ -389,10 +502,18 @@ describe("load history stays bounded", () => {
 
   it("prunes old loads nothing refers to, and only those", () => {
     const id = repo.workerRepo.getOrCreateByMachineId("e6-prune", "e6-prune").id;
-    const load = (hash: string) => ({ load_hash: hash, model_id: "m", build_tag: "b", settings: { ctx_size: 1 }, actual: null });
+    const load = (hash: string) => ({
+      load_hash: hash,
+      model_id: "m",
+      build_tag: "b",
+      settings: { ctx_size: 1 },
+      actual: null,
+    });
     for (const hash of ["old-unused", "old-used", "new-unused"]) daemonRepo.recordLoad(id, load(hash));
     const longAgo = Date.now() - 3650 * 86_400_000;
-    getDb().prepare(`UPDATE daemon_loads SET first_seen = ? WHERE worker_id = ? AND load_hash LIKE 'old-%'`).run(longAgo, id);
+    getDb()
+      .prepare(`UPDATE daemon_loads SET first_seen = ? WHERE worker_id = ? AND load_hash LIKE 'old-%'`)
+      .run(longAgo, id);
     getDb()
       .prepare(
         `INSERT INTO daemon_usage (id, worker_id, model_id, load_hash, endpoint, stream, status, cancelled, total_ms, concurrency, watched, at)
@@ -400,6 +521,10 @@ describe("load history stays bounded", () => {
       )
       .run(id, Date.now());
     daemonRepo.pruneUsage();
-    expect(loadRows(id).map((r) => r.load_hash).sort()).toEqual(["new-unused", "old-used"]);
+    expect(
+      loadRows(id)
+        .map((r) => r.load_hash)
+        .sort()
+    ).toEqual(["new-unused", "old-used"]);
   });
 });

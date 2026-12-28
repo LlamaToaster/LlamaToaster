@@ -31,7 +31,12 @@ import {
   type ModelFitResult,
   type ModelFitTarget,
 } from "../types";
-import type { DaemonApiKeyInfo, DaemonModelSettings, DaemonUsageView, DaemonView } from "../../../../shared/daemonTypes.js";
+import type {
+  DaemonApiKeyInfo,
+  DaemonModelSettings,
+  DaemonUsageView,
+  DaemonView,
+} from "../../../../shared/daemonTypes.js";
 import type { GatewaySettings, SamplingSettings, SettingValues } from "../../../../shared/daemonSettings.js";
 import type { FitPoint } from "../../../../shared/fitParams.js";
 import type { KvSupportRow } from "../../../../shared/kvSupport.js";
@@ -129,7 +134,8 @@ export function profilesQuery(goals?: ProfilesGoals): string {
   if (goals?.workload) params.set("workload", goals.workload);
   if (goals?.kv_preset) params.set("kv_preset", goals.kv_preset);
   if (goals?.speed_floor_frac != null) params.set("speed_floor_frac", String(goals.speed_floor_frac));
-  if (goals && "target_ctx" in goals) params.set("target_ctx", goals.target_ctx == null ? "" : String(goals.target_ctx));
+  if (goals && "target_ctx" in goals)
+    params.set("target_ctx", goals.target_ctx == null ? "" : String(goals.target_ctx));
   const query = params.toString();
   return query ? `?${query}` : "";
 }
@@ -161,22 +167,34 @@ export const api = {
     request(`/api/workers/${encodeURIComponent(workerId)}/daemon/unload`, { method: "POST" }),
   getDaemonModelSettings: (workerId: string, modelId: string): Promise<{ settings: DaemonModelSettings | null }> =>
     request(`/api/workers/${encodeURIComponent(workerId)}/daemon/models/${encodeURIComponent(modelId)}/settings`),
-  saveDaemonSampling: (workerId: string, modelId: string, sampling: SamplingSettings): Promise<{ ok: true; sampling: SamplingSettings }> =>
+  saveDaemonSampling: (
+    workerId: string,
+    modelId: string,
+    sampling: SamplingSettings
+  ): Promise<{ ok: true; sampling: SamplingSettings }> =>
     request(`/api/workers/${encodeURIComponent(workerId)}/daemon/sampling`, putJson({ model_id: modelId, sampling })),
   saveDaemonGateway: (workerId: string, gateway: GatewaySettings): Promise<{ ok: true; gateway: GatewaySettings }> =>
     request(`/api/workers/${encodeURIComponent(workerId)}/daemon/gateway`, putJson(gateway)),
   createDaemonKey: (workerId: string, name: string): Promise<DaemonApiKeyInfo & { key: string }> =>
     request(`/api/workers/${encodeURIComponent(workerId)}/daemon/keys`, postJson({ name })),
   revokeDaemonKey: (workerId: string, keyId: string): Promise<{ ok: true; gateway: GatewaySettings }> =>
-    request(`/api/workers/${encodeURIComponent(workerId)}/daemon/keys/${encodeURIComponent(keyId)}`, { method: "DELETE" }),
-  getDaemonUsage: (workerId: string, modelId: string, opts: { loadHash?: string | null; includeConcurrent?: boolean } = {}): Promise<DaemonUsageView> => {
+    request(`/api/workers/${encodeURIComponent(workerId)}/daemon/keys/${encodeURIComponent(keyId)}`, {
+      method: "DELETE",
+    }),
+  getDaemonUsage: (
+    workerId: string,
+    modelId: string,
+    opts: { loadHash?: string | null; includeConcurrent?: boolean } = {}
+  ): Promise<DaemonUsageView> => {
     const params = new URLSearchParams({ model_id: modelId });
     if (opts.loadHash) params.set("load_hash", opts.loadHash);
     if (opts.includeConcurrent) params.set("include_concurrent", "1");
     return request(`/api/workers/${encodeURIComponent(workerId)}/daemon/usage?${params.toString()}`);
   },
   clearDaemonUsage: (workerId: string, modelId: string): Promise<{ ok: true; removed: number }> =>
-    request(`/api/workers/${encodeURIComponent(workerId)}/daemon/usage?model_id=${encodeURIComponent(modelId)}`, { method: "DELETE" }),
+    request(`/api/workers/${encodeURIComponent(workerId)}/daemon/usage?model_id=${encodeURIComponent(modelId)}`, {
+      method: "DELETE",
+    }),
 
   registerModel: (body: RegisterModelInput): Promise<Model> =>
     request<{ model: Model }>("/api/models", postJson(body)).then((d) => d.model),
@@ -212,7 +230,10 @@ export const api = {
   // it (see app/server/src/routes/workers.ts). job_id lets the caller poll
   // getJobStatus and only refresh locations once the delete has actually
   // happened, same pattern refreshModels below uses.
-  deleteModelFileFromWorker: (workerId: string, filename: string): Promise<{ ok: true; queued: true; job_id: string }> =>
+  deleteModelFileFromWorker: (
+    workerId: string,
+    filename: string
+  ): Promise<{ ok: true; queued: true; job_id: string }> =>
     request(`/api/workers/${encodeURIComponent(workerId)}/models?file=${encodeURIComponent(filename)}`, {
       method: "DELETE",
     }),
@@ -244,17 +265,16 @@ export const api = {
   // a newer one than what it has exists -- the one piece of per-worker
   // "live" info that's a GitHub lookup, not something the worker itself
   // reports (see app/server/src/routes/workers.ts).
-  getAvailableBuilds: (workerId: string): Promise<{ available: LlamaCppRelease[]; other_available: LlamaCppRelease[]; update_available: boolean }> =>
+  getAvailableBuilds: (
+    workerId: string
+  ): Promise<{ available: LlamaCppRelease[]; other_available: LlamaCppRelease[]; update_available: boolean }> =>
     request(`/api/workers/${encodeURIComponent(workerId)}/available-builds`),
 
   // Fire-and-forget: queues the install/activate/delete on the machine,
   // resolves once queued, not once the machine actually does it (no more
   // outbound HTTP to workers).
   installBuild: (workerId: string, tag: string, assetName: string): Promise<{ ok: true; queued: true }> =>
-    request(
-      `/api/workers/${encodeURIComponent(workerId)}/llama-cpp/install`,
-      postJson({ tag, asset_name: assetName })
-    ),
+    request(`/api/workers/${encodeURIComponent(workerId)}/llama-cpp/install`, postJson({ tag, asset_name: assetName })),
 
   // Cached free-VRAM reading (last heartbeat, not a live proxy call -- see
   // shared/types.ts's WorkerVramInfo doc comment), for CustomTest.tsx's
@@ -278,14 +298,18 @@ export const api = {
   // Asks the machine to size these models with
   // llama-fit-params at one context; answers already on file are not asked
   // again. Results arrive through fitChecks below.
-  requestFitChecks: (workerId: string, body: { model_ids: string[]; ctx: number }): Promise<{ ok: true; queued: number; pending?: boolean }> =>
+  requestFitChecks: (
+    workerId: string,
+    body: { model_ids: string[]; ctx: number }
+  ): Promise<{ ok: true; queued: number; pending?: boolean }> =>
     request(`/api/workers/${encodeURIComponent(workerId)}/fit-check`, postJson(body)),
 
   fitChecks: (workerId: string, ctx: number): Promise<{ results: FitCheckResult[]; pending: boolean }> =>
     request(`/api/workers/${encodeURIComponent(workerId)}/fit-checks?ctx=${ctx}`),
 
   // "Will it fit?" on the Models page.
-  getModelFitPlan: (workerId: string): Promise<ModelFitPlan> => request(`/api/workers/${encodeURIComponent(workerId)}/model-fit/plan`),
+  getModelFitPlan: (workerId: string): Promise<ModelFitPlan> =>
+    request(`/api/workers/${encodeURIComponent(workerId)}/model-fit/plan`),
 
   requestModelFit: (
     workerId: string,
@@ -293,7 +317,9 @@ export const api = {
   ): Promise<{ ok: true; queued: number; queued_keys?: string[]; installing?: string }> =>
     request(`/api/workers/${encodeURIComponent(workerId)}/model-fit`, postJson(body)),
 
-  listModelFit: (workerId: string): Promise<{ results: ModelFitResult[]; pending_keys: string[]; installing: string | null }> =>
+  listModelFit: (
+    workerId: string
+  ): Promise<{ results: ModelFitResult[]; pending_keys: string[]; installing: string | null }> =>
     request(`/api/workers/${encodeURIComponent(workerId)}/model-fit`),
 
   // sort/direction map to HF's own search API params (app/server/src/hf.ts);
@@ -317,15 +343,19 @@ export const api = {
   },
 
   listHfFiles: (repo: string): Promise<HfFileEntry[]> =>
-    request<{ files: HfFileEntry[] }>(
-      `/api/hf/repo/${repo.split("/").map(encodeURIComponent).join("/")}`
-    ).then((d) => d.files),
+    request<{ files: HfFileEntry[] }>(`/api/hf/repo/${repo.split("/").map(encodeURIComponent).join("/")}`).then(
+      (d) => d.files
+    ),
 
   // Resolves once the download is queued, not once it finishes -- progress
   // is now read off the matching Worker's activeJobProgress (see
   // listWorkers above), polled the same way the rest of that machine's live
   // state already is, instead of a separate per-file progress endpoint.
-  downloadHfFile: (workerId: string, hfRepo: string, hfFile: string): Promise<{ ok: true; queued: true; job_id: string }> =>
+  downloadHfFile: (
+    workerId: string,
+    hfRepo: string,
+    hfFile: string
+  ): Promise<{ ok: true; queued: true; job_id: string }> =>
     request<{ ok: true; queued: true; job_id: string }>(
       `/api/workers/${encodeURIComponent(workerId)}/models/download`,
       postJson({ hf_repo: hfRepo, hf_file: hfFile })
@@ -358,7 +388,9 @@ export const api = {
 
   listTests: (): Promise<Test[]> => request<{ runs: Test[] }>("/api/tests").then((d) => d.runs),
 
-  getTest: (id: string): Promise<{ run: Test; results: ResultRow[]; items: TestItem[]; paused?: boolean; paused_since?: number }> =>
+  getTest: (
+    id: string
+  ): Promise<{ run: Test; results: ResultRow[]; items: TestItem[]; paused?: boolean; paused_since?: number }> =>
     request(`/api/tests/${encodeURIComponent(id)}`),
 
   triggerTest: (payload: TriggerPayload): Promise<Test> =>
@@ -368,12 +400,14 @@ export const api = {
   // the right shape once one account can own several machines.
   // Delivered to the worker on its next
   // heartbeat (≤10s), not synchronously.
-  pauseTest: (testId: string): Promise<{ ok: true }> => request(`/api/tests/${encodeURIComponent(testId)}/pause`, postJson({})),
+  pauseTest: (testId: string): Promise<{ ok: true }> =>
+    request(`/api/tests/${encodeURIComponent(testId)}/pause`, postJson({})),
 
   resumeTest: (testId: string): Promise<{ ok: true }> =>
     request(`/api/tests/${encodeURIComponent(testId)}/resume`, postJson({})),
 
-  stopTest: (testId: string): Promise<{ run: Test }> => request(`/api/tests/${encodeURIComponent(testId)}/stop`, postJson({})),
+  stopTest: (testId: string): Promise<{ run: Test }> =>
+    request(`/api/tests/${encodeURIComponent(testId)}/stop`, postJson({})),
 
   // --- Context-curve, comparison and profile read paths ---------------------------------
 
@@ -391,7 +425,6 @@ export const api = {
     const query = params.toString();
     return request(`/api/models/${encodeURIComponent(modelId)}/rates${query ? `?${query}` : ""}`);
   },
-
 
   // N2 -- every rung of a probe's ladder, not just the ceiling it verified.
   // Optimization flow.
@@ -440,8 +473,11 @@ export const api = {
   // off disk (see app/server/src/routes/tests/readTests.ts's getTestLogHandler).
   testLogUrl: (id: string): string => `/api/tests/${encodeURIComponent(id)}/log`,
 
-  getAiStatus: (): Promise<{ configured: boolean; model?: string; quota?: { remainingHour: number; remainingDay: number } }> =>
-    request("/api/ai/status"),
+  getAiStatus: (): Promise<{
+    configured: boolean;
+    model?: string;
+    quota?: { remainingHour: number; remainingDay: number };
+  }> => request("/api/ai/status"),
 
   // Always reachable regardless of AUTH_ENABLED (see routes/auth.ts's own
   // doc comment); `authEnabled` lets the SPA decide whether to gate on
@@ -451,7 +487,8 @@ export const api = {
   // Public, daily-refreshed list of AMD GPUs ROCm supports -- see useRocmSupport.ts.
   getRocmSupport: (): Promise<RocmSupportSnapshot> => request("/api/rocm-support"),
 
-  listSessions: (): Promise<SessionInfo[]> => request<{ sessions: SessionInfo[] }>("/api/sessions").then((d) => d.sessions),
+  listSessions: (): Promise<SessionInfo[]> =>
+    request<{ sessions: SessionInfo[] }>("/api/sessions").then((d) => d.sessions),
 
   revokeSession: (id: string): Promise<void> =>
     request(`/api/sessions/${encodeURIComponent(id)}`, { method: "DELETE" }),
@@ -469,7 +506,8 @@ export const api = {
   // irreversible, so the server itself also requires this exact
   // {confirm: true} body, not just a bare DELETE. Spread order matters:
   // method must come AFTER postJson's own (which is "POST") to actually win.
-  deleteAccount: (): Promise<{ ok: true }> => request("/api/auth/account", { ...postJson({ confirm: true }), method: "DELETE" }),
+  deleteAccount: (): Promise<{ ok: true }> =>
+    request("/api/auth/account", { ...postJson({ confirm: true }), method: "DELETE" }),
 
   // The "Add machine"/"/device" screen's own poll and approve action.
   // Never 404s/errors for an

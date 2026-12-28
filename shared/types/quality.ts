@@ -9,8 +9,7 @@ import type { Model } from "./models.js";
 // ensureDefaultQualityCorpus), so a quality run never needs a manually
 // placed dataset for the common case. Original composition written for this
 // project, not derived from any existing work -- licensing is unambiguous.
-export const DEFAULT_QUALITY_DATASET_HASH =
-  "sha256:ca4eb3719b9edc2ada8fce839fc31ea8664ba06a025692b48fd2255dfdf2a232";
+export const DEFAULT_QUALITY_DATASET_HASH = "sha256:ca4eb3719b9edc2ada8fce839fc31ea8664ba06a025692b48fd2255dfdf2a232";
 export const DEFAULT_QUALITY_DATASET_LABEL = "Bundled default corpus";
 export const DEFAULT_QUALITY_DATASET_LICENSE = "Original composition for this project (public domain / CC0)";
 

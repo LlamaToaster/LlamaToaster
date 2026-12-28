@@ -13,7 +13,13 @@ import { MODEL, testWorker } from "./testWorker.js";
 // output: which questions they ask, and that no answer is lost on the way.
 const fixture = (name: string): FitCallResult => {
   const dir = join(__dirname, "..", "..", "..", "..", "shared", "__fixtures__", "fit");
-  return { stdout: readFileSync(join(dir, `${name}.stdout`), "utf8"), log: readFileSync(join(dir, `${name}.log`), "utf8"), code: 0, timedOut: false, ms: 1 };
+  return {
+    stdout: readFileSync(join(dir, `${name}.stdout`), "utf8"),
+    log: readFileSync(join(dir, `${name}.log`), "utf8"),
+    code: 0,
+    timedOut: false,
+    ms: 1,
+  };
 };
 const NO_ANSWER: FitCallResult = { stdout: "", log: "", code: 1, timedOut: false, ms: 1 };
 
@@ -40,7 +46,8 @@ const sent: string[] = [];
 let refusePoints: Error[] = [];
 vi.mock("../vps-client.js", async (original) => ({
   ...(await original<typeof import("../vps-client.js")>()),
-  postFitChecks: async (_u: string, _t: string, body: { results: FitCheckResult[] }) => void checks.push(...body.results),
+  postFitChecks: async (_u: string, _t: string, body: { results: FitCheckResult[] }) =>
+    void checks.push(...body.results),
   postModelFit: async (_u: string, _t: string, body: { results: ModelFitReport[] }) => void fits.push(...body.results),
   postFitPoints: async (_u: string, _t: string, _r: string, body: { points: { ctx: number; fa: string }[] }) => {
     const batch = body.points.map((p) => `${p.ctx} fa ${p.fa}`);
@@ -60,7 +67,14 @@ let job: JobControl;
 let cleaned: number;
 beforeEach(() => {
   cleaned = 0;
-  t = testWorker({ modelPathOrHeader: async () => ({ path: "m.gguf", source: "header", fetchedBytes: 5, cleanup: async () => void cleaned++ }) });
+  t = testWorker({
+    modelPathOrHeader: async () => ({
+      path: "m.gguf",
+      source: "header",
+      fetchedBytes: 5,
+      cleanup: async () => void cleaned++,
+    }),
+  });
   job = new JobControl("job");
   answer = () => fixture("hybrid27b-partial");
   hasFitTarget = true;
@@ -134,7 +148,10 @@ describe("a fit check", () => {
     margin_mib: 1024,
     llama_cpp_build: "b1",
     llama_cpp_backend: "vulkan",
-    models: [{ ...MODEL, id: "a" }, { ...MODEL, id: "b" }],
+    models: [
+      { ...MODEL, id: "a" },
+      { ...MODEL, id: "b" },
+    ],
     ...over,
   });
 
@@ -157,7 +174,9 @@ describe("a fit check", () => {
     await executeFitCheckJob(t.worker, job, check());
     await executeFitCheckJob(t.worker, job, check({ target_keys: ["ka", "kb"] }));
     expect(calls).toEqual([]);
-    expect([...checks, ...fits].map((r) => r.error)).toEqual(Array(4).fill(expect.stringContaining("Unload it on the Serve page")));
+    expect([...checks, ...fits].map((r) => r.error)).toEqual(
+      Array(4).fill(expect.stringContaining("Unload it on the Serve page"))
+    );
   });
 
   it("a stop leaves the models after it unasked", async () => {
@@ -172,7 +191,11 @@ describe("a fit check", () => {
   it("\"Will it fit?\" answers under each target's own key, with the machine's memory", async () => {
     await executeFitCheckJob(t.worker, job, check({ target_keys: ["ka", "kb"] }));
     expect(fits.map((f) => f.target_key)).toEqual(["ka", "kb"]);
-    expect(fits[0].memory).toMatchObject({ devices: [{ name: "Vulkan0", free_mib: 8_000 }], ram_available_mib: 16_000, unified: false });
+    expect(fits[0].memory).toMatchObject({
+      devices: [{ name: "Vulkan0", free_mib: 8_000 }],
+      ram_available_mib: 16_000,
+      unified: false,
+    });
     expect(checks).toEqual([]);
   });
 
