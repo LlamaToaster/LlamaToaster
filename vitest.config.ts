@@ -23,6 +23,13 @@ const exclude = [
 //
 // `npm test` at the repo root runs both. To run one: `npm test -- --project node`
 // or `--project client`.
+
+// The Windows CI runner is far slower at file-backed SQLite than a dev box:
+// v8-migrate.test.ts cases that take about 0.2 s locally hit vitest's 5 s
+// default there (2026-12-10, 12-13 and 12-27; a rerun passed each time).
+// Linux CI keeps the default, so a test that really got slow still fails.
+const windowsCi = Boolean(process.env.CI) && process.platform === "win32";
+
 export default defineConfig({
   test: {
     // `npm run test:coverage` (CI runs it on Linux). A report for the whole
@@ -48,6 +55,7 @@ export default defineConfig({
           // The gate is on by default; tests that are about it switch it on.
           env: { ALLOWLIST_ONLY: "false" },
           globalSetup: ["./vitest.global-setup.ts"],
+          ...(windowsCi ? { testTimeout: 20_000 } : {}),
           // Explicit roots rather than a bare default, so a stray test file
           // added outside these three packages fails loudly (unmatched) rather
           // than silently inheriting the wrong environment.
