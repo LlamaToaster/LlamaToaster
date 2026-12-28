@@ -20,7 +20,7 @@ import { qualityRepo } from "./repo/quality.js";
 export { deriveModelId } from "./repo/models.js";
 export { HF_HEADER_MAX_ATTEMPTS, HF_HEADER_READER } from "./repo/catalog.js";
 export type { ImportedResultRow } from "./repo/imports.js";
-export { type WorkerEnrolment, type WorkerReenrolment, MAX_PENDING_REENROLMENTS } from "./repo/workers.js";
+export { type WorkerEnrolment, type WorkerReenrolment, MAX_PENDING_REENROLMENTS } from "./repo/workerEnrolment.js";
 export type { UserRecord, Identity } from "./repo/users.js";
 export type { SessionRecord } from "./repo/sessions.js";
 export { DEFAULT_COMMUNITY_MIN_CONTRIBUTORS, communityMinContributors } from "./repo/community.js";
