@@ -153,7 +153,7 @@ From `extension/`:
 npm run watch        # rebuild on change
 npm run typecheck
 npm test             # vitest
-npm run package      # Web Store zip -> store/build/llamatoaster-<version>.zip
+npm run package      # Web Store zip -> store/build/llamatoaster-chromium-<version>.zip
 npm run build:firefox    # -> dist-firefox/
 npm run package:firefox  # addons.mozilla.org zip -> store/build/llamatoaster-firefox-<version>.zip
 npm run package:source   # its source, for the reviewers -> store/build/llamatoaster-<version>-source.zip

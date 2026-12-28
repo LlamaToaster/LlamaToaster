@@ -4,7 +4,7 @@ Ready-to-paste text for the Developer Dashboard ([chrome.google.com/webstore/dev
 
 Live listing: <https://chromewebstore.google.com/detail/llamatoaster/lmgiomdgkifkclhigbnagcafibbegjmg>. The text below is the text for the dashboard: paste a change in the dashboard whenever it changes here, since editing this file does not update the store.
 
-Package: `npm run package` → `store/build/llamatoaster-<version>.zip`.
+Package: `npm run package` → `store/build/llamatoaster-chromium-<version>.zip`.
 Images: `store/media/` (regenerate with `node store/make-media.mjs`).
 
 ---
