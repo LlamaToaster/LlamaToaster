@@ -19,18 +19,13 @@ import { transformerLayers } from "./layers";
 import { tipTable, tipText } from "./tooltip";
 import { CTX_SLIDER_MAX, thinTicks, ctxFromSlider, ctxLabel, getGpu, getSettings, setSettings, sliderFromCtx, ticksHtml, type GpuInfo, type Settings } from "./settings";
 import { mapChipFiles, mapChipsBySize, modelParts, NOT_MODEL_TAGS, tableCandidates, type ChipTag } from "./fileMap";
-import { HF_AUX_LABELS, hfAuxRole } from "../../shared/hfAuxFiles";
+import { chipGb, chipLabel, findChipButtons, hardwareHead, hfBadge, pageIsDark, repoFromPath } from "./hfPage";
 import { gradeSvg } from "../../shared/breadMarks";
 import { escapeHtml, setHtml } from "./trustedHtml";
 import { isRateLimitMessage } from "./rateLimit";
 
 // The rolling context value under each page's toaster (paintSlider).
 const valueRollers = new WeakMap<HTMLElement, (ctx: number, instant?: boolean) => void>();
-
-/** Hugging Face's dark theme puts a "dark" class on <html>. */
-function pageIsDark(): boolean {
-  return document.documentElement.classList.contains("dark");
-}
 
 // ---------------------------------------------------------------- messaging
 
@@ -173,53 +168,6 @@ let settings: Settings;
 let gpu: GpuInfo | null = null;
 let ram: RamReading | null = null;
 
-function repoFromPath(): string | null {
-  const m = /^\/([^/]+)\/([^/]+)\/?$/.exec(location.pathname);
-  if (!m) return null;
-  const reserved = new Set(["models", "datasets", "spaces", "docs", "blog", "settings", "organizations", "papers", "collections", "join", "login", "pricing", "enterprise", "learn", "tasks", "api"]);
-  return reserved.has(m[1]) ? null : `${m[1]}/${m[2]}`;
-}
-
-function findChipButtons(): HTMLElement[] {
-  return [...document.querySelectorAll<HTMLElement>('div[class*="group/gguf"] button')].filter((b) => !b.closest("[inert]") && b.querySelector("span")).filter((b, _, all) => !hfBadge(b) || mayBeModel(b, all));
-}
-
-/** Hugging Face tags chips of files that are not a model by themselves with a
- * badge span before the quant name (<span>MTP</span> BF16 855 MB, also DFLASH
- * and DSPARK): an MTP head or a draft model, not the BF16 model. They are left
- * alone, so only Hugging Face's own tooltip shows on them. It goes by the file's
- * name, so whole models named "…-MTP-Q4_K_M" have the badge too (mayBeModel). */
-const AUX_BADGES = new Set([...HF_AUX_LABELS, "mmproj", "imatrix"].map((l) => l.toLowerCase()));
-function hfBadge(btn: HTMLElement): HTMLSpanElement | null {
-  return [...btn.querySelectorAll<HTMLSpanElement>("span:not(.lt-badge)")].find((s) => AUX_BADGES.has((s.textContent ?? "").trim().toLowerCase())) ?? null;
-}
-
-/** A badged chip as big as the models beside it: its header is read to tell.
- * Hugging Face's own size test (hfAuxFiles.ts hfAuxRole): against the largest
- * model of the same bit level, else the smallest one. */
-function mayBeModel(btn: HTMLElement, all: HTMLElement[]): boolean {
-  const plain = all.filter((b) => !hfBadge(b));
-  const sizes = (l: HTMLElement[]) => l.map(chipGb).filter((n): n is number => n != null);
-  const level = sizes(plain.filter((b) => b.parentElement === btn.parentElement));
-  const others = sizes(plain);
-  const gb = chipGb(btn);
-  if (gb == null || !others.length) return false;
-  return hfAuxRole(gb, level.length ? Math.max(...level) : Math.min(...others)) !== "standalone";
-}
-
-function chipGb(btn: HTMLElement): number | null {
-  // One span at a time: the chip's text as a whole reads "F16165 GB".
-  const size = /^\s*(\d+(?:\.\d+)?)\s*(KB|MB|GB|TB)\s*$/i;
-  const m = [...btn.querySelectorAll("span")].map((el) => size.exec(el.textContent ?? "")).find((x) => x != null);
-  if (!m) return null;
-  return Number(m[1]) * ({ kb: 1e-6, mb: 1e-3, gb: 1, tb: 1e3 } as Record<string, number>)[m[2].toLowerCase()];
-}
-
-function chipLabel(btn: HTMLElement): string {
-  const badge = hfBadge(btn);
-  return ([...btn.querySelectorAll("span:not(.lt-mark):not(.lt-badge)")].find((s) => s !== badge)?.textContent ?? "").trim();
-}
-
 /** Hugging Face puts no badge on an EAGLE3 draft, nor on any chip of a repo of
  * drafts only: ours goes there, in Hugging Face's own badge style and words. */
 const HF_BADGE_CLASSES = "lt-badge flex h-[13px] items-center rounded-[3px] border border-gray-200 px-[3px] text-[10px] font-semibold leading-none text-gray-500 dark:border-gray-700 dark:text-gray-400";
@@ -293,7 +241,7 @@ function renderChip(c: Chip) {
   } else if (c.answer) {
     tipAnswers.set(m, c.answer);
     // Built from constants in shared/breadMarks.ts, never from page content.
-    if (c.answer.grade != null) setHtml(m, gradeSvg(c.answer.scale, c.answer.grade, { px: 14, dark: pageIsDark() }));
+    if (c.answer.grade != null) setHtml(m, gradeSvg(c.answer.scale, c.answer.grade, { px: 14, dark: pageIsDark(document) }));
     else m.textContent = c.answer.mark;
     m.dataset.tip = tipText(c.answer, settings.moreDetails);
   }
@@ -331,15 +279,6 @@ function reevaluate() {
 }
 
 // ---------------------------------------------------------------- toaster
-
-/** The GGUF box's heading row ("Hardware compatibility" + log in / your hardware). */
-function hardwareHead(chipButton: HTMLElement): { box: HTMLElement; head: HTMLElement | null } | null {
-  const grid = chipButton.closest('div[class*="group/gguf"]')?.parentElement;
-  const box = grid?.parentElement;
-  if (!grid || !box) return null;
-  const head = [...box.children].find((el): el is HTMLElement => el !== grid && el instanceof HTMLElement && !el.contains(grid)) ?? null;
-  return { box, head };
-}
 
 function installBar(p: PageState) {
   const first = p.chips[0]?.button;
@@ -568,8 +507,8 @@ const HF_ICON_WARN = hfIcon('<path d="M14.59 18.28c-.08-.5-.05-.94.09-1.33.13-.4
 function renderInfo(p: PageState) {
   const info = p.bar?.info;
   if (!info) return;
-  info.root.classList.toggle("lt-dark", pageIsDark());
-  info.warn.classList.toggle("lt-dark", pageIsDark());
+  info.root.classList.toggle("lt-dark", pageIsDark(document));
+  info.warn.classList.toggle("lt-dark", pageIsDark(document));
   info.more.checked = settings.moreDetails;
   renderMarginNotice(info);
   const f = modelFacts(p);
@@ -878,9 +817,9 @@ function scan() {
     document.documentElement.classList.remove("lt-on");
     return;
   }
-  const repo = repoFromPath();
+  const repo = repoFromPath(location.pathname);
   if (page && page.repo !== repo) teardown();
-  const buttons = repo ? findChipButtons() : [];
+  const buttons = repo ? findChipButtons(document) : [];
   // While the extension runs on a GGUF page, Hugging Face's own compatibility
   // icons on the chips are hidden (content.css): only the bread marks show.
   document.documentElement.classList.toggle("lt-on", buttons.length > 0);

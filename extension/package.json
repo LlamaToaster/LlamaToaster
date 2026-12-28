@@ -15,6 +15,7 @@
     "typecheck": "tsc -p tsconfig.json",
     "test": "vitest run",
     "record-replay": "node scripts/record-replay.mjs",
+    "capture-hf-pages": "node scripts/capture-hf-pages.mjs",
     "build:web": "node web/build.mjs",
     "serve:web": "node web/build.mjs --serve"
   },
@@ -26,6 +27,7 @@
     "@types/chrome": "^0.3.10",
     "@webgpu/types": "^0.1.60",
     "esbuild": "^0.28.2",
+    "jsdom": "^31.3.0",
     "typescript": "^7.1.2",
     "vitest": "^5.1.2"
   },
