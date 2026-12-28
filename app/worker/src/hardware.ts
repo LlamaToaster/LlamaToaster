@@ -182,8 +182,9 @@ export function describeOs(
   return { family, name };
 }
 
-/** "DDR4-3200" from si.memLayout()'s first module that names a type. Null when none does. */
-export function describeMemType(layout: { type?: string; clockSpeed?: number | null }[] | null): string | null {
+/** "DDR4-3200" from si.memLayout()'s first module that names a type. Null when none does.
+ *  systeminformation 6.3 reports a module with no type as `type: null`. */
+export function describeMemType(layout: { type?: string | null; clockSpeed?: number | null }[] | null): string | null {
   const module = layout?.find((m) => typeof m.type === "string" && /ddr|lpddr|hbm/i.test(m.type));
   if (!module?.type) return null;
   const type = module.type.trim().toUpperCase();
