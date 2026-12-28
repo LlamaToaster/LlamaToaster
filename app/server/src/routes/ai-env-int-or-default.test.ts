@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { envIntOrDefault } from "./ai.js";
+import { envIntOrDefault } from "./ai/config.js";
 
 describe("envIntOrDefault", () => {
   it("falls back on undefined (env var absent)", () => {
