@@ -105,11 +105,11 @@ export function deviceInUseMib(mem: MemoryPicture): number {
  * the right base: the user's own "other apps use" figure is already taken off
  * deviceFreeMib, and it stays.
  */
-export function deviceBudget(mem: MemoryPicture, s: Settings, inUseAtStartMib: number | null, ramInUseAtStartMib: number | null = null): DeviceBudget {
-  return { ...gpuBudget(mem, s, inUseAtStartMib), ...ramBudget(mem, s, ramInUseAtStartMib) };
+export function deviceBudget(mem: MemoryPicture, s: Settings): DeviceBudget {
+  return { ...gpuBudget(mem, s), ...ramBudget(mem, s) };
 }
 
-function gpuBudget(mem: MemoryPicture, s: Settings, inUseAtStartMib: number | null) {
+function gpuBudget(mem: MemoryPicture, s: Settings) {
   if (mem.kind === "cpu") return { freeMib: 0, marginMib: 0, marginNote: "", freeLabel: "available" as const };
   if (s.marginMode === "current") {
     return { freeMib: mem.deviceTotalMib, marginMib: deviceInUseMib(mem), marginNote: " (in use now)", freeLabel: "total" as const };
@@ -125,9 +125,9 @@ export function ramMarginSetting(mem: MemoryPicture, s: Settings): { mode: Setti
   return mem.kind === "unified" ? { mode: s.marginMode, mib: s.marginMib } : { mode: s.ramMarginMode, mib: s.ramMarginMib };
 }
 
-/** RAM follows the GPU's rule: "in use now" keeps free what other apps held
- * when the check started; a fixed amount is kept free of the whole RAM. */
-function ramBudget(mem: MemoryPicture, s: Settings, inUseAtStartMib: number | null) {
+/** RAM follows the GPU's rule: "in use now" keeps free what is in use at this
+ * moment; a fixed amount is kept free of the whole RAM. */
+function ramBudget(mem: MemoryPicture, s: Settings) {
   const total = mem.ramTotalMib;
   if (total == null) return { ramFreeMib: null, ramMarginMib: 0, ramMarginNote: "", ramFreeLabel: "total" as const };
   const margin = ramMarginSetting(mem, s);
@@ -150,7 +150,7 @@ export function loadsTablesWhole(mem: MemoryPicture): boolean {
   return mem.kind === "unified" && !mem.faKvF16;
 }
 
-export function evaluateFit(facts: ModelFacts, mem: MemoryPicture, s: Settings, budget: DeviceBudget = deviceBudget(mem, s, null)): FitAnswer {
+export function evaluateFit(facts: ModelFacts, mem: MemoryPicture, s: Settings, budget: DeviceBudget = deviceBudget(mem, s)): FitAnswer {
   const ctx = facts.trainedCtx && s.ctx > facts.trainedCtx ? facts.trainedCtx : s.ctx;
   const ctxCapped = ctx !== s.ctx;
   const hasDevice = mem.kind !== "cpu";

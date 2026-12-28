@@ -26,6 +26,7 @@ import type { HfHardwareItem } from "../src/hfProfile";
 import { oauthHandleRedirectIfPresent, oauthLoginUrl } from "@huggingface/hub";
 import { applyTheme, readTheme, saveTheme, type Theme } from "../src/theme";
 import { rateLimitError } from "../src/rateLimit";
+import { hfFetch } from "./hfFetch";
 import toasterSvg from "virtual:toaster-svg";
 
 type MemType = "auto" | "vram" | "unified" | "cpu";
@@ -366,7 +367,7 @@ function chipFit(repo: string, chip: HfQuantChip): FitView {
   const mem = machine();
   if (mem.vramUnknown) return { mark: uncheckedMark(), headline: "Type the VRAM size to check this", lines: [], facts: f.facts };
   const s = settings();
-  const a = evaluateFit(f.facts, mem, s, deviceBudget(mem, s, null));
+  const a = evaluateFit(f.facts, mem, s, deviceBudget(mem, s));
   return {
     mark: a.grade != null ? gradeSvg(a.scale, a.grade, { px: 14, dark: readTheme() === "dark" }) : uncheckedMark(),
     headline: a.headline,
@@ -775,7 +776,7 @@ async function loadHf(user: string, apply: boolean) {
   if (!name) return;
   note.textContent = "Loading…";
   try {
-    const res = await fetch(`https://huggingface.co/api/users/${encodeURIComponent(name)}/overview`, { credentials: "omit" });
+    const res = await hfFetch(`https://huggingface.co/api/users/${encodeURIComponent(name)}/overview`, { credentials: "omit" });
     if (res.status === 404) throw new Error("No such Hugging Face user.");
     if (res.status === 429) throw new Error(rateLimitError(res.headers));
     if (!res.ok) throw new Error(`Hugging Face API: HTTP ${res.status}`);
