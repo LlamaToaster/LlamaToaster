@@ -174,7 +174,10 @@ describe("POST /api/runs/:id/probe-result (N2)", () => {
         status: "verified",
         verified_ctx_tokens: 41_000,
         margin_observed_frac: 0.06,
-        attempts: [{ candidate_ctx: 44_000, ok: false, oom: true, spill: false }, { candidate_ctx: 41_000, ok: true, oom: false, spill: false }],
+        attempts: [
+          { candidate_ctx: 44_000, ok: false, oom: true, spill: false },
+          { candidate_ctx: 41_000, ok: true, oom: false, spill: false },
+        ],
       },
       workerToken
     );
@@ -331,7 +334,11 @@ describe("POST /api/runs/:id/probe-result (N2)", () => {
       makeRun("probe-loads-live-over", { kind: "probe", worker: workerId, config: { probe: probeSpec } });
       const overLoweredCap = await post(
         "/api/runs/probe-loads-live-over/probe-result",
-        { status: "verified", verified_ctx_tokens: 10_000, attempts: [attempt(1000), attempt(2000), attempt(3000), attempt(4000)] },
+        {
+          status: "verified",
+          verified_ctx_tokens: 10_000,
+          attempts: [attempt(1000), attempt(2000), attempt(3000), attempt(4000)],
+        },
         workerToken
       );
       expect(overLoweredCap.status).toBe(400);
@@ -641,7 +648,11 @@ describe("POST /api/runs/:id/probe-result (N2)", () => {
   });
 
   it("records a failed probe without writing any verified ceiling", async () => {
-    makeRun("probe-fail", { kind: "probe", worker: workerId, config: { probe: { ...probeSpec, kv_pair: ["q4_0", "q4_0"] } } });
+    makeRun("probe-fail", {
+      kind: "probe",
+      worker: workerId,
+      config: { probe: { ...probeSpec, kv_pair: ["q4_0", "q4_0"] } },
+    });
     const res = await post(
       "/api/runs/probe-fail/probe-result",
       { status: "failed_oom", verified_ctx_tokens: null, error: "OOM at 44000 and at 33000" },
@@ -931,7 +942,6 @@ describe("GET /api/runs/:id/probe-dedup", () => {
     });
   });
 
-
   it("surfaces an earlier sibling's rungs to a same-root, same-build, same-kv probe", async () => {
     makeRun("dedup-root", { kind: "probe", worker: workerId, config: { probe: probeSpec }, status: "done" });
     await post(
@@ -1170,7 +1180,9 @@ describe("POST /api/runs/:id/quality-result (N4)", () => {
       workerToken
     );
     expect(baseline.status).toBe(200);
-    expect(((await baseline.json()) as { quality: { kld_vs_baseline: number | null } }).quality.kld_vs_baseline).toBeNull();
+    expect(
+      ((await baseline.json()) as { quality: { kld_vs_baseline: number | null } }).quality.kld_vs_baseline
+    ).toBeNull();
 
     makeRun("q-q8", { kind: "quality", worker: workerId });
     const quantized = await post(

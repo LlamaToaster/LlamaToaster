@@ -25,7 +25,13 @@ interface MachineFit {
   installing: string | null;
 }
 
-const emptyMachine = (): MachineFit => ({ results: new Map(), pending: new Set(), asked: new Map(), lost: new Set(), installing: null });
+const emptyMachine = (): MachineFit => ({
+  results: new Map(),
+  pending: new Set(),
+  asked: new Map(),
+  lost: new Set(),
+  installing: null,
+});
 
 export function useModelFit(workerIds: string[]) {
   const [machines, setMachines] = useState<Record<string, MachineFit>>({});
@@ -97,7 +103,11 @@ export function useModelFit(workerIds: string[]) {
   );
 
   const request = useCallback(
-    async (workerId: string, targets: { key: string; target: ModelFitTarget }[], opts: { autoInstall: boolean; force: boolean }) => {
+    async (
+      workerId: string,
+      targets: { key: string; target: ModelFitTarget }[],
+      opts: { autoInstall: boolean; force: boolean }
+    ) => {
       // A repo can list more quants than one request carries.
       for (let i = 0; i < targets.length; i += MAX_TARGETS_PER_REQUEST) {
         const res = await api.requestModelFit(workerId, {
@@ -122,7 +132,11 @@ export function useModelFit(workerIds: string[]) {
     [refresh]
   );
 
-  return { stateOf, request, installing: (workerId: string | undefined) => (workerId ? machines[workerId]?.installing ?? null : null) };
+  return {
+    stateOf,
+    request,
+    installing: (workerId: string | undefined) => (workerId ? (machines[workerId]?.installing ?? null) : null),
+  };
 }
 
 function machineBusy(m: MachineFit | undefined): boolean {

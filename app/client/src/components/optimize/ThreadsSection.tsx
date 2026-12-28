@@ -11,7 +11,13 @@ import {
   type ThreadCandidate,
   type ThreadCandidateKind,
 } from "../../../../../shared/threadPlan.js";
-import { THREAD_PP_TOKENS, THREAD_TG_TOKENS, type SpeedCandidate, type ThreadArgs, type ThreadSweepItem } from "../../../../../shared/speedRun.js";
+import {
+  THREAD_PP_TOKENS,
+  THREAD_TG_TOKENS,
+  type SpeedCandidate,
+  type ThreadArgs,
+  type ThreadSweepItem,
+} from "../../../../../shared/speedRun.js";
 
 export function threadArgsFromPlan(ctx: Pick<FlowContext, "topology">): ThreadArgs {
   const p = defaultThreadPlan(ctx.topology);
@@ -36,7 +42,11 @@ export function ThreadsSection({
   const tCands = useMemo(() => threadCandidates(ctx.topology, "t"), [ctx.topology]);
   const tbCands = useMemo(() => threadCandidates(ctx.topology, "tb"), [ctx.topology]);
   const [picked, setPicked] = useState<Set<string>>(
-    () => new Set([...tCands.filter((c) => c.preselected).map((c) => `t:${c.kind}`), ...tbCands.filter((c) => c.preselected).map((c) => `tb:${c.kind}`)])
+    () =>
+      new Set([
+        ...tCands.filter((c) => c.preselected).map((c) => `t:${c.kind}`),
+        ...tbCands.filter((c) => c.preselected).map((c) => `tb:${c.kind}`),
+      ])
   );
   const [open, setOpen] = useState(false);
   const [error, setError] = useState<string | null>(null);
@@ -49,7 +59,9 @@ export function ThreadsSection({
 
   const items: ThreadSweepItem[] = [
     ...tCands.filter((c) => picked.has(`t:${c.kind}`) || c.kind === "default").map((c) => toItem("t", c, plan.strict)),
-    ...tbCands.filter((c) => picked.has(`tb:${c.kind}`) || c.kind === "default").map((c) => toItem("tb", c, plan.strict)),
+    ...tbCands
+      .filter((c) => picked.has(`tb:${c.kind}`) || c.kind === "default")
+      .map((c) => toItem("tb", c, plan.strict)),
   ];
   const eta = items.length * (30 + ctx.repeats * 12);
 
@@ -64,7 +76,13 @@ export function ThreadsSection({
         kind: "runtime",
         sweep: templateSweep(ctx.repeats),
         thread_sweep: {
-          placement: { ngl: placement.ngl, ot: placement.ot, ctk: placement.ctk, ctv: placement.ctv, fa: placement.fa === "off" ? "off" : "on" },
+          placement: {
+            ngl: placement.ngl,
+            ot: placement.ot,
+            ctk: placement.ctk,
+            ctv: placement.ctv,
+            fa: placement.fa === "off" ? "off" : "on",
+          },
           repeats: ctx.repeats,
           items,
         },
@@ -79,7 +97,16 @@ export function ThreadsSection({
   const tRows = view?.rows.filter((r) => r.item.role === "t") ?? [];
   const tbRows = view?.rows.filter((r) => r.item.role === "tb") ?? [];
   const verdict = (rows: typeof tRows) =>
-    pickThreadWinner(rows.filter((r) => r.reading).map((r) => ({ kind: r.item.kind, mean: r.reading!.mean, stddev: r.reading!.stddev, samples: r.reading!.samples })));
+    pickThreadWinner(
+      rows
+        .filter((r) => r.reading)
+        .map((r) => ({
+          kind: r.item.kind,
+          mean: r.reading!.mean,
+          stddev: r.reading!.stddev,
+          samples: r.reading!.samples,
+        }))
+    );
   const tWin = view ? verdict(tRows) : null;
   const tbWin = view ? verdict(tbRows) : null;
 
@@ -106,8 +133,17 @@ export function ThreadsSection({
             {ctx.worker.hardware?.cpu.brand || "CPU"} · {plan.summary}
           </p>
           <p className="mt-1 text-sm">
-            <span className="font-mono">-t {value.t} -tb {value.tb}</span>
-            {value.mask ? <span className="font-mono text-muted"> · -C {value.mask}{value.maskBatch && value.maskBatch !== value.mask ? ` -Cb ${value.maskBatch}` : ""}{value.strict ? " --cpu-strict 1" : ""}</span> : null}
+            <span className="font-mono">
+              -t {value.t} -tb {value.tb}
+            </span>
+            {value.mask ? (
+              <span className="font-mono text-muted">
+                {" "}
+                · -C {value.mask}
+                {value.maskBatch && value.maskBatch !== value.mask ? ` -Cb ${value.maskBatch}` : ""}
+                {value.strict ? " --cpu-strict 1" : ""}
+              </span>
+            ) : null}
             {custom && <span className="ml-2 text-xs text-accent">custom</span>}
           </p>
           <p className="mt-1 text-sm text-fg-2">{plan.reason}</p>
@@ -137,7 +173,18 @@ export function ThreadsSection({
             />
           </label>
           {custom && (
-            <Btn kind="ghost" onClick={() => onChange({ t: plan.t.threads, tb: plan.tb.threads, mask: plan.t.mask, maskBatch: plan.tb.mask, strict: plan.strict })}>
+            <Btn
+              kind="ghost"
+              onClick={() =>
+                onChange({
+                  t: plan.t.threads,
+                  tb: plan.tb.threads,
+                  mask: plan.t.mask,
+                  maskBatch: plan.tb.mask,
+                  strict: plan.strict,
+                })
+              }
+            >
               Defaults
             </Btn>
           )}
@@ -145,16 +192,31 @@ export function ThreadsSection({
       </div>
 
       <div className="mt-4 border-t border-border pt-3">
-        <button type="button" onClick={() => setOpen((o) => !o)} aria-expanded={open} className="text-sm font-medium text-accent hover:text-accent-hover">
+        <button
+          type="button"
+          onClick={() => setOpen((o) => !o)}
+          aria-expanded={open}
+          className="text-sm font-medium text-accent hover:text-accent-hover"
+        >
           {open ? "Hide" : "Optional:"} measure other thread counts
         </button>
         {open && (
           <div className="mt-3 flex flex-col gap-3">
             {!cpuWork && (
-              <Notice>Every layer of this config is on the GPU, so threads have little effect here — the sweep is still available.</Notice>
+              <Notice>
+                Every layer of this config is on the GPU, so threads have little effect here — the sweep is still
+                available.
+              </Notice>
             )}
             <div className="grid gap-4 sm:grid-cols-2">
-              <CandidateList title={`-t → generation (${THREAD_TG_TOKENS} tokens)`} role="t" cands={tCands} picked={picked} setPicked={setPicked} disabled={active} />
+              <CandidateList
+                title={`-t → generation (${THREAD_TG_TOKENS} tokens)`}
+                role="t"
+                cands={tCands}
+                picked={picked}
+                setPicked={setPicked}
+                disabled={active}
+              />
               <CandidateList
                 title={`-tb → prompt (${THREAD_PP_TOKENS} tokens)`}
                 role="tb"
@@ -162,7 +224,11 @@ export function ThreadsSection({
                 picked={picked}
                 setPicked={setPicked}
                 disabled={active}
-                note={ctx.machine === "dgpu" ? "On a GPU box prompt work runs on the GPU, so -tb rarely matters." : undefined}
+                note={
+                  ctx.machine === "dgpu"
+                    ? "On a GPU box prompt work runs on the GPU, so -tb rarely matters."
+                    : undefined
+                }
               />
             </div>
             <div className="flex flex-wrap items-center gap-3">
@@ -264,7 +330,11 @@ export function ThreadBars({
   verdict,
 }: {
   title: string;
-  rows: { item: ThreadSweepItem; reading: { mean: number; stddev: number; samples: number } | null; outcome: { status: string; error: string | null } }[];
+  rows: {
+    item: ThreadSweepItem;
+    reading: { mean: number; stddev: number; samples: number } | null;
+    outcome: { status: string; error: string | null };
+  }[];
   verdict: ReturnType<typeof pickThreadWinner> | null;
 }) {
   if (rows.length === 0) return null;
@@ -275,7 +345,10 @@ export function ThreadBars({
       <Kicker>{title}</Kicker>
       <ul className="mt-2 flex flex-col gap-2">
         {rows.map((r) => (
-          <li key={`${r.item.role}-${r.item.kind}`} className="grid grid-cols-[96px_1fr_auto] items-center gap-2 font-mono text-xs">
+          <li
+            key={`${r.item.role}-${r.item.kind}`}
+            className="grid grid-cols-[96px_1fr_auto] items-center gap-2 font-mono text-xs"
+          >
             <span className={r.item.kind === "default" ? "text-fg" : "text-fg-2"}>
               {r.item.threads} · {r.item.label}
             </span>
@@ -286,7 +359,11 @@ export function ThreadBars({
               />
             </span>
             <span className="text-right text-fg">
-              {r.reading ? `${fmtTps(r.reading.mean)}${r.reading.samples > 1 ? ` ±${fmtTps(r.reading.stddev)}` : ""}` : r.outcome.status === "done" ? "—" : r.outcome.status}
+              {r.reading
+                ? `${fmtTps(r.reading.mean)}${r.reading.samples > 1 ? ` ±${fmtTps(r.reading.stddev)}` : ""}`
+                : r.outcome.status === "done"
+                  ? "—"
+                  : r.outcome.status}
             </span>
           </li>
         ))}

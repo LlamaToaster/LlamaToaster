@@ -13,9 +13,9 @@ import { join } from "node:path";
 const tmpDir = mkdtempSync(join(tmpdir(), "llamatoaster-ai-context-isolation-test-"));
 process.env.DB_PATH = join(tmpDir, "test.db");
 
-let repo: typeof import("../db/repo.js")["repo"];
+let repo: (typeof import("../db/repo.js"))["repo"];
 let buildContextSnapshot: (userId: string | undefined) => string;
-let getDb: typeof import("../db/migrate.js")["getDb"];
+let getDb: (typeof import("../db/migrate.js"))["getDb"];
 
 beforeAll(async () => {
   ({ repo } = await import("../db/repo.js"));
@@ -38,9 +38,17 @@ function claimWorker(machineId: string, userId: string, hostname: string): void 
 
 describe("buildContextSnapshot cross-user isolation", () => {
   it("a user's context includes only their own machine, never another user's", () => {
-    const ownerA = repo.userRepo.upsertByIdentity("github", { providerUserId: "ai-ctx-owner-a", login: "a", avatarUrl: null });
+    const ownerA = repo.userRepo.upsertByIdentity("github", {
+      providerUserId: "ai-ctx-owner-a",
+      login: "a",
+      avatarUrl: null,
+    });
     claimWorker("ai-ctx-machine-a", ownerA.id, "alices-gpu-tower");
-    const ownerB = repo.userRepo.upsertByIdentity("github", { providerUserId: "ai-ctx-owner-b", login: "b", avatarUrl: null });
+    const ownerB = repo.userRepo.upsertByIdentity("github", {
+      providerUserId: "ai-ctx-owner-b",
+      login: "b",
+      avatarUrl: null,
+    });
     claimWorker("ai-ctx-machine-b", ownerB.id, "bobs-secret-box");
 
     const snapshotA = buildContextSnapshot(ownerA.id);
@@ -53,7 +61,11 @@ describe("buildContextSnapshot cross-user isolation", () => {
   });
 
   it("single-tenant mode (userId undefined) includes every machine", () => {
-    const owner = repo.userRepo.upsertByIdentity("github", { providerUserId: "ai-ctx-anon-owner", login: "c", avatarUrl: null });
+    const owner = repo.userRepo.upsertByIdentity("github", {
+      providerUserId: "ai-ctx-anon-owner",
+      login: "c",
+      avatarUrl: null,
+    });
     claimWorker("ai-ctx-machine-anon", owner.id, "anyones-visible-box");
 
     const snapshot = buildContextSnapshot(undefined);
@@ -61,10 +73,24 @@ describe("buildContextSnapshot cross-user isolation", () => {
   });
 
   it("a user's context includes only their own results, never another user's", () => {
-    repo.registerModel({ id: "ai-ctx-model", filename: "ai-ctx-model.gguf", size_bytes: 1, source: "local", metadata: {} });
+    repo.registerModel({
+      id: "ai-ctx-model",
+      filename: "ai-ctx-model.gguf",
+      size_bytes: 1,
+      source: "local",
+      metadata: {},
+    });
 
-    const ownerA = repo.userRepo.upsertByIdentity("github", { providerUserId: "ai-ctx-results-a", login: "ra", avatarUrl: null });
-    const ownerB = repo.userRepo.upsertByIdentity("github", { providerUserId: "ai-ctx-results-b", login: "rb", avatarUrl: null });
+    const ownerA = repo.userRepo.upsertByIdentity("github", {
+      providerUserId: "ai-ctx-results-a",
+      login: "ra",
+      avatarUrl: null,
+    });
+    const ownerB = repo.userRepo.upsertByIdentity("github", {
+      providerUserId: "ai-ctx-results-b",
+      login: "rb",
+      avatarUrl: null,
+    });
 
     function createResult(runId: string, owner: { id: string }, workerName: string) {
       repo.createTest(owner.id, {

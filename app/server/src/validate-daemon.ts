@@ -3,11 +3,34 @@
 // than poisoning a chart. See validate-worker-state.ts for the same posture.
 
 import { validateLoadSettings } from "../../../shared/daemonSettings.js";
-import type { DaemonActualLoad, DaemonInterface, DaemonMemorySide, DaemonMemorySnapshot, DaemonPhase, DaemonStatus } from "../../../shared/daemonTypes.js";
+import type {
+  DaemonActualLoad,
+  DaemonInterface,
+  DaemonMemorySide,
+  DaemonMemorySnapshot,
+  DaemonPhase,
+  DaemonStatus,
+} from "../../../shared/daemonTypes.js";
 import type { DaemonEndpoint, DaemonUsageRow } from "../../../shared/daemonUsage.js";
 
-const PHASES: ReadonlySet<DaemonPhase> = new Set(["idle", "loading", "ready", "sleeping", "stopping", "suspended", "failed", "crashed"]);
-const ENDPOINTS: ReadonlySet<DaemonEndpoint> = new Set(["chat", "completions", "responses", "messages", "embeddings", "rerank"]);
+const PHASES: ReadonlySet<DaemonPhase> = new Set([
+  "idle",
+  "loading",
+  "ready",
+  "sleeping",
+  "stopping",
+  "suspended",
+  "failed",
+  "crashed",
+]);
+const ENDPOINTS: ReadonlySet<DaemonEndpoint> = new Set([
+  "chat",
+  "completions",
+  "responses",
+  "messages",
+  "embeddings",
+  "rerank",
+]);
 const MAX_USAGE_ROWS = 500;
 const MAX_TOKENS = 1e9;
 const MAX_MS = 7 * 86_400_000;
@@ -29,7 +52,12 @@ function record(v: unknown): Record<string, unknown> | null {
 function memorySide(v: unknown): DaemonMemorySide | null {
   const m = record(v);
   if (!m) return null;
-  return { total: bounded(m.total, MAX_MIB), app: bounded(m.app, MAX_MIB), other: bounded(m.other, MAX_MIB), free: bounded(m.free, MAX_MIB) };
+  return {
+    total: bounded(m.total, MAX_MIB),
+    app: bounded(m.app, MAX_MIB),
+    other: bounded(m.other, MAX_MIB),
+    free: bounded(m.free, MAX_MIB),
+  };
 }
 
 function memory(v: unknown): DaemonMemorySnapshot | null {
@@ -57,7 +85,10 @@ function memory(v: unknown): DaemonMemorySnapshot | null {
     spill: {
       measured: spill.measured === true,
       // Negative is the normal clean reading (VRAM holds more than the buffers).
-      in_system_ram_mib: typeof spill.in_system_ram_mib === "number" && Number.isFinite(spill.in_system_ram_mib) ? spill.in_system_ram_mib : null,
+      in_system_ram_mib:
+        typeof spill.in_system_ram_mib === "number" && Number.isFinite(spill.in_system_ram_mib)
+          ? spill.in_system_ram_mib
+          : null,
       spilled: spill.spilled === true,
     },
   };
@@ -118,7 +149,12 @@ export function parseDaemonStatus(raw: unknown): DaemonStatus | null {
     },
     interfaces: interfaces(s.interfaces),
     active_build_tag: str(s.active_build_tag, 128),
-    supported_settings: Array.isArray(s.supported_settings) ? s.supported_settings.filter((k): k is string => typeof k === "string").slice(0, 256).map((k) => k.slice(0, 64)) : [],
+    supported_settings: Array.isArray(s.supported_settings)
+      ? s.supported_settings
+          .filter((k): k is string => typeof k === "string")
+          .slice(0, 256)
+          .map((k) => k.slice(0, 64))
+      : [],
     restarts: bounded(s.restarts, 1e6) ?? 0,
     usage_dropped: bounded(s.usage_dropped, Number.MAX_SAFE_INTEGER) ?? 0,
     autostart_model_id: str(s.autostart_model_id, 128),
@@ -136,7 +172,8 @@ function usageRow(raw: unknown): DaemonUsageRow | null {
   const status = bounded(r.status, 999);
   const totalMs = bounded(r.total_ms, MAX_MS);
   const concurrency = bounded(r.concurrency, 100_000);
-  if (!id || !modelId || !loadHash || at == null || status == null || totalMs == null || concurrency == null) return null;
+  if (!id || !modelId || !loadHash || at == null || status == null || totalMs == null || concurrency == null)
+    return null;
   if (!ENDPOINTS.has(r.endpoint as DaemonEndpoint)) return null;
   return {
     id,

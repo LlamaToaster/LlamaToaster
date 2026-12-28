@@ -29,37 +29,77 @@ describe("usage tap", () => {
       usage: { completion_tokens: 24, prompt_tokens: 21, prompt_tokens_details: { cached_tokens: 0 } },
       timings: { cache_n: 16, prompt_n: 9, prompt_ms: 37.8, predicted_n: 24, predicted_ms: 135.4 },
     });
-    expect(u).toEqual({ processed_tokens: 9, cached_tokens: 16, generated_tokens: 24, prompt_ms: 37.8, predicted_ms: 135.4 });
+    expect(u).toEqual({
+      processed_tokens: 9,
+      cached_tokens: 16,
+      generated_tokens: 24,
+      prompt_ms: 37.8,
+      predicted_ms: 135.4,
+    });
   });
 
   it("reads a Responses body, where the cache is inside input_tokens", () => {
-    const u = extractUsage({ usage: { input_tokens: 20, output_tokens: 8, input_tokens_details: { cached_tokens: 14 } } });
-    expect(u).toEqual({ processed_tokens: 6, cached_tokens: 14, generated_tokens: 8, prompt_ms: null, predicted_ms: null });
+    const u = extractUsage({
+      usage: { input_tokens: 20, output_tokens: 8, input_tokens_details: { cached_tokens: 14 } },
+    });
+    expect(u).toEqual({
+      processed_tokens: 6,
+      cached_tokens: 14,
+      generated_tokens: 8,
+      prompt_ms: null,
+      predicted_ms: null,
+    });
   });
 
   it("reads an Anthropic body, where it is not", () => {
     const u = extractUsage({ usage: { cache_read_input_tokens: 14, input_tokens: 6, output_tokens: 8 } });
-    expect(u).toEqual({ processed_tokens: 6, cached_tokens: 14, generated_tokens: 8, prompt_ms: null, predicted_ms: null });
+    expect(u).toEqual({
+      processed_tokens: 6,
+      cached_tokens: 14,
+      generated_tokens: 8,
+      prompt_ms: null,
+      predicted_ms: null,
+    });
   });
 
   it("finds the final chunk of a stream split across packets", () => {
     const tap = new UsageTap("text/event-stream");
-    const final = 'data: {"choices":[],"timings":{"cache_n":24,"prompt_n":1,"prompt_ms":5.9,"predicted_n":24,"predicted_ms":133}}\n\ndata: [DONE]\n\n';
+    const final =
+      'data: {"choices":[],"timings":{"cache_n":24,"prompt_n":1,"prompt_ms":5.9,"predicted_n":24,"predicted_ms":133}}\n\ndata: [DONE]\n\n';
     tap.feed(Buffer.from('data: {"choices":[{"delta":{"content":"hi"}}]}\n\n'));
     tap.feed(Buffer.from(final.slice(0, 30)));
     tap.feed(Buffer.from(final.slice(30)));
-    expect(tap.finish()).toMatchObject({ processed_tokens: 1, cached_tokens: 24, generated_tokens: 24, predicted_ms: 133 });
+    expect(tap.finish()).toMatchObject({
+      processed_tokens: 1,
+      cached_tokens: 24,
+      generated_tokens: 24,
+      predicted_ms: 133,
+    });
   });
 
   it("merges Anthropic stream events and a Responses completed event", () => {
     const anthropic = new UsageTap("text/event-stream");
-    anthropic.feed(Buffer.from('event: message_start\ndata: {"type":"message_start","message":{"usage":{"cache_read_input_tokens":3,"input_tokens":4,"output_tokens":0}}}\n\n'));
+    anthropic.feed(
+      Buffer.from(
+        'event: message_start\ndata: {"type":"message_start","message":{"usage":{"cache_read_input_tokens":3,"input_tokens":4,"output_tokens":0}}}\n\n'
+      )
+    );
     anthropic.feed(Buffer.from('event: message_delta\ndata: {"type":"message_delta","usage":{"output_tokens":8}}\n\n'));
     expect(anthropic.finish()).toMatchObject({ processed_tokens: 4, cached_tokens: 3, generated_tokens: 8 });
 
     const responses = new UsageTap("text/event-stream");
-    responses.feed(Buffer.from('data: {"type":"response.completed","response":{"usage":{"input_tokens":20,"output_tokens":8}},"timings":{"cache_n":14,"prompt_n":6,"prompt_ms":13,"predicted_n":8,"predicted_ms":43}}\n\n'));
-    expect(responses.finish()).toEqual({ processed_tokens: 6, cached_tokens: 14, generated_tokens: 8, prompt_ms: 13, predicted_ms: 43 });
+    responses.feed(
+      Buffer.from(
+        'data: {"type":"response.completed","response":{"usage":{"input_tokens":20,"output_tokens":8}},"timings":{"cache_n":14,"prompt_n":6,"prompt_ms":13,"predicted_n":8,"predicted_ms":43}}\n\n'
+      )
+    );
+    expect(responses.finish()).toEqual({
+      processed_tokens: 6,
+      cached_tokens: 14,
+      generated_tokens: 8,
+      prompt_ms: 13,
+      predicted_ms: 43,
+    });
   });
 
   it("survives a body that is not JSON and one that is too large to keep", () => {
@@ -104,7 +144,8 @@ describe("log parsing", () => {
 
   it("handles lines split across chunks, and the latest prompt cache size", () => {
     const log = new DaemonLog();
-    const line = "0.07.332.520 I srv        update:  - cache state: 1 prompts, 20.027 MiB (limits: 8192.000 MiB, 8192 tokens, 349335 est)\n";
+    const line =
+      "0.07.332.520 I srv        update:  - cache state: 1 prompts, 20.027 MiB (limits: 8192.000 MiB, 8192 tokens, 349335 est)\n";
     log.feed(line.slice(0, 40));
     log.feed(line.slice(40));
     log.feed("0.12.568.498 I srv        update:  - cache state: 2 prompts, 48.448 MiB (limits: 8192.000 MiB)\n");
@@ -130,7 +171,9 @@ describe("log parsing", () => {
 
   it("replaces the KV cache on a later reservation rather than adding to it", () => {
     const log = new DaemonLog();
-    log.feed("a: Vulkan0 KV buffer size = 100.00 MiB\nb: Vulkan0 KV buffer size = 20.00 MiB\nc: Vulkan0 compute buffer size = 5.00 MiB\nd: Vulkan0 KV buffer size = 300.00 MiB\n");
+    log.feed(
+      "a: Vulkan0 KV buffer size = 100.00 MiB\nb: Vulkan0 KV buffer size = 20.00 MiB\nc: Vulkan0 compute buffer size = 5.00 MiB\nd: Vulkan0 KV buffer size = 300.00 MiB\n"
+    );
     expect(log.report().kvGpuMib).toBe(300);
   });
 
@@ -173,7 +216,13 @@ describe("memory arithmetic", () => {
   });
 
   it("reads a true zero with nothing loaded", () => {
-    const m = buildMemorySnapshot({ ...base, childRunning: false, childRssMib: null, gpuProcessMib: null, gpuUsedMib: 791 });
+    const m = buildMemorySnapshot({
+      ...base,
+      childRunning: false,
+      childRssMib: null,
+      gpuProcessMib: null,
+      gpuUsedMib: 791,
+    });
     expect(m.vram).toEqual({ total: 8176, app: 0, other: 791, free: 7385 });
     expect(m.ram.app).toBe(70);
   });
@@ -209,7 +258,12 @@ async function fakeUpstream(): Promise<Fake> {
     closed: () => closedCount,
     respond: (_req, res) => {
       res.writeHead(200, { "content-type": "application/json", "access-control-allow-origin": "*" });
-      res.end(JSON.stringify({ usage: { prompt_tokens: 5, completion_tokens: 2 }, timings: { cache_n: 1, prompt_n: 4, prompt_ms: 10, predicted_n: 2, predicted_ms: 20 } }));
+      res.end(
+        JSON.stringify({
+          usage: { prompt_tokens: 5, completion_tokens: 2 },
+          timings: { cache_n: 1, prompt_n: 4, prompt_ms: 10, predicted_n: 2, predicted_ms: 20 },
+        })
+      );
     },
   };
   fake.server = createServer((req, res) => {
@@ -245,7 +299,10 @@ async function harness(opts: { host?: string; cors?: string[]; maxBufferedBytes?
   const usage: DaemonUsageRow[] = [];
   const state: Harness["state"] = { up: true, hashes: [], sampling: null };
   const gateway = new DaemonGateway({
-    upstream: () => (state.up ? { port: fake.port, key: "internal", alias: "model-a", modelId: "sha", loadHash: "lh", createdAt: 1000 } : null),
+    upstream: () =>
+      state.up
+        ? { port: fake.port, key: "internal", alias: "model-a", modelId: "sha", loadHash: "lh", createdAt: 1000 }
+        : null,
     unavailable: () => ({ message: "no model", retryAfterSeconds: 30 }),
     sampling: () => state.sampling,
     keyHashes: () => state.hashes,
@@ -279,11 +336,26 @@ function post(h: Harness, path: string, body: unknown, headers: Record<string, s
 describe("gateway", () => {
   it("proxies a request and records a usage row with no text in it", async () => {
     const h = await harness();
-    const res = await post(h, "/v1/chat/completions", { model: "model-a", messages: [{ role: "user", content: "SECRET" }] });
+    const res = await post(h, "/v1/chat/completions", {
+      model: "model-a",
+      messages: [{ role: "user", content: "SECRET" }],
+    });
     expect(res.status).toBe(200);
     await res.json();
     await vi.waitFor(() => expect(h.usage).toHaveLength(1));
-    expect(h.usage[0]).toMatchObject({ endpoint: "chat", processed_tokens: 4, cached_tokens: 1, generated_tokens: 2, prompt_ms: 10, predicted_ms: 20, status: 200, cancelled: false, concurrency: 1, model_id: "sha", load_hash: "lh" });
+    expect(h.usage[0]).toMatchObject({
+      endpoint: "chat",
+      processed_tokens: 4,
+      cached_tokens: 1,
+      generated_tokens: 2,
+      prompt_ms: 10,
+      predicted_ms: 20,
+      status: 200,
+      cancelled: false,
+      concurrency: 1,
+      model_id: "sha",
+      load_hash: "lh",
+    });
     expect(JSON.stringify(h.usage[0])).not.toContain("SECRET");
   });
 
@@ -340,7 +412,16 @@ describe("gateway", () => {
 
   it("does not expose llama-server's admin routes", async () => {
     const h = await harness();
-    for (const path of ["/slots", "/props", "/metrics", "/lora-adapters", "/tokenize", "/", "/v1/health/../slots", "/__proto__"]) {
+    for (const path of [
+      "/slots",
+      "/props",
+      "/metrics",
+      "/lora-adapters",
+      "/tokenize",
+      "/",
+      "/v1/health/../slots",
+      "/__proto__",
+    ]) {
       expect((await fetch(`http://127.0.0.1:${h.port}${path}`)).status === 404 || path.includes("health")).toBe(true);
       expect((await post(h, path, {})).status).toBe(404);
     }
@@ -353,7 +434,9 @@ describe("gateway", () => {
     const res = await post(h, "/v1/chat/completions", {});
     expect(res.status).toBe(503);
     expect(res.headers.get("retry-after")).toBe("30");
-    expect(((await (await fetch(`http://127.0.0.1:${h.port}/v1/models`)).json()) as { data: unknown[] }).data).toEqual([]);
+    expect(((await (await fetch(`http://127.0.0.1:${h.port}/v1/models`)).json()) as { data: unknown[] }).data).toEqual(
+      []
+    );
     expect((await fetch(`http://127.0.0.1:${h.port}/health`)).status).toBe(503);
   });
 
@@ -361,13 +444,20 @@ describe("gateway", () => {
     const h = await harness();
     expect((await post(h, "/v1/chat/completions", {}, { origin: "https://evil.example" })).status).toBe(403);
     expect(h.fake.requests).toHaveLength(0);
-    const form = await fetch(`http://127.0.0.1:${h.port}/v1/chat/completions`, { method: "POST", headers: { "content-type": "text/plain" }, body: "{}" });
+    const form = await fetch(`http://127.0.0.1:${h.port}/v1/chat/completions`, {
+      method: "POST",
+      headers: { "content-type": "text/plain" },
+      body: "{}",
+    });
     expect(form.status).toBe(415);
   });
 
   it("allows an origin on the list, with a preflight", async () => {
     const h = await harness({ cors: ["http://localhost:3000"] });
-    const pre = await fetch(`http://127.0.0.1:${h.port}/v1/chat/completions`, { method: "OPTIONS", headers: { origin: "http://localhost:3000" } });
+    const pre = await fetch(`http://127.0.0.1:${h.port}/v1/chat/completions`, {
+      method: "OPTIONS",
+      headers: { origin: "http://localhost:3000" },
+    });
     expect(pre.status).toBe(204);
     expect(pre.headers.get("access-control-allow-origin")).toBe("http://localhost:3000");
     const res = await post(h, "/v1/chat/completions", {}, { origin: "http://localhost:3000" });
@@ -378,10 +468,13 @@ describe("gateway", () => {
   it("refuses a rebound hostname on a loopback bind", async () => {
     const h = await harness();
     const status = await new Promise<number>((resolve) => {
-      const req = httpRequest({ host: "127.0.0.1", port: h.port, path: "/v1/models", headers: { host: "evil.example" } }, (res) => {
-        res.resume();
-        resolve(res.statusCode ?? 0);
-      });
+      const req = httpRequest(
+        { host: "127.0.0.1", port: h.port, path: "/v1/models", headers: { host: "evil.example" } },
+        (res) => {
+          res.resume();
+          resolve(res.statusCode ?? 0);
+        }
+      );
       req.end();
     });
     expect(status).toBe(403);
@@ -396,7 +489,15 @@ describe("gateway", () => {
 
   it("reports a port already in use", async () => {
     const h = await harness();
-    const other = new DaemonGateway({ upstream: () => null, unavailable: () => ({ message: "", retryAfterSeconds: 1 }), sampling: () => null, keyHashes: () => [], watched: () => false, onUsage: () => undefined, log: quietLog });
+    const other = new DaemonGateway({
+      upstream: () => null,
+      unavailable: () => ({ message: "", retryAfterSeconds: 1 }),
+      sampling: () => null,
+      keyHashes: () => [],
+      watched: () => false,
+      onUsage: () => undefined,
+      log: quietLog,
+    });
     await other.apply({ host: "127.0.0.1", port: h.port, cors_origins: [], autostart: false });
     expect(other.status().listening).toBe(false);
     expect(other.status().error).toContain("in use");
@@ -411,7 +512,11 @@ describe("gateway", () => {
 
   it("rejects a body that is not a JSON object", async () => {
     const h = await harness();
-    const res = await fetch(`http://127.0.0.1:${h.port}/v1/chat/completions`, { method: "POST", headers: { "content-type": "application/json" }, body: "[1,2]" });
+    const res = await fetch(`http://127.0.0.1:${h.port}/v1/chat/completions`, {
+      method: "POST",
+      headers: { "content-type": "application/json" },
+      body: "[1,2]",
+    });
     expect(res.status).toBe(400);
   });
 
@@ -423,7 +528,9 @@ describe("gateway", () => {
       res.writeHead(200, { "content-type": "text/event-stream" });
       res.write('data: {"choices":[{"delta":{"content":"a"}}]}\n\n');
       void gate.then(() => {
-        res.write('data: {"choices":[],"timings":{"cache_n":2,"prompt_n":40,"prompt_ms":10,"predicted_n":9,"predicted_ms":90}}\n\ndata: [DONE]\n\n');
+        res.write(
+          'data: {"choices":[],"timings":{"cache_n":2,"prompt_n":40,"prompt_ms":10,"predicted_n":9,"predicted_ms":90}}\n\ndata: [DONE]\n\n'
+        );
         res.end();
       });
     };
@@ -435,7 +542,13 @@ describe("gateway", () => {
     release();
     while (!(await reader.read()).done);
     await vi.waitFor(() => expect(h.usage).toHaveLength(1));
-    expect(h.usage[0]).toMatchObject({ stream: true, processed_tokens: 40, cached_tokens: 2, generated_tokens: 9, cancelled: false });
+    expect(h.usage[0]).toMatchObject({
+      stream: true,
+      processed_tokens: 40,
+      cached_tokens: 2,
+      generated_tokens: 9,
+      cancelled: false,
+    });
     expect(h.gateway.inFlight).toBe(0);
   });
 
@@ -536,7 +649,11 @@ describe("gateway under hostile clients", () => {
     expect(during).toBeGreaterThan(0);
     await until(() => h.gateway.bufferedBodyBytes === 0);
     expect((await post(h, "/v1/chat/completions", { model: "other", messages: [] })).status).toBe(404);
-    const invalid = await fetch(`http://127.0.0.1:${h.port}/v1/chat/completions`, { method: "POST", headers: { "content-type": "application/json" }, body: "not json" });
+    const invalid = await fetch(`http://127.0.0.1:${h.port}/v1/chat/completions`, {
+      method: "POST",
+      headers: { "content-type": "application/json" },
+      body: "not json",
+    });
     expect(invalid.status).toBe(400);
     expect(h.gateway.bufferedBodyBytes).toBe(0);
   });
@@ -555,13 +672,19 @@ describe("store", () => {
     cleanups.push(() => rmSync(dir, { recursive: true, force: true }));
     return join(dir, "state.json");
   }
-  const row = (id: string) => ({ id } as DaemonUsageRow);
+  const row = (id: string) => ({ id }) as DaemonUsageRow;
 
   it("survives a restart", () => {
     const path = temp();
     const a = new DaemonStore(path, () => undefined);
     a.addUsage(row("1"));
-    a.setConfig({ version: 3, gateway: { host: "127.0.0.1", port: 1, cors_origins: [], autostart: true }, key_hashes: ["h"], sampling_model_id: null, sampling: null });
+    a.setConfig({
+      version: 3,
+      gateway: { host: "127.0.0.1", port: 1, cors_origins: [], autostart: true },
+      key_hashes: ["h"],
+      sampling_model_id: null,
+      sampling: null,
+    });
     const b = new DaemonStore(path, () => undefined);
     expect(b.config?.version).toBe(3);
     expect(b.usageBatch().map((r) => r.id)).toEqual(["1"]);
@@ -599,7 +722,8 @@ describe("store", () => {
 
   it("drops the oldest spill baselines past its bound", () => {
     const store = new DaemonStore(temp(), () => undefined);
-    for (let i = 0; i < MAX_SPILL_BASELINES + 2; i++) store.setSpillBaseline(`k${i}`, { mib: i, sharedMib: 5, toleranceMib: 0 });
+    for (let i = 0; i < MAX_SPILL_BASELINES + 2; i++)
+      store.setSpillBaseline(`k${i}`, { mib: i, sharedMib: 5, toleranceMib: 0 });
     expect(store.spillBaseline("k0")).toBeNull();
     expect(store.spillBaseline("k1")).toBeNull();
     expect(store.spillBaseline("k2")).toEqual({ mib: 2, sharedMib: 5, toleranceMib: 0 });
@@ -625,7 +749,13 @@ describe("store", () => {
   it("holds no key", () => {
     const path = temp();
     const store = new DaemonStore(path, () => undefined);
-    store.setConfig({ version: 1, gateway: { host: "127.0.0.1", port: 1, cors_origins: [], autostart: false }, key_hashes: [hashApiKey("the-key")], sampling_model_id: null, sampling: null });
+    store.setConfig({
+      version: 1,
+      gateway: { host: "127.0.0.1", port: 1, cors_origins: [], autostart: false },
+      key_hashes: [hashApiKey("the-key")],
+      sampling_model_id: null,
+      sampling: null,
+    });
     expect(readFileSync(path, "utf8")).not.toContain("the-key");
   });
 });
@@ -660,14 +790,21 @@ class FakeProc extends EventEmitter {
 const spec = (over: Partial<DaemonLoadSpec> = {}): DaemonLoadSpec => ({
   model_id: "sha-a",
   model_name: "a.gguf",
-  model: { id: "sha-a", hf_file: "a.gguf", filename: "a.gguf", source: "huggingface" } as unknown as DaemonLoadSpec["model"],
+  model: {
+    id: "sha-a",
+    hf_file: "a.gguf",
+    filename: "a.gguf",
+    source: "huggingface",
+  } as unknown as DaemonLoadSpec["model"],
   alias: "model-a",
   settings: { ctx_size: 4096 },
   sampling: { values: {} },
   ...over,
 });
 
-function managerHarness(opts: { failStart?: boolean; help?: string; free?: FreeMemory; backend?: DaemonHost["backend"] } = {}) {
+function managerHarness(
+  opts: { failStart?: boolean; help?: string; free?: FreeMemory; backend?: DaemonHost["backend"] } = {}
+) {
   const dir = mkdtempSync(join(tmpdir(), "llamatoaster-daemon-mgr-"));
   cleanups.push(() => rmSync(dir, { recursive: true, force: true }));
   const procs: FakeProc[] = [];
@@ -699,7 +836,14 @@ function managerHarness(opts: { failStart?: boolean; help?: string; free?: FreeM
       const port = Number(args[args.indexOf("--port") + 1]);
       proc.server = createServer((req, res) => {
         res.setHeader("content-type", "application/json");
-        if (req.url === "/props") res.end(JSON.stringify({ is_sleeping: false, total_slots: 2, default_generation_settings: { n_ctx: 4096, params: { temperature: 0.8, top_k: 40 } } }));
+        if (req.url === "/props")
+          res.end(
+            JSON.stringify({
+              is_sleeping: false,
+              total_slots: 2,
+              default_generation_settings: { n_ctx: 4096, params: { temperature: 0.8, top_k: 40 } },
+            })
+          );
         else res.end(JSON.stringify({ status: "ok" }));
       }).listen(port, "127.0.0.1");
       return proc as unknown as ChildProcess;
@@ -824,7 +968,13 @@ describe("manager: a reload nobody asked to wait for", () => {
 // A queued load job carries the config from when it was queued.
 describe("manager: config from a queued job", () => {
   const config = (version: number) =>
-    ({ version, gateway: { host: "127.0.0.1", port: 48123, cors_origins: [], autostart: false }, api_keys: [], sampling: null, sampling_model_id: null }) as unknown as Parameters<DaemonManager["applyConfig"]>[0];
+    ({
+      version,
+      gateway: { host: "127.0.0.1", port: 48123, cors_origins: [], autostart: false },
+      api_keys: [],
+      sampling: null,
+      sampling_model_id: null,
+    }) as unknown as Parameters<DaemonManager["applyConfig"]>[0];
 
   it("is ignored when something newer has arrived", async () => {
     const { manager, store } = managerHarness();
@@ -870,7 +1020,15 @@ describe("manager", () => {
         n_layer: 10,
         trained_ctx: 4096,
         kv_layout: null,
-        tensor_layer_bytes: { dense: Array(10).fill(GIB), moe: Array(10).fill(0), embed: 0, output: 0, other: 0, row_tables: 11 * GIB, row_tables_lazy: true },
+        tensor_layer_bytes: {
+          dense: Array(10).fill(GIB),
+          moe: Array(10).fill(0),
+          embed: 0,
+          output: 0,
+          other: 0,
+          row_tables: 11 * GIB,
+          row_tables_lazy: true,
+        },
       } as never);
     const igpu = (gib: number): FreeMemory => ({ ramMib: gib * 1024, vramMib: null, shared: true });
 
@@ -1035,7 +1193,13 @@ describe("manager", () => {
   it("sets up the autostart only when asked to", async () => {
     const { manager, store, procs } = managerHarness();
     store.setLastSpec(spec());
-    store.setConfig({ version: 1, gateway: { host: "127.0.0.1", port: 0, cors_origins: [], autostart: false }, key_hashes: [], sampling_model_id: null, sampling: null });
+    store.setConfig({
+      version: 1,
+      gateway: { host: "127.0.0.1", port: 0, cors_origins: [], autostart: false },
+      key_hashes: [],
+      sampling_model_id: null,
+      sampling: null,
+    });
     await manager.start();
     await manager.restoreIfPending();
     expect(procs).toHaveLength(0);

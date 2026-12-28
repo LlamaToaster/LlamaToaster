@@ -132,7 +132,11 @@ beforeAll(async () => {
   });
 
   // Three measured curve points on the server engine, all METHOD_VERSION 2.
-  makeRun("curve-run", "runtime", [0, 1, 2].map((idx) => item(idx, { n_prompt: [8192, 16384, 32768][idx] })));
+  makeRun(
+    "curve-run",
+    "runtime",
+    [0, 1, 2].map((idx) => item(idx, { n_prompt: [8192, 16384, 32768][idx] }))
+  );
   [8192, 16384, 32768].forEach((ctx, idx) => {
     repo.recordTestItemTerminal("curve-run", idx, {
       status: "done",
@@ -176,25 +180,25 @@ describe("GET /api/models/:id/curve (N1)", () => {
   });
 
   it("keeps ordinary runtime rows out of the curve via the method-version stamp", async () => {
-    const body = (await (
-      await fetch(`${baseUrl}/api/models/m1/curve?worker=${workerId}&engine=server`)
-    ).json()) as { points: { tg: number | null }[] };
+    const body = (await (await fetch(`${baseUrl}/api/models/m1/curve?worker=${workerId}&engine=server`)).json()) as {
+      points: { tg: number | null }[];
+    };
     expect(body.points.some((p) => p.tg === 99)).toBe(false);
   });
 
   it("renders the ladder past maximum context as unavailable-with-reason, never a silent gap", async () => {
-    const body = (await (
-      await fetch(`${baseUrl}/api/models/m1/curve?worker=${workerId}&engine=server`)
-    ).json()) as { ladder: { effectiveCtx: number; available: boolean; unavailableReason: string | null }[] };
+    const body = (await (await fetch(`${baseUrl}/api/models/m1/curve?worker=${workerId}&engine=server`)).json()) as {
+      ladder: { effectiveCtx: number; available: boolean; unavailableReason: string | null }[];
+    };
     const beyond = body.ladder.find((c) => c.effectiveCtx === 65_536)!;
     expect(beyond.available).toBe(false);
     expect(beyond.unavailableReason).toBeTruthy();
   });
 
   it("says whether any ladder cell is still uncovered, so the CTA can disable itself with a reason", async () => {
-    const body = (await (
-      await fetch(`${baseUrl}/api/models/m1/curve?worker=${workerId}&engine=server`)
-    ).json()) as { all_points_covered: boolean };
+    const body = (await (await fetch(`${baseUrl}/api/models/m1/curve?worker=${workerId}&engine=server`)).json()) as {
+      all_points_covered: boolean;
+    };
     // 2k and 4k are still uncovered here.
     expect(body.all_points_covered).toBe(false);
   });
@@ -266,4 +270,3 @@ describe("GET /api/runs/:id/knee (N5)", () => {
     expect(body.samples.map((s) => s.aggregateTps)).toEqual([39, 68, 101, 108]);
   });
 });
-

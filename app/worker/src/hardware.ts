@@ -74,25 +74,27 @@ export async function detectHardware(): Promise<HardwareInfo> {
     bestEffort(() => si.osInfo()),
     bestEffort(() => si.memLayout()),
   ]);
-  const gpu = graphics.controllers.filter((c) => c.vendor).map((c) => {
-    // A concrete dedicated VRAM budget (>0) is the ground truth that the
-    // card is NOT shared/unified memory. systeminformation's Windows
-    // vramDynamic derivation (graphics.js:1227, v5.32.0) treats
-    // Win32_VideoController.VideoMemoryType === '2' as dynamic, but '2' is
-    // the enum value for *dedicated* VRAM -- so it flags exactly the cards
-    // with the most on-die memory as "shared". Correct the verdict whenever
-    // a real dedicated pool was reported, keeping the tag only for adapters
-    // that genuinely have no dedicated VRAM of their own (macOS unified
-    // memory, Windows iGPUs that report no pool at all).
-    const vram_mb = typeof c.vram === "number" && c.vram > 0 ? c.vram : null;
-    const vram_dynamic = (c.vramDynamic ?? false) && vram_mb == null;
-    return {
-      vendor: c.vendor ?? "",
-      model: c.model ?? "",
-      vram_mb,
-      vram_dynamic,
-    };
-  });
+  const gpu = graphics.controllers
+    .filter((c) => c.vendor)
+    .map((c) => {
+      // A concrete dedicated VRAM budget (>0) is the ground truth that the
+      // card is NOT shared/unified memory. systeminformation's Windows
+      // vramDynamic derivation (graphics.js:1227, v5.32.0) treats
+      // Win32_VideoController.VideoMemoryType === '2' as dynamic, but '2' is
+      // the enum value for *dedicated* VRAM -- so it flags exactly the cards
+      // with the most on-die memory as "shared". Correct the verdict whenever
+      // a real dedicated pool was reported, keeping the tag only for adapters
+      // that genuinely have no dedicated VRAM of their own (macOS unified
+      // memory, Windows iGPUs that report no pool at all).
+      const vram_mb = typeof c.vram === "number" && c.vram > 0 ? c.vram : null;
+      const vram_dynamic = (c.vramDynamic ?? false) && vram_mb == null;
+      return {
+        vendor: c.vendor ?? "",
+        model: c.model ?? "",
+        vram_mb,
+        vram_dynamic,
+      };
+    });
   // Apple Silicon: CPU and GPU draw from one pool, so there is no separate VRAM.
   const unifiedMemory = osPlatform() === "darwin" && osArch() === "arm64";
   // The Metal working-set limit, straight from the OS (no llama.cpp build needed);
@@ -116,10 +118,7 @@ export async function detectHardware(): Promise<HardwareInfo> {
     cpu: {
       manufacturer: cpu.manufacturer ?? "",
       brand: cpu.brand ?? "",
-      flags:
-        typeof cpu.flags === "string" && cpu.flags.length
-          ? cpu.flags.split(/\s+/).filter(Boolean)
-          : [],
+      flags: typeof cpu.flags === "string" && cpu.flags.length ? cpu.flags.split(/\s+/).filter(Boolean) : [],
       // Logical processor count (si.cpu().cores falls back to os.cpus().length) --
       // the real ceiling for llama-bench's -t, including SMT/hyperthreads.
       cores: typeof cpu.cores === "number" && cpu.cores > 0 ? cpu.cores : 0,
@@ -142,7 +141,11 @@ export async function detectHardware(): Promise<HardwareInfo> {
  * listed total (the field llama.cpp's `--list-devices` fills later), capped at the
  * installed RAM. Unchanged when there is no limit.
  */
-export function withMetalLimit<G extends object>(gpu: G[], limitMib: number | null, memTotalMib: number | null): (G & { vram_listed_total_mb?: number | null })[] {
+export function withMetalLimit<G extends object>(
+  gpu: G[],
+  limitMib: number | null,
+  memTotalMib: number | null
+): (G & { vram_listed_total_mb?: number | null })[] {
   if (!limitMib || limitMib <= 0) return gpu;
   const capped = Math.round(memTotalMib != null && memTotalMib > 0 ? Math.min(limitMib, memTotalMib) : limitMib);
   return gpu.map((g) => ({ ...g, vram_listed_total_mb: capped }));
@@ -195,8 +198,23 @@ export function describeMemType(layout: { type?: string | null; clockSpeed?: num
 // Words that name a vendor/product line rather than a specific card -- dropped
 // before comparing si's adapter name with llama.cpp's device description.
 const GPU_NAME_NOISE = new Set([
-  "nvidia", "geforce", "amd", "radeon", "intel", "advanced", "micro", "devices", "inc", "corporation",
-  "graphics", "gpu", "series", "laptop", "r", "tm", "apple",
+  "nvidia",
+  "geforce",
+  "amd",
+  "radeon",
+  "intel",
+  "advanced",
+  "micro",
+  "devices",
+  "inc",
+  "corporation",
+  "graphics",
+  "gpu",
+  "series",
+  "laptop",
+  "r",
+  "tm",
+  "apple",
 ]);
 
 function gpuNameTokens(name: string): string[] {

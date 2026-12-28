@@ -9,7 +9,10 @@ const ENTITY = { amp: "&", lt: "<", gt: ">", quot: '"', apos: "'" };
 const decode = (s) => s.replace(/&(amp|lt|gt|quot|apos);/g, (_, e) => ENTITY[e]);
 
 export function svgTree(source) {
-  const src = source.replace(/<!--[\s\S]*?-->/g, "").replace(/<\?xml[^>]*\?>/, "").trim();
+  const src = source
+    .replace(/<!--[\s\S]*?-->/g, "")
+    .replace(/<\?xml[^>]*\?>/, "")
+    .trim();
   const root = { children: [] };
   const stack = [root];
   let i = 0;
@@ -37,6 +40,7 @@ export function svgTree(source) {
     if (!selfClose) stack.push(el);
   }
   if (stack.length !== 1) throw new Error(`svgTree: <${stack.at(-1).tag}> is never closed`);
-  if (root.children.length !== 1 || root.children[0].tag !== "svg") throw new Error("svgTree: expected a single <svg> root");
+  if (root.children.length !== 1 || root.children[0].tag !== "svg")
+    throw new Error("svgTree: expected a single <svg> root");
   return root.children[0];
 }

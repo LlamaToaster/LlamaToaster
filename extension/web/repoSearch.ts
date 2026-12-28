@@ -4,7 +4,22 @@
 import { modelParts, tableCandidates } from "../src/fileMap";
 import type { NotModelKind } from "../src/headerKind";
 import { HeaderError, readModelFacts, shownError, type ModelFacts } from "../src/hfHeader";
-import { groupHfFilesByTier, HF_PAGE_SIZE, HF_SORT_OPTIONS, listHfGgufFiles, PARAMS_LABELS, PARAMS_STOPS, paramsBFromText, paramsInRange, searchHfGgufModels, type HfFileEntry, type HfQuantChip, type HfSearchPage, type HfSearchResult, type HfSortField } from "./hfSearch";
+import {
+  groupHfFilesByTier,
+  HF_PAGE_SIZE,
+  HF_SORT_OPTIONS,
+  listHfGgufFiles,
+  PARAMS_LABELS,
+  PARAMS_STOPS,
+  paramsBFromText,
+  paramsInRange,
+  searchHfGgufModels,
+  type HfFileEntry,
+  type HfQuantChip,
+  type HfSearchPage,
+  type HfSearchResult,
+  type HfSortField,
+} from "./hfSearch";
 import { $, el, prefs, renderRepos, savePrefs } from "./page";
 
 /* ---------- search and the quant table (as the LlamaToaster app's Models page) ---------- */
@@ -37,7 +52,9 @@ export const fitKey = (repo: string, file: string) => `${repo}|${file}`;
 const MAX_AUTO_FETCH_PAGES = 8;
 
 function parseRepo(input: string): string | null {
-  const m = /^(?:https?:\/\/)?(?:www\.)?(?:huggingface\.co|hf\.co)\/([\w.-]+\/[\w.-]+)/i.exec(input.trim()) ?? /^([\w.-]+\/[\w.-]+)\s*$/.exec(input.trim());
+  const m =
+    /^(?:https?:\/\/)?(?:www\.)?(?:huggingface\.co|hf\.co)\/([\w.-]+\/[\w.-]+)/i.exec(input.trim()) ??
+    /^([\w.-]+\/[\w.-]+)\s*$/.exec(input.trim());
   return m ? m[1] : null;
 }
 
@@ -46,7 +63,8 @@ function setSearchMsg(msg: string) {
 }
 
 const paramsFiltered = () => prefs.paramsLo !== 0 || prefs.paramsHi !== PARAMS_STOPS.length - 1;
-const matches = (r: HfSearchResult) => r.id === directRepo || paramsInRange(paramsBFromText(r.id), prefs.paramsLo, prefs.paramsHi);
+const matches = (r: HfSearchResult) =>
+  r.id === directRepo || paramsInRange(paramsBFromText(r.id), prefs.paramsLo, prefs.paramsHi);
 export const filteredResults = () => pages.flatMap((p) => p.results).filter(matches);
 export const visibleResults = () => filteredResults().slice(pageIndex * HF_PAGE_SIZE, (pageIndex + 1) * HF_PAGE_SIZE);
 export const lastCursor = () => pages[pages.length - 1]?.nextCursor ?? null;
@@ -88,7 +106,13 @@ async function runFreshSearch() {
     pageIndex = 0;
     await fillTo(0, epoch);
     if (epoch !== searchEpoch) return;
-    setSearchMsg(filteredResults().length ? "" : page.results.length ? "No results match your parameter filter. Widen it above." : "No repos found.");
+    setSearchMsg(
+      filteredResults().length
+        ? ""
+        : page.results.length
+          ? "No results match your parameter filter. Widen it above."
+          : "No repos found."
+    );
     if (directRepo) void toggleRepo(directRepo);
   } catch (err) {
     if (epoch !== searchEpoch) return;
@@ -110,7 +134,12 @@ async function refilter() {
   try {
     await fillTo(0, epoch);
     if (epoch !== searchEpoch) return;
-    if (!filteredResults().length) setSearchMsg(lastCursor() ? "No matches yet. Click Next to keep looking, or widen the filter." : "No results match your parameter filter. Widen it above.");
+    if (!filteredResults().length)
+      setSearchMsg(
+        lastCursor()
+          ? "No matches yet. Click Next to keep looking, or widen the filter."
+          : "No results match your parameter filter. Widen it above."
+      );
   } catch (err) {
     if (epoch === searchEpoch) setSearchMsg(`Search error: ${err instanceof Error ? err.message : String(err)}`);
   } finally {
@@ -128,7 +157,12 @@ async function goNext() {
     const { capped } = await fillTo(pageIndex + 1, epoch);
     if (epoch !== searchEpoch) return;
     if (filteredResults().length > (pageIndex + 1) * HF_PAGE_SIZE) pageIndex++;
-    else setSearchMsg(capped ? "Haven't pulled enough matching results yet. Click Next to keep looking, or widen the filter." : "No further results match your parameter filter.");
+    else
+      setSearchMsg(
+        capped
+          ? "Haven't pulled enough matching results yet. Click Next to keep looking, or widen the filter."
+          : "No further results match your parameter filter."
+      );
   } catch (err) {
     if (epoch === searchEpoch) setSearchMsg(`Search error: ${err instanceof Error ? err.message : String(err)}`);
   } finally {
@@ -161,9 +195,20 @@ export async function toggleRepo(repo: string) {
 }
 
 /** The header facts of one quant, or why there are none. */
-async function readChip(repo: string, chip: HfQuantChip, listing: { path: string; size: number | null }[], long = false): Promise<ChipFit> {
+async function readChip(
+  repo: string,
+  chip: HfQuantChip,
+  listing: { path: string; size: number | null }[],
+  long = false
+): Promise<ChipFit> {
   try {
-    return { facts: await readModelFacts(repo, chip.file, { parts: modelParts(chip.file, listing), tables: tableCandidates(listing), long }) };
+    return {
+      facts: await readModelFacts(repo, chip.file, {
+        parts: modelParts(chip.file, listing),
+        tables: tableCandidates(listing),
+        long,
+      }),
+    };
   } catch (err) {
     if (err instanceof HeaderError && err.kind) return { kind: err.kind };
     return { error: shownError(err), long: err instanceof HeaderError && err.reason === "too_large" };
@@ -177,7 +222,15 @@ export async function readLongHeader(repo: string, chip: HfQuantChip) {
   const key = fitKey(repo, chip.file);
   chipFits.delete(key);
   renderRepos();
-  chipFits.set(key, await readChip(repo, chip, files.map((f) => ({ path: f.path, size: f.size_bytes })), true));
+  chipFits.set(
+    key,
+    await readChip(
+      repo,
+      chip,
+      files.map((f) => ({ path: f.path, size: f.size_bytes })),
+      true
+    )
+  );
   if (expandedRepo === repo) renderRepos();
 }
 
@@ -186,7 +239,9 @@ async function readRepoHeaders(repo: string) {
   const files = filesByRepo.get(repo);
   if (!Array.isArray(files)) return;
   const listing = files.map((f) => ({ path: f.path, size: f.size_bytes }));
-  const queue = groupHfFilesByTier(files).flatMap((t) => t.chips).filter((c) => c.kind === "quant" && !chipFits.has(fitKey(repo, c.file)));
+  const queue = groupHfFilesByTier(files)
+    .flatMap((t) => t.chips)
+    .filter((c) => c.kind === "quant" && !chipFits.has(fitKey(repo, c.file)));
   const worker = async () => {
     for (;;) {
       const chip = queue.shift();

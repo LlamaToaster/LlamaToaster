@@ -31,13 +31,16 @@ function user(name: string) {
 function ownedWorker(userId: string) {
   const machineId = `box-${++seq}`;
   const worker = repo.workerRepo.getOrCreateByMachineId(machineId, machineId);
-  getDb().prepare(`UPDATE workers SET user_id = ?, approved_at = ?, public_key = 'key' WHERE id = ?`).run(userId, Date.now(), worker.id);
+  getDb()
+    .prepare(`UPDATE workers SET user_id = ?, approved_at = ?, public_key = 'key' WHERE id = ?`)
+    .run(userId, Date.now(), worker.id);
   return worker.id;
 }
 function workerSession(userId: string, workerId: string) {
   return repo.sessionRepo.create(userId, { isWorker: true, workerId, label: "w" });
 }
-const refresh = (token: string) => app.inject({ method: "POST", url: "/api/auth/refresh", headers: { authorization: `Bearer ${token}` } });
+const refresh = (token: string) =>
+  app.inject({ method: "POST", url: "/api/auth/refresh", headers: { authorization: `Bearer ${token}` } });
 
 beforeAll(async () => {
   ({ repo } = await import("../db/repo.js"));
@@ -56,7 +59,15 @@ beforeAll(async () => {
   await app.register(fastifyCookie);
   await app.register(fastifyRateLimit, { global: false });
   app.addHook("preHandler", authMiddleware);
-  for (const plugin of [authRoutes, sessionRoutes, deviceRoutes, deviceApprovalRoutes, optimizeRoutes, workersRoutes, modelsRoutes]) {
+  for (const plugin of [
+    authRoutes,
+    sessionRoutes,
+    deviceRoutes,
+    deviceApprovalRoutes,
+    optimizeRoutes,
+    workersRoutes,
+    modelsRoutes,
+  ]) {
     await app.register(plugin);
   }
   app.setErrorHandler(appErrorHandler);
@@ -99,7 +110,9 @@ describe("refresh tokens", () => {
     const workerId = ownedWorker(u.id);
     const s = workerSession(u.id, workerId);
     const first = await refresh(s.refresh!);
-    getDb().prepare(`UPDATE sessions SET rotated_at = NULL WHERE refresh_hash = ?`).run(hashToken(first.json().refresh_token));
+    getDb()
+      .prepare(`UPDATE sessions SET rotated_at = NULL WHERE refresh_hash = ?`)
+      .run(hashToken(first.json().refresh_token));
     expect((await refresh(s.refresh!)).statusCode).toBe(401);
   });
 
@@ -122,7 +135,13 @@ describe("public routes", () => {
       expect((await app.inject({ method: "POST", url, headers, payload: big })).statusCode).toBe(413);
     }
     // The largest machine the hardware validator accepts still fits.
-    const cores = Array.from({ length: 1024 }, (_, id) => ({ id, logical: [id, id + 1024], l3: 0, die: 0, effClass: 0 }));
+    const cores = Array.from({ length: 1024 }, (_, id) => ({
+      id,
+      logical: [id, id + 1024],
+      l3: 0,
+      die: 0,
+      effClass: 0,
+    }));
     const hardware = {
       platform: "linux",
       arch: "x64",
@@ -137,7 +156,16 @@ describe("public routes", () => {
       payload: JSON.stringify({ machine_id: "huge-box", hostname: "h", platform: "linux", arch: "x64", hardware }),
     });
     expect(huge.statusCode).toBe(200);
-    expect((await app.inject({ method: "POST", url: "/api/device/challenge", headers, payload: JSON.stringify({ machine_id: "m" }) })).statusCode).toBe(200);
+    expect(
+      (
+        await app.inject({
+          method: "POST",
+          url: "/api/device/challenge",
+          headers,
+          payload: JSON.stringify({ machine_id: "m" }),
+        })
+      ).statusCode
+    ).toBe(200);
   });
 
   it("a real provider name is the only thing /auth/:provider recognises", async () => {
@@ -167,7 +195,8 @@ describe("Hugging Face proxy limits", () => {
     globalThis.fetch = (async () => new Response("[]", { status: 200 })) as typeof fetch;
     try {
       const heavy = user("hf-heavy");
-      const search = (h: Record<string, string>) => app.inject({ method: "GET", url: "/api/hf/search?q=x", headers: h });
+      const search = (h: Record<string, string>) =>
+        app.inject({ method: "GET", url: "/api/hf/search?q=x", headers: h });
       for (let i = 0; i < 600; i++) expect((await search(heavy.h)).statusCode).toBe(200);
       expect((await search(heavy.h)).statusCode).toBe(429);
       expect((await search(user("hf-other").h)).statusCode).toBe(200);
@@ -176,9 +205,13 @@ describe("Hugging Face proxy limits", () => {
       expect(tree.statusCode).toBe(200);
       const updater = user("hf-updates");
       for (let i = 0; i < 240; i++) {
-        expect((await app.inject({ method: "GET", url: "/api/models/hf-updates", headers: updater.h })).statusCode).toBe(200);
+        expect(
+          (await app.inject({ method: "GET", url: "/api/models/hf-updates", headers: updater.h })).statusCode
+        ).toBe(200);
       }
-      expect((await app.inject({ method: "GET", url: "/api/models/hf-updates", headers: updater.h })).statusCode).toBe(429);
+      expect((await app.inject({ method: "GET", url: "/api/models/hf-updates", headers: updater.h })).statusCode).toBe(
+        429
+      );
     } finally {
       globalThis.fetch = realFetch;
     }
@@ -189,7 +222,9 @@ describe("queue lifecycle", () => {
   function runningJob(workerId: string) {
     const runId = `run-${++seq}`;
     getDb()
-      .prepare(`INSERT INTO runs (id, root_run_id, worker_id, model_id, config, status, started_at) VALUES (?, ?, ?, 'm', '{}', 'scheduled', 1)`)
+      .prepare(
+        `INSERT INTO runs (id, root_run_id, worker_id, model_id, config, status, started_at) VALUES (?, ?, ?, 'm', '{}', 'scheduled', 1)`
+      )
       .run(runId, runId, workerId);
     const jobId = repo.queueRepo.enqueueJob(workerId, { type: "benchmark", payload: {}, runId });
     return { runId, jobId };
@@ -235,7 +270,9 @@ describe("queue lifecycle", () => {
     const jobId = repo.queueRepo.enqueueJob(workerId, { type: "fit_check", payload: { models: [] } });
     repo.queueRepo.claimNextJob(workerId);
     expect(repo.queueRepo.listStalledJobs(Date.now() - 1000).some((j) => j.id === jobId)).toBe(false);
-    getDb().prepare(`UPDATE worker_jobs SET progress_at = ? WHERE id = ?`).run(Date.now() - 5000, jobId);
+    getDb()
+      .prepare(`UPDATE worker_jobs SET progress_at = ? WHERE id = ?`)
+      .run(Date.now() - 5000, jobId);
     expect(repo.queueRepo.listStalledJobs(Date.now() - 1000).some((j) => j.id === jobId)).toBe(true);
   });
 
@@ -243,13 +280,17 @@ describe("queue lifecycle", () => {
     const u = user("unsupported");
     const workerId = ownedWorker(u.id);
     const { runId } = runningJob(workerId);
-    getDb().prepare(`INSERT INTO run_items (id, run_id, idx, status) VALUES (?, ?, 0, 'failed_unsupported')`).run(`i-${seq}`, runId);
+    getDb()
+      .prepare(`INSERT INTO run_items (id, run_id, idx, status) VALUES (?, ?, 0, 'failed_unsupported')`)
+      .run(`i-${seq}`, runId);
     expect(repo.getTest(undefined, runId)?.items_failed).toBe(1);
     expect(repo.listComparisonMembers("none")).toEqual([]);
   });
 
   it("run-scoped job lookups use the run index", () => {
-    const plan = getDb().prepare(`EXPLAIN QUERY PLAN SELECT id FROM worker_jobs WHERE run_id = ? AND status = 'claimed'`).all("x") as { detail: string }[];
+    const plan = getDb()
+      .prepare(`EXPLAIN QUERY PLAN SELECT id FROM worker_jobs WHERE run_id = ? AND status = 'claimed'`)
+      .all("x") as { detail: string }[];
     expect(plan.map((p) => p.detail).join(" ")).toContain("idx_worker_jobs_run");
   });
 
@@ -260,7 +301,11 @@ describe("queue lifecycle", () => {
     const list = await app.inject({ method: "GET", url: `/api/workers/${workerId}/fit-checks?ctx=4096`, headers: u.h });
     expect(list.json().pending).toBe(false);
     repo.queueRepo.enqueueJob(workerId, { type: "fit_check", payload: { models: [] } });
-    const after = await app.inject({ method: "GET", url: `/api/workers/${workerId}/fit-checks?ctx=4096`, headers: u.h });
+    const after = await app.inject({
+      method: "GET",
+      url: `/api/workers/${workerId}/fit-checks?ctx=4096`,
+      headers: u.h,
+    });
     expect(after.json().pending).toBe(true);
   });
 });
@@ -275,14 +320,23 @@ describe("abandoned enrolments", () => {
       headers: { "content-type": "application/json" },
       payload: JSON.stringify({ machine_id: machineId, hostname: "h", platform: "linux", arch: "x64" }),
     });
-  const row = (machineId: string) => getDb().prepare(`SELECT id, user_code FROM workers WHERE machine_id = ?`).get(machineId) as { id: string; user_code: string | null } | undefined;
-  const expire = (machineId: string) => getDb().prepare(`UPDATE workers SET enrolment_expires_at = ? WHERE machine_id = ?`).run(Date.now() - 1000, machineId);
+  const row = (machineId: string) =>
+    getDb().prepare(`SELECT id, user_code FROM workers WHERE machine_id = ?`).get(machineId) as
+      { id: string; user_code: string | null } | undefined;
+  const expire = (machineId: string) =>
+    getDb()
+      .prepare(`UPDATE workers SET enrolment_expires_at = ? WHERE machine_id = ?`)
+      .run(Date.now() - 1000, machineId);
 
   it("removes one nobody approved, and a row an earlier sweep already emptied", async () => {
     expect((await start("e1-gone")).statusCode).toBe(200);
     expect((await start("e1-emptied")).statusCode).toBe(200);
     expire("e1-gone");
-    getDb().prepare(`UPDATE workers SET user_code = NULL, enrolment_code_hash = NULL, enrolment_expires_at = NULL WHERE machine_id = ?`).run("e1-emptied");
+    getDb()
+      .prepare(
+        `UPDATE workers SET user_code = NULL, enrolment_code_hash = NULL, enrolment_expires_at = NULL WHERE machine_id = ?`
+      )
+      .run("e1-emptied");
     repo.workerRepo.pruneExpiredEnrolments();
     expect(row("e1-gone")).toBeUndefined();
     expect(row("e1-emptied")).toBeUndefined();
@@ -298,7 +352,9 @@ describe("abandoned enrolments", () => {
     // Stage 1 machines: one that has reported in, one that has runs.
     for (const machineId of ["e1-heartbeat", "e1-runs"]) repo.workerRepo.getOrCreateByMachineId(machineId, machineId);
     getDb().prepare(`UPDATE workers SET last_heartbeat_at = ? WHERE machine_id = 'e1-heartbeat'`).run(Date.now());
-    getDb().prepare(`INSERT INTO runs (id, worker_id, status, started_at) VALUES ('e1-run', ?, 'done', ?)`).run(row("e1-runs")!.id, Date.now());
+    getDb()
+      .prepare(`INSERT INTO runs (id, worker_id, status, started_at) VALUES ('e1-run', ?, 'done', ?)`)
+      .run(row("e1-runs")!.id, Date.now());
     for (const machineId of ["e1-heartbeat", "e1-runs"]) {
       expect((await start(machineId)).statusCode).toBe(200);
       expire(machineId);

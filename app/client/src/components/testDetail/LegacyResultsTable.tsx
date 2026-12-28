@@ -13,11 +13,24 @@ export function LegacyResultsTable({ results }: { results: ResultRow[] }) {
         <table className="w-full text-left text-xs">
           <thead>
             <tr className="border-b border-border text-muted">
-               {["test", "n_prompt", "n_gen", "threads", "ngl", "batch", "ubatch", "ctk", "ctv", "fa", "Tok/s", "stddev", "ram MiB", "vram MiB"].map(
-                (h) => (
-                  <Th key={h} label={h} description={LEGACY_COLUMN_DESCRIPTIONS[h]} className="!px-3 !py-2" />
-                )
-              )}
+              {[
+                "test",
+                "n_prompt",
+                "n_gen",
+                "threads",
+                "ngl",
+                "batch",
+                "ubatch",
+                "ctk",
+                "ctv",
+                "fa",
+                "Tok/s",
+                "stddev",
+                "ram MiB",
+                "vram MiB",
+              ].map((h) => (
+                <Th key={h} label={h} description={LEGACY_COLUMN_DESCRIPTIONS[h]} className="!px-3 !py-2" />
+              ))}
             </tr>
           </thead>
           <tbody className="divide-y divide-border">

@@ -1,7 +1,12 @@
 import type { FastifyInstance } from "fastify";
 import { repo } from "../db/repo.js";
 import { queueEvents } from "../queue-events.js";
-import { getReleases, filterReleasesForWorker, filterOtherBuildsForWorker, buildInstallPayload } from "../github-releases.js";
+import {
+  getReleases,
+  filterReleasesForWorker,
+  filterOtherBuildsForWorker,
+  buildInstallPayload,
+} from "../github-releases.js";
 import { BadRequestError, ConflictError, NotFoundError } from "../errors.js";
 import { resolveAuthUser, assertOwnsWorker, userOrIpKeyGenerator } from "../auth-middleware.js";
 import { authenticateWorker } from "../worker-auth.js";
@@ -34,7 +39,8 @@ function validateModelDownloadCallback(payload: unknown): string | null {
   if (p.ok) {
     // It becomes the catalog row's id, so it must be the file's real digest: an
     // upper-case one made a second row the index never matches.
-    if (typeof p.sha256 !== "string" || !/^[0-9a-f]{64}$/i.test(p.sha256)) return "sha256 must be 64 hex characters when ok is true";
+    if (typeof p.sha256 !== "string" || !/^[0-9a-f]{64}$/i.test(p.sha256))
+      return "sha256 must be 64 hex characters when ok is true";
     if (p.size_bytes !== undefined && typeof p.size_bytes !== "number") return "size_bytes must be a number";
   } else if (p.error !== undefined && typeof p.error !== "string") {
     return "error must be a string";
@@ -211,21 +217,18 @@ export async function workersRoutes(app: FastifyInstance): Promise<void> {
   // Cosmetic rename -- doesn't require the machine to be online (unlike the
   // requireOnlineWorker-gated routes above), since it's a server-side-only
   // label with no worker-side effect at all.
-  app.patch<{ Params: { id: string }; Body: { display_name?: string } }>(
-    "/api/workers/:id",
-    async (request, reply) => {
-      const worker = repo.workerRepo.getWorker(request.params.id);
-      if (!worker) throw new NotFoundError("unknown machine");
-      assertOwnsWorker(resolveAuthUser(request)?.user.id, worker.id);
-      const raw = request.body?.display_name;
-      if (typeof raw !== "string") throw new BadRequestError("display_name is required");
-      const displayName = raw.trim();
-      if (!displayName) throw new BadRequestError("display_name can't be empty");
-      if (displayName.length > 100) throw new BadRequestError("display_name is too long (max 100 characters)");
-      const updated = repo.workerRepo.renameWorker(worker.id, displayName);
-      return reply.code(200).send({ worker: updated });
-    }
-  );
+  app.patch<{ Params: { id: string }; Body: { display_name?: string } }>("/api/workers/:id", async (request, reply) => {
+    const worker = repo.workerRepo.getWorker(request.params.id);
+    if (!worker) throw new NotFoundError("unknown machine");
+    assertOwnsWorker(resolveAuthUser(request)?.user.id, worker.id);
+    const raw = request.body?.display_name;
+    if (typeof raw !== "string") throw new BadRequestError("display_name is required");
+    const displayName = raw.trim();
+    if (!displayName) throw new BadRequestError("display_name can't be empty");
+    if (displayName.length > 100) throw new BadRequestError("display_name is too long (max 100 characters)");
+    const updated = repo.workerRepo.renameWorker(worker.id, displayName);
+    return reply.code(200).send({ worker: updated });
+  });
 
   app.delete<{ Params: { id: string }; Querystring: { file?: string } }>(
     "/api/workers/:id/models",
@@ -267,7 +270,9 @@ export async function workersRoutes(app: FastifyInstance): Promise<void> {
     { config: { rateLimit: HF_PROXY_RATE_LIMIT } },
     async (request, reply) => {
       const q = (request.query.q ?? "").trim();
-      const sort = HF_SORT_FIELDS.has(request.query.sort as HfSortField) ? (request.query.sort as HfSortField) : undefined;
+      const sort = HF_SORT_FIELDS.has(request.query.sort as HfSortField)
+        ? (request.query.sort as HfSortField)
+        : undefined;
       const direction = request.query.direction === "1" ? 1 : request.query.direction === "-1" ? -1 : undefined;
       const cursor = request.query.cursor || undefined;
       try {
@@ -280,19 +285,23 @@ export async function workersRoutes(app: FastifyInstance): Promise<void> {
     }
   );
 
-  app.get<{ Params: { "*": string } }>("/api/hf/repo/*", { config: { rateLimit: HF_PROXY_RATE_LIMIT } }, async (request, reply) => {
-    const repoId = request.params["*"];
-    if (!repoId || !HF_REPO_PATTERN.test(repoId)) {
-      return reply.code(400).send({ error: "invalid repo id" });
+  app.get<{ Params: { "*": string } }>(
+    "/api/hf/repo/*",
+    { config: { rateLimit: HF_PROXY_RATE_LIMIT } },
+    async (request, reply) => {
+      const repoId = request.params["*"];
+      if (!repoId || !HF_REPO_PATTERN.test(repoId)) {
+        return reply.code(400).send({ error: "invalid repo id" });
+      }
+      try {
+        const files: HfFileEntry[] = await listHfGgufFiles(repoId, WORKER_READ_TIMEOUT_MS, "tree-ui");
+        return { files };
+      } catch (err) {
+        const message = err instanceof Error ? err.message : String(err);
+        return reply.code(502).send({ error: message });
+      }
     }
-    try {
-      const files: HfFileEntry[] = await listHfGgufFiles(repoId, WORKER_READ_TIMEOUT_MS, "tree-ui");
-      return { files };
-    } catch (err) {
-      const message = err instanceof Error ? err.message : String(err);
-      return reply.code(502).send({ error: message });
-    }
-  });
+  );
 
   // Queues the download; the worker reports live byte progress via its
   // heartbeat's ActiveJobReport (phase "downloading") instead of the old
@@ -321,7 +330,10 @@ export async function workersRoutes(app: FastifyInstance): Promise<void> {
         try {
           files = await listHfGgufFiles(hf_repo, WORKER_READ_TIMEOUT_MS * 3, "download-expected-sha");
         } catch (err) {
-          request.log.warn({ hf_repo, err: err instanceof Error ? err.message : String(err) }, "download expected-sha lookup failed");
+          request.log.warn(
+            { hf_repo, err: err instanceof Error ? err.message : String(err) },
+            "download expected-sha lookup failed"
+          );
           return reply.code(502).send({ error: "couldn't reach Hugging Face to verify that file -- try again" });
         }
         expected_sha256 = files.find((f) => f.path === hf_file)?.sha256 ?? null;
@@ -393,19 +405,16 @@ export async function workersRoutes(app: FastifyInstance): Promise<void> {
   // legacy download-specific one for backwards compat. The refresh_models job
   // may be pending/claimed for a while (hashing large files), so the Models
   // page polls this instead of a fixed 2s timeout.
-  app.get<{ Params: { id: string; jobId: string } }>(
-    "/api/workers/:id/jobs/:jobId",
-    async (request, reply) => {
-      const worker = repo.workerRepo.getWorker(request.params.id);
-      if (!worker) throw new NotFoundError("unknown machine");
-      assertOwnsWorker(resolveAuthUser(request)?.user.id, worker.id);
-      const job = repo.queueRepo.getJob(request.params.jobId);
-      if (!job || job.workerId !== worker.id) {
-        throw new NotFoundError("unknown job");
-      }
-      return reply.code(200).send({ status: job.status, job_type: job.jobType });
+  app.get<{ Params: { id: string; jobId: string } }>("/api/workers/:id/jobs/:jobId", async (request, reply) => {
+    const worker = repo.workerRepo.getWorker(request.params.id);
+    if (!worker) throw new NotFoundError("unknown machine");
+    assertOwnsWorker(resolveAuthUser(request)?.user.id, worker.id);
+    const job = repo.queueRepo.getJob(request.params.jobId);
+    if (!job || job.workerId !== worker.id) {
+      throw new NotFoundError("unknown job");
     }
-  );
+    return reply.code(200).send({ status: job.status, job_type: job.jobType });
+  });
 
   // Lets the client tell a download that's genuinely gone (completed, failed,
   // cancelled, or never existed) apart from one that's still queued behind
@@ -414,19 +423,16 @@ export async function workersRoutes(app: FastifyInstance): Promise<void> {
   // actually claimed/running), so without this the Models page poll loop had
   // no way to distinguish "queued, waiting for a slot" from "dropped" and
   // wrongly finalized it after a few missed polls.
-  app.get<{ Params: { id: string; jobId: string } }>(
-    "/api/workers/:id/downloads/:jobId",
-    async (request, reply) => {
-      const worker = repo.workerRepo.getWorker(request.params.id);
-      if (!worker) throw new NotFoundError("unknown machine");
-      assertOwnsWorker(resolveAuthUser(request)?.user.id, worker.id);
-      const job = repo.queueRepo.getJob(request.params.jobId);
-      if (!job || job.workerId !== worker.id || job.jobType !== "download_model") {
-        throw new NotFoundError("unknown download");
-      }
-      return reply.code(200).send({ status: job.status });
+  app.get<{ Params: { id: string; jobId: string } }>("/api/workers/:id/downloads/:jobId", async (request, reply) => {
+    const worker = repo.workerRepo.getWorker(request.params.id);
+    if (!worker) throw new NotFoundError("unknown machine");
+    assertOwnsWorker(resolveAuthUser(request)?.user.id, worker.id);
+    const job = repo.queueRepo.getJob(request.params.jobId);
+    if (!job || job.workerId !== worker.id || job.jobType !== "download_model") {
+      throw new NotFoundError("unknown download");
     }
-  );
+    return reply.code(200).send({ status: job.status });
+  });
 
   // Worker -> server callback reporting a download's terminal outcome.
   // Retried by the worker with backoff (safeReportDownloadResult), so this
@@ -478,7 +484,10 @@ export async function workersRoutes(app: FastifyInstance): Promise<void> {
       // say-so (the body's `worker` field is self-reported; caller.id isn't).
       const expectedShas = repo.queueRepo.downloadJobExpectedShas(caller.id, hf_repo, hf_file);
       if (!expectedShas) {
-        app.log.warn({ worker: caller.id, hf_repo, hf_file }, "model download callback rejected: no matching download job");
+        app.log.warn(
+          { worker: caller.id, hf_repo, hf_file },
+          "model download callback rejected: no matching download job"
+        );
         return reply.code(404).send({ error: "no matching download job" });
       }
       // ...and it must be the file that was queued, not some other hash
@@ -486,7 +495,10 @@ export async function workersRoutes(app: FastifyInstance): Promise<void> {
       // queued before expected_sha256 existed (null) is let through once
       // for the rollout; every new job carries one.
       if (ok && !expectedShas.some((e) => e === null || e.toLowerCase() === sha256!.toLowerCase())) {
-        app.log.warn({ worker: caller.id, hf_repo, hf_file, sha256 }, "model download callback rejected: sha256 mismatch");
+        app.log.warn(
+          { worker: caller.id, hf_repo, hf_file, sha256 },
+          "model download callback rejected: sha256 mismatch"
+        );
         return reply.code(409).send({ error: "sha256 doesn't match the file that was queued" });
       }
       if (!ok) {
@@ -508,7 +520,9 @@ export async function workersRoutes(app: FastifyInstance): Promise<void> {
         // read a count (non-standard/corrupt file, or an old worker that
         // never sends it).
         const { param_count: hfParamCount } =
-          typeof param_count === "number" ? { param_count: null } : await getHfGgufMeta(hf_repo, WORKER_READ_TIMEOUT_MS, "register-fallback-metadata");
+          typeof param_count === "number"
+            ? { param_count: null }
+            : await getHfGgufMeta(hf_repo, WORKER_READ_TIMEOUT_MS, "register-fallback-metadata");
         const resolvedParamCount = typeof param_count === "number" ? param_count : hfParamCount;
         let metadata: ModelMetadata = {
           ...(typeof n_layer === "number" ? { n_layer } : {}),
@@ -559,19 +573,22 @@ export async function workersRoutes(app: FastifyInstance): Promise<void> {
           },
           "model download complete"
         );
-        repo.registerModel({
-          id: sha256,
-          filename: hf_file,
-          size_bytes: size_bytes ?? 0,
-          source: "huggingface",
-          hf_repo,
-          hf_file,
-          metadata,
-          // This route only ever runs because a user explicitly queued this
-          // exact hf_repo/hf_file for download -- see repo.ts's registerModel
-          // doc comment for why this locks the row against a later scan
-          // re-attributing it to a fork/mirror sharing the same hash.
-        }, { verifiedBy: "download" });
+        repo.registerModel(
+          {
+            id: sha256,
+            filename: hf_file,
+            size_bytes: size_bytes ?? 0,
+            source: "huggingface",
+            hf_repo,
+            hf_file,
+            metadata,
+            // This route only ever runs because a user explicitly queued this
+            // exact hf_repo/hf_file for download -- see repo.ts's registerModel
+            // doc comment for why this locks the row against a later scan
+            // re-attributing it to a fork/mirror sharing the same hash.
+          },
+          { verifiedBy: "download" }
+        );
         return reply.code(200).send({ ok: true });
       } catch (err) {
         const message = err instanceof Error ? err.message : String(err);
@@ -580,5 +597,4 @@ export async function workersRoutes(app: FastifyInstance): Promise<void> {
       }
     }
   );
-
 }

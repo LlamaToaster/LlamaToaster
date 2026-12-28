@@ -257,7 +257,13 @@ export function TestDetail() {
   const repeats = run?.config.sweep.repeats ?? 1;
   const totalRuns = items.length * repeats;
 
-  const { etaMs, usingLiveFallback } = remainingTime({ items, resultByIdx, repeats, currentItem, lastLive: lastLiveRef.current });
+  const { etaMs, usingLiveFallback } = remainingTime({
+    items,
+    resultByIdx,
+    repeats,
+    currentItem,
+    lastLive: lastLiveRef.current,
+  });
 
   const statusCounts = useMemo(() => countStatuses(items), [items]);
 
@@ -368,9 +374,7 @@ export function TestDetail() {
         />
       )}
 
-      {run?.kind === "probe" && (
-        <ProbeSection run={run} testId={id} members={batchMembers} refreshKey={pollTick} />
-      )}
+      {run?.kind === "probe" && <ProbeSection run={run} testId={id} members={batchMembers} refreshKey={pollTick} />}
 
       {/* M3 -- the scored cards. Only once measuring has stopped: scoring a
           half-finished run would rank on a moving target. */}
@@ -516,9 +520,7 @@ export function TestDetail() {
       )}
 
       {results.length > 0 && fillCurveCtx == null && (
-        <div className="relative mt-6 h-72">
-          {chartConfig && <Chart config={chartConfig} />}
-        </div>
+        <div className="relative mt-6 h-72">{chartConfig && <Chart config={chartConfig} />}</div>
       )}
 
       {(results.length > 0 || statusCounts.failed > 0) && (

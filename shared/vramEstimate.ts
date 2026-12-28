@@ -47,7 +47,12 @@ export {
   VRAM_DISCREPANCY_RATIO,
   type ResidentGpuLayersInput,
 } from "./gpuResidency.js";
-export { maxAffordableContext, residentWeightsMibFromPeak, type MaxCtxEstimate, type MaxCtxInput } from "./maxContext.js";
+export {
+  maxAffordableContext,
+  residentWeightsMibFromPeak,
+  type MaxCtxEstimate,
+  type MaxCtxInput,
+} from "./maxContext.js";
 export {
   computeDualPoolFit,
   RAM_ESTIMATE_FIXED_OVERHEAD_MIB,

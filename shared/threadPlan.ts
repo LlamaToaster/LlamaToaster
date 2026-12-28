@@ -91,7 +91,7 @@ function domainsOf(topo: CpuTopology): { domains: Domain[]; label: "CCD" | "CCX"
     .sort((a, b) => a[0] - b[0])
     .map(([id, cores]) => {
       const l3 = cores[0].l3;
-      const kib = l3 != null ? topo.l3SizesKib?.[String(l3)] ?? null : null;
+      const kib = l3 != null ? (topo.l3SizesKib?.[String(l3)] ?? null) : null;
       return { id, cores, l3Kib: kib };
     });
   return { domains, label };
@@ -113,7 +113,12 @@ function masksUsable(topo: CpuTopology, cores: readonly CpuCore[]): boolean {
   return cores.every((c) => (c.group ?? 0) === 0 && c.logical.every((l) => l < 64));
 }
 
-function setting(topo: CpuTopology, cores: readonly CpuCore[], kind: ThreadCandidateKind, label: string): ThreadSetting {
+function setting(
+  topo: CpuTopology,
+  cores: readonly CpuCore[],
+  kind: ThreadCandidateKind,
+  label: string
+): ThreadSetting {
   const n = Math.max(1, cores.length);
   return { threads: n, mask: masksUsable(topo, cores) ? coreMask(cores) : null, kind, label };
 }
@@ -121,7 +126,10 @@ function setting(topo: CpuTopology, cores: readonly CpuCore[], kind: ThreadCandi
 function pCoresOf(topo: CpuTopology): { p: CpuCore[]; e: CpuCore[] } {
   const classes = [...new Set(topo.cores.map((c) => c.effClass))].sort((a, b) => b - a);
   if (classes.length < 2) return { p: topo.cores, e: [] };
-  return { p: topo.cores.filter((c) => c.effClass === classes[0]), e: topo.cores.filter((c) => c.effClass !== classes[0]) };
+  return {
+    p: topo.cores.filter((c) => c.effClass === classes[0]),
+    e: topo.cores.filter((c) => c.effClass !== classes[0]),
+  };
 }
 
 function preferredDomain(domains: Domain[]): Domain {
@@ -155,11 +163,12 @@ export function defaultThreadPlan(topo: CpuTopology): ThreadPlan {
   const { p, e } = pCoresOf(topo);
   const hybrid = e.length > 0;
   const { domains, label } = domainsOf(topo);
-  const note = topo.logicalCount > 64 && !topo.cores.every((c) => (c.group ?? 0) === (topo.cores[0].group ?? 0))
-    ? "More than 64 logical CPUs across processor groups: thread counts are set, affinity masks are not."
-    : topo.estimated
-      ? "The CCD split is estimated from the core count and L3 size, not read from the OS."
-      : null;
+  const note =
+    topo.logicalCount > 64 && !topo.cores.every((c) => (c.group ?? 0) === (topo.cores[0].group ?? 0))
+      ? "More than 64 logical CPUs across processor groups: thread counts are set, affinity masks are not."
+      : topo.estimated
+        ? "The CCD split is estimated from the core count and L3 size, not read from the OS."
+        : null;
 
   if (hybrid) {
     return {
@@ -176,7 +185,8 @@ export function defaultThreadPlan(topo: CpuTopology): ThreadPlan {
   }
   if (domains.length > 1) {
     const d = preferredDomain(domains);
-    const why = d.l3Kib != null && domains.some((x) => x.l3Kib !== d.l3Kib) ? " (the one with the larger L3 cache)" : "";
+    const why =
+      d.l3Kib != null && domains.some((x) => x.l3Kib !== d.l3Kib) ? " (the one with the larger L3 cache)" : "";
     return {
       t: setting(topo, d.cores, "default", `one ${label}`),
       tb: setting(topo, d.cores, "default", `one ${label}`),

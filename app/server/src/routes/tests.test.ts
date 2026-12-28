@@ -31,7 +31,7 @@ vi.mock("../github-releases.js", async (importOriginal) => {
 
 let app: FastifyInstance;
 let baseUrl: string;
-let repo: typeof import("../db/repo.js")["repo"];
+let repo: (typeof import("../db/repo.js"))["repo"];
 
 const baseSweep = {
   n_prompt: [512],
@@ -59,7 +59,11 @@ async function postJson(path: string, body: unknown) {
 
 async function heartbeat(
   machineId: string,
-  opts: { backend?: string; installed?: boolean; builds?: { tag: string; asset_name: string; installed_at: number; active: boolean }[] } = {}
+  opts: {
+    backend?: string;
+    installed?: boolean;
+    builds?: { tag: string; asset_name: string; installed_at: number; active: boolean }[];
+  } = {}
 ) {
   return fetch(`${baseUrl}/api/worker/heartbeat`, {
     method: "POST",
@@ -68,10 +72,17 @@ async function heartbeat(
       machine_id: machineId,
       hostname: machineId,
       backend: opts.backend ?? "cpu",
-      hardware: { platform: "linux", arch: "x64", cpu: { manufacturer: "x", brand: "x", flags: [], cores: 4 }, gpu: [] },
+      hardware: {
+        platform: "linux",
+        arch: "x64",
+        cpu: { manufacturer: "x", brand: "x", flags: [], cores: 4 },
+        gpu: [],
+      },
       installed_builds:
         opts.builds ??
-        (opts.installed ? [{ tag: "b1", asset_name: "llama-b1-bin-ubuntu-x64.zip", installed_at: 1, active: true }] : []),
+        (opts.installed
+          ? [{ tag: "b1", asset_name: "llama-b1-bin-ubuntu-x64.zip", installed_at: 1, active: true }]
+          : []),
       model_files: [],
       status: "idle",
     }),
@@ -130,21 +141,24 @@ afterAll(async () => {
 
 describe("POST /api/runs/trigger", () => {
   // SQLite throws on a bound array or object, which used to surface as a 500.
-  it.each([[5], [true], [[]], [["model-1"]], [{}], [{ id: "model-1" }]])("answers 400 to an id that isn't a string: %j", async (id) => {
-    await heartbeat("trigger-bad-ids", { backend: "cpu", installed: true });
-    const worker = repo.workerRepo.getByMachineId("trigger-bad-ids")!;
-    const valid = { model_id: "model-1", worker_id: worker.id, sweep: baseSweep };
-    const withMtp = { ...valid, sweep: { ...baseSweep, mtp: ["on"] } };
-    for (const [body, error] of [
-      [{ ...valid, model_id: id }, "model_id and worker_id must be strings"],
-      [{ ...valid, worker_id: id }, "model_id and worker_id must be strings"],
-      [{ ...withMtp, mtp_model_id: id }, "mtp_model_id must be a string"],
-    ] as const) {
-      const res = await postJson("/api/runs/trigger", body);
-      expect(res.status).toBe(400);
-      expect(await res.json()).toEqual({ error });
+  it.each([[5], [true], [[]], [["model-1"]], [{}], [{ id: "model-1" }]])(
+    "answers 400 to an id that isn't a string: %j",
+    async (id) => {
+      await heartbeat("trigger-bad-ids", { backend: "cpu", installed: true });
+      const worker = repo.workerRepo.getByMachineId("trigger-bad-ids")!;
+      const valid = { model_id: "model-1", worker_id: worker.id, sweep: baseSweep };
+      const withMtp = { ...valid, sweep: { ...baseSweep, mtp: ["on"] } };
+      for (const [body, error] of [
+        [{ ...valid, model_id: id }, "model_id and worker_id must be strings"],
+        [{ ...valid, worker_id: id }, "model_id and worker_id must be strings"],
+        [{ ...withMtp, mtp_model_id: id }, "mtp_model_id must be a string"],
+      ] as const) {
+        const res = await postJson("/api/runs/trigger", body);
+        expect(res.status).toBe(400);
+        expect(await res.json()).toEqual({ error });
+      }
     }
-  });
+  );
 
   it("rejects an unknown worker_id", async () => {
     const res = await postJson("/api/runs/trigger", { model_id: "model-1", worker_id: "nope", sweep: baseSweep });
@@ -658,8 +672,16 @@ describe("POST /api/runs/:id/items/:idx worker auth", () => {
 
   it("accepts a Stage 3 worker session that matches the run's own worker", async () => {
     const { worker, runId } = await createTest("items-session-owner");
-    const user = repo.userRepo.upsertByIdentity("github", { providerUserId: "items-owner", login: "owner", avatarUrl: null });
-    const { token } = repo.sessionRepo.create(user.id, { isWorker: true, workerId: worker.id, label: worker.displayName });
+    const user = repo.userRepo.upsertByIdentity("github", {
+      providerUserId: "items-owner",
+      login: "owner",
+      avatarUrl: null,
+    });
+    const { token } = repo.sessionRepo.create(user.id, {
+      isWorker: true,
+      workerId: worker.id,
+      label: worker.displayName,
+    });
 
     const res = await postItemUpdate(runId, 0, { status: "loading" }, token);
     expect(res.status).toBe(200);
@@ -669,8 +691,16 @@ describe("POST /api/runs/:id/items/:idx worker auth", () => {
     const { runId } = await createTest("items-session-victim");
     await heartbeat("items-session-intruder", { backend: "cpu", installed: true });
     const intruder = repo.workerRepo.getByMachineId("items-session-intruder")!;
-    const user = repo.userRepo.upsertByIdentity("github", { providerUserId: "items-intruder", login: "intruder", avatarUrl: null });
-    const { token } = repo.sessionRepo.create(user.id, { isWorker: true, workerId: intruder.id, label: intruder.displayName });
+    const user = repo.userRepo.upsertByIdentity("github", {
+      providerUserId: "items-intruder",
+      login: "intruder",
+      avatarUrl: null,
+    });
+    const { token } = repo.sessionRepo.create(user.id, {
+      isWorker: true,
+      workerId: intruder.id,
+      label: intruder.displayName,
+    });
 
     const res = await postItemUpdate(runId, 0, { status: "loading" }, token);
     expect(res.status).toBe(403);
@@ -678,7 +708,11 @@ describe("POST /api/runs/:id/items/:idx worker auth", () => {
 
   it("rejects a browser (non-worker) session presented as a worker token", async () => {
     const { runId } = await createTest("items-browser-session");
-    const user = repo.userRepo.upsertByIdentity("github", { providerUserId: "items-browser", login: "browser-user", avatarUrl: null });
+    const user = repo.userRepo.upsertByIdentity("github", {
+      providerUserId: "items-browser",
+      login: "browser-user",
+      avatarUrl: null,
+    });
     const { token } = repo.sessionRepo.create(user.id, { label: "browser tab" }); // isWorker defaults false
 
     // Not a worker session, and not the shared secret either -- must fail
@@ -742,7 +776,9 @@ describe("N3 comparison_member_failed fires when a member's own results reveal d
 
     const lines: Record<string, unknown>[] = [];
     const { testsRoutes } = await import("./tests.js");
-    const logged = Fastify({ logger: { level: "info", stream: { write: (line: string) => void lines.push(JSON.parse(line)) } } });
+    const logged = Fastify({
+      logger: { level: "info", stream: { write: (line: string) => void lines.push(JSON.parse(line)) } },
+    });
     await logged.register(testsRoutes);
     try {
       const ids: string[] = [];
@@ -750,7 +786,13 @@ describe("N3 comparison_member_failed fires when a member's own results reveal d
         const res = await logged.inject({
           method: "POST",
           url: "/api/tests/trigger",
-          payload: { model_id: model, worker_id: worker.id, kind: "sweep", sweep: baseSweep, comparison_id: "cmp-log-1" },
+          payload: {
+            model_id: model,
+            worker_id: worker.id,
+            kind: "sweep",
+            sweep: baseSweep,
+            comparison_id: "cmp-log-1",
+          },
         });
         expect(res.statusCode).toBe(201);
         ids.push(res.json<{ run: { id: string } }>().run.id);

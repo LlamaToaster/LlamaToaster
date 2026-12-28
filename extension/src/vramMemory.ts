@@ -66,7 +66,11 @@ export async function getVramStore(): Promise<VramStore> {
 }
 
 /** Remembers a size read from a live source. Writes only when the value changed. */
-export async function rememberVram(name: string | null | undefined, source: Exclude<VramSource, "manual">, mib: number): Promise<void> {
+export async function rememberVram(
+  name: string | null | undefined,
+  source: Exclude<VramSource, "manual">,
+  mib: number
+): Promise<void> {
   const key = vramKey(name);
   if (!key || !(mib > 0)) return;
   const store = await getVramStore();

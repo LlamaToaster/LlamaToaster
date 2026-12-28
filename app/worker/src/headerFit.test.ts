@@ -40,7 +40,8 @@ function gguf(opts: { vocab?: number; tensors?: number; alignment?: number } = {
   kv.push(str("tokenizer.ggml.tokens"), u32(9), u32(8), u64(tokens.length), Buffer.concat(tokens));
   nKv++;
   const tens: Buffer[] = [];
-  for (let i = 0; i < (opts.tensors ?? 2); i++) tens.push(str(`blk.${i}.w`), u32(2), u64(4), u64(4), u32(0), u64(i * 64));
+  for (let i = 0; i < (opts.tensors ?? 2); i++)
+    tens.push(str(`blk.${i}.w`), u32(2), u64(4), u64(4), u32(0), u64(i * 64));
   const body = Buffer.concat([Buffer.from("GGUF"), u32(3), u64(opts.tensors ?? 2), u64(nKv), ...kv, ...tens]);
   const align = opts.alignment ?? 32;
   return { buf: body, end: Math.ceil(body.length / align) * align };
@@ -93,7 +94,10 @@ describe("shardNames", () => {
 });
 
 // Serves `file` (padded to `size`) the way the HF CDN answers a range read.
-function cdn(files: Record<string, { header: Buffer; size: number }>, status?: number): { fetchFn: FetchFn; ranges: string[] } {
+function cdn(
+  files: Record<string, { header: Buffer; size: number }>,
+  status?: number
+): { fetchFn: FetchFn; ranges: string[] } {
   const ranges: string[] = [];
   const fetchFn: FetchFn = async (url, init) => {
     const name = url.slice(url.lastIndexOf("/") + 1);
@@ -108,7 +112,10 @@ function cdn(files: Record<string, { header: Buffer; size: number }>, status?: n
     const body = whole.subarray(from);
     return {
       status: 206,
-      headers: { get: (n: string) => (n.toLowerCase() === "content-range" ? `bytes ${from}-${whole.length - 1}/${f.size}` : null) },
+      headers: {
+        get: (n: string) =>
+          n.toLowerCase() === "content-range" ? `bytes ${from}-${whole.length - 1}/${f.size}` : null,
+      },
       arrayBuffer: async () => body.buffer.slice(body.byteOffset, body.byteOffset + body.length) as ArrayBuffer,
     };
   };
@@ -125,7 +132,10 @@ describe("fetchGgufHeader", () => {
     expect(h.header.length).toBe(g.end);
     expect(h.size).toBe(5_000_000_000);
     // The second read asks only for what the first did not bring.
-    expect(ranges).toEqual([`bytes=0-${HEADER_FIRST_READ_BYTES - 1}`, `bytes=${HEADER_FIRST_READ_BYTES}-${2 * HEADER_FIRST_READ_BYTES - 1}`]);
+    expect(ranges).toEqual([
+      `bytes=0-${HEADER_FIRST_READ_BYTES - 1}`,
+      `bytes=${HEADER_FIRST_READ_BYTES}-${2 * HEADER_FIRST_READ_BYTES - 1}`,
+    ]);
     expect(h.fetchedBytes).toBeLessThanOrEqual(2 * HEADER_FIRST_READ_BYTES);
   });
 
@@ -171,7 +181,9 @@ describe("writeSparsePlaceholder", () => {
     let calls = 0;
     // Free space drops by the whole extension: not sparse.
     const freeBytes = async () => (calls++ === 0 ? 10e9 : 10e9 - 4e9);
-    await expect(writeSparsePlaceholder(path, gguf().buf, 4e9, { platform: "linux", freeBytes })).rejects.toBeInstanceOf(HeaderFitError);
+    await expect(
+      writeSparsePlaceholder(path, gguf().buf, 4e9, { platform: "linux", freeBytes })
+    ).rejects.toBeInstanceOf(HeaderFitError);
     expect(existsSync(path)).toBe(false);
   });
 });
@@ -184,7 +196,12 @@ describe("prepareHeaderModel", () => {
       "s-00002-of-00002.gguf": { header: gguf({ tensors: 5 }).buf, size: 2_000_000_000 },
     };
     const { fetchFn } = cdn(files);
-    const m = await prepareHeaderModel({ dir: join(d, "h"), file: "s-00001-of-00002.gguf", urlFor: (f) => `https://x/${f}`, fetchFn });
+    const m = await prepareHeaderModel({
+      dir: join(d, "h"),
+      file: "s-00001-of-00002.gguf",
+      urlFor: (f) => `https://x/${f}`,
+      fetchFn,
+    });
     expect(m.path).toBe(join(d, "h", "s-00001-of-00002.gguf"));
     expect(statSync(join(d, "h", "s-00002-of-00002.gguf")).size).toBe(2_000_000_000);
     expect(m.totalBytes).toBe(2_009_000_000);

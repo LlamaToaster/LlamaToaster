@@ -34,7 +34,8 @@ export function macosMajor(version: string | null | undefined): number | null {
 export function metalBudgetNote(source: MetalBudgetSource, major?: number | null): string {
   if (source === "listed") return "Read from llama.cpp (Metal's recommendedMaxWorkingSetSize on this Mac).";
   if (source === "sysctl") return "From the iogpu.wired_limit_mb setting on this Mac.";
-  const basis = major != null ? `RAM size and macOS ${major}` : "RAM size (macOS version unknown, so the more cautious older rule)";
+  const basis =
+    major != null ? `RAM size and macOS ${major}` : "RAM size (macOS version unknown, so the more cautious older rule)";
   return `Estimate from ${basis}. Apple does not publish the limit, and it may differ on your Mac. Raise it with: sudo sysctl iogpu.wired_limit_mb=N`;
 }
 

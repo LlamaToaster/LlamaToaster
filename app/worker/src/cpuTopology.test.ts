@@ -3,7 +3,15 @@ import { buildLinuxTopology, parseCpuList, synthesizeWindowsTopology } from "./c
 import { defaultThreadPlan, threadCandidates } from "../../../shared/threadPlan.js";
 
 const win = (over: Partial<Parameters<typeof synthesizeWindowsTopology>[0]>) =>
-  synthesizeWindowsTopology({ brand: "", manufacturer: "", logical: 12, physical: 6, efficiencyCores: 0, l3Bytes: null, ...over })!;
+  synthesizeWindowsTopology({
+    brand: "",
+    manufacturer: "",
+    logical: 12,
+    physical: 6,
+    efficiencyCores: 0,
+    l3Bytes: null,
+    ...over,
+  })!;
 
 describe("synthesizeWindowsTopology", () => {
   it("Ryzen 5 5600X (this box's real si.cpu() reading)", () => {
@@ -14,7 +22,13 @@ describe("synthesizeWindowsTopology", () => {
     expect(defaultThreadPlan(t).t).toMatchObject({ threads: 6, mask: "0x555" });
   });
   it("Ryzen 9 7950X: two CCDs estimated from 64 MiB L3", () => {
-    const t = win({ brand: "Ryzen 9 7950X 16-Core Processor", manufacturer: "AMD", logical: 32, physical: 16, l3Bytes: 64 * 2 ** 20 });
+    const t = win({
+      brand: "Ryzen 9 7950X 16-Core Processor",
+      manufacturer: "AMD",
+      logical: 32,
+      physical: 16,
+      l3Bytes: 64 * 2 ** 20,
+    });
     expect(t.estimated).toBe(true);
     const p = defaultThreadPlan(t);
     expect(p.domains).toBe(2);
@@ -37,7 +51,16 @@ describe("synthesizeWindowsTopology", () => {
     expect(win({ logical: 8, physical: 8 }).cores[3].logical).toEqual([3]);
   });
   it("rejects nonsense counts", () => {
-    expect(synthesizeWindowsTopology({ brand: "", manufacturer: "", logical: 4, physical: 0, efficiencyCores: 0, l3Bytes: null })).toBeNull();
+    expect(
+      synthesizeWindowsTopology({
+        brand: "",
+        manufacturer: "",
+        logical: 4,
+        physical: 0,
+        efficiencyCores: 0,
+        l3Bytes: null,
+      })
+    ).toBeNull();
   });
 });
 
@@ -54,7 +77,11 @@ describe("linux", () => {
       { cpu: 4, coreKey: "0:0:4", die: null, l3List: "4-5", l3SizeKib: 16384, effClass: 0 },
       { cpu: 5, coreKey: "0:0:4", die: null, l3List: "4-5", l3SizeKib: 16384, effClass: 0 },
     ])!;
-    expect(t.cores.map((c) => c.logical)).toEqual([[0, 2], [1, 3], [4, 5]]);
+    expect(t.cores.map((c) => c.logical)).toEqual([
+      [0, 2],
+      [1, 3],
+      [4, 5],
+    ]);
     expect(t.cores.map((c) => c.l3)).toEqual([0, 0, 1]);
   });
 });

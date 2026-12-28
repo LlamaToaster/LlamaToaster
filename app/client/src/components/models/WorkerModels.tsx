@@ -37,11 +37,7 @@ export function WorkerModels({
   catalog: ModelCatalog;
 }) {
   return (
-    <details
-      open={open}
-      onToggle={(e) => onToggle(e.currentTarget.open)}
-      className="group border-t border-border"
-    >
+    <details open={open} onToggle={(e) => onToggle(e.currentTarget.open)} className="group border-t border-border">
       <summary className="flex cursor-pointer items-center justify-between px-4 py-2.5 text-sm font-semibold text-fg">
         <span className="flex items-center gap-2">
           {worker.displayName}
@@ -197,7 +193,11 @@ function ModelGroupRow({
             title="Look up the real parameter count from Hugging Face"
             aria-label={`Look up real parameter count for ${group.label}`}
           >
-            <IconRefreshCw width={12} height={12} className={paramLookupBusyId === repModel.id ? "animate-spin" : undefined} />
+            <IconRefreshCw
+              width={12}
+              height={12}
+              className={paramLookupBusyId === repModel.id ? "animate-spin" : undefined}
+            />
           </button>
         )}
         {!isOpen && (
@@ -227,7 +227,13 @@ function ModelGroupRow({
         )}
         <span className="flex-1" />
         <WillItFitButton
-          onClick={() => fit.openForAll(repoName, group.quants.map((q) => fitItemForModel(q.base, locations)), worker.id)}
+          onClick={() =>
+            fit.openForAll(
+              repoName,
+              group.quants.map((q) => fitItemForModel(q.base, locations)),
+              worker.id
+            )
+          }
         />
         <span className="font-mono text-[10.5px] text-muted/70">
           {totalFiles} file{totalFiles === 1 ? "" : "s"} · {formatBytes(totalBytes)}
@@ -242,7 +248,9 @@ function ModelGroupRow({
           <IconChevronDown width={14} height={14} className={`transition-transform ${isOpen ? "rotate-180" : ""}`} />
         </button>
       </div>
-      {paramLookupErr[repModel.id] && <div className="px-4 pb-1.5 text-xs text-danger">{paramLookupErr[repModel.id]}</div>}
+      {paramLookupErr[repModel.id] && (
+        <div className="px-4 pb-1.5 text-xs text-danger">{paramLookupErr[repModel.id]}</div>
+      )}
       {isOpen && (
         <>
           {tiers.map((tier) => (
@@ -298,7 +306,14 @@ function TierRow({
       </div>
       <div className="flex flex-1 flex-wrap content-start gap-y-2">
         {quants.map((m, i) => (
-          <QuantBadge key={`${m.id}:${worker.id}`} m={m} worker={worker} isFirstInTier={i === 0} fit={fit} catalog={catalog} />
+          <QuantBadge
+            key={`${m.id}:${worker.id}`}
+            m={m}
+            worker={worker}
+            isFirstInTier={i === 0}
+            fit={fit}
+            catalog={catalog}
+          />
         ))}
       </div>
     </div>
@@ -344,11 +359,15 @@ function QuantBadge({
   // from is gone / replaced" is more important to surface than "still
   // verified locally". Superseded checked first since it's always also
   // `deleted` -- checking `deleted` first would shadow it.
-  const { Icon: StateIcon, className: stateClassName, label: stateLabel } = hfMatch?.superseded
+  const {
+    Icon: StateIcon,
+    className: stateClassName,
+    label: stateLabel,
+  } = hfMatch?.superseded
     ? { Icon: IconRefreshCw, className: "text-accent", label: "a newer version is available on Hugging Face" }
     : hfMatch?.deleted
-    ? { Icon: IconAlertTriangle, className: "text-warning", label: "no longer available on Hugging Face" }
-    : badgeState(modelState);
+      ? { Icon: IconAlertTriangle, className: "text-warning", label: "no longer available on Hugging Face" }
+      : badgeState(modelState);
   const title = `${m.filename} · ${formatBytes(m.size_bytes)} · ${stateLabel} · added ${formatShortRelativeTime(m.created_at)}`;
 
   const content = (
@@ -371,11 +390,19 @@ function QuantBadge({
         <FitMark
           state={fit.stateOf(worker.id, fitTargetKey(m))}
           subject={quant}
-          onClick={() => fit.openForOne(fitItemForModel(m, locations), worker.id, fit.stateOf(worker.id, fitTargetKey(m)))}
+          onClick={() =>
+            fit.openForOne(fitItemForModel(m, locations), worker.id, fit.stateOf(worker.id, fitTargetKey(m)))
+          }
         />
       )}
       {hfLinkRepo && hfLinkFile ? (
-        <a href={hfFileUrl(hfLinkRepo, hfLinkFile)} target="_blank" rel="noreferrer" className={badgeClassName} title={title}>
+        <a
+          href={hfFileUrl(hfLinkRepo, hfLinkFile)}
+          target="_blank"
+          rel="noreferrer"
+          className={badgeClassName}
+          title={title}
+        >
           {content}
         </a>
       ) : (

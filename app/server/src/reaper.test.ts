@@ -17,7 +17,7 @@ process.env.DB_PATH = join(tmpDir, "test.db");
 
 let repo: typeof RepoType;
 let getDb: typeof GetDbType;
-let runMaintenanceSweep: typeof import("./reaper.js")["runMaintenanceSweep"];
+let runMaintenanceSweep: (typeof import("./reaper.js"))["runMaintenanceSweep"];
 
 const silentLog = { warn: () => {} };
 
@@ -40,13 +40,25 @@ const DAY_MS = 24 * 3600 * 1000;
 describe("sessionRepo.pruneExpired", () => {
   it("deletes only sessions past their expires_at, leaves valid ones alone", () => {
     const db = getDb();
-    const user = repo.userRepo.upsertByIdentity("github", { providerUserId: "prune-sess-1", login: "prune-sess", avatarUrl: null });
-    db.prepare(
-      `INSERT INTO sessions (id, user_id, token_hash, expires_at, created_at) VALUES (?, ?, ?, ?, ?)`
-    ).run("sess-expired", user.id, "hash-expired", Date.now() - DAY_MS, Date.now() - 2 * DAY_MS);
-    db.prepare(
-      `INSERT INTO sessions (id, user_id, token_hash, expires_at, created_at) VALUES (?, ?, ?, ?, ?)`
-    ).run("sess-valid", user.id, "hash-valid", Date.now() + DAY_MS, Date.now());
+    const user = repo.userRepo.upsertByIdentity("github", {
+      providerUserId: "prune-sess-1",
+      login: "prune-sess",
+      avatarUrl: null,
+    });
+    db.prepare(`INSERT INTO sessions (id, user_id, token_hash, expires_at, created_at) VALUES (?, ?, ?, ?, ?)`).run(
+      "sess-expired",
+      user.id,
+      "hash-expired",
+      Date.now() - DAY_MS,
+      Date.now() - 2 * DAY_MS
+    );
+    db.prepare(`INSERT INTO sessions (id, user_id, token_hash, expires_at, created_at) VALUES (?, ?, ?, ?, ?)`).run(
+      "sess-valid",
+      user.id,
+      "hash-valid",
+      Date.now() + DAY_MS,
+      Date.now()
+    );
 
     const deleted = repo.sessionRepo.pruneExpired();
     expect(deleted).toBe(1);
@@ -90,22 +102,55 @@ describe("workerRepo.pruneExpiredEnrolments", () => {
     db.prepare(
       `INSERT INTO workers (id, machine_id, display_name, user_code, enrolment_code_hash, enrolment_expires_at, created_at, updated_at)
        VALUES (?, ?, ?, ?, ?, ?, ?, ?)`
-    ).run("w-expired-pending", "m-expired-pending", "m-expired-pending", "CODE-EXPD", "hash1", Date.now() - DAY_MS, Date.now(), Date.now());
+    ).run(
+      "w-expired-pending",
+      "m-expired-pending",
+      "m-expired-pending",
+      "CODE-EXPD",
+      "hash1",
+      Date.now() - DAY_MS,
+      Date.now(),
+      Date.now()
+    );
 
     // Still within its window -- must not be touched even though it's unapproved.
     db.prepare(
       `INSERT INTO workers (id, machine_id, display_name, user_code, enrolment_code_hash, enrolment_expires_at, created_at, updated_at)
        VALUES (?, ?, ?, ?, ?, ?, ?, ?)`
-    ).run("w-still-pending", "m-still-pending", "m-still-pending", "CODE-LIVE", "hash2", Date.now() + DAY_MS, Date.now(), Date.now());
+    ).run(
+      "w-still-pending",
+      "m-still-pending",
+      "m-still-pending",
+      "CODE-LIVE",
+      "hash2",
+      Date.now() + DAY_MS,
+      Date.now(),
+      Date.now()
+    );
 
     // Already approved (a real, owned, historied machine) -- even with a
     // stale enrolment_expires_at left over from its original approval code,
     // approved_at NOT NULL must protect it unconditionally.
-    const owner = repo.userRepo.upsertByIdentity("github", { providerUserId: "prune-enrol-owner", login: "owner", avatarUrl: null });
+    const owner = repo.userRepo.upsertByIdentity("github", {
+      providerUserId: "prune-enrol-owner",
+      login: "owner",
+      avatarUrl: null,
+    });
     db.prepare(
       `INSERT INTO workers (id, machine_id, display_name, user_id, approved_at, user_code, enrolment_code_hash, enrolment_expires_at, created_at, updated_at)
        VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`
-    ).run("w-approved", "m-approved", "m-approved", owner.id, Date.now(), "CODE-OLD", "hash3", Date.now() - DAY_MS, Date.now(), Date.now());
+    ).run(
+      "w-approved",
+      "m-approved",
+      "m-approved",
+      owner.id,
+      Date.now(),
+      "CODE-OLD",
+      "hash3",
+      Date.now() - DAY_MS,
+      Date.now(),
+      Date.now()
+    );
 
     // Stage 1 legacy worker -- never went through device-flow at all
     // (enrolment_expires_at IS NULL), must never be touched.
@@ -114,17 +159,23 @@ describe("workerRepo.pruneExpiredEnrolments", () => {
     const changed = repo.workerRepo.pruneExpiredEnrolments();
     expect(changed).toBe(1);
 
-    const expiredRow = db.prepare(`SELECT user_code, enrolment_code_hash, enrolment_expires_at FROM workers WHERE id = ?`).get("w-expired-pending") as {
+    const expiredRow = db
+      .prepare(`SELECT user_code, enrolment_code_hash, enrolment_expires_at FROM workers WHERE id = ?`)
+      .get("w-expired-pending") as {
       user_code: string | null;
       enrolment_code_hash: string | null;
       enrolment_expires_at: number | null;
     };
     expect(expiredRow).toEqual({ user_code: null, enrolment_code_hash: null, enrolment_expires_at: null });
 
-    const stillPending = db.prepare(`SELECT user_code FROM workers WHERE id = ?`).get("w-still-pending") as { user_code: string | null };
+    const stillPending = db.prepare(`SELECT user_code FROM workers WHERE id = ?`).get("w-still-pending") as {
+      user_code: string | null;
+    };
     expect(stillPending.user_code).toBe("CODE-LIVE");
 
-    const approvedRow = db.prepare(`SELECT user_code, enrolment_expires_at FROM workers WHERE id = ?`).get("w-approved") as {
+    const approvedRow = db
+      .prepare(`SELECT user_code, enrolment_expires_at FROM workers WHERE id = ?`)
+      .get("w-approved") as {
       user_code: string | null;
       enrolment_expires_at: number | null;
     };
@@ -179,7 +230,11 @@ describe("repo.pruneOldGpuClockSamples (M6)", () => {
 describe("runMaintenanceSweep", () => {
   it("runs the job-lease reaper and all four prune sweeps together without throwing", () => {
     const db = getDb();
-    const user = repo.userRepo.upsertByIdentity("github", { providerUserId: "sweep-integration", login: "sweep", avatarUrl: null });
+    const user = repo.userRepo.upsertByIdentity("github", {
+      providerUserId: "sweep-integration",
+      login: "sweep",
+      avatarUrl: null,
+    });
     db.prepare(`INSERT INTO sessions (id, user_id, token_hash, expires_at, created_at) VALUES (?, ?, ?, ?, ?)`).run(
       "sess-sweep-expired",
       user.id,
@@ -187,9 +242,11 @@ describe("runMaintenanceSweep", () => {
       Date.now() - DAY_MS,
       Date.now() - 2 * DAY_MS
     );
-    db.prepare(
-      `INSERT INTO results (id, gpu_clock_samples, created_at) VALUES (?, ?, ?)`
-    ).run("result-sweep-old", JSON.stringify([1400, 1200]), Date.now() - 31 * DAY_MS);
+    db.prepare(`INSERT INTO results (id, gpu_clock_samples, created_at) VALUES (?, ?, ?)`).run(
+      "result-sweep-old",
+      JSON.stringify([1400, 1200]),
+      Date.now() - 31 * DAY_MS
+    );
 
     expect(() => runMaintenanceSweep(silentLog)).not.toThrow();
 
@@ -218,7 +275,10 @@ describe("runMaintenanceSweep crash guard", () => {
 
     expect(() => runMaintenanceSweep({ warn: () => {}, error })).not.toThrow();
 
-    expect(error).toHaveBeenCalledWith(expect.objectContaining({ step: "prune sessions" }), "maintenance sweep step failed");
+    expect(error).toHaveBeenCalledWith(
+      expect.objectContaining({ step: "prune sessions" }),
+      "maintenance sweep step failed"
+    );
     expect(pruneJobs).toHaveBeenCalled();
     expect(pruneBudget).toHaveBeenCalled();
   });
@@ -249,24 +309,47 @@ describe("stall and pause timeouts", () => {
     const workerId = `w-stall-${n}`;
     const runId = `run-stall-${n}`;
     const jobId = `job-stall-${n}`;
-    db.prepare(`INSERT INTO workers (id, machine_id, display_name, last_heartbeat_at, created_at, updated_at) VALUES (?, ?, ?, ?, ?, ?)`).run(
-      workerId, `m-stall-${n}`, "w", Date.now(), Date.now(), Date.now()
-    );
+    db.prepare(
+      `INSERT INTO workers (id, machine_id, display_name, last_heartbeat_at, created_at, updated_at) VALUES (?, ?, ?, ?, ?, ?)`
+    ).run(workerId, `m-stall-${n}`, "w", Date.now(), Date.now(), Date.now());
     repo.registerModel({ id: `model-stall-${n}`, filename: "x.gguf", size_bytes: 1, source: "local" });
     repo.createTest(undefined, {
-      id: runId, kind: "sweep", worker_id: workerId, worker_name: "w", llama_cpp_build: "b1", llama_cpp_backend: "cpu",
-      model_id: `model-stall-${n}`, config: {} as never, status: "running", started_at: Date.now() - opts.claimedAgo,
+      id: runId,
+      kind: "sweep",
+      worker_id: workerId,
+      worker_name: "w",
+      llama_cpp_build: "b1",
+      llama_cpp_backend: "cpu",
+      model_id: `model-stall-${n}`,
+      config: {} as never,
+      status: "running",
+      started_at: Date.now() - opts.claimedAgo,
     } as never);
     db.prepare(
       `INSERT INTO worker_jobs (id, worker_id, job_type, payload_json, status, run_id, created_at, claimed_at, lease_expires_at, progress_at)
        VALUES (?, ?, 'benchmark', '{}', 'claimed', ?, ?, ?, ?, ?)`
-    ).run(jobId, workerId, runId, Date.now() - opts.claimedAgo, Date.now() - opts.claimedAgo, Date.now() + 60_000, Date.now() - opts.claimedAgo);
+    ).run(
+      jobId,
+      workerId,
+      runId,
+      Date.now() - opts.claimedAgo,
+      Date.now() - opts.claimedAgo,
+      Date.now() + 60_000,
+      Date.now() - opts.claimedAgo
+    );
     if (opts.pausedAgo !== undefined) {
-      db.prepare(`UPDATE workers SET pause_requested = 1, pause_requested_at = ? WHERE id = ?`).run(Date.now() - opts.pausedAgo, workerId);
+      db.prepare(`UPDATE workers SET pause_requested = 1, pause_requested_at = ? WHERE id = ?`).run(
+        Date.now() - opts.pausedAgo,
+        workerId
+      );
     }
     return { workerId, runId, jobId };
   }
-  const jobRow = (id: string) => getDb().prepare(`SELECT status, cancel_requested FROM worker_jobs WHERE id = ?`).get(id) as { status: string; cancel_requested: number };
+  const jobRow = (id: string) =>
+    getDb().prepare(`SELECT status, cancel_requested FROM worker_jobs WHERE id = ?`).get(id) as {
+      status: string;
+      cancel_requested: number;
+    };
 
   it("stops a run with no progress for over 12 hours", () => {
     const { runId, jobId } = setup({ claimedAgo: 13 * HOUR });
@@ -293,9 +376,13 @@ describe("stall and pause timeouts", () => {
     const { workerId, jobId } = setup({ claimedAgo: 13 * HOUR });
     const report = { job_id: jobId, phase: "benchmarking" as const, item_idx: 1, items_total: 4 };
     repo.queueRepo.extendLeaseAndGetFlags(jobId, workerId, report);
-    const first = (getDb().prepare(`SELECT progress_at FROM worker_jobs WHERE id = ?`).get(jobId) as { progress_at: number }).progress_at;
+    const first = (
+      getDb().prepare(`SELECT progress_at FROM worker_jobs WHERE id = ?`).get(jobId) as { progress_at: number }
+    ).progress_at;
     expect(first).toBeGreaterThan(Date.now() - 1000);
-    getDb().prepare(`UPDATE worker_jobs SET progress_at = ? WHERE id = ?`).run(Date.now() - 13 * HOUR, jobId);
+    getDb()
+      .prepare(`UPDATE worker_jobs SET progress_at = ? WHERE id = ?`)
+      .run(Date.now() - 13 * HOUR, jobId);
     repo.queueRepo.extendLeaseAndGetFlags(jobId, workerId, report);
     runMaintenanceSweep(silentLog);
     expect(jobRow(jobId).status).toBe("failed");

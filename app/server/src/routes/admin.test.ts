@@ -28,7 +28,7 @@ const MAIN_HOST = "app.test.local";
 
 let app: FastifyInstance;
 let baseUrl: string;
-let repo: typeof import("../db/repo.js")["repo"];
+let repo: (typeof import("../db/repo.js"))["repo"];
 
 beforeAll(async () => {
   ({ repo } = await import("../db/repo.js"));
@@ -74,7 +74,11 @@ function withHost(host: string, extra: Record<string, string> = {}): Record<stri
 }
 
 async function superadminSession(): Promise<string> {
-  const user = repo.userRepo.upsertByIdentity("github", { providerUserId: "admin-test-id", login: "admin", avatarUrl: null });
+  const user = repo.userRepo.upsertByIdentity("github", {
+    providerUserId: "admin-test-id",
+    login: "admin",
+    avatarUrl: null,
+  });
   const { token } = repo.sessionRepo.create(user.id, { label: "admin session" });
   return token;
 }
@@ -141,7 +145,9 @@ describe("admin routes, cross-tenant by design", () => {
     const token = await superadminSession();
     await normalSession("stats-user-a");
     await normalSession("stats-user-b");
-    const res = await fetch(`${baseUrl}/api/admin/stats`, { headers: withHost(ADMIN_HOST, { authorization: `Bearer ${token}` }) });
+    const res = await fetch(`${baseUrl}/api/admin/stats`, {
+      headers: withHost(ADMIN_HOST, { authorization: `Bearer ${token}` }),
+    });
     const body = (await res.json()) as { users: number };
     // At least the superadmin + the two normal users just created --
     // exact count depends on test execution order across this file, so this
@@ -161,13 +167,35 @@ describe("admin routes, cross-tenant by design", () => {
 
     // Registered but never referenced by any run -- must NOT count toward
     // modelsTested (and its Q4_K_M filename must NOT count toward quants).
-    repo.registerModel({ id: "admin-stats-never-run", filename: "unused-Q4_K_M.gguf", size_bytes: 1, source: "local", metadata: {} });
+    repo.registerModel({
+      id: "admin-stats-never-run",
+      filename: "unused-Q4_K_M.gguf",
+      size_bytes: 1,
+      source: "local",
+      metadata: {},
+    });
     // Tested model whose quant is only parseable from the filename.
-    repo.registerModel({ id: "admin-stats-model-a", filename: "Llama-3-8B-Q4_K_M.gguf", size_bytes: 1, source: "local", metadata: {} });
+    repo.registerModel({
+      id: "admin-stats-model-a",
+      filename: "Llama-3-8B-Q4_K_M.gguf",
+      size_bytes: 1,
+      source: "local",
+      metadata: {},
+    });
     // Tested model with an unparseable filename -- falls back to metadata.quant.
-    repo.registerModel({ id: "admin-stats-model-b", filename: "opaque-name.gguf", size_bytes: 1, source: "local", metadata: { quant: "Q8_0" } });
+    repo.registerModel({
+      id: "admin-stats-model-b",
+      filename: "opaque-name.gguf",
+      size_bytes: 1,
+      source: "local",
+      metadata: { quant: "Q8_0" },
+    });
 
-    const owner = repo.userRepo.upsertByIdentity("github", { providerUserId: "admin-stats-owner", login: "stats-owner", avatarUrl: null });
+    const owner = repo.userRepo.upsertByIdentity("github", {
+      providerUserId: "admin-stats-owner",
+      login: "stats-owner",
+      avatarUrl: null,
+    });
     const baseRun = {
       worker_name: "stats-worker",
       llama_cpp_build: "b1",
@@ -187,7 +215,12 @@ describe("admin routes, cross-tenant by design", () => {
     // from metadata.quant, since "opaque-name.gguf" parses to nothing. No
     // items created for this one, so it contributes 0 to `runs` regardless
     // of repeats.
-    repo.createTest(owner.id, { ...baseRun, id: "admin-stats-run-b", model_id: "admin-stats-model-b", config: { model_id: "admin-stats-model-b" } as never });
+    repo.createTest(owner.id, {
+      ...baseRun,
+      id: "admin-stats-run-b",
+      model_id: "admin-stats-model-b",
+      config: { model_id: "admin-stats-model-b" } as never,
+    });
     const sweepItem = (idx: number) => ({
       idx,
       n_prompt: 512,
@@ -240,7 +273,12 @@ describe("admin routes, cross-tenant by design", () => {
         capabilities: [],
         hostname: "connected-box",
         backend: "cpu",
-        hardware: { platform: "linux", arch: "x64", cpu: { manufacturer: "x", brand: "x", flags: [], cores: 4 }, gpu: [] },
+        hardware: {
+          platform: "linux",
+          arch: "x64",
+          cpu: { manufacturer: "x", brand: "x", flags: [], cores: 4 },
+          gpu: [],
+        },
         installed_builds: [],
         model_files: [],
         status: "idle",
@@ -254,7 +292,11 @@ describe("admin routes, cross-tenant by design", () => {
 
   it("GET /api/admin/runs sees a run belonging to a DIFFERENT user (cross-tenant, by design)", async () => {
     const adminToken = await superadminSession();
-    const owner = repo.userRepo.upsertByIdentity("github", { providerUserId: "admin-runs-owner", login: "owner", avatarUrl: null });
+    const owner = repo.userRepo.upsertByIdentity("github", {
+      providerUserId: "admin-runs-owner",
+      login: "owner",
+      avatarUrl: null,
+    });
     repo.registerModel({ id: "admin-runs-model", filename: "m.gguf", size_bytes: 1, source: "local", metadata: {} });
     repo.createTest(owner.id, {
       id: "admin-visible-run",
@@ -267,7 +309,9 @@ describe("admin routes, cross-tenant by design", () => {
       started_at: Date.now(),
     });
 
-    const res = await fetch(`${baseUrl}/api/admin/runs`, { headers: withHost(ADMIN_HOST, { authorization: `Bearer ${adminToken}` }) });
+    const res = await fetch(`${baseUrl}/api/admin/runs`, {
+      headers: withHost(ADMIN_HOST, { authorization: `Bearer ${adminToken}` }),
+    });
     const body = (await res.json()) as { runs: { id: string; userDisplayName: string | null }[] };
     const found = body.runs.find((r) => r.id === "admin-visible-run");
     expect(found).toBeDefined();
@@ -329,7 +373,9 @@ describe("admin routes, cross-tenant by design", () => {
 
   it("GET /api/admin/users lists every account", async () => {
     const adminToken = await superadminSession();
-    const res = await fetch(`${baseUrl}/api/admin/users`, { headers: withHost(ADMIN_HOST, { authorization: `Bearer ${adminToken}` }) });
+    const res = await fetch(`${baseUrl}/api/admin/users`, {
+      headers: withHost(ADMIN_HOST, { authorization: `Bearer ${adminToken}` }),
+    });
     const body = (await res.json()) as { users: { id: string }[] };
     expect(body.users.length).toBeGreaterThanOrEqual(1);
   });
@@ -344,7 +390,9 @@ describe("admin routes, cross-tenant by design", () => {
 describe("admin settings (AppSettings toggles)", () => {
   it("GET /api/admin/settings reports the documented defaults on a fresh DB", async () => {
     const adminToken = await superadminSession();
-    const res = await fetch(`${baseUrl}/api/admin/settings`, { headers: withHost(ADMIN_HOST, { authorization: `Bearer ${adminToken}` }) });
+    const res = await fetch(`${baseUrl}/api/admin/settings`, {
+      headers: withHost(ADMIN_HOST, { authorization: `Bearer ${adminToken}` }),
+    });
     expect(res.status).toBe(200);
     const body = (await res.json()) as {
       communitySharingAllowed: boolean;
@@ -358,7 +406,10 @@ describe("admin settings (AppSettings toggles)", () => {
 
   it("POST /api/admin/settings flips one flag without disturbing the other, and persists", async () => {
     const adminToken = await superadminSession();
-    const headers = { "content-type": "application/json", ...withHost(ADMIN_HOST, { authorization: `Bearer ${adminToken}` }) };
+    const headers = {
+      "content-type": "application/json",
+      ...withHost(ADMIN_HOST, { authorization: `Bearer ${adminToken}` }),
+    };
 
     const res1 = await fetch(`${baseUrl}/api/admin/settings`, {
       method: "POST",
@@ -366,7 +417,9 @@ describe("admin settings (AppSettings toggles)", () => {
       body: JSON.stringify({ communitySharingAllowed: true }),
     });
     expect(res1.status).toBe(200);
-    expect((await res1.json()) as { communitySharingAllowed: boolean }).toMatchObject({ communitySharingAllowed: true });
+    expect((await res1.json()) as { communitySharingAllowed: boolean }).toMatchObject({
+      communitySharingAllowed: true,
+    });
 
     const res2 = await fetch(`${baseUrl}/api/admin/settings`, {
       method: "POST",
@@ -392,7 +445,10 @@ describe("admin settings (AppSettings toggles)", () => {
     const adminToken = await superadminSession();
     const res = await fetch(`${baseUrl}/api/admin/settings`, {
       method: "POST",
-      headers: { "content-type": "application/json", ...withHost(ADMIN_HOST, { authorization: `Bearer ${adminToken}` }) },
+      headers: {
+        "content-type": "application/json",
+        ...withHost(ADMIN_HOST, { authorization: `Bearer ${adminToken}` }),
+      },
       body: JSON.stringify({ communitySharingAllowed: "yes" }),
     });
     expect(res.status).toBe(400);
@@ -400,10 +456,15 @@ describe("admin settings (AppSettings toggles)", () => {
 
   it("communityUserChoiceAllowed defaults to true and persists a toggle-off, independent of the other flags", async () => {
     const adminToken = await superadminSession();
-    const headers = { "content-type": "application/json", ...withHost(ADMIN_HOST, { authorization: `Bearer ${adminToken}` }) };
+    const headers = {
+      "content-type": "application/json",
+      ...withHost(ADMIN_HOST, { authorization: `Bearer ${adminToken}` }),
+    };
 
     const before = (await (
-      await fetch(`${baseUrl}/api/admin/settings`, { headers: withHost(ADMIN_HOST, { authorization: `Bearer ${adminToken}` }) })
+      await fetch(`${baseUrl}/api/admin/settings`, {
+        headers: withHost(ADMIN_HOST, { authorization: `Bearer ${adminToken}` }),
+      })
     ).json()) as { accountDeletionAllowed: boolean };
 
     const res1 = await fetch(`${baseUrl}/api/admin/settings`, {
@@ -429,7 +490,10 @@ describe("admin settings (AppSettings toggles)", () => {
     const adminToken = await superadminSession();
     const res = await fetch(`${baseUrl}/api/admin/settings`, {
       method: "POST",
-      headers: { "content-type": "application/json", ...withHost(ADMIN_HOST, { authorization: `Bearer ${adminToken}` }) },
+      headers: {
+        "content-type": "application/json",
+        ...withHost(ADMIN_HOST, { authorization: `Bearer ${adminToken}` }),
+      },
       body: JSON.stringify({ communityUserChoiceAllowed: "yes" }),
     });
     expect(res.status).toBe(400);
@@ -437,12 +501,19 @@ describe("admin settings (AppSettings toggles)", () => {
 
   it("workerVramDiscrepancyPolicy defaults to warn and persists an accepted value", async () => {
     const adminToken = await superadminSession();
-    const headers = { "content-type": "application/json", ...withHost(ADMIN_HOST, { authorization: `Bearer ${adminToken}` }) };
+    const headers = {
+      "content-type": "application/json",
+      ...withHost(ADMIN_HOST, { authorization: `Bearer ${adminToken}` }),
+    };
 
-    const res1 = await fetch(`${baseUrl}/api/admin/settings`, { headers: withHost(ADMIN_HOST, { authorization: `Bearer ${adminToken}` }) });
+    const res1 = await fetch(`${baseUrl}/api/admin/settings`, {
+      headers: withHost(ADMIN_HOST, { authorization: `Bearer ${adminToken}` }),
+    });
     expect(res1.status).toBe(200);
     // Fresh DB -- the documented default is the shipped v1 behavior.
-    expect(((await res1.json()) as { workerVramDiscrepancyPolicy?: string }).workerVramDiscrepancyPolicy ?? "warn").toBe("warn");
+    expect(
+      ((await res1.json()) as { workerVramDiscrepancyPolicy?: string }).workerVramDiscrepancyPolicy ?? "warn"
+    ).toBe("warn");
 
     const res2 = await fetch(`${baseUrl}/api/admin/settings`, {
       method: "POST",
@@ -465,7 +536,10 @@ describe("admin settings (AppSettings toggles)", () => {
     const adminToken = await superadminSession();
     const res = await fetch(`${baseUrl}/api/admin/settings`, {
       method: "POST",
-      headers: { "content-type": "application/json", ...withHost(ADMIN_HOST, { authorization: `Bearer ${adminToken}` }) },
+      headers: {
+        "content-type": "application/json",
+        ...withHost(ADMIN_HOST, { authorization: `Bearer ${adminToken}` }),
+      },
       body: JSON.stringify({ workerVramDiscrepancyPolicy: "yolo" }),
     });
     expect(res.status).toBe(400);
@@ -473,9 +547,14 @@ describe("admin settings (AppSettings toggles)", () => {
 
   it("probeMaxLoads defaults to 40 and persists an accepted override", async () => {
     const adminToken = await superadminSession();
-    const headers = { "content-type": "application/json", ...withHost(ADMIN_HOST, { authorization: `Bearer ${adminToken}` }) };
+    const headers = {
+      "content-type": "application/json",
+      ...withHost(ADMIN_HOST, { authorization: `Bearer ${adminToken}` }),
+    };
 
-    const res1 = await fetch(`${baseUrl}/api/admin/settings`, { headers: withHost(ADMIN_HOST, { authorization: `Bearer ${adminToken}` }) });
+    const res1 = await fetch(`${baseUrl}/api/admin/settings`, {
+      headers: withHost(ADMIN_HOST, { authorization: `Bearer ${adminToken}` }),
+    });
     expect(res1.status).toBe(200);
     // Fresh DB -- the documented default.
     expect(((await res1.json()) as { probeMaxLoads?: number }).probeMaxLoads ?? 40).toBe(40);
@@ -490,14 +569,22 @@ describe("admin settings (AppSettings toggles)", () => {
     expect(body2.probeMaxLoads).toBe(32);
 
     // Restore the default for later tests in this file/process.
-    await fetch(`${baseUrl}/api/admin/settings`, { method: "POST", headers, body: JSON.stringify({ probeMaxLoads: 40 }) });
+    await fetch(`${baseUrl}/api/admin/settings`, {
+      method: "POST",
+      headers,
+      body: JSON.stringify({ probeMaxLoads: 40 }),
+    });
   });
 
   it("bread marks: on by default with the shipped style; toggles, stores a style, and rejects a bad one", async () => {
     const adminToken = await superadminSession();
-    const headers = { "content-type": "application/json", ...withHost(ADMIN_HOST, { authorization: `Bearer ${adminToken}` }) };
+    const headers = {
+      "content-type": "application/json",
+      ...withHost(ADMIN_HOST, { authorization: `Bearer ${adminToken}` }),
+    };
     const get = async () => (await (await fetch(`${baseUrl}/api/admin/settings`, { headers })).json()) as AppSettings;
-    const set = (patch: unknown) => fetch(`${baseUrl}/api/admin/settings`, { method: "POST", headers, body: JSON.stringify(patch) });
+    const set = (patch: unknown) =>
+      fetch(`${baseUrl}/api/admin/settings`, { method: "POST", headers, body: JSON.stringify(patch) });
 
     const fresh = await get();
     expect(fresh.breadMarksEnabled).toBe(true);
@@ -520,24 +607,45 @@ describe("admin settings (AppSettings toggles)", () => {
 
   it("400s a probeMaxLoads value outside [1, 200] instead of storing it", async () => {
     const adminToken = await superadminSession();
-    const headers = { "content-type": "application/json", ...withHost(ADMIN_HOST, { authorization: `Bearer ${adminToken}` }) };
+    const headers = {
+      "content-type": "application/json",
+      ...withHost(ADMIN_HOST, { authorization: `Bearer ${adminToken}` }),
+    };
 
-    const tooLow = await fetch(`${baseUrl}/api/admin/settings`, { method: "POST", headers, body: JSON.stringify({ probeMaxLoads: 0 }) });
+    const tooLow = await fetch(`${baseUrl}/api/admin/settings`, {
+      method: "POST",
+      headers,
+      body: JSON.stringify({ probeMaxLoads: 0 }),
+    });
     expect(tooLow.status).toBe(400);
 
-    const tooHigh = await fetch(`${baseUrl}/api/admin/settings`, { method: "POST", headers, body: JSON.stringify({ probeMaxLoads: 201 }) });
+    const tooHigh = await fetch(`${baseUrl}/api/admin/settings`, {
+      method: "POST",
+      headers,
+      body: JSON.stringify({ probeMaxLoads: 201 }),
+    });
     expect(tooHigh.status).toBe(400);
 
-    const notAnInt = await fetch(`${baseUrl}/api/admin/settings`, { method: "POST", headers, body: JSON.stringify({ probeMaxLoads: 12.5 }) });
+    const notAnInt = await fetch(`${baseUrl}/api/admin/settings`, {
+      method: "POST",
+      headers,
+      body: JSON.stringify({ probeMaxLoads: 12.5 }),
+    });
     expect(notAnInt.status).toBe(400);
 
-    const notANumber = await fetch(`${baseUrl}/api/admin/settings`, { method: "POST", headers, body: JSON.stringify({ probeMaxLoads: "24" }) });
+    const notANumber = await fetch(`${baseUrl}/api/admin/settings`, {
+      method: "POST",
+      headers,
+      body: JSON.stringify({ probeMaxLoads: "24" }),
+    });
     expect(notANumber.status).toBe(400);
   });
 
   it("404s on the main hostname, same as every other admin route", async () => {
     const adminToken = await superadminSession();
-    const res = await fetch(`${baseUrl}/api/admin/settings`, { headers: withHost(MAIN_HOST, { authorization: `Bearer ${adminToken}` }) });
+    const res = await fetch(`${baseUrl}/api/admin/settings`, {
+      headers: withHost(MAIN_HOST, { authorization: `Bearer ${adminToken}` }),
+    });
     expect(res.status).toBe(404);
   });
 });
@@ -626,8 +734,16 @@ describe("admin per-test observation (mirrors of TestDetail's reads)", () => {
 
   beforeAll(async () => {
     repo.registerModel({ id: MODEL, filename: "observe.gguf", size_bytes: 1, source: "local", metadata: {} });
-    const a = repo.userRepo.upsertByIdentity("github", { providerUserId: "observe-a", login: "observe-a", avatarUrl: null });
-    const b = repo.userRepo.upsertByIdentity("github", { providerUserId: "observe-b", login: "observe-b", avatarUrl: null });
+    const a = repo.userRepo.upsertByIdentity("github", {
+      providerUserId: "observe-a",
+      login: "observe-a",
+      avatarUrl: null,
+    });
+    const b = repo.userRepo.upsertByIdentity("github", {
+      providerUserId: "observe-b",
+      login: "observe-b",
+      avatarUrl: null,
+    });
     ownerA = { id: a.id, token: repo.sessionRepo.create(a.id, { label: "a" }).token };
     ownerB = { id: b.id, token: repo.sessionRepo.create(b.id, { label: "b" }).token };
     workerId = repo.workerRepo.getOrCreateByMachineId("observe-machine", "observe-box").id;
@@ -636,7 +752,9 @@ describe("admin per-test observation (mirrors of TestDetail's reads)", () => {
   });
 
   const adminGet = async (path: string) =>
-    fetch(`${baseUrl}${path}`, { headers: withHost(ADMIN_HOST, { authorization: `Bearer ${await superadminSession()}` }) });
+    fetch(`${baseUrl}${path}`, {
+      headers: withHost(ADMIN_HOST, { authorization: `Bearer ${await superadminSession()}` }),
+    });
 
   const MIRRORS = [
     "/api/admin/tests/observe-a-test",
@@ -660,13 +778,17 @@ describe("admin per-test observation (mirrors of TestDetail's reads)", () => {
     expect(adminBody.results).toHaveLength(1);
     expect(adminBody.items).toHaveLength(1);
 
-    const viaOwner = await fetch(`${baseUrl}/api/tests/observe-a-test`, { headers: { authorization: `Bearer ${ownerA.token}` } });
+    const viaOwner = await fetch(`${baseUrl}/api/tests/observe-a-test`, {
+      headers: { authorization: `Bearer ${ownerA.token}` },
+    });
     expect(viaOwner.status).toBe(200);
     expect(adminBody).toEqual(await viaOwner.json());
   });
 
   it("leaves the main site tenant-scoped: another user -- even the superadmin -- still can't read it there", async () => {
-    const asOtherUser = await fetch(`${baseUrl}/api/tests/observe-a-test`, { headers: { authorization: `Bearer ${ownerB.token}` } });
+    const asOtherUser = await fetch(`${baseUrl}/api/tests/observe-a-test`, {
+      headers: { authorization: `Bearer ${ownerB.token}` },
+    });
     expect(asOtherUser.status).toBe(404);
     const asSuperadmin = await fetch(`${baseUrl}/api/tests/observe-a-test`, {
       headers: { authorization: `Bearer ${await superadminSession()}` },
@@ -684,7 +806,9 @@ describe("admin per-test observation (mirrors of TestDetail's reads)", () => {
 
   it("403s every mirror for a signed-in user who isn't a superadmin, and for no session", async () => {
     for (const path of MIRRORS) {
-      const asUser = await fetch(`${baseUrl}${path}`, { headers: withHost(ADMIN_HOST, { authorization: `Bearer ${ownerA.token}` }) });
+      const asUser = await fetch(`${baseUrl}${path}`, {
+        headers: withHost(ADMIN_HOST, { authorization: `Bearer ${ownerA.token}` }),
+      });
       expect(asUser.status, `${path} as owner`).toBe(403);
       const anon = await fetch(`${baseUrl}${path}`, { headers: withHost(ADMIN_HOST) });
       expect(anon.status, `${path} anonymous`).toBe(403);
@@ -715,7 +839,13 @@ describe("admin per-test observation (mirrors of TestDetail's reads)", () => {
 
   it("summary names the owning user and the machine", async () => {
     const res = await adminGet("/api/admin/tests/observe-a-test/summary");
-    const body = (await res.json()) as { id: string; userId: string; userDisplayName: string; workerId: string; workerDisplayName: string };
+    const body = (await res.json()) as {
+      id: string;
+      userId: string;
+      userDisplayName: string;
+      workerId: string;
+      workerDisplayName: string;
+    };
     expect(body.id).toBe("observe-a-test");
     expect(body.userId).toBe(ownerA.id);
     expect(body.userDisplayName).toBe("observe-a");
@@ -749,7 +879,9 @@ describe("admin per-test observation (mirrors of TestDetail's reads)", () => {
     expect(await testIds("")).toEqual(["observe-a-test", "observe-b-test"]);
 
     // ...and it matches what that owner's own request returns on the main site.
-    const viaAdmin = (await (await adminGet(`/api/admin/models/${MODEL}/curve?user=${ownerA.id}`)).json()) as { points: unknown[] };
+    const viaAdmin = (await (await adminGet(`/api/admin/models/${MODEL}/curve?user=${ownerA.id}`)).json()) as {
+      points: unknown[];
+    };
     const viaOwner = (await (
       await fetch(`${baseUrl}/api/models/${MODEL}/curve`, { headers: { authorization: `Bearer ${ownerA.token}` } })
     ).json()) as { points: unknown[] };
@@ -771,7 +903,11 @@ describe("admin per-test observation (mirrors of TestDetail's reads)", () => {
       // JSON body with a 400 before routing, which would mask a real route.
       const res =
         method === "POST"
-          ? await fetch(`${baseUrl}${path}`, { method, headers: { ...bare, "content-type": "application/json" }, body: "{}" })
+          ? await fetch(`${baseUrl}${path}`, {
+              method,
+              headers: { ...bare, "content-type": "application/json" },
+              body: "{}",
+            })
           : await fetch(`${baseUrl}${path}`, { method, headers: bare });
       expect(res.status, `${method} ${path}`).toBe(404);
     }

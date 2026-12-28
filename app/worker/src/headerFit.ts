@@ -116,7 +116,10 @@ export function shardNames(file: string): string[] {
   return Array.from({ length: total }, (_, i) => `${m[1]}-${String(i + 1).padStart(5, "0")}-of-${m[3]}.gguf`);
 }
 
-export type FetchFn = (url: string, init: { headers: Record<string, string> }) => Promise<{
+export type FetchFn = (
+  url: string,
+  init: { headers: Record<string, string> }
+) => Promise<{
   status: number;
   headers: { get(name: string): string | null };
   arrayBuffer(): Promise<ArrayBuffer>;
@@ -145,7 +148,8 @@ export async function fetchGgufHeader(
   let fetched = 0;
   for (;;) {
     const res = await fetchFn(url, { headers: { ...opts.headers, range: `bytes=${held.length}-${want - 1}` } });
-    if (res.status === 401 || res.status === 403) throw new HeaderFitError(`${res.status} from ${url} (gated or private repo)`, "gated");
+    if (res.status === 401 || res.status === 403)
+      throw new HeaderFitError(`${res.status} from ${url} (gated or private repo)`, "gated");
     if (res.status === 404) throw new HeaderFitError(`404 from ${url}`, "not_found");
     if (res.status !== 206 && res.status !== 200) throw new HeaderFitError(`${res.status} from ${url}`, "http");
     const body = Buffer.from(await res.arrayBuffer());
@@ -159,7 +163,8 @@ export async function fetchGgufHeader(
     if (end === null) throw new HeaderFitError(`${basename(url)} is not a GGUF this reader can walk`, "not_gguf");
     if (end !== "more") return { header: held.subarray(0, Math.min(end, total)), size: total, fetchedBytes: fetched };
     if (held.length >= total) throw new HeaderFitError(`${basename(url)} ends inside its own header`, "not_gguf");
-    if (want >= HEADER_MAX_BYTES) throw new HeaderFitError(`header of ${basename(url)} is over ${HEADER_MAX_BYTES >> 20} MiB`, "too_large");
+    if (want >= HEADER_MAX_BYTES)
+      throw new HeaderFitError(`header of ${basename(url)} is over ${HEADER_MAX_BYTES >> 20} MiB`, "too_large");
     want = Math.min(want * 2, HEADER_MAX_BYTES);
   }
 }
@@ -181,10 +186,12 @@ export async function writeSparsePlaceholder(
   opts: { platform?: NodeJS.Platform; setSparse?: SetSparseFn; freeBytes?: (dir: string) => Promise<number> } = {}
 ): Promise<void> {
   const platform = opts.platform ?? process.platform;
-  const freeBytes = opts.freeBytes ?? (async (dir: string) => {
-    const s = await statfs(dir);
-    return Number(s.bavail) * Number(s.bsize);
-  });
+  const freeBytes =
+    opts.freeBytes ??
+    (async (dir: string) => {
+      const s = await statfs(dir);
+      return Number(s.bavail) * Number(s.bsize);
+    });
   const dir = join(path, "..");
   const fh = await open(path, "w");
   try {
@@ -206,12 +213,18 @@ export async function writeSparsePlaceholder(
     const blocksBytes = typeof st.blocks === "number" && st.blocks > 0 ? st.blocks * 512 : null;
     const taken = Math.max(before - after, blocksBytes ?? 0);
     if (taken > header.length + SPARSE_SLACK_BYTES) {
-      throw new HeaderFitError(`this volume does not keep sparse files (extending took ${Math.round(taken / 1048576)} MiB)`, "not_sparse");
+      throw new HeaderFitError(
+        `this volume does not keep sparse files (extending took ${Math.round(taken / 1048576)} MiB)`,
+        "not_sparse"
+      );
     }
   } catch (err) {
     await rm(path, { force: true }).catch(() => {});
     if (err instanceof HeaderFitError) throw err;
-    throw new HeaderFitError(`could not create the sparse placeholder: ${err instanceof Error ? err.message : String(err)}`, "not_sparse");
+    throw new HeaderFitError(
+      `could not create the sparse placeholder: ${err instanceof Error ? err.message : String(err)}`,
+      "not_sparse"
+    );
   }
 }
 

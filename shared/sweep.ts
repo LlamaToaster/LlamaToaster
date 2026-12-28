@@ -82,7 +82,9 @@ export interface SweepItem {
 // item count without any registration round trip.
 const UNQUANTIZED_CACHE_TYPES = new Set(["f32", "f16", "bf16"]);
 function isValidCombo(cache_type_k: string, cache_type_v: string, flash_attn: string): boolean {
-  return flash_attn !== "off" || (UNQUANTIZED_CACHE_TYPES.has(cache_type_k) && UNQUANTIZED_CACHE_TYPES.has(cache_type_v));
+  return (
+    flash_attn !== "off" || (UNQUANTIZED_CACHE_TYPES.has(cache_type_k) && UNQUANTIZED_CACHE_TYPES.has(cache_type_v))
+  );
 }
 
 // Coupled (K,V) pairs when the caller supplied them (a curated, deliberately
@@ -105,8 +107,7 @@ export function expandSweep(sweep: Omit<SweepConfig, "model_id">): SweepItem[] {
   // expanding -- in the identical order, since n_depth/concurrency nest
   // innermost of all.
   const n_depthValues = Array.isArray(sweep.n_depth) && sweep.n_depth.length > 0 ? sweep.n_depth : [0];
-  const concurrencyValues =
-    Array.isArray(sweep.concurrency) && sweep.concurrency.length > 0 ? sweep.concurrency : [1];
+  const concurrencyValues = Array.isArray(sweep.concurrency) && sweep.concurrency.length > 0 ? sweep.concurrency : [1];
   const kvPairs = kvPairsFor(sweep);
   for (const n_prompt of sweep.n_prompt) {
     for (const n_gen of sweep.n_gen) {
@@ -201,7 +202,7 @@ export function validateDepthRule(items: SweepItem[]): string | null {
 }
 
 export const CONCURRENCY_ON_BENCH_REJECTION_MESSAGE =
-  "concurrency > 1 is only supported on the llama-server engine — llama-bench has no request lifecycle. Use mtp:\"on\"-style server configurations or keep concurrency at 1.";
+  'concurrency > 1 is only supported on the llama-server engine — llama-bench has no request lifecycle. Use mtp:"on"-style server configurations or keep concurrency at 1.';
 
 export function validateConcurrencyRule(items: SweepItem[]): string | null {
   for (const item of items) {

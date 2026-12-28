@@ -1,7 +1,18 @@
 // Checks a trigger's sweep and turns it into the list of items to run.
 import { CACHE_TYPE_VALUES, isKnownCacheType } from "../../../../../shared/engineSpec.js";
-import { countSweepItems, expandSweep, validateConcurrencyRule, validateDepthRule } from "../../../../../shared/sweep.js";
-import { MAX_AXIS_VALUES, MAX_REPEATS, MAX_SWEEP_ITEMS, MIN_REPEATS, WARN_SWEEP_ITEMS } from "../../../../../shared/types.js";
+import {
+  countSweepItems,
+  expandSweep,
+  validateConcurrencyRule,
+  validateDepthRule,
+} from "../../../../../shared/sweep.js";
+import {
+  MAX_AXIS_VALUES,
+  MAX_REPEATS,
+  MAX_SWEEP_ITEMS,
+  MIN_REPEATS,
+  WARN_SWEEP_ITEMS,
+} from "../../../../../shared/types.js";
 import type { TriggerPayload } from "../../../../../shared/types.js";
 
 const NUMERIC_SWEEP_FIELDS = [
@@ -21,11 +32,7 @@ function validateSweep(sweep: unknown): string | null {
   const s = sweep as Record<string, unknown>;
   for (const field of NUMERIC_SWEEP_FIELDS) {
     const v = s[field];
-    if (
-      !Array.isArray(v) ||
-      v.length === 0 ||
-      !v.every((x) => typeof x === "number" && Number.isFinite(x))
-    ) {
+    if (!Array.isArray(v) || v.length === 0 || !v.every((x) => typeof x === "number" && Number.isFinite(x))) {
       return `sweep.${field} must be a non-empty array of numbers`;
     }
   }
@@ -50,11 +57,7 @@ function validateSweep(sweep: unknown): string | null {
   }
   for (const field of STRING_SWEEP_FIELDS) {
     const v = s[field];
-    if (
-      !Array.isArray(v) ||
-      v.length === 0 ||
-      !v.every((x) => typeof x === "string" && x.length > 0)
-    ) {
+    if (!Array.isArray(v) || v.length === 0 || !v.every((x) => typeof x === "string" && x.length > 0)) {
       return `sweep.${field} must be a non-empty array of non-empty strings`;
     }
     if (v.length > MAX_AXIS_VALUES) return `sweep.${field} has more than ${MAX_AXIS_VALUES} values`;
@@ -91,7 +94,12 @@ function validateSweep(sweep: unknown): string | null {
       return `sweep.${field} has more than ${MAX_AXIS_VALUES} values`;
     }
   }
-  if (typeof s.repeats !== "number" || !Number.isInteger(s.repeats) || s.repeats < MIN_REPEATS || s.repeats > MAX_REPEATS) {
+  if (
+    typeof s.repeats !== "number" ||
+    !Number.isInteger(s.repeats) ||
+    s.repeats < MIN_REPEATS ||
+    s.repeats > MAX_REPEATS
+  ) {
     return `sweep.repeats must be an integer between ${MIN_REPEATS} and ${MAX_REPEATS}`;
   }
   return null;
@@ -101,7 +109,9 @@ export type ExpandedSweep = ReturnType<typeof expandSweep>;
 
 // The items a sweep stands for, or why it can't run. `warning` goes back with
 // a run that was created anyway.
-export function expandRequestedSweep(sweep: TriggerPayload["sweep"]): { error: string } | { items: ExpandedSweep; warning?: string } {
+export function expandRequestedSweep(
+  sweep: TriggerPayload["sweep"]
+): { error: string } | { items: ExpandedSweep; warning?: string } {
   const sweepError = validateSweep(sweep);
   if (sweepError) {
     return { error: sweepError };
@@ -123,7 +133,7 @@ export function expandRequestedSweep(sweep: TriggerPayload["sweep"]): { error: s
   if (items.length === 0) {
     return {
       error:
-        "sweep has no valid combinations -- flash_attn:\"off\" can't be paired with a quantized cache_type_k/cache_type_v (llama.cpp requires flash attention for a quantized KV cache); add flash_attn:\"on\" or use cache_type_k/v:\"f32\"/\"f16\"/\"bf16\"",
+        'sweep has no valid combinations -- flash_attn:"off" can\'t be paired with a quantized cache_type_k/cache_type_v (llama.cpp requires flash attention for a quantized KV cache); add flash_attn:"on" or use cache_type_k/v:"f32"/"f16"/"bf16"',
     };
   }
   // Depth rule -- rejection copy names the fix.

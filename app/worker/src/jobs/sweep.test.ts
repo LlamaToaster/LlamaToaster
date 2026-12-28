@@ -53,7 +53,8 @@ describe("a sweep", () => {
   });
 
   it("one item failing leaves the rest to run", async () => {
-    bench = (_input, call) => (call === 1 ? { code: 1, results: [], stderr: "ggml: failed to allocate buffer" } : undefined);
+    bench = (_input, call) =>
+      call === 1 ? { code: 1, results: [], stderr: "ggml: failed to allocate buffer" } : undefined;
     await executeBenchmarkJob(t.worker, job, benchmarkJob({}, { n_gpu_layers: [10, 29] }));
     expect(t.statuses()).toEqual(["0:failed_oom", "1:done"]);
   });
@@ -75,15 +76,20 @@ describe("a sweep", () => {
   });
 
   it("refuses a build or a model file it does not have", async () => {
-    await expect(executeBenchmarkJob(t.worker, job, benchmarkJob({ llama_cpp_build: "b2" }))).rejects.toThrow("not installed");
+    await expect(executeBenchmarkJob(t.worker, job, benchmarkJob({ llama_cpp_build: "b2" }))).rejects.toThrow(
+      "not installed"
+    );
     t.worker.resolveModelPath = async () => join(t.dir, "gone.gguf");
     await expect(executeBenchmarkJob(t.worker, job, benchmarkJob())).rejects.toThrow("model file not found");
     expect(t.ended).toEqual([]);
   });
 
-  it.each(["speed_run", "thread_sweep", "fill_curve"] as const)("refuses a %s job that carries no spec", async (mode) => {
-    await expect(executeBenchmarkJob(t.worker, job, benchmarkJob({ mode }))).rejects.toThrow("missing its");
-  });
+  it.each(["speed_run", "thread_sweep", "fill_curve"] as const)(
+    "refuses a %s job that carries no spec",
+    async (mode) => {
+      await expect(executeBenchmarkJob(t.worker, job, benchmarkJob({ mode }))).rejects.toThrow("missing its");
+    }
+  );
 });
 
 describe("an offload that never reached the GPU", () => {
@@ -163,7 +169,9 @@ describe("a thread sweep", () => {
       [0, 6, false, true],
       [1, 12, true, false],
     ]);
-    expect(calls.every((c) => c.item.n_gpu_layers === 12 && c.item.cache_type_k === "f16" && c.repeats === 2)).toBe(true);
+    expect(calls.every((c) => c.item.n_gpu_layers === 12 && c.item.cache_type_k === "f16" && c.repeats === 2)).toBe(
+      true
+    );
     expect(calls[0].extraArgs!.join(" ")).toContain("blk\\.1\\.=CPU;blk\\.2\\.=CPU");
     expect(t.statuses()).toEqual(["0:done", "1:done"]);
   });

@@ -33,13 +33,13 @@ export function ImportBundle() {
     <div className="border-t border-border pt-4">
       <span className="text-[11px] font-semibold text-muted">Import a results bundle</span>
       <p className="mt-2 text-xs leading-relaxed text-muted">
-        Each row's hash is recomputed from its canonical form and re-checked here, so a bundle that was altered
-        after export fails on exactly the altered rows. Imported rows are badged wherever they appear.
+        Each row's hash is recomputed from its canonical form and re-checked here, so a bundle that was altered after
+        export fails on exactly the altered rows. Imported rows are badged wherever they appear.
       </p>
       <label className="mt-3 flex items-center gap-2 text-xs text-muted">
         <input type="checkbox" checked={optIn} onChange={(e) => setOptIn(e.target.checked)} />
-        Include these rows in local profile scoring (off by default — imported measurements come from someone
-        else's machine)
+        Include these rows in local profile scoring (off by default — imported measurements come from someone else's
+        machine)
       </label>
       <input
         type="file"
@@ -69,8 +69,8 @@ export function ImportBundle() {
           </p>
           {result.mixed_vintages && (
             <p className="mt-1">
-              This bundle mixes methodology versions ({result.method_versions.join(", ")}). They are surfaced
-              together and never averaged together.
+              This bundle mixes methodology versions ({result.method_versions.join(", ")}). They are surfaced together
+              and never averaged together.
             </p>
           )}
           {result.rejected_rows.map((row) => (

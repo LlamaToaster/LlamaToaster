@@ -8,7 +8,12 @@ export function tipText(answer: Pick<FitAnswer, "headline" | "details">, moreDet
   return moreDetails && answer.details.length > 0 ? [answer.headline, ...answer.details].join("\n") : answer.headline;
 }
 
-function el<K extends keyof HTMLElementTagNameMap>(doc: Document, tag: K, className?: string, text?: string): HTMLElementTagNameMap[K] {
+function el<K extends keyof HTMLElementTagNameMap>(
+  doc: Document,
+  tag: K,
+  className?: string,
+  text?: string
+): HTMLElementTagNameMap[K] {
   const e = doc.createElement(tag);
   if (className) e.className = className;
   if (text != null) e.textContent = text;
@@ -33,7 +38,8 @@ export function tipTable(doc: Document, verdict: string, t: FitTable): HTMLEleme
   const root = el(doc, "div", "lt-tip-detail");
   root.append(el(doc, "div", "lt-tip-verdict", verdict));
   const facts = el(doc, "div", "lt-tip-facts");
-  for (const [k, v] of [["Model", t.model], ["Context", t.context], ...(t.notes ?? [])]) facts.append(el(doc, "span", "lt-tip-k", k), el(doc, "span", undefined, v));
+  for (const [k, v] of [["Model", t.model], ["Context", t.context], ...(t.notes ?? [])])
+    facts.append(el(doc, "span", "lt-tip-k", k), el(doc, "span", undefined, v));
   root.append(facts);
 
   const table = el(doc, "table", "lt-tip-table");
@@ -45,7 +51,9 @@ export function tipTable(doc: Document, verdict: string, t: FitTable): HTMLEleme
   const addRow = (r: FitRow, cls: string | undefined, fmt: (v: number | null) => string) => {
     const tr = el(doc, "tr", cls);
     tr.append(el(doc, "th", undefined, r.label));
-    r.cells.forEach((v, i) => tr.append(el(doc, "td", undefined, i < t.cols.length && (v != null || r !== t.limit) ? fmt(v) : "")));
+    r.cells.forEach((v, i) =>
+      tr.append(el(doc, "td", undefined, i < t.cols.length && (v != null || r !== t.limit) ? fmt(v) : ""))
+    );
     table.append(tr);
   };
   for (const r of t.counts) addRow(r, undefined, (v) => (v == null ? "—" : String(v)));

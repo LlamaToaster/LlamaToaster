@@ -96,7 +96,10 @@ describe("installBuild with CUDA runtime pairing", () => {
     expect(installed.cudart_name).toBe("cudart-llama-bin-win-cuda-12.4-x64.zip");
     expect(fetchedUrls).toHaveLength(2);
 
-    const manifest = JSON.parse(readFileSync(join(buildsDir, "b10612", "manifest.json"), "utf8")) as Record<string, unknown>;
+    const manifest = JSON.parse(readFileSync(join(buildsDir, "b10612", "manifest.json"), "utf8")) as Record<
+      string,
+      unknown
+    >;
     expect(manifest.cudart_name).toBe("cudart-llama-bin-win-cuda-12.4-x64.zip");
 
     // DLLs land NEXT TO llama-bench.exe so Windows' loader finds them

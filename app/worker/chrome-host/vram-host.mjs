@@ -11,9 +11,26 @@ import { fileURLToPath } from "node:url";
 
 const MIB = 1024 * 1024;
 const VENDORS = { 0x10de: "NVIDIA", 0x1002: "AMD", 0x8086: "Intel" };
-const rd = (p) => { try { return readFileSync(p, "utf8").trim(); } catch { return null; } };
-const num = (p) => { const v = rd(p); if (!v) return null; const n = v.startsWith("0x") ? parseInt(v, 16) : Number(v); return Number.isFinite(n) ? n : null; };
-const run = (cmd, args, timeout = 10_000) => { try { return execFileSync(cmd, args, { encoding: "utf8", timeout, stdio: ["ignore", "pipe", "ignore"] }); } catch { return ""; } };
+const rd = (p) => {
+  try {
+    return readFileSync(p, "utf8").trim();
+  } catch {
+    return null;
+  }
+};
+const num = (p) => {
+  const v = rd(p);
+  if (!v) return null;
+  const n = v.startsWith("0x") ? parseInt(v, 16) : Number(v);
+  return Number.isFinite(n) ? n : null;
+};
+const run = (cmd, args, timeout = 10_000) => {
+  try {
+    return execFileSync(cmd, args, { encoding: "utf8", timeout, stdio: ["ignore", "pipe", "ignore"] });
+  } catch {
+    return "";
+  }
+};
 // Answers that cannot change while this process lives (RAM size, chip, macOS version: an OS update
 // means a reboot, and a new host). Read once: the extension keeps one host open and asks it every few seconds.
 const fixed = new Map();
@@ -30,8 +47,20 @@ const runOnce = (cmd, args) => {
 const hasNvidiaSmi = process.platform !== "darwin";
 // One ps per request, shared by llamaUsage and topApps (cleared when a request starts).
 let psRowsCache = null;
-const psRows = () => (psRowsCache ??= run("ps", ["-axo", "pid=,rss=,comm="]).split("\n").map((l) => l.trim().match(/^(\d+)\s+(\d+)\s+(.*)$/)).filter(Boolean));
-const glob1 =(dir, re) => { try { return readdirSync(dir).filter((n) => re.test(n)).map((n) => join(dir, n)); } catch { return []; } };
+const psRows = () =>
+  (psRowsCache ??= run("ps", ["-axo", "pid=,rss=,comm="])
+    .split("\n")
+    .map((l) => l.trim().match(/^(\d+)\s+(\d+)\s+(.*)$/))
+    .filter(Boolean));
+const glob1 = (dir, re) => {
+  try {
+    return readdirSync(dir)
+      .filter((n) => re.test(n))
+      .map((n) => join(dir, n));
+  } catch {
+    return [];
+  }
+};
 
 function linuxDrm() {
   const out = [];
@@ -40,14 +69,19 @@ function linuxDrm() {
     const vid = parseInt(rd(join(dev, "vendor")) ?? "0", 16);
     if (vid === 0x10de) continue; // nvidia-smi below
     let driver = "?";
-    try { driver = basename(realpathSync(join(dev, "driver"))); } catch {}
+    try {
+      driver = basename(realpathSync(join(dev, "driver")));
+    } catch {}
     const did = parseInt(rd(join(dev, "device")) ?? "0", 16);
     let total = num(join(dev, "mem_info_vram_total"));
     let used = num(join(dev, "mem_info_vram_used"));
     if (total == null) {
       // xe: per-tile VRAM regions
       for (const tile of glob1(dev, /^tile\d+$/)) {
-        for (const p of [...glob1(tile, /^vram\d+$/).map((v) => join(v, "io_size")), join(tile, "physical_vram_size_bytes")]) {
+        for (const p of [
+          ...glob1(tile, /^vram\d+$/).map((v) => join(v, "io_size")),
+          join(tile, "physical_vram_size_bytes"),
+        ]) {
           const v = num(p);
           if (v) total = (total ?? 0) + v;
         }
@@ -61,10 +95,14 @@ function linuxDrm() {
     }
     out.push({
       name: `${VENDORS[vid] ?? "0x" + vid.toString(16)} GPU ${did.toString(16).padStart(4, "0")} (${driver})`,
-      vendor: VENDORS[vid] ?? "0x" + vid.toString(16), vendorId: vid, deviceId: did,
+      vendor: VENDORS[vid] ?? "0x" + vid.toString(16),
+      vendorId: vid,
+      deviceId: did,
       integrated: total == null || total <= 512 * MIB,
-      dedicatedTotalMib: total ? Math.round(total / MIB) : 0, sharedTotalMib: null,
-      dedicatedUsedMib: used != null ? Math.round(used / MIB) : null, sharedUsedMib: null,
+      dedicatedTotalMib: total ? Math.round(total / MIB) : 0,
+      sharedTotalMib: null,
+      dedicatedUsedMib: used != null ? Math.round(used / MIB) : null,
+      sharedUsedMib: null,
     });
   }
   return out;
@@ -72,11 +110,21 @@ function linuxDrm() {
 
 function nvidia() {
   const csv = run("nvidia-smi", ["--query-gpu=name,memory.total,memory.used", "--format=csv,noheader,nounits"]);
-  return csv.split("\n").map((l) => l.split(",").map((s) => s.trim())).filter((p) => p.length >= 3 && p[0]).map((p) => ({
-    name: p[0], vendor: "NVIDIA", vendorId: 0x10de, deviceId: 0, integrated: false,
-    dedicatedTotalMib: Math.round(Number(p[1])) || 0, sharedTotalMib: null,
-    dedicatedUsedMib: Number.isFinite(Number(p[2])) ? Math.round(Number(p[2])) : null, sharedUsedMib: null,
-  }));
+  return csv
+    .split("\n")
+    .map((l) => l.split(",").map((s) => s.trim()))
+    .filter((p) => p.length >= 3 && p[0])
+    .map((p) => ({
+      name: p[0],
+      vendor: "NVIDIA",
+      vendorId: 0x10de,
+      deviceId: 0,
+      integrated: false,
+      dedicatedTotalMib: Math.round(Number(p[1])) || 0,
+      sharedTotalMib: null,
+      dedicatedUsedMib: Number.isFinite(Number(p[2])) ? Math.round(Number(p[2])) : null,
+      sharedUsedMib: null,
+    }));
 }
 
 // Metal's own answer to "how much may the GPU hold" (MTLDevice.recommendedMaxWorkingSetSize),
@@ -88,16 +136,29 @@ function nvidia() {
 const METAL_CACHE = join(tmpdir(), "llamatoaster-metal-limit.json");
 function metalLimitMib(key) {
   let cache = null;
-  try { cache = JSON.parse(readFileSync(METAL_CACHE, "utf8")); } catch {}
+  try {
+    cache = JSON.parse(readFileSync(METAL_CACHE, "utf8"));
+  } catch {}
   if (cache && cache.key === key) {
     const age = Date.now() - cache.at;
     if (Number.isFinite(cache.mib) && age < 600_000) return cache.mib;
     if (!Number.isFinite(cache.mib) && age < 3600_000) return null;
   }
-  const out = run("osascript", ["-l", "JavaScript", "-e", 'ObjC.import("Metal"); var d = $.MTLCreateSystemDefaultDevice(); d.recommendedMaxWorkingSetSize/1048576'], 15_000);
+  const out = run(
+    "osascript",
+    [
+      "-l",
+      "JavaScript",
+      "-e",
+      'ObjC.import("Metal"); var d = $.MTLCreateSystemDefaultDevice(); d.recommendedMaxWorkingSetSize/1048576',
+    ],
+    15_000
+  );
   const v = Number(out.trim());
   const mib = Number.isFinite(v) && v > 0 ? Math.round(v) : null;
-  try { writeFileSync(METAL_CACHE, JSON.stringify({ key, mib, at: Date.now() })); } catch {}
+  try {
+    writeFileSync(METAL_CACHE, JSON.stringify({ key, mib, at: Date.now() }));
+  } catch {}
   return mib;
 }
 
@@ -121,7 +182,9 @@ function readMemory(gpus) {
   const kib = (k) => Number(new RegExp(`^${k}:\\s+(\\d+)`, "m").exec(info)?.[1] ?? NaN);
   const total = kib("MemTotal") || totalmem() / 1024;
   const available = kib("MemAvailable");
-  return Number.isFinite(available) ? { totalMib: Math.round(total / 1024), availableMib: Math.round(available / 1024) } : null;
+  return Number.isFinite(available)
+    ? { totalMib: Math.round(total / 1024), availableMib: Math.round(available / 1024) }
+    : null;
 }
 
 function mac() {
@@ -137,9 +200,22 @@ function mac() {
   const metal = totalMib > 0 ? metalLimitMib(`${total}|${macosVersion}`) : null;
   const gpuLimitMib = metal != null ? Math.min(metal, totalMib) : null;
   const gpuLimitSource = metal != null ? "metal" : "estimate";
-  return [{ name: chip || "Apple GPU", vendor: "Apple", vendorId: 0x106b, deviceId: 0, integrated: true,
-    dedicatedTotalMib: 0, sharedTotalMib: totalMib, dedicatedUsedMib: null, sharedUsedMib: Math.round((total - free) / MIB),
-    gpuLimitMib, gpuLimitSource, macosVersion }];
+  return [
+    {
+      name: chip || "Apple GPU",
+      vendor: "Apple",
+      vendorId: 0x106b,
+      deviceId: 0,
+      integrated: true,
+      dedicatedTotalMib: 0,
+      sharedTotalMib: totalMib,
+      dedicatedUsedMib: null,
+      sharedUsedMib: Math.round((total - free) / MIB),
+      gpuLimitMib,
+      gpuLimitSource,
+      macosVersion,
+    },
+  ];
 }
 
 // What llama.cpp processes hold: resident RAM from ps; VRAM only where the driver names processes (nvidia-smi).
@@ -149,10 +225,13 @@ function llamaUsage() {
   const pids = new Set(mine.map((m) => m[1]));
   const ramMib = Math.round(mine.reduce((a, m) => a + Number(m[2]), 0) / 1024);
   let nvMib = 0;
-  if (hasNvidiaSmi) for (const l of run("nvidia-smi", ["--query-compute-apps=pid,used_memory", "--format=csv,noheader,nounits"]).split("\n")) {
-    const [pid, mem] = l.split(",").map((s) => s.trim());
-    if (pids.has(pid)) nvMib += Number(mem) || 0;
-  }
+  if (hasNvidiaSmi)
+    for (const l of run("nvidia-smi", ["--query-compute-apps=pid,used_memory", "--format=csv,noheader,nounits"]).split(
+      "\n"
+    )) {
+      const [pid, mem] = l.split(",").map((s) => s.trim());
+      if (pids.has(pid)) nvMib += Number(mem) || 0;
+    }
   return { ramMib, nvMib };
 }
 
@@ -179,7 +258,10 @@ function topApps() {
   const rows = psRows();
   const nameOf = new Map();
   const ram = new Map();
-  const mac = process.platform === "darwin" ? parseTopMem(run("top", ["-l", "1", "-o", "mem", "-n", "80", "-stats", "pid,mem"], 10_000)) : new Map();
+  const mac =
+    process.platform === "darwin"
+      ? parseTopMem(run("top", ["-l", "1", "-o", "mem", "-n", "80", "-stats", "pid,mem"], 10_000))
+      : new Map();
   for (const m of rows) {
     const name = basename(m[3]);
     nameOf.set(m[1], name);
@@ -188,13 +270,21 @@ function topApps() {
     if (bytes != null) ram.set(name, (ram.get(name) ?? 0) + bytes);
   }
   const vram = new Map();
-  if (hasNvidiaSmi) for (const l of run("nvidia-smi", ["--query-compute-apps=pid,used_memory", "--format=csv,noheader,nounits"]).split("\n")) {
-    const [pid, mem] = l.split(",").map((s) => s.trim());
-    if (!pid || !Number(mem)) continue;
-    const name = nameOf.get(pid) ?? `pid ${pid}`;
-    vram.set(name, (vram.get(name) ?? 0) + Number(mem) * MIB);
-  }
-  const top = (m, minBytes) => [...m].filter(([, v]) => v >= minBytes).sort((a, b) => b[1] - a[1]).slice(0, 8).map(([name, v]) => ({ name, mib: Math.round(v / MIB) }));
+  if (hasNvidiaSmi)
+    for (const l of run("nvidia-smi", ["--query-compute-apps=pid,used_memory", "--format=csv,noheader,nounits"]).split(
+      "\n"
+    )) {
+      const [pid, mem] = l.split(",").map((s) => s.trim());
+      if (!pid || !Number(mem)) continue;
+      const name = nameOf.get(pid) ?? `pid ${pid}`;
+      vram.set(name, (vram.get(name) ?? 0) + Number(mem) * MIB);
+    }
+  const top = (m, minBytes) =>
+    [...m]
+      .filter(([, v]) => v >= minBytes)
+      .sort((a, b) => b[1] - a[1])
+      .slice(0, 8)
+      .map(([name, v]) => ({ name, mib: Math.round(v / MIB) }));
   return { ram: top(ram, 256 * MIB), nvidia: top(vram, 128 * MIB) };
 }
 
@@ -208,15 +298,23 @@ function readRam() {
       const items = top._items ?? [];
       const type = top.dimm_type ?? items[0]?.dimm_type ?? null;
       const speeds = items.map((i) => parseInt(i.dimm_speed, 10)).filter((n) => n > 0);
-      return type || speeds.length ? { type, mts: speeds.length ? Math.min(...speeds) : null, ratedMts: null, modules: items.length || 1 } : null;
-    } catch { return null; }
+      return type || speeds.length
+        ? { type, mts: speeds.length ? Math.min(...speeds) : null, ratedMts: null, modules: items.length || 1 }
+        : null;
+    } catch {
+      return null;
+    }
   }
   const out = run("dmidecode", ["-t", "17"]);
   const mods = out.split(/\n(?=Memory Device)/).filter((b) => /Size:\s*\d/.test(b));
   if (!mods.length) return null;
   const pick = (b, re) => re.exec(b)?.[1] ?? null;
   const type = mods.map((b) => pick(b, /\n\s*Type:\s*(\S+)/)).find((t) => t && t !== "Unknown") ?? null;
-  const run_ = mods.map((b) => parseInt(pick(b, /Configured (?:Memory|Clock) Speed:\s*(\d+)/) ?? pick(b, /\n\s*Speed:\s*(\d+)/) ?? "", 10)).filter((n) => n > 0);
+  const run_ = mods
+    .map((b) =>
+      parseInt(pick(b, /Configured (?:Memory|Clock) Speed:\s*(\d+)/) ?? pick(b, /\n\s*Speed:\s*(\d+)/) ?? "", 10)
+    )
+    .filter((n) => n > 0);
   const rated = mods.map((b) => parseInt(pick(b, /\n\s*Speed:\s*(\d+)/) ?? "", 10)).filter((n) => n > 0);
   const mts = run_.length ? Math.min(...run_) : null;
   const r = rated.length ? Math.min(...rated) : null;
@@ -239,8 +337,12 @@ const KV_ROWS_FILE = join(dirname(fileURLToPath(import.meta.url)), "..", "kv-row
 function readKvRows() {
   try {
     const r = JSON.parse(readFileSync(KV_ROWS_FILE, "utf8"));
-    return typeof r.kv_rows === "boolean" ? { build: String(r.build), backend: String(r.backend), kvRows: r.kv_rows } : null;
-  } catch { return null; }
+    return typeof r.kv_rows === "boolean"
+      ? { build: String(r.build), backend: String(r.backend), kvRows: r.kv_rows }
+      : null;
+  } catch {
+    return null;
+  }
 }
 
 if (process.argv.includes("--print")) {
@@ -256,7 +358,9 @@ if (process.argv.includes("--print")) {
     while (acc.length >= 4 && acc.length >= 4 + acc.readUInt32LE(0)) {
       const len = acc.readUInt32LE(0);
       let req = {};
-      try { req = JSON.parse(acc.subarray(4, 4 + len).toString("utf8")); } catch {}
+      try {
+        req = JSON.parse(acc.subarray(4, 4 + len).toString("utf8"));
+      } catch {}
       acc = acc.subarray(4 + len);
       psRowsCache = null;
       try {
@@ -267,9 +371,21 @@ if (process.argv.includes("--print")) {
           g.llamaDedicatedMib = g.vendor === "NVIDIA" ? llama.nvMib : 0;
           g.llamaSharedMib = 0;
           // nvidia-smi names processes; AMD/Intel DRM sysfs does not.
-          if (apps) g.apps = g.vendor === "NVIDIA" && gpus.filter((x) => x.vendor === "NVIDIA").length === 1 ? apps.nvidia : null;
+          if (apps)
+            g.apps =
+              g.vendor === "NVIDIA" && gpus.filter((x) => x.vendor === "NVIDIA").length === 1 ? apps.nvidia : null;
         }
-        send({ ok: true, helper: 1, os, gpus, ram: req.ram ? readRam() : null, memory: readMemory(gpus), llamaRamMib: llama.ramMib, topRam: apps ? apps.ram : null, kvRows: readKvRows() });
+        send({
+          ok: true,
+          helper: 1,
+          os,
+          gpus,
+          ram: req.ram ? readRam() : null,
+          memory: readMemory(gpus),
+          llamaRamMib: llama.ramMib,
+          topRam: apps ? apps.ram : null,
+          kvRows: readKvRows(),
+        });
       } catch (e) {
         send({ ok: false, helper: 1, error: String(e?.message ?? e) });
       }

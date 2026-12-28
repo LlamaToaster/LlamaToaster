@@ -17,7 +17,13 @@ import {
 // (8176MiB), Vulkan, llama.cpp b10956. deviceMib and contextMib are sums of
 // llama.cpp's own "<device> <kind> buffer size" lines; dedicated is the
 // process's WDDM Dedicated Usage once loaded.
-const LOADS: { load: string; deviceMib: number; contextMib: number; dedicated: number; cause: "layers" | "cache" | null }[] = [
+const LOADS: {
+  load: string;
+  deviceMib: number;
+  contextMib: number;
+  dedicated: number;
+  cause: "layers" | "cache" | null;
+}[] = [
   { load: "1024 tok, 0 layers", deviceMib: 274.5, contextMib: 274.5, dedicated: 279.75, cause: null },
   { load: "1024 tok, 4 layers", deviceMib: 2001.57, contextMib: 263.01, dedicated: 2017.33, cause: null },
   { load: "1024 tok, 8 layers", deviceMib: 3634.7, contextMib: 215.51, dedicated: 2806.27, cause: "layers" },
@@ -41,15 +47,25 @@ describe("measureGpuSpill", () => {
   });
 
   it("reports the signed difference, so a clean load reads below zero", () => {
-    const v = measureGpuSpill({ buffers: { deviceMib: 2001.57, contextMib: 263.01 }, dedicatedMib: 2017.33, dedicatedJitterMib: 0 });
+    const v = measureGpuSpill({
+      buffers: { deviceMib: 2001.57, contextMib: 263.01 },
+      dedicatedMib: 2017.33,
+      dedicatedJitterMib: 0,
+    });
     expect(v.inSystemRamMib!).toBeCloseTo(-15.76, 2);
   });
 
   // The only tolerance is what the counter itself could not resolve on this load.
   it("does not call a difference within the counter's own movement a spill", () => {
     const buffers = { deviceMib: 2000, contextMib: 263 };
-    expect(measureGpuSpill({ buffers, dedicatedMib: 1950, dedicatedJitterMib: 60 })).toMatchObject({ spilled: false, jitterMib: 60 });
-    expect(measureGpuSpill({ buffers, dedicatedMib: 1950, dedicatedJitterMib: 40 })).toMatchObject({ spilled: true, cause: "cache" });
+    expect(measureGpuSpill({ buffers, dedicatedMib: 1950, dedicatedJitterMib: 60 })).toMatchObject({
+      spilled: false,
+      jitterMib: 60,
+    });
+    expect(measureGpuSpill({ buffers, dedicatedMib: 1950, dedicatedJitterMib: 40 })).toMatchObject({
+      spilled: true,
+      cause: "cache",
+    });
   });
 
   it("files a spill under the layers only once it outgrows every context-sized buffer", () => {
@@ -74,13 +90,22 @@ describe("measureGpuSpill", () => {
 
   it("treats a missing or negative jitter as a counter that did not move", () => {
     const buffers = { deviceMib: 2000, contextMib: 263 };
-    expect(measureGpuSpill({ buffers, dedicatedMib: 1990, dedicatedJitterMib: null })).toMatchObject({ spilled: true, jitterMib: 0 });
-    expect(measureGpuSpill({ buffers, dedicatedMib: 1990, dedicatedJitterMib: -5 })).toMatchObject({ spilled: true, jitterMib: 0 });
+    expect(measureGpuSpill({ buffers, dedicatedMib: 1990, dedicatedJitterMib: null })).toMatchObject({
+      spilled: true,
+      jitterMib: 0,
+    });
+    expect(measureGpuSpill({ buffers, dedicatedMib: 1990, dedicatedJitterMib: -5 })).toMatchObject({
+      spilled: true,
+      jitterMib: 0,
+    });
   });
 
   it.each([
     ["no buffer report", { buffers: null, dedicatedMib: 2000, dedicatedJitterMib: 0 }],
-    ["no per-process VRAM reading", { buffers: { deviceMib: 3634.7, contextMib: 215.51 }, dedicatedMib: null, dedicatedJitterMib: null }],
+    [
+      "no per-process VRAM reading",
+      { buffers: { deviceMib: 3634.7, contextMib: 215.51 }, dedicatedMib: null, dedicatedJitterMib: null },
+    ],
     ["nothing placed on a GPU", { buffers: { deviceMib: 0, contextMib: 0 }, dedicatedMib: 0, dedicatedJitterMib: 0 }],
   ])("is unmeasured, never clean, with %s", (_label, input) => {
     expect(measureGpuSpill(input)).toEqual(UNMEASURED_GPU_SPILL);
@@ -104,8 +129,16 @@ describe("measureGrowthSpill", () => {
     over: { ready?: [number, number | null][]; work?: [number, number | null][] } = {}
   ): MeasuredLoad {
     const readings: MemoryReading[] = [
-      ...(over.ready ?? READY_AT.map(() => [dedicated, shared] as [number, number | null])).map(([d, sh], i) => ({ atMs: READY_AT[i], dedicatedMib: d, sharedMib: sh })),
-      ...(over.work ?? WORK_AT.map(() => [dedicated, shared] as [number, number | null])).map(([d, sh], i) => ({ atMs: WORK_AT[i], dedicatedMib: d, sharedMib: sh })),
+      ...(over.ready ?? READY_AT.map(() => [dedicated, shared] as [number, number | null])).map(([d, sh], i) => ({
+        atMs: READY_AT[i],
+        dedicatedMib: d,
+        sharedMib: sh,
+      })),
+      ...(over.work ?? WORK_AT.map(() => [dedicated, shared] as [number, number | null])).map(([d, sh], i) => ({
+        atMs: WORK_AT[i],
+        dedicatedMib: d,
+        sharedMib: sh,
+      })),
     ];
     return { buffers: { deviceMib: claim, contextMib }, readings, ready, work };
   }
@@ -124,22 +157,40 @@ describe("measureGrowthSpill", () => {
 
   it("fails a load whose shared growth and unlanded claim agree, filed under the layers at the smallest context", () => {
     const v = measureGrowthSpill({ ...load(3330, 246, 2972, 1417), atSmallestContext: true }, anchor);
-    expect(v).toMatchObject({ spilled: true, sharedGrowthMib: 145, unlandedGrowthMib: 130, inSystemRamMib: 130, cause: "layers" });
+    expect(v).toMatchObject({
+      spilled: true,
+      sharedGrowthMib: 145,
+      unlandedGrowthMib: 130,
+      inSystemRamMib: 130,
+      cause: "layers",
+    });
     // The two accounts disagree by 15: that is the whole tolerance on steady readings.
     expect(v.jitterMib).toBe(15);
   });
 
   it("does not call overhead growing in shared a spill while dedicated took the whole claim", () => {
-    expect(measureGrowthSpill(load(2228, 240, 2008, 2267), anchor)).toMatchObject({ spilled: false, sharedGrowthMib: 995, unlandedGrowthMib: -8 });
+    expect(measureGrowthSpill(load(2228, 240, 2008, 2267), anchor)).toMatchObject({
+      spilled: false,
+      sharedGrowthMib: 995,
+      unlandedGrowthMib: -8,
+    });
   });
 
   it("stays clean when a buffer moved back into VRAM at a larger context", () => {
     // 262,144 tokens, 5 layers: the compute buffer is resident here, d goes negative.
-    expect(measureGrowthSpill(load(4323, 3452, 4347, 1292), anchor)).toMatchObject({ spilled: false, sharedGrowthMib: 20, unlandedGrowthMib: -252 });
+    expect(measureGrowthSpill(load(4323, 3452, 4347, 1292), anchor)).toMatchObject({
+      spilled: false,
+      sharedGrowthMib: 20,
+      unlandedGrowthMib: -252,
+    });
   });
 
   it("files a spill no larger than the context's own growth over the anchor under the cache", () => {
-    expect(measureGrowthSpill(load(6239, 3452, 5503, 2062), anchor)).toMatchObject({ spilled: true, inSystemRamMib: 508, cause: "cache" });
+    expect(measureGrowthSpill(load(6239, 3452, 5503, 2062), anchor)).toMatchObject({
+      spilled: true,
+      inSystemRamMib: 508,
+      cause: "cache",
+    });
   });
 
   it("widens every tolerance by how far the anchor's second load differed", () => {
@@ -151,12 +202,30 @@ describe("measureGrowthSpill", () => {
   });
 
   it("judges the hold on its last reading, so memory still paging in after load is not a spill", () => {
-    const paging = load(1841, 244, 1616, 1272, { ready: [[1300, 1500], [1500, 1300], [1616, 1272]] });
-    expect(measureGrowthSpill(paging, anchor).readyPhase).toMatchObject({ measured: true, spilled: false, unlandedGrowthMib: -3 });
+    const paging = load(1841, 244, 1616, 1272, {
+      ready: [
+        [1300, 1500],
+        [1500, 1300],
+        [1616, 1272],
+      ],
+    });
+    expect(measureGrowthSpill(paging, anchor).readyPhase).toMatchObject({
+      measured: true,
+      spilled: false,
+      unlandedGrowthMib: -3,
+    });
   });
 
   it("judges work on the median of paired readings, so a jump for a minority of it widens the tolerance", () => {
-    const jump: [number, number][] = [[1616, 1272], [1616, 1272], [1616, 1272], [1616, 1272], [1616, 1272], [1400, 1488], [1400, 1488]];
+    const jump: [number, number][] = [
+      [1616, 1272],
+      [1616, 1272],
+      [1616, 1272],
+      [1616, 1272],
+      [1616, 1272],
+      [1400, 1488],
+      [1400, 1488],
+    ];
     const v = measureGrowthSpill(load(1841, 244, 1616, 1272, { work: jump }), anchor).workPhase;
     expect(v).toMatchObject({ spilled: false, unlandedGrowthMib: -3, sharedGrowthMib: 0 });
     // The two accounts disagree by 3 at the median; the jump moved both by 216.
@@ -165,7 +234,12 @@ describe("measureGrowthSpill", () => {
 
   it("uses the unlanded claim alone where there is no shared counter", () => {
     const noShared = withAnchorControl(buildSpillAnchor(load(1233, 240, 1005, null))!, load(1233, 240, 1005, null));
-    expect(measureGrowthSpill(load(3330, 246, 2972, null), noShared)).toMatchObject({ spilled: true, sharedGrowthMib: null, inSystemRamMib: 130, jitterMib: 0 });
+    expect(measureGrowthSpill(load(3330, 246, 2972, null), noShared)).toMatchObject({
+      spilled: true,
+      sharedGrowthMib: null,
+      inSystemRamMib: 130,
+      jitterMib: 0,
+    });
   });
 
   it("is unmeasured without an anchor, and there is no anchor without a buffer report", () => {
@@ -202,16 +276,27 @@ describe("measureGrowthSpill under --load-mode mlock", () => {
   // rung's two (4,032 + 3,968) were refused, landed in ordinary RAM, and were
   // still reported as ROCm_Host. parseGpuBufferReport nets them out.
   it("squares shared with the pinned report once refused chunks are netted out", () => {
-    const rocm = (claim: number, pin: number, ded: number, shared: number): MeasuredLoad => ({ ...load(claim, pin, ded, shared), buffers: { deviceMib: claim, contextMib: 200, hostPinnedMib: pin } });
+    const rocm = (claim: number, pin: number, ded: number, shared: number): MeasuredLoad => ({
+      ...load(claim, pin, ded, shared),
+      buffers: { deviceMib: claim, contextMib: 200, hostPinnedMib: pin },
+    });
     const a = buildSpillAnchor(rocm(5470, 18778 - 4049, 5781, 14811))!;
     // ladder73: clean -- before the netting s read -3951 and the tolerance 3960, blind to any spill.
-    expect(measureGrowthSpill(rocm(3022, 22782 - 8000, 3324, 14864), a)).toMatchObject({ spilled: false, sharedGrowthMib: 0, unlandedGrowthMib: 9, jitterMib: 9 });
+    expect(measureGrowthSpill(rocm(3022, 22782 - 8000, 3324, 14864), a)).toMatchObject({
+      spilled: false,
+      sharedGrowthMib: 0,
+      unlandedGrowthMib: 9,
+      jitterMib: 9,
+    });
     // The same rung with 1 GiB of it really in system RAM is caught.
     expect(measureGrowthSpill(rocm(3022, 22782 - 8000, 2324, 15888), a)).toMatchObject({ spilled: true });
   });
 
   it("calls a load unmeasured when pinned memory was refused in an unknown amount", () => {
-    const vk = (unsized: number): MeasuredLoad => ({ ...load(4492, 8866, 1649.4, 11797), buffers: { deviceMib: 4492, contextMib: 200, hostPinnedMib: 8866, pinnedRefusalsUnsized: unsized } });
+    const vk = (unsized: number): MeasuredLoad => ({
+      ...load(4492, 8866, 1649.4, 11797),
+      buffers: { deviceMib: 4492, contextMib: 200, hostPinnedMib: 8866, pinnedRefusalsUnsized: unsized },
+    });
     expect(measureGrowthSpill(vk(2), anchor)).toMatchObject({ measured: false, spilled: false });
     const blindAnchor = buildSpillAnchor(vk(1))!;
     expect(measureGrowthSpill(load(4492, 8866, 1649.4, 11797), blindAnchor).measured).toBe(false);
@@ -237,7 +322,11 @@ describe("measureGrowthSpill under --load-mode mlock", () => {
   });
 });
 
-const claimed = (deviceMib: number, contextMib: number, hostPinnedMib = 0) => ({ deviceMib, contextMib, hostPinnedMib });
+const claimed = (deviceMib: number, contextMib: number, hostPinnedMib = 0) => ({
+  deviceMib,
+  contextMib,
+  hostPinnedMib,
+});
 
 // Real loads, 2026-11-02: a 7.5B gemma4 Q2_K file (42 layers) on a GeForce MX150
 // (2GiB), CUDA, llama.cpp b12040, llama-bench with a 512-token prompt. Claim is
@@ -267,21 +356,28 @@ describe("a baseline outside llama.cpp's buffers: CUDA", () => {
 
   it("reads 40 layers with 634MiB in system RAM as clean against zero -- the blind spot", () => {
     const row = ROWS.find((r) => r.ngl === 40)!;
-    const v = measureGpuSpill({ buffers: claimed(row.claim, row.contextMib), dedicatedMib: row.dedicated, dedicatedJitterMib: 1 });
+    const v = measureGpuSpill({
+      buffers: claimed(row.claim, row.contextMib),
+      dedicatedMib: row.dedicated,
+      dedicatedJitterMib: 1,
+    });
     expect(v).toMatchObject({ spilled: false, inSystemRamMib: -31 });
   });
 
-  it.each(ROWS)("judges $ngl layers against the anchor's baseline", ({ ngl, claim, contextMib, dedicated, spilled }) => {
-    const v = measureSpillOverBaseline({
-      buffers: claimed(claim, contextMib),
-      dedicatedMib: dedicated,
-      sharedMib: 110 + 41 * Math.max(0, ngl - 24),
-      jitterMib: 1,
-      baseline: spillBaselineFromAnchor(anchor)!,
-    });
-    expect(v).toMatchObject({ measured: true, spilled });
-    if (ngl === 40) expect(v).toMatchObject({ inSystemRamMib: 645, cause: "layers" });
-  });
+  it.each(ROWS)(
+    "judges $ngl layers against the anchor's baseline",
+    ({ ngl, claim, contextMib, dedicated, spilled }) => {
+      const v = measureSpillOverBaseline({
+        buffers: claimed(claim, contextMib),
+        dedicatedMib: dedicated,
+        sharedMib: 110 + 41 * Math.max(0, ngl - 24),
+        jitterMib: 1,
+        baseline: spillBaselineFromAnchor(anchor)!,
+      });
+      expect(v).toMatchObject({ measured: true, spilled });
+      if (ngl === 40) expect(v).toMatchObject({ inSystemRamMib: 645, cause: "layers" });
+    }
+  );
 });
 
 // Real loads, 2026-12-26: Radeon RX 6600 XT, Vulkan, b13412, one llama-server each,
@@ -302,15 +398,96 @@ describe("a baseline outside llama.cpp's buffers: Vulkan", () => {
     work: null,
   };
   it.each([
-    { load: "Qwen2.5 1.5B, 0 layers", anchor: QWEN, claim: 78, ctx: 78, pinned: 23, dedicated: 80, shared: 24, spilled: false },
-    { load: "Qwen2.5 1.5B, 10 layers", anchor: QWEN, claim: 480, ctx: 150, pinned: 24, dedicated: 488, shared: 24, spilled: false },
-    { load: "Qwen2.5 1.5B, all layers", anchor: QWEN, claim: 933, ctx: 294, pinned: 24, dedicated: 944, shared: 24, spilled: false },
-    { load: "Qwen2.5 1.5B, all layers, mlock", anchor: QWEN, claim: 933, ctx: 294, pinned: 97, dedicated: 944, shared: 98, spilled: false },
-    { load: "Qwen2.5 1.5B, 131k context", anchor: QWEN, claim: 4413, ctx: 3774, pinned: 144, dedicated: 4438, shared: 144, spilled: false },
-    { load: "Qwen2.5 1.5B, 200k context", anchor: QWEN, claim: 6370, ctx: 5731, pinned: 211, dedicated: 4448, shared: 2167, spilled: true },
-    { load: "Qwen2.5 1.5B, 240k context", anchor: QWEN, claim: 7501, ctx: 6862, pinned: 250, dedicated: 4725, shared: 3065, spilled: true },
-    { load: "Gemma 4 E2B, 12 layers", anchor: GEMMA, claim: 833, ctx: 92, pinned: 182, dedicated: 884, shared: 183, spilled: false },
-    { load: "Gemma 4 E2B, all layers", anchor: GEMMA, claim: 1577, ctx: 161, pinned: 43, dedicated: 1634, shared: 44, spilled: false },
+    {
+      load: "Qwen2.5 1.5B, 0 layers",
+      anchor: QWEN,
+      claim: 78,
+      ctx: 78,
+      pinned: 23,
+      dedicated: 80,
+      shared: 24,
+      spilled: false,
+    },
+    {
+      load: "Qwen2.5 1.5B, 10 layers",
+      anchor: QWEN,
+      claim: 480,
+      ctx: 150,
+      pinned: 24,
+      dedicated: 488,
+      shared: 24,
+      spilled: false,
+    },
+    {
+      load: "Qwen2.5 1.5B, all layers",
+      anchor: QWEN,
+      claim: 933,
+      ctx: 294,
+      pinned: 24,
+      dedicated: 944,
+      shared: 24,
+      spilled: false,
+    },
+    {
+      load: "Qwen2.5 1.5B, all layers, mlock",
+      anchor: QWEN,
+      claim: 933,
+      ctx: 294,
+      pinned: 97,
+      dedicated: 944,
+      shared: 98,
+      spilled: false,
+    },
+    {
+      load: "Qwen2.5 1.5B, 131k context",
+      anchor: QWEN,
+      claim: 4413,
+      ctx: 3774,
+      pinned: 144,
+      dedicated: 4438,
+      shared: 144,
+      spilled: false,
+    },
+    {
+      load: "Qwen2.5 1.5B, 200k context",
+      anchor: QWEN,
+      claim: 6370,
+      ctx: 5731,
+      pinned: 211,
+      dedicated: 4448,
+      shared: 2167,
+      spilled: true,
+    },
+    {
+      load: "Qwen2.5 1.5B, 240k context",
+      anchor: QWEN,
+      claim: 7501,
+      ctx: 6862,
+      pinned: 250,
+      dedicated: 4725,
+      shared: 3065,
+      spilled: true,
+    },
+    {
+      load: "Gemma 4 E2B, 12 layers",
+      anchor: GEMMA,
+      claim: 833,
+      ctx: 92,
+      pinned: 182,
+      dedicated: 884,
+      shared: 183,
+      spilled: false,
+    },
+    {
+      load: "Gemma 4 E2B, all layers",
+      anchor: GEMMA,
+      claim: 1577,
+      ctx: 161,
+      pinned: 43,
+      dedicated: 1634,
+      shared: 44,
+      spilled: false,
+    },
   ])("$load", ({ anchor, claim, ctx, pinned, dedicated, shared, spilled }) => {
     const v = measureSpillOverBaseline({
       buffers: claimed(claim, ctx, pinned),
@@ -329,8 +506,18 @@ describe("measureSpillOverBaseline", () => {
 
   it("takes the smaller of the two accounts, and their disagreement as tolerance", () => {
     // dedicated is 400 short, shared grew by 400
-    expect(measureSpillOverBaseline(load)).toMatchObject({ spilled: true, inSystemRamMib: 400, jitterMib: 3, cause: "layers" });
-    expect(measureSpillOverBaseline({ ...load, sharedMib: 380 })).toMatchObject({ spilled: true, inSystemRamMib: 300, jitterMib: 103, cause: "cache" });
+    expect(measureSpillOverBaseline(load)).toMatchObject({
+      spilled: true,
+      inSystemRamMib: 400,
+      jitterMib: 3,
+      cause: "layers",
+    });
+    expect(measureSpillOverBaseline({ ...load, sharedMib: 380 })).toMatchObject({
+      spilled: true,
+      inSystemRamMib: 300,
+      jitterMib: 103,
+      cause: "cache",
+    });
   });
 
   it("is clean when only one of them moved", () => {
@@ -341,7 +528,9 @@ describe("measureSpillOverBaseline", () => {
   it("measures nothing without shared memory, a buffer report, or the size of refused pinned memory", () => {
     expect(measureSpillOverBaseline({ ...load, sharedMib: null }).measured).toBe(false);
     expect(measureSpillOverBaseline({ ...load, buffers: null }).measured).toBe(false);
-    expect(measureSpillOverBaseline({ ...load, buffers: { ...load.buffers, pinnedRefusalsUnsized: 1 } }).measured).toBe(false);
+    expect(measureSpillOverBaseline({ ...load, buffers: { ...load.buffers, pinnedRefusalsUnsized: 1 } }).measured).toBe(
+      false
+    );
   });
 });
 
@@ -355,7 +544,11 @@ describe("spillBaselineFromAnchor", () => {
 
   it("falls back to the work phase when the ready hold was not measured", () => {
     const work = { dedicatedMib: 1020, sharedMib: 141, movementMib: 4, noiseMib: 0 };
-    expect(spillBaselineFromAnchor({ ...anchor, ready: null, work })).toEqual({ mib: 683, sharedMib: 111, toleranceMib: 4 });
+    expect(spillBaselineFromAnchor({ ...anchor, ready: null, work })).toEqual({
+      mib: 683,
+      sharedMib: 111,
+      toleranceMib: 4,
+    });
   });
 
   it("never lowers the claim", () => {
@@ -374,7 +567,13 @@ it("keys a baseline by file, backend, GPU and build", () => {
   const parts = { modelPath: "C:/models/a.gguf", backend: "cuda", gpuName: "GeForce MX150", buildTag: "b12040" };
   const key = spillBaselineKey(parts);
   expect(spillBaselineKey({ ...parts })).toBe(key);
-  for (const other of [{ modelPath: "C:/models/b.gguf" }, { backend: "vulkan" }, { gpuName: "UHD 620" }, { gpuName: null }, { buildTag: "b12038" }]) {
+  for (const other of [
+    { modelPath: "C:/models/b.gguf" },
+    { backend: "vulkan" },
+    { gpuName: "UHD 620" },
+    { gpuName: null },
+    { buildTag: "b12038" },
+  ]) {
     expect(spillBaselineKey({ ...parts, ...other })).not.toBe(key);
   }
 });

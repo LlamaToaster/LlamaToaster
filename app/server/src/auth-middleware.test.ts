@@ -10,10 +10,10 @@ process.env.DB_PATH = join(tmpDir, "test.db");
 
 let app: FastifyInstance;
 let baseUrl: string;
-let repo: typeof import("./db/repo.js")["repo"];
+let repo: (typeof import("./db/repo.js"))["repo"];
 let hashToken: (t: string) => string;
 let PUBLIC_PATHS: Set<string>;
-let resolveAuthUser: typeof import("./auth-middleware.js")["resolveAuthUser"];
+let resolveAuthUser: (typeof import("./auth-middleware.js"))["resolveAuthUser"];
 
 beforeAll(async () => {
   ({ repo } = await import("./db/repo.js"));
@@ -82,7 +82,11 @@ describe("authMiddleware", () => {
   });
 
   it("allows a request bearing a valid session token, via Authorization: Bearer", async () => {
-    const user = repo.userRepo.upsertByIdentity("github", { providerUserId: "mw-1", login: "mw-user", avatarUrl: null });
+    const user = repo.userRepo.upsertByIdentity("github", {
+      providerUserId: "mw-1",
+      login: "mw-user",
+      avatarUrl: null,
+    });
     const { token } = repo.sessionRepo.create(user.id, { label: "test" });
     const res = await fetch(`${baseUrl}/api/protected`, { headers: { authorization: `Bearer ${token}` } });
     expect(res.status).toBe(200);
@@ -91,14 +95,22 @@ describe("authMiddleware", () => {
   });
 
   it("allows a request bearing a valid session token via the lt_session cookie", async () => {
-    const user = repo.userRepo.upsertByIdentity("github", { providerUserId: "mw-2", login: "mw-cookie-user", avatarUrl: null });
+    const user = repo.userRepo.upsertByIdentity("github", {
+      providerUserId: "mw-2",
+      login: "mw-cookie-user",
+      avatarUrl: null,
+    });
     const { token } = repo.sessionRepo.create(user.id, { label: "test" });
     const res = await fetch(`${baseUrl}/api/protected`, { headers: { cookie: `lt_session=${token}` } });
     expect(res.status).toBe(200);
   });
 
   it("rejects an expired session even with a technically-valid token hash", async () => {
-    const user = repo.userRepo.upsertByIdentity("github", { providerUserId: "mw-3", login: "mw-expired", avatarUrl: null });
+    const user = repo.userRepo.upsertByIdentity("github", {
+      providerUserId: "mw-3",
+      login: "mw-expired",
+      avatarUrl: null,
+    });
     const { token } = repo.sessionRepo.create(user.id, { label: "test" });
     // Directly age the session past its expiry -- no clock-freezing needed,
     // this just moves expires_at into the past.
@@ -122,7 +134,11 @@ describe("authMiddleware", () => {
   });
 
   it("GET /api/auth/status reflects the caller's own session when authenticated", async () => {
-    const user = repo.userRepo.upsertByIdentity("github", { providerUserId: "mw-4", login: "mw-status", avatarUrl: null });
+    const user = repo.userRepo.upsertByIdentity("github", {
+      providerUserId: "mw-4",
+      login: "mw-status",
+      avatarUrl: null,
+    });
     const { token } = repo.sessionRepo.create(user.id, { label: "test" });
     const res = await fetch(`${baseUrl}/api/auth/status`, { headers: { authorization: `Bearer ${token}` } });
     const body = (await res.json()) as { user: { id: string } | null };
@@ -142,7 +158,7 @@ describe("authMiddleware", () => {
     expect(getRes.status).toBe(401);
   });
 
-  it("POST /api/models/download-callback is exempt -- worker credential, not a user session (regression: 401'd \"no session\" before this route was added to WORKER_AUTHENTICATED_ROUTES)", async () => {
+  it('POST /api/models/download-callback is exempt -- worker credential, not a user session (regression: 401\'d "no session" before this route was added to WORKER_AUTHENTICATED_ROUTES)', async () => {
     const res = await fetch(`${baseUrl}/api/models/download-callback`, { method: "POST" });
     expect(res.status).toBe(200);
   });
@@ -195,7 +211,11 @@ describe("resolveAuthUser", () => {
 
 describe("resolution cost per request", () => {
   it("looks the session up once per request however often it is resolved, and reads one setting for the gate", async () => {
-    const user = repo.userRepo.upsertByIdentity("github", { providerUserId: "cost-user", login: "cost", avatarUrl: null });
+    const user = repo.userRepo.upsertByIdentity("github", {
+      providerUserId: "cost-user",
+      login: "cost",
+      avatarUrl: null,
+    });
     const { token } = repo.sessionRepo.create(user.id, { label: "cost" });
     const sessions = vi.spyOn(repo.sessionRepo, "getByTokenHash");
     const settings = vi.spyOn(repo.appSettingsRepo, "get");

@@ -81,14 +81,19 @@ export function Benchmark() {
   const [models, setModels] = useState<Model[]>([]);
   const [locations, setLocations] = useState<Record<string, string[]> | null>(null);
   // ?worker=&model= (the Models page's "map it" links) preselect the pairing.
-  const [workerId, setWorkerId] = useState<string>(() => searchParams.get("worker") || readStore<string>(LAST_WORKER_KEY, "") || "");
+  const [workerId, setWorkerId] = useState<string>(
+    () => searchParams.get("worker") || readStore<string>(LAST_WORKER_KEY, "") || ""
+  );
   const [modelId, setModelId] = useState<string>(() => searchParams.get("model") ?? "");
   const [repeats, setRepeats] = useState<number>(() => readStore(repeatsKey, SPEED_DEFAULT_REPEATS));
   const [targetCtx, setTargetCtx] = useState<number | null>(null);
   const [mainGpu, setMainGpu] = useState<number | undefined>(undefined);
 
   useEffect(() => {
-    void api.listModels().then(setModels).catch(() => undefined);
+    void api
+      .listModels()
+      .then(setModels)
+      .catch(() => undefined);
     void api
       .getModelLocations()
       .then((r) => setLocations(r.locations))
@@ -133,12 +138,15 @@ export function Benchmark() {
   const worker = workers.find((w) => w.id === workerId);
   const presentModels = useMemo(() => {
     if (!locations) return [];
-    return models.filter((m) => !isDraftModel(m) && (workerId ? locations[m.id]?.includes(workerId) : (locations[m.id]?.length ?? 0) > 0));
+    return models.filter(
+      (m) => !isDraftModel(m) && (workerId ? locations[m.id]?.includes(workerId) : (locations[m.id]?.length ?? 0) > 0)
+    );
   }, [models, locations, workerId]);
 
   // The list's verdict context: the target, never past the model's maximum context.
   const verdictCtx = useCallback(
-    (m: Model) => Math.min(targetCtx ?? 32768, typeof m.metadata.trained_ctx === "number" ? m.metadata.trained_ctx : Infinity),
+    (m: Model) =>
+      Math.min(targetCtx ?? 32768, typeof m.metadata.trained_ctx === "number" ? m.metadata.trained_ctx : Infinity),
     [targetCtx]
   );
   const fitChecks = useFitChecks(worker, presentModels, verdictCtx);
@@ -164,7 +172,13 @@ export function Benchmark() {
     const stored = readStore<number | null>(ctxKey(modelId), null);
     // No choice yet: 32k, a common working size, rather than the model's
     // maximum (which on most GPUs reads as "doesn't fit" for every model).
-    setTargetCtx(stored && stops.includes(stored) ? stored : stops.includes(DEFAULT_TARGET_CTX) ? DEFAULT_TARGET_CTX : stops[stops.length - 1]);
+    setTargetCtx(
+      stored && stops.includes(stored)
+        ? stored
+        : stops.includes(DEFAULT_TARGET_CTX)
+          ? DEFAULT_TARGET_CTX
+          : stops[stops.length - 1]
+    );
   }, [modelId, stops]);
   useEffect(() => {
     if (modelId && targetCtx) writeStore(ctxKey(modelId), targetCtx);
@@ -202,7 +216,12 @@ export function Benchmark() {
     }
   }, [flow.flowId]); // eslint-disable-line react-hooks/exhaustive-deps
 
-  const topology = useMemo(() => worker?.hardware?.cpu_topology ?? fallbackTopology(worker?.hardware?.cpu.physical_cores ?? worker?.hardware?.cpu.cores ?? 4), [worker]);
+  const topology = useMemo(
+    () =>
+      worker?.hardware?.cpu_topology ??
+      fallbackTopology(worker?.hardware?.cpu.physical_cores ?? worker?.hardware?.cpu.cores ?? 4),
+    [worker]
+  );
   const [threads, setThreadsState] = useState<ThreadArgs | null>(null);
   useEffect(() => {
     if (!workerId) return;
@@ -233,7 +252,9 @@ export function Benchmark() {
   const machine = kind ? machineClassOf(kind) : "dgpu";
   const moe = useMemo(() => (model ? detectMoe(model.metadata.tensor_layer_bytes ?? null) : null), [model]);
   const fitPoints = useMemo(() => flow.fit?.points ?? [], [flow.fit?.points]);
-  const layersTotal = fitPoints.find((p) => p.layers_total != null)?.layers_total ?? (typeof model?.metadata.n_layer === "number" ? model.metadata.n_layer + 1 : null);
+  const layersTotal =
+    fitPoints.find((p) => p.layers_total != null)?.layers_total ??
+    (typeof model?.metadata.n_layer === "number" ? model.metadata.n_layer + 1 : null);
   const activeBuild = worker?.installedBuilds.find((b) => b.active) ?? null;
   const caps = new Set(worker?.capabilities ?? []);
   const canFit = !!worker && caps.has("fit-map-v1") && !!activeBuild?.fit_params_path;
@@ -246,7 +267,10 @@ export function Benchmark() {
         : `llama.cpp ${activeBuild.tag} has no llama-fit-params — install a newer build on the Machines page.`;
   const gpuName = kind?.gpus[mainGpu ?? 0]?.model ?? null;
   const freeVramMib =
-    worker?.vram?.vram_free_before_mib ?? kind?.gpus[mainGpu ?? 0]?.vram_usable_mb ?? kind?.gpus[mainGpu ?? 0]?.vram_mb ?? null;
+    worker?.vram?.vram_free_before_mib ??
+    kind?.gpus[mainGpu ?? 0]?.vram_usable_mb ??
+    kind?.gpus[mainGpu ?? 0]?.vram_mb ??
+    null;
 
   const ctx: FlowContext | null =
     worker && model && targetCtx
@@ -308,11 +332,19 @@ export function Benchmark() {
   const placementPick = confirmView && !isActive(confirmRun!.test) ? carryForward(confirmView) : null;
   const placementWinner = placementPick?.candidate ?? null;
   const baselineDone = speedRunView(baselineRun)?.rows[0]?.outcome.status === "done";
-  const placement: SpeedCandidate | null = placementWinner ? { ...placementWinner } : baselineDone ? baselineCandidate() : null;
+  const placement: SpeedCandidate | null = placementWinner
+    ? { ...placementWinner }
+    : baselineDone
+      ? baselineCandidate()
+      : null;
   const kvView = speedRunView(kvRun);
-  const kvWinner = kvView && !isActive(kvRun!.test) ? carryForward(kvView, "the step 5 config")?.candidate ?? null : null;
+  const kvWinner =
+    kvView && !isActive(kvRun!.test) ? (carryForward(kvView, "the step 5 config")?.candidate ?? null) : null;
   const batchView = speedRunView(batchRun);
-  const batchWinner = batchView && !isActive(batchRun!.test) ? carryForward(batchView, "the default batch sizes")?.candidate ?? null : null;
+  const batchWinner =
+    batchView && !isActive(batchRun!.test)
+      ? (carryForward(batchView, "the default batch sizes")?.candidate ?? null)
+      : null;
   const kvBase = placement;
   const batchBase = kvWinner ?? placement;
 
@@ -323,7 +355,10 @@ export function Benchmark() {
   // llama-fit-params' answer, else the header estimate the verdict also uses.
   const fitAnswer =
     model && targetCtx
-      ? fitChecks.answer(model.id, verdictCtx(model)) ?? (freeVramMib != null ? estimateFitAnswer(model, freeVramMib, verdictCtx(model), deviceFitOptions(worker)) : null)
+      ? (fitChecks.answer(model.id, verdictCtx(model)) ??
+        (freeVramMib != null
+          ? estimateFitAnswer(model, freeVramMib, verdictCtx(model), deviceFitOptions(worker))
+          : null))
       : null;
 
   const states = stepStates({
@@ -354,7 +389,11 @@ export function Benchmark() {
       <div>
         <PageHeader title="New test" />
         <Notice tone="warn">
-          No machine is enrolled yet. <Link to="/workers" className="text-accent">Add one on the Machines page</Link> — the installer takes a minute.
+          No machine is enrolled yet.{" "}
+          <Link to="/workers" className="text-accent">
+            Add one on the Machines page
+          </Link>{" "}
+          — the installer takes a minute.
         </Notice>
       </div>
     );
@@ -375,7 +414,13 @@ export function Benchmark() {
     <div>
       <PageHeader
         title="New test"
-        sub={using.length ? <span className="text-sm">Using: {using.join(" · ")}</span> : "Find the fastest settings for one model on one machine."}
+        sub={
+          using.length ? (
+            <span className="text-sm">Using: {using.join(" · ")}</span>
+          ) : (
+            "Find the fastest settings for one model on one machine."
+          )
+        }
         actions={
           <>
             {flow.flowId && (
@@ -393,7 +438,10 @@ export function Benchmark() {
                 Start over
               </Btn>
             )}
-            <Link to="/custom-test" className="inline-flex min-h-10 items-center px-2 text-sm text-accent hover:text-accent-hover">
+            <Link
+              to="/custom-test"
+              className="inline-flex min-h-10 items-center px-2 text-sm text-accent hover:text-accent-hover"
+            >
               Custom test
             </Link>
           </>
@@ -468,7 +516,9 @@ export function Benchmark() {
             candidates={confirmList}
             candidateKeys={candidateKeys}
             onAddCandidate={addCandidate}
-            onRemoveCandidate={(key) => setCandidates(candidates.filter((c) => candidateKey({ ...c, threads }) !== key))}
+            onRemoveCandidate={(key) =>
+              setCandidates(candidates.filter((c) => candidateKey({ ...c, threads }) !== key))
+            }
             series={series}
           />
         ) : (
@@ -476,7 +526,14 @@ export function Benchmark() {
         ))}
       {step === "kv" &&
         (ctx && kvBase ? (
-          <KvStep ctx={ctx} kvFit={kvFitData} kvFitRun={kvFitRunShown} kvRun={kvRun} base={kvBase} candidateKeys={candidateKeys} />
+          <KvStep
+            ctx={ctx}
+            kvFit={kvFitData}
+            kvFitRun={kvFitRunShown}
+            kvRun={kvRun}
+            base={kvBase}
+            candidateKeys={candidateKeys}
+          />
         ) : (
           needCtx
         ))}

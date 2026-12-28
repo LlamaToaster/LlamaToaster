@@ -28,7 +28,10 @@ vi.mock("../llama-builds.js", () => ({
   getInstalledBuild: (_dir: string, tag: string) => ({ tag, server_path: "llama-server", bench_path: "llama-bench" }),
 }));
 vi.mock("../local-header.js", () => ({ applyLocalHeader: async (model: unknown) => model }));
-vi.mock("../log.js", () => ({ log: { info() {}, warn: (text: string) => void warnings.push(text), error() {}, debug() {} }, setRunLogFile() {} }));
+vi.mock("../log.js", () => ({
+  log: { info() {}, warn: (text: string) => void warnings.push(text), error() {}, debug() {} },
+  setRunLogFile() {},
+}));
 
 let maxLoads = 40;
 const ticks: number[] = [];
@@ -72,7 +75,9 @@ function machine(fits: number, onLoad: (n: number) => Partial<ProbeAttemptOutcom
   const load: Load = async (_worker, _job, input) => {
     loads.push({ ctx: input.candidateCtx, ngl: input.ngl });
     const n = loads.length;
-    judged.push(input.anchorRole === "first" ? "first" : `${input.anchorRole ?? "growth"} over ${input.spillAnchor?.claimMib}`);
+    judged.push(
+      input.anchorRole === "first" ? "first" : `${input.anchorRole ?? "growth"} over ${input.spillAnchor?.claimMib}`
+    );
     const ok = input.ngl <= fits;
     return {
       candidateCtx: input.candidateCtx,
@@ -87,7 +92,8 @@ function machine(fits: number, onLoad: (n: number) => Partial<ProbeAttemptOutcom
       generated: true,
       loadKind: "full",
       // An anchor is named after the load that made it.
-      spillAnchor: input.anchorRole === "first" ? { ...ANCHOR, claimMib: n } : input.anchorRole ? input.spillAnchor : undefined,
+      spillAnchor:
+        input.anchorRole === "first" ? { ...ANCHOR, claimMib: n } : input.anchorRole ? input.spillAnchor : undefined,
       error: ok ? undefined : "spilled",
       ...onLoad(loads.length),
     } as ProbeAttemptOutcome;
@@ -182,7 +188,16 @@ describe("executeRunProbeJob", () => {
       const { loads, judged, load, job, seen } = pausing(4);
       await executeRunProbeJob(worker, job, payload(), load);
       expect(seen.whilePaused).toBe(4);
-      expect(judged.slice(0, 8)).toEqual(["first", "control over 1", "growth over 1", "growth over 1", "first", "control over 5", "growth over 5", "growth over 5"]);
+      expect(judged.slice(0, 8)).toEqual([
+        "first",
+        "control over 1",
+        "growth over 1",
+        "growth over 1",
+        "first",
+        "control over 5",
+        "growth over 5",
+        "growth over 5",
+      ]);
       expect([loads[4], loads[5]]).toEqual([usual[0], usual[0]]);
       // The search itself is the same one: the repeated anchor is not part of it.
       expect(loads.filter((_, i) => i !== 4 && i !== 5)).toEqual(usual);
@@ -236,7 +251,10 @@ describe("executeRunProbeJob", () => {
       const { loads, load, job } = pausing(4, (n) => void (n === 5 && job.requestStop()));
       await executeRunProbeJob(worker, job, payload(), load);
       expect(loads).toHaveLength(5);
-      expect(reports.map((r) => [r.status, r.attempts!.length])).toEqual([["stopped", 3], ["stopped", 4]]);
+      expect(reports.map((r) => [r.status, r.attempts!.length])).toEqual([
+        ["stopped", 3],
+        ["stopped", 4],
+      ]);
     });
   });
 
@@ -267,7 +285,8 @@ describe("executeRunProbeJob", () => {
   it("reuses a point a batch sibling measured instead of loading it again", async () => {
     const plain = machine(17);
     await executeRunProbeJob(worker, new JobControl("j"), payload(), plain.load);
-    const repeats = (l: { ctx: number; ngl: number }) => plain.loads.filter((x) => x.ctx === l.ctx && x.ngl === l.ngl).length;
+    const repeats = (l: { ctx: number; ngl: number }) =>
+      plain.loads.filter((x) => x.ctx === l.ctx && x.ngl === l.ngl).length;
     const target = plain.loads.find((l) => l.ctx === 8_192 && l.ngl > 17 && repeats(l) === 1)!;
     reports.length = 0;
     dedup = [
@@ -295,13 +314,17 @@ describe("executeRunProbeJob", () => {
   it("refuses a mode this worker does not run", async () => {
     const { loads, load } = machine(17);
     const old = payload({ mode: "max_gpu" as TestProbeJobPayload["mode"] });
-    await expect(executeRunProbeJob(worker, new JobControl("j"), old, load)).rejects.toThrow(/unsupported context test mode "max_gpu"/);
+    await expect(executeRunProbeJob(worker, new JobControl("j"), old, load)).rejects.toThrow(
+      /unsupported context test mode "max_gpu"/
+    );
     expect(loads).toHaveLength(0);
   });
 
   it("fails before loading when the model file is gone", async () => {
     const gone = { ...worker, resolveModelPath: async () => join(dir, "gone.gguf") };
-    await expect(executeRunProbeJob(gone, new JobControl("j"), payload(), machine(17).load)).rejects.toThrow(/model file not found/);
+    await expect(executeRunProbeJob(gone, new JobControl("j"), payload(), machine(17).load)).rejects.toThrow(
+      /model file not found/
+    );
     expect(reports).toHaveLength(0);
   });
 });

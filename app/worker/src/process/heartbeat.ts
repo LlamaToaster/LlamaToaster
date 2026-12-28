@@ -71,7 +71,14 @@ export function createHeartbeat({
     try {
       const state = await collectState();
       const res = await withAuth((token) =>
-        postHeartbeat(config.url, token, state, activity.currentJobReport, Array.from(activeDownloadReports.values()), 10_000)
+        postHeartbeat(
+          config.url,
+          token,
+          state,
+          activity.currentJobReport,
+          Array.from(activeDownloadReports.values()),
+          10_000
+        )
       );
       // discard_job_ids is a subset of cancel_job_ids -- mark discards FIRST
       // so executeDownloadModelJob's abort handler (which may run
@@ -99,9 +106,7 @@ export function createHeartbeat({
             retry_once_then_fail: "hard VRAM fallback items are re-run once before failing",
             fail: "items with a hard VRAM fallback are marked failed with no results recorded",
           };
-          log.info(
-            `vram_discrepancy_policy updated from heartbeat: ${next} (${policyMeaning[next]})`
-          );
+          log.info(`vram_discrepancy_policy updated from heartbeat: ${next} (${policyMeaning[next]})`);
         }
       }
       // Same propagation channel/shape as vramDiscrepancyPolicy just above --
@@ -112,7 +117,9 @@ export function createHeartbeat({
         const next = res.app_settings.probeMaxLoads;
         if (next !== probeMaxLoads) {
           probeMaxLoads = next;
-          log.info(`probe_max_loads updated from heartbeat: ${next} (at most ${next} real model loads per N2 probe run)`);
+          log.info(
+            `probe_max_loads updated from heartbeat: ${next} (at most ${next} real model loads per N2 probe run)`
+          );
         }
       }
     } catch (err) {

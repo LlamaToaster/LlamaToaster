@@ -55,7 +55,10 @@ export async function stopServer(
   }
   proc.kill("SIGTERM");
   const timedOut = Symbol("stop-timeout");
-  const result = await Promise.race([closed, new Promise<typeof timedOut>((r) => setTimeout(() => r(timedOut), STOP_GRACE_MS))]);
+  const result = await Promise.race([
+    closed,
+    new Promise<typeof timedOut>((r) => setTimeout(() => r(timedOut), STOP_GRACE_MS)),
+  ]);
   if (result === timedOut) {
     proc.kill("SIGKILL");
     return closed;

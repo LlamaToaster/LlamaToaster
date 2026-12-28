@@ -4,7 +4,17 @@ import { join } from "node:path";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import type { TensorLayerBreakdown } from "../../../shared/vramEstimate.js";
 import { clearBinaryProbeCache, setHelpTextForTest } from "./binary-probe.js";
-import { fitWithTableByRow, freeMemoryFor, hostNeedMib, joinNotes, lazyChangesLoad, planLoad, testLoadArgs, type FreeMemory, type LoadPlacement } from "./loadPlan.js";
+import {
+  fitWithTableByRow,
+  freeMemoryFor,
+  hostNeedMib,
+  joinNotes,
+  lazyChangesLoad,
+  planLoad,
+  testLoadArgs,
+  type FreeMemory,
+  type LoadPlacement,
+} from "./loadPlan.js";
 
 const GIB = 1024 ** 3;
 
@@ -19,12 +29,18 @@ const facts = (table: number, extra: Partial<TensorLayerBreakdown> = {}) => ({
     embed: 0,
     output: 0,
     other: 0,
-    ...(table > 0 ? { row_tables: table * GIB, row_tables_lazy: true, row_tables_token_rows: 3, row_tables_row_bytes: 1024 } : {}),
+    ...(table > 0
+      ? { row_tables: table * GIB, row_tables_lazy: true, row_tables_token_rows: 3, row_tables_row_bytes: 1024 }
+      : {}),
     ...extra,
   } as TensorLayerBreakdown,
 });
 const all: LoadPlacement = { gpuLayers: 11, nCpuMoe: 0, ctx: 4096, cacheTypeK: "f16", cacheTypeV: "f16" };
-const discrete = (ram: number, vram: number): FreeMemory => ({ ramMib: ram * 1024, vramMib: vram * 1024, shared: false });
+const discrete = (ram: number, vram: number): FreeMemory => ({
+  ramMib: ram * 1024,
+  vramMib: vram * 1024,
+  shared: false,
+});
 const shared = (ram: number): FreeMemory => ({ ramMib: ram * 1024, vramMib: null, shared: true });
 
 describe("planLoad", () => {
@@ -55,12 +71,20 @@ describe("planLoad", () => {
   it("never turns lazy on without a table that can be read by row", () => {
     expect(planLoad(facts(0), all, shared(11)).lazy).toBe(false);
     // Gemma 3n: loaded whole whatever the flag, so too large is too large.
-    expect(planLoad(facts(3, { row_tables_lazy: undefined }), all, shared(13))).toEqual({ lazy: false, weightsFit: false });
+    expect(planLoad(facts(3, { row_tables_lazy: undefined }), all, shared(13))).toEqual({
+      lazy: false,
+      weightsFit: false,
+    });
   });
 
   it("changes nothing without a reading or a header", () => {
-    expect(planLoad(facts(11), all, { ramMib: null, vramMib: null, shared: true })).toEqual({ lazy: false, weightsFit: true });
-    expect(planLoad({ n_layer: null, tensor_layer_bytes: null, kv_layout: null, trained_ctx: null }, all, shared(1))).toEqual({ lazy: false, weightsFit: true });
+    expect(planLoad(facts(11), all, { ramMib: null, vramMib: null, shared: true })).toEqual({
+      lazy: false,
+      weightsFit: true,
+    });
+    expect(
+      planLoad({ n_layer: null, tensor_layer_bytes: null, kv_layout: null, trained_ctx: null }, all, shared(1))
+    ).toEqual({ lazy: false, weightsFit: true });
   });
 
   it("adds the KV cache where its layers are", () => {
@@ -73,14 +97,20 @@ describe("planLoad", () => {
 
 describe("fitWithTableByRow", () => {
   const answer = (host: number, device = 0) =>
-    ({ projectedHostMib: null, projectedDeviceMib: device, chosen: { host: { selfMib: host }, devices: [{ selfMib: device }] } }) as never;
+    ({
+      projectedHostMib: null,
+      projectedDeviceMib: device,
+      chosen: { host: { selfMib: host }, devices: [{ selfMib: device }] },
+    }) as never;
 
   it("takes the table out of an answer that does not fit with it whole", () => {
     // 3 rows a token * 512 tokens * (4096 + 1024) bytes = 7.5 MiB stay.
     expect(fitWithTableByRow(answer(12000), facts(11), 8000, false).chosen!.host!.selfMib).toBe(12000 - 11 * 1024 + 8);
     expect(fitWithTableByRow(answer(12000), facts(11), 16000, false).chosen!.host!.selfMib).toBe(12000);
     // One pool: the GPU's share counts against the same RAM.
-    expect(fitWithTableByRow(answer(12000, 8000), facts(11), 16000, true).chosen!.host!.selfMib).toBe(12000 - 11 * 1024 + 8);
+    expect(fitWithTableByRow(answer(12000, 8000), facts(11), 16000, true).chosen!.host!.selfMib).toBe(
+      12000 - 11 * 1024 + 8
+    );
   });
   it("leaves a model without such a table as it is", () => {
     expect(fitWithTableByRow(answer(12000), facts(0), 8000, false).chosen!.host!.selfMib).toBe(12000);
@@ -99,8 +129,16 @@ describe("lazyChangesLoad", () => {
 describe("freeMemoryFor", () => {
   const before = { ram_free_before_mib: 20000, vram_free_before_mib: 7000 };
   it("takes a card's own memory, and none for a GPU working in RAM", () => {
-    expect(freeMemoryFor({ gpu: [{ model: "AMD Radeon RX 6600 XT", vendor: "AMD" }] }, "vulkan", before)).toEqual({ ramMib: 20000, vramMib: 7000, shared: false });
-    expect(freeMemoryFor({ gpu: [{ model: "Apple M4" }], unified_memory: true }, "metal", before)).toEqual({ ramMib: 20000, vramMib: null, shared: true });
+    expect(freeMemoryFor({ gpu: [{ model: "AMD Radeon RX 6600 XT", vendor: "AMD" }] }, "vulkan", before)).toEqual({
+      ramMib: 20000,
+      vramMib: 7000,
+      shared: false,
+    });
+    expect(freeMemoryFor({ gpu: [{ model: "Apple M4" }], unified_memory: true }, "metal", before)).toEqual({
+      ramMib: 20000,
+      vramMib: null,
+      shared: true,
+    });
     expect(freeMemoryFor({}, "cpu", before).shared).toBe(true);
   });
 });

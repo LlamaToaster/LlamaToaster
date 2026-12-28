@@ -235,7 +235,10 @@ export async function authRoutes(app: FastifyInstance): Promise<void> {
         });
         tokenJson = (await tokenRes.json()) as { access_token?: string; error?: string };
       } catch (err) {
-        req.log.warn({ provider: provider.id, error: err instanceof Error ? err.message : String(err) }, "oauth token exchange failed");
+        req.log.warn(
+          { provider: provider.id, error: err instanceof Error ? err.message : String(err) },
+          "oauth token exchange failed"
+        );
         return reply.redirect("/app/login?error=oauth_exchange");
       }
       // GitHub returns HTTP 200 with {error: "bad_verification_code"} on a
@@ -253,7 +256,10 @@ export async function authRoutes(app: FastifyInstance): Promise<void> {
         if (!profileRes.ok) return reply.redirect("/app/login?error=oauth_profile");
         mapped = provider.mapProfile(await profileRes.json());
       } catch (err) {
-        req.log.warn({ provider: provider.id, error: err instanceof Error ? err.message : String(err) }, "oauth profile fetch failed");
+        req.log.warn(
+          { provider: provider.id, error: err instanceof Error ? err.message : String(err) },
+          "oauth profile fetch failed"
+        );
         return reply.redirect("/app/login?error=oauth_profile");
       }
       if (!mapped) return reply.redirect("/app/login?error=oauth_profile");

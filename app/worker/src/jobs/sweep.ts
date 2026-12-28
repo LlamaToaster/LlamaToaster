@@ -20,7 +20,11 @@ import { executeThreadSweepJob } from "./threadSweep.js";
 // never abort the loop. Throws only for a genuine "can't even start"
 // condition (missing model file, requested build not installed) -- caught by
 // workerMain, which reports the job itself failed and reconciles the run.
-export async function executeBenchmarkJob(worker: WorkerServices, job: JobControl, payload: BenchmarkJob): Promise<void> {
+export async function executeBenchmarkJob(
+  worker: WorkerServices,
+  job: JobControl,
+  payload: BenchmarkJob
+): Promise<void> {
   if (payload.mode === "speed_run") {
     if (!payload.speed_run) throw new Error("speed_run job is missing its speed_run spec");
     return executeSpeedRunJob(worker, job, payload, payload.speed_run);
@@ -101,7 +105,9 @@ export async function executeBenchmarkJob(worker: WorkerServices, job: JobContro
   // them would only re-measure, and the server keeps the first results.
   const alreadyFinished = new Set(payload.completed_idx ?? []);
   if (alreadyFinished.size > 0) {
-    log.info(`run ${payload.run_id}: resuming -- ${alreadyFinished.size} item(s) already finished on an earlier attempt`);
+    log.info(
+      `run ${payload.run_id}: resuming -- ${alreadyFinished.size} item(s) already finished on an earlier attempt`
+    );
   }
   try {
     for (const item of items) {
@@ -130,7 +136,9 @@ export async function executeBenchmarkJob(worker: WorkerServices, job: JobContro
       }
       if (item.mtp === "on") {
         if (!effectiveBuild.serverPath) {
-          log.error(`run ${payload.run_id}: item ${item.idx} needs mtp but the active build has no llama-server binary`);
+          log.error(
+            `run ${payload.run_id}: item ${item.idx} needs mtp but the active build has no llama-server binary`
+          );
           await worker.safeItemTerminal(payload.run_id, item.idx, {
             status: "failed",
             error: "active llama.cpp build has no llama-server binary -- reinstall the build to pick one up",

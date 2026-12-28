@@ -29,9 +29,10 @@ export const HF_SORT_OPTIONS: { value: HfSortField; label: string }[] = [
 // Maps the client's sort dropdown to HF's own API sort field names --
 // "relevance" sends no sort param at all (HF's default search-relevance
 // ordering).
-export const HF_SORT_SERVER_FIELD: Partial<Record<HfSortField, "downloads" | "likes" | "createdAt" | "lastModified">> = {
-  downloads: "downloads",
-  likes: "likes",
-  newest: "createdAt",
-  updated: "lastModified",
-};
+export const HF_SORT_SERVER_FIELD: Partial<Record<HfSortField, "downloads" | "likes" | "createdAt" | "lastModified">> =
+  {
+    downloads: "downloads",
+    likes: "likes",
+    newest: "createdAt",
+    updated: "lastModified",
+  };

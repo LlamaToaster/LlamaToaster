@@ -54,8 +54,13 @@ describe("groupHfFilesByTier", () => {
   });
 
   it("keeps MTP drafts in their bit row, with Hugging Face's badge and tooltip", () => {
-    expect(tiers[2].chips.map((c) => [c.label, c.kind, c.aux?.label])).toEqual([["Q8_0", "aux", "MTP"], ["Q8_0", "quant", undefined]]);
-    expect(tiers[2].chips[0].aux?.tooltip).toBe("Multi-Token Prediction (MTP) head: an auxiliary module that speeds up inference, not a standalone model.");
+    expect(tiers[2].chips.map((c) => [c.label, c.kind, c.aux?.label])).toEqual([
+      ["Q8_0", "aux", "MTP"],
+      ["Q8_0", "quant", undefined],
+    ]);
+    expect(tiers[2].chips[0].aux?.tooltip).toBe(
+      "Multi-Token Prediction (MTP) head: an auxiliary module that speeds up inference, not a standalone model."
+    );
   });
 
   it("drops nothing: mmproj and an unlabelled MTP land in Other", () => {
@@ -77,8 +82,13 @@ describe("groupHfFilesByTier", () => {
   });
 
   it("a repo of drafts only, unbadged on Hugging Face, gets our badge and no fit check", () => {
-    const dspark = groupHfFilesByTier([f("dspark-x-Q4_0.gguf", 230), f("dspark-x-Q8_0.gguf", 400)]).flatMap((x) => x.chips);
-    expect(dspark.map((c) => [c.kind, c.aux?.label, c.aux?.byHf])).toEqual([["aux", "DSPARK", false], ["aux", "DSPARK", false]]);
+    const dspark = groupHfFilesByTier([f("dspark-x-Q4_0.gguf", 230), f("dspark-x-Q8_0.gguf", 400)]).flatMap(
+      (x) => x.chips
+    );
+    expect(dspark.map((c) => [c.kind, c.aux?.label, c.aux?.byHf])).toEqual([
+      ["aux", "DSPARK", false],
+      ["aux", "DSPARK", false],
+    ]);
     const eagle = groupHfFilesByTier([f("x-speculator.eagle3-F16.gguf", 400)]).flatMap((x) => x.chips);
     expect(eagle.map((c) => [c.kind, c.aux?.label, c.aux?.byHf])).toEqual([["aux", "EAGLE3", false]]);
   });

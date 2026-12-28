@@ -29,11 +29,16 @@ const dist = join(here, firefox ? "dist-firefox" : "dist");
 const buildDir = join(here, "store", "build");
 
 // 1. Fresh build.
-execFileSync(process.execPath, [join(here, "build.mjs"), ...(firefox ? ["--firefox"] : [])], { stdio: "inherit", cwd: here });
+execFileSync(process.execPath, [join(here, "build.mjs"), ...(firefox ? ["--firefox"] : [])], {
+  stdio: "inherit",
+  cwd: here,
+});
 
 // 2. Collect files, transforming as we go.
 function walk(dir) {
-  return readdirSync(dir, { withFileTypes: true }).flatMap((e) => (e.isDirectory() ? walk(join(dir, e.name)) : [join(dir, e.name)]));
+  return readdirSync(dir, { withFileTypes: true }).flatMap((e) =>
+    e.isDirectory() ? walk(join(dir, e.name)) : [join(dir, e.name)]
+  );
 }
 const manifest = JSON.parse(readFileSync(join(dist, "manifest.json"), "utf8"));
 delete manifest.key;
@@ -43,7 +48,8 @@ for (const abs of walk(dist)) {
   if (name.endsWith(".map")) continue;
   let data = readFileSync(abs);
   if (name === "manifest.json") data = Buffer.from(JSON.stringify(manifest, null, 2) + "\n");
-  else if (name.endsWith(".js")) data = Buffer.from(data.toString("utf8").replace(/\n?\/\/# sourceMappingURL=.*\s*$/, "\n"));
+  else if (name.endsWith(".js"))
+    data = Buffer.from(data.toString("utf8").replace(/\n?\/\/# sourceMappingURL=.*\s*$/, "\n"));
   // A Windows checkout has CRLF in the copied files: the package is the same wherever it is built.
   if (/\.(js|css|html)$/.test(name)) data = Buffer.from(data.toString("utf8").replace(/\r\n/g, "\n"));
   files.set(name, data);
@@ -69,7 +75,8 @@ if (missing.length) throw new Error(`Package is missing files the extension refe
 if ("key" in JSON.parse(files.get("manifest.json").toString())) throw new Error('manifest.json still has "key"');
 const bad = [...files.keys()].filter((n) => /\.(pem|crx|map)$/.test(n) || n.includes("\\"));
 if (bad.length) throw new Error(`Files that must not ship: ${bad.join(", ")}`);
-for (const n of ["background.js", "content.js", "popup.js"]) if (/sourceMappingURL/.test(files.get(n).toString())) throw new Error(`${n} still has a sourceMappingURL`);
+for (const n of ["background.js", "content.js", "popup.js"])
+  if (/sourceMappingURL/.test(files.get(n).toString())) throw new Error(`${n} still has a sourceMappingURL`);
 
 // 4. Write the zip (store the manifest first, then the rest sorted; fixed timestamp).
 const DOS_TIME = 0; // 00:00:00
@@ -128,5 +135,7 @@ const zipPath = join(buildDir, `llamatoaster-${firefox ? "firefox" : "chromium"}
 writeFileSync(zipPath, Buffer.concat([...locals, ...centrals, end]));
 
 const total = [...files.values()].reduce((n, b) => n + b.length, 0);
-console.log(`\n${relative(here, zipPath)}  ${(statSync(zipPath).size / 1024).toFixed(0)} KB zipped, ${(total / 1024).toFixed(0)} KB unpacked, ${order.length} files, v${manifest.version}`);
+console.log(
+  `\n${relative(here, zipPath)}  ${(statSync(zipPath).size / 1024).toFixed(0)} KB zipped, ${(total / 1024).toFixed(0)} KB unpacked, ${order.length} files, v${manifest.version}`
+);
 for (const n of order) console.log("  " + n);

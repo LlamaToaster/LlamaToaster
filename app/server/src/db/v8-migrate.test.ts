@@ -161,7 +161,9 @@ describe("v8 schema evolution", () => {
     expect(legacy.imported_bundle_id).toBeNull();
     // The two columns with an explicit DEFAULT fill in rather than reading NULL.
     expect(legacy.n_depth).toBe(0);
-    expect((db.prepare(`SELECT * FROM run_items WHERE id = 'legacy-item'`).get() as { concurrency: number }).concurrency).toBe(1);
+    expect(
+      (db.prepare(`SELECT * FROM run_items WHERE id = 'legacy-item'`).get() as { concurrency: number }).concurrency
+    ).toBe(1);
   });
 
   it("creates the new tables with their FK-complete definitions and UNIQUE keys", async () => {
@@ -171,9 +173,7 @@ describe("v8 schema evolution", () => {
     const db = getDb();
 
     for (const table of ["model_machine_limits", "quality_results", "probe_attempts"]) {
-      const exists = db
-        .prepare(`SELECT name FROM sqlite_master WHERE type = 'table' AND name = ?`)
-        .get(table);
+      const exists = db.prepare(`SELECT name FROM sqlite_master WHERE type = 'table' AND name = ?`).get(table);
       expect(exists, `${table} must exist`).toBeTruthy();
       // Every new FK has an explicit ON DELETE.
       const ddl = (db.prepare(`SELECT sql FROM sqlite_master WHERE name = ?`).get(table) as { sql: string }).sql;
@@ -233,11 +233,13 @@ describe("v8 schema evolution", () => {
         UNIQUE(worker_id, model_id, llama_cpp_build, kv_type, placement_hash)
       );
     `);
-    pre.prepare(
-      `INSERT INTO model_machine_limits
+    pre
+      .prepare(
+        `INSERT INTO model_machine_limits
          (id, worker_id, model_id, llama_cpp_build, kv_type, placement_hash, verified_ctx_tokens, created_at)
        VALUES (?, ?, ?, ?, ?, ?, ?, ?)`
-    ).run("old-limit", "w1", "legacy-model", "b1", "f16/f16", "ph", 41_000, 1);
+      )
+      .run("old-limit", "w1", "legacy-model", "b1", "f16/f16", "ph", 41_000, 1);
     pre.close();
 
     const { getDb } = await freshMigrateModule(dbPath);
@@ -295,9 +297,7 @@ describe("v8 schema evolution", () => {
     };
     expect(after).toEqual(before);
     // And the historical row is still exactly where it was.
-    expect(
-      (second.getDb().prepare(`SELECT COUNT(*) AS n FROM results`).get() as { n: number }).n
-    ).toBe(1);
+    expect((second.getDb().prepare(`SELECT COUNT(*) AS n FROM results`).get() as { n: number }).n).toBe(1);
   });
 
   it("migrates a brand-new database to the same shape as an upgraded one", async () => {
@@ -401,10 +401,7 @@ describe("v8 schema evolution", () => {
     expect(columnsOf(db, "hf_gguf_index")).toContain("deleted_at");
     expect(indexesOf(db, "hf_gguf_index")).toContain("idx_hf_gguf_index_deleted_at");
 
-    const row = db.prepare(`SELECT * FROM hf_gguf_index WHERE sha256 = 'sha-legacy'`).get() as Record<
-      string,
-      unknown
-    >;
+    const row = db.prepare(`SELECT * FROM hf_gguf_index WHERE sha256 = 'sha-legacy'`).get() as Record<string, unknown>;
     expect(row.repo_id).toBe("org/repo");
     expect(row.deleted_at).toBeNull();
   });
@@ -454,10 +451,7 @@ describe("v8 schema evolution", () => {
     expect(columnsOf(db, "probe_attempts")).toEqual(
       expect.arrayContaining(["vram_peak_mib", "ram_peak_mib", "ngl", "gen_tps", "error"])
     );
-    const row = db.prepare(`SELECT * FROM probe_attempts WHERE id = 'legacy-attempt'`).get() as Record<
-      string,
-      unknown
-    >;
+    const row = db.prepare(`SELECT * FROM probe_attempts WHERE id = 'legacy-attempt'`).get() as Record<string, unknown>;
     expect(row.candidate_ctx).toBe(1024);
     expect(row.vram_peak_mib).toBeNull();
     expect(row.ram_peak_mib).toBeNull();

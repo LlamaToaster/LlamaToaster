@@ -71,11 +71,7 @@ function newest(candidates: RateCandidate[]): RateCandidate | undefined {
   return candidates.sort((a, b) => b.created_at - a.created_at)[0];
 }
 
-export function priceRate(
-  candidates: RateCandidate[],
-  query: RateQuery,
-  testType: "pp" | "tg"
-): PricedRate {
+export function priceRate(candidates: RateCandidate[], query: RateQuery, testType: "pp" | "tg"): PricedRate {
   const usable = candidates.filter((c) => c.tps > 0 && c.test_type === testType && matches(c, query));
   const server = newest(usable.filter((c) => c.engine === "server" && (c.spec ?? "off") === "off"));
   if (server) {
@@ -123,8 +119,7 @@ export function priceCell(input: CellPricingInput): PricedCell {
   if (prefillSeconds == null && input.nPrompt > 0) unavailable.push("prompt processing");
   if (generationSeconds == null && input.nGen > 0) unavailable.push("generation");
 
-  const seconds =
-    unavailable.length > 0 ? null : loadSeconds + (prefillSeconds ?? 0) + (generationSeconds ?? 0);
+  const seconds = unavailable.length > 0 ? null : loadSeconds + (prefillSeconds ?? 0) + (generationSeconds ?? 0);
 
   return {
     seconds,

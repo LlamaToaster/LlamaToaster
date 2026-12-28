@@ -72,7 +72,12 @@ describe("GET /install.ps1 and /install.sh", () => {
   // into bash as empty input, silently doing nothing.
   it("points at files that exist in this checkout", () => {
     const repoRoot = join(import.meta.dirname, "..", "..", "..", "..");
-    for (const file of ["app/worker/bootstrap.ps1", "app/worker/bootstrap.sh", "extension/helper/install.ps1", "extension/helper/install.sh"]) {
+    for (const file of [
+      "app/worker/bootstrap.ps1",
+      "app/worker/bootstrap.sh",
+      "extension/helper/install.ps1",
+      "extension/helper/install.sh",
+    ]) {
       expect(readFileSync(join(repoRoot, file), "utf8").length).toBeGreaterThan(0);
     }
   });
@@ -104,7 +109,9 @@ describe("the Machines page's script source links", () => {
 
   it("point at scripts in this checkout", () => {
     const card = readFileSync(join(repoRoot, "app", "client", "src", "components", "WorkerCard.tsx"), "utf8");
-    const base = card.match(/const RAW_BOOTSTRAP = "https:\/\/github\.com\/LlamaToaster\/LlamaToaster\/blob\/main\/([^"]+)";/)?.[1];
+    const base = card.match(
+      /const RAW_BOOTSTRAP = "https:\/\/github\.com\/LlamaToaster\/LlamaToaster\/blob\/main\/([^"]+)";/
+    )?.[1];
     expect(base).toBeDefined();
     for (const file of ["bootstrap.ps1", "bootstrap.sh"]) {
       expect(readFileSync(join(repoRoot, base!, file), "utf8").length).toBeGreaterThan(0);

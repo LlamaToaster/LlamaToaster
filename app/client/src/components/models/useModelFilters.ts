@@ -42,14 +42,8 @@ export function useModelFilters(
     () => enrichedModels.filter((e) => (locations[e.model.id]?.length ?? 0) > 0),
     [enrichedModels, locations]
   );
-  const authorOptions = useMemo(
-    () => Array.from(new Set(presentModels.map((e) => e.author))).sort(),
-    [presentModels]
-  );
-  const familyOptions = useMemo(
-    () => Array.from(new Set(presentModels.map((e) => e.family))).sort(),
-    [presentModels]
-  );
+  const authorOptions = useMemo(() => Array.from(new Set(presentModels.map((e) => e.author))).sort(), [presentModels]);
+  const familyOptions = useMemo(() => Array.from(new Set(presentModels.map((e) => e.family))).sort(), [presentModels]);
   const filteredModels = useMemo(() => {
     let list = enrichedModels;
     if (authorFilter) list = list.filter((e) => e.author === authorFilter);

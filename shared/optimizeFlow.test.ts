@@ -28,18 +28,55 @@ const STOPS = [4096, 8192, 16384, 32768, 65536, 131072, 262144];
 function pt(ctk: string, ctv: string, fa: "on" | "off", ctx: number, layers: number): FitPoint {
   const host = 20000 - layers * 260;
   return {
-    ctx, fa, ctk, ctv, margin_mib: 1024, verdict: "partial", reason: null, ngl: layers, layers_gpu: layers, layers_total: 65,
-    overflow_layers: 0, ot: null, dev_used_mib: 6150, dev_free_mib: 1080, host_used_mib: host, total_mib: 6150 + host,
-    kv_mib: 2000, compute_mib: 500, need_all_gpu_mib: 20500, splits: 2, fa_disabled: false, n_expert: 0, n_expert_used: 0,
-    inferred: false, raw_args: null, error: null,
+    ctx,
+    fa,
+    ctk,
+    ctv,
+    margin_mib: 1024,
+    verdict: "partial",
+    reason: null,
+    ngl: layers,
+    layers_gpu: layers,
+    layers_total: 65,
+    overflow_layers: 0,
+    ot: null,
+    dev_used_mib: 6150,
+    dev_free_mib: 1080,
+    host_used_mib: host,
+    total_mib: 6150 + host,
+    kv_mib: 2000,
+    compute_mib: 500,
+    need_all_gpu_mib: 20500,
+    splits: 2,
+    fa_disabled: false,
+    n_expert: 0,
+    n_expert_used: 0,
+    inferred: false,
+    raw_args: null,
+    error: null,
   };
 }
 const points: FitPoint[] = Object.entries(LAYERS).flatMap(([k, ls]) => {
   const [ctk, ctv, fa] = k.split("|");
   return ls.map((l, i) => pt(ctk, ctv, fa as "on" | "off", STOPS[i], l));
 });
-const ok = (ctk: string, ctv: string, fa: "on" | "off" = "on"): KvSupportRow => ({ ctk, ctv, fa, status: "ok", splits: 2, baseline_splits: 2, detail: null });
-const kvRows = [ok("f16", "f16"), ok("q8_0", "q8_0"), ok("q4_0", "q4_0"), ok("iq4_nl", "q4_0"), ok("q4_0", "iq4_nl"), ok("iq4_nl", "iq4_nl")];
+const ok = (ctk: string, ctv: string, fa: "on" | "off" = "on"): KvSupportRow => ({
+  ctk,
+  ctv,
+  fa,
+  status: "ok",
+  splits: 2,
+  baseline_splits: 2,
+  detail: null,
+});
+const kvRows = [
+  ok("f16", "f16"),
+  ok("q8_0", "q8_0"),
+  ok("q4_0", "q4_0"),
+  ok("iq4_nl", "q4_0"),
+  ok("q4_0", "iq4_nl"),
+  ok("iq4_nl", "iq4_nl"),
+];
 
 describe("machineClassOf", () => {
   it("classifies", () => {
@@ -88,7 +125,12 @@ describe("defaultFitSelection", () => {
 describe("fitInsight", () => {
   it("compares against the default at the same context", () => {
     const s = buildFitSeries(points, kvRows);
-    const text = fitInsight({ series: s, selection: { seriesId: "kv-q4_0-q4_0-on", ctx: 262144 }, moe: null, machine: "dgpu" });
+    const text = fitInsight({
+      series: s,
+      selection: { seriesId: "kv-q4_0-q4_0-on", ctx: 262144 },
+      moe: null,
+      machine: "dgpu",
+    });
     expect(text).toMatch(/^At 256k, q4_0 \/ q4_0 \+3 fits 7 more layers than the default and saves 1\.8 GB of RAM\./);
     expect(text).toMatch(/slightly reduce output quality/);
     const def = fitInsight({ series: s, selection: { seriesId: "f16-on", ctx: 32768 }, moe: null, machine: "dgpu" });

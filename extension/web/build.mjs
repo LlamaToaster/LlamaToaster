@@ -24,7 +24,8 @@ mkdirSync(join(out, "fonts"), { recursive: true });
 for (const f of ["index.html", "app.css", "terminal.css"]) cpSync(join(here, f), join(out, f));
 // The extension's own stylesheet: the page looks like its popup.
 cpSync(join(root, "popup.css"), join(out, "popup.css"));
-for (const f of ["icon-32.png", "llama-44.png", "llama-88.png", "llama-132.png", "wordmark.png"]) cpSync(join(root, "icons", f), join(out, "icons", f));
+for (const f of ["icon-32.png", "llama-44.png", "llama-88.png", "llama-132.png", "wordmark.png"])
+  cpSync(join(root, "icons", f), join(out, "icons", f));
 
 const fontDir = join(root, "node_modules", "@fontsource");
 const fonts = {
@@ -82,7 +83,14 @@ The same code as the [Chrome extension](https://github.com/LlamaToaster/LlamaToa
 );
 
 if (process.argv.includes("--serve")) {
-  const types = { ".html": "text/html", ".js": "text/javascript", ".css": "text/css", ".png": "image/png", ".woff2": "font/woff2", ".md": "text/markdown" };
+  const types = {
+    ".html": "text/html",
+    ".js": "text/javascript",
+    ".css": "text/css",
+    ".png": "image/png",
+    ".woff2": "font/woff2",
+    ".md": "text/markdown",
+  };
   createServer((req, res) => {
     const url = new URL(req.url ?? "/", "http://localhost");
     const rel = normalize(decodeURIComponent(url.pathname)).replace(/^([/\\])+/, "") || "index.html";

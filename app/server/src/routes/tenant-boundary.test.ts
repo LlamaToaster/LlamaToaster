@@ -121,7 +121,9 @@ function tenant(name: string): Tenant {
         cpu: { manufacturer: "x", brand: "x", flags: [], cores: 8 },
         gpu: [{ vendor: "AMD", model: `GPU ${label}`, vram_mb: 8192 }],
       },
-      installed_builds: [{ tag: "b1", asset_name: "llama-b1-bin-ubuntu-vulkan-x64.tar.gz", installed_at: 1, active: true }],
+      installed_builds: [
+        { tag: "b1", asset_name: "llama-b1-bin-ubuntu-vulkan-x64.tar.gz", installed_at: 1, active: true },
+      ],
       model_files: [],
       status: "idle",
     } as never,
@@ -136,14 +138,30 @@ function tenant(name: string): Tenant {
 
 function modelFor(owner: Tenant | null, name: string): string {
   const id = `model-${name}-${++seq}`;
-  repo.registerModel({ id, filename: `${name}.gguf`, size_bytes: 1, source: "local", metadata: {}, created_by: owner?.id });
+  repo.registerModel({
+    id,
+    filename: `${name}.gguf`,
+    size_bytes: 1,
+    source: "local",
+    metadata: {},
+    created_by: owner?.id,
+  });
   return id;
 }
 
 const trigger = (t: Tenant, modelId: string, extra: Record<string, unknown> = {}) =>
-  app.inject({ method: "POST", url: "/api/tests/trigger", headers: t.h, payload: { model_id: modelId, worker_id: t.worker.id, sweep, ...extra } });
+  app.inject({
+    method: "POST",
+    url: "/api/tests/trigger",
+    headers: t.h,
+    payload: { model_id: modelId, worker_id: t.worker.id, sweep, ...extra },
+  });
 
-function importBundle(run: Record<string, unknown>, hardware: Record<string, unknown> = {}, rowOver: Record<string, unknown> = {}) {
+function importBundle(
+  run: Record<string, unknown>,
+  hardware: Record<string, unknown> = {},
+  rowOver: Record<string, unknown> = {}
+) {
   const row = stampConfigHash({
     test_type: "tg",
     n_prompt: 1,
@@ -181,7 +199,16 @@ function importBundle(run: Record<string, unknown>, hardware: Record<string, unk
     bundle: {
       format: BUNDLE_FORMAT,
       format_version: BUNDLE_FORMAT_VERSION,
-      run: { id: "x", kind: "sweep", model_filename: "plain.gguf", model_quant: null, model_sha256: null, llama_cpp_build: "b1", config: {}, ...run },
+      run: {
+        id: "x",
+        kind: "sweep",
+        model_filename: "plain.gguf",
+        model_quant: null,
+        model_sha256: null,
+        llama_cpp_build: "b1",
+        config: {},
+        ...run,
+      },
       hardware_class: { gpu_name: "Some GPU", backend: "vulkan", vram_class_mib: 8192, cpu_isa: null, ...hardware },
       rows: [row],
       quality_rows: [],
@@ -216,7 +243,17 @@ beforeAll(async () => {
   await app.register(fastifyCookie);
   await app.register(fastifyRateLimit, { global: false });
   app.addHook("preHandler", authMiddleware);
-  for (const plugin of [testsRoutes, profilesRoutes, measurementRoutes, optimizeRoutes, curveRoutes, comparisonRoutes, exchangeRoutes, modelsRoutes, sessionRoutes]) {
+  for (const plugin of [
+    testsRoutes,
+    profilesRoutes,
+    measurementRoutes,
+    optimizeRoutes,
+    curveRoutes,
+    comparisonRoutes,
+    exchangeRoutes,
+    modelsRoutes,
+    sessionRoutes,
+  ]) {
     await app.register(plugin);
   }
   app.setErrorHandler(appErrorHandler);
@@ -322,10 +359,21 @@ describe("imports stay the importer's own", () => {
     const carol = tenant("real-carol");
     const alice = tenant("real-alice");
     const modelId = modelFor(carol, "community");
-    getDb().prepare(`UPDATE models SET hf_repo = 'org/community', hf_file = 'community.gguf' WHERE id = ?`).run(modelId);
-    getDb().prepare(`INSERT INTO hf_gguf_index (sha256, repo_id, filename, last_seen) VALUES (?, 'org/community', 'community.gguf', ?)`).run(modelId, Date.now());
+    getDb()
+      .prepare(`UPDATE models SET hf_repo = 'org/community', hf_file = 'community.gguf' WHERE id = ?`)
+      .run(modelId);
+    getDb()
+      .prepare(
+        `INSERT INTO hf_gguf_index (sha256, repo_id, filename, last_seen) VALUES (?, 'org/community', 'community.gguf', ?)`
+      )
+      .run(modelId, Date.now());
     const run = (await trigger(carol, modelId)).json().run;
-    await app.inject({ method: "POST", url: `/api/tests/${run.id}/items/0`, headers: carol.worker.h, payload: { status: "done", results: [resultRow()] } });
+    await app.inject({
+      method: "POST",
+      url: `/api/tests/${run.id}/items/0`,
+      headers: carol.worker.h,
+      payload: { status: "done", results: [resultRow()] },
+    });
     expect(repo.communityRepo.listAggregates(alice.id, { modelId })).toHaveLength(1);
     expect(repo.communityRepo.listFacets(alice.id).models.some((m) => m.modelId === modelId)).toBe(true);
   });
@@ -344,7 +392,12 @@ describe("imports stay the importer's own", () => {
       [{}, { gpu_name: { a: 1 } }],
     ];
     for (const [run, hw] of bad) {
-      const res = await app.inject({ method: "POST", url: "/api/import", headers: t.h, payload: importBundle(run, hw) });
+      const res = await app.inject({
+        method: "POST",
+        url: "/api/import",
+        headers: t.h,
+        payload: importBundle(run, hw),
+      });
       expect(res.statusCode).toBe(400);
     }
     const payload = importBundle({}) as { bundle: Record<string, unknown> };
@@ -352,12 +405,19 @@ describe("imports stay the importer's own", () => {
     expect((await app.inject({ method: "POST", url: "/api/import", headers: t.h, payload })).statusCode).toBe(400);
     const noHw = importBundle({}) as { bundle: Record<string, unknown> };
     delete noHw.bundle.hardware_class;
-    expect((await app.inject({ method: "POST", url: "/api/import", headers: t.h, payload: noHw })).statusCode).toBe(400);
+    expect((await app.inject({ method: "POST", url: "/api/import", headers: t.h, payload: noHw })).statusCode).toBe(
+      400
+    );
   });
 
   it("drops a row whose labels aren't labels, keeping the rest of the bundle's rules", async () => {
     const t = tenant("import-row");
-    const res = await app.inject({ method: "POST", url: "/api/import", headers: t.h, payload: importBundle({}, {}, { cache_type_k: "=2+2" }) });
+    const res = await app.inject({
+      method: "POST",
+      url: "/api/import",
+      headers: t.h,
+      payload: importBundle({}, {}, { cache_type_k: "=2+2" }),
+    });
     expect(res.statusCode).toBe(400);
   });
 
@@ -365,14 +425,38 @@ describe("imports stay the importer's own", () => {
     const alice = tenant("import-link-alice");
     const mallory = tenant("import-link-mallory");
     const secret = "f".repeat(63) + "1";
-    repo.registerModel({ id: secret, filename: "secret-private.gguf", size_bytes: 1, source: "local", metadata: {}, created_by: alice.id });
-    const res = await app.inject({ method: "POST", url: "/api/import", headers: mallory.h, payload: importBundle({ model_sha256: secret }) });
+    repo.registerModel({
+      id: secret,
+      filename: "secret-private.gguf",
+      size_bytes: 1,
+      source: "local",
+      metadata: {},
+      created_by: alice.id,
+    });
+    const res = await app.inject({
+      method: "POST",
+      url: "/api/import",
+      headers: mallory.h,
+      payload: importBundle({ model_sha256: secret }),
+    });
     expect(res.statusCode).toBe(201);
     expect(repo.listModelsVisibleTo(mallory.id).some((m) => m.id === secret)).toBe(false);
     // A row they can see still links.
     const mine = "e".repeat(63) + "1";
-    repo.registerModel({ id: mine, filename: "mine.gguf", size_bytes: 1, source: "local", metadata: {}, created_by: mallory.id });
-    const linked = await app.inject({ method: "POST", url: "/api/import", headers: mallory.h, payload: importBundle({ model_sha256: mine }) });
+    repo.registerModel({
+      id: mine,
+      filename: "mine.gguf",
+      size_bytes: 1,
+      source: "local",
+      metadata: {},
+      created_by: mallory.id,
+    });
+    const linked = await app.inject({
+      method: "POST",
+      url: "/api/import",
+      headers: mallory.h,
+      payload: importBundle({ model_sha256: mine }),
+    });
     expect(repo.getResultsForTest(linked.json().run_id)[0].model_id).toBe(mine);
   });
 });
@@ -380,7 +464,14 @@ describe("imports stay the importer's own", () => {
 describe("quality rows and comparisons don't cross tenants", () => {
   const dataset = `sha256:${"0".repeat(64)}`;
   const quality = { ctx_tokens: 2048, kv_pair: ["f16", "f16"], dataset_hash: dataset };
-  const report = { ppl: 6.1, dataset_hash: dataset, ctx_tokens: 2048, cache_type_k: "f16", cache_type_v: "f16", method_version: 1 };
+  const report = {
+    ppl: 6.1,
+    dataset_hash: dataset,
+    ctx_tokens: 2048,
+    cache_type_k: "f16",
+    cache_type_v: "f16",
+    method_version: 1,
+  };
 
   it("shows each owner only their own quality rows", async () => {
     const alice = tenant("q-alice");
@@ -389,7 +480,16 @@ describe("quality rows and comparisons don't cross tenants", () => {
     repo.addModelRegistration(alice.id, modelId);
     repo.addModelRegistration(mallory.id, modelId);
     const aRun = (await trigger(alice, modelId, { kind: "quality", quality })).json().run;
-    expect((await app.inject({ method: "POST", url: `/api/tests/${aRun.id}/quality-result`, headers: alice.worker.h, payload: report })).statusCode).toBe(200);
+    expect(
+      (
+        await app.inject({
+          method: "POST",
+          url: `/api/tests/${aRun.id}/quality-result`,
+          headers: alice.worker.h,
+          payload: report,
+        })
+      ).statusCode
+    ).toBe(200);
     expect(repo.qualityRepo.listForModel(modelId, alice.id)).toHaveLength(1);
     expect(repo.qualityRepo.listForModel(modelId, mallory.id)).toHaveLength(0);
     expect(repo.qualityRepo.listForModel(modelId, undefined)).toHaveLength(1);
@@ -404,7 +504,12 @@ describe("quality rows and comparisons don't cross tenants", () => {
     const t = tenant("q-label");
     const run = (await trigger(t, modelFor(t, "q"), { kind: "quality", quality })).json().run;
     for (const over of [{ cache_type_k: "q8_0" }, { ctx_tokens: 4096 }, { dataset_hash: `sha256:${"1".repeat(64)}` }]) {
-      const res = await app.inject({ method: "POST", url: `/api/tests/${run.id}/quality-result`, headers: t.worker.h, payload: { ...report, ...over } });
+      const res = await app.inject({
+        method: "POST",
+        url: `/api/tests/${run.id}/quality-result`,
+        headers: t.worker.h,
+        payload: { ...report, ...over },
+      });
       expect(res.statusCode).toBe(400);
     }
   });
@@ -414,7 +519,9 @@ describe("quality rows and comparisons don't cross tenants", () => {
     const mallory = tenant("cmp-mallory");
     const runId = `cmp-run-${++seq}`;
     getDb()
-      .prepare(`INSERT INTO runs (id, root_run_id, user_id, comparison_id, model_id, config, status, started_at) VALUES (?, ?, ?, 'cmp-shared', 'm', '{}', 'running', 1)`)
+      .prepare(
+        `INSERT INTO runs (id, root_run_id, user_id, comparison_id, model_id, config, status, started_at) VALUES (?, ?, ?, 'cmp-shared', 'm', '{}', 'running', 1)`
+      )
       .run(runId, runId, alice.id);
     expect(repo.hasActiveComparisonMember("cmp-shared", alice.id)).toBe(true);
     expect(repo.hasActiveComparisonMember("cmp-shared", mallory.id)).toBe(false);
@@ -428,7 +535,12 @@ describe("a shared catalog row carries no adder's claims", () => {
   it("what the first adder typed isn't what the second is served", async () => {
     const mallory = tenant("squat-mallory");
     const alice = tenant("squat-alice");
-    const poisoned = { ...body, filename: "attacker.gguf", size_bytes: 1, metadata: { n_layer: 2, trained_ctx: 512, mtp_layers: 1 } };
+    const poisoned = {
+      ...body,
+      filename: "attacker.gguf",
+      size_bytes: 1,
+      metadata: { n_layer: 2, trained_ctx: 512, mtp_layers: 1 },
+    };
     const first = await app.inject({ method: "POST", url: "/api/models", headers: mallory.h, payload: poisoned });
     expect(first.statusCode).toBe(201);
     // The adder keeps seeing what they typed, on their own list.
@@ -447,7 +559,13 @@ describe("a shared catalog row carries no adder's claims", () => {
 
   it("refuses repo and file names that aren't one", async () => {
     const t = tenant("squat-shape");
-    for (const over of [{ hf_repo: "../../spaces/x" }, { hf_repo: "a/b?x=1" }, { hf_file: "../evil.gguf" }, { hf_file: "x.exe" }, { hf_file: "a\\b.gguf" }]) {
+    for (const over of [
+      { hf_repo: "../../spaces/x" },
+      { hf_repo: "a/b?x=1" },
+      { hf_file: "../evil.gguf" },
+      { hf_file: "x.exe" },
+      { hf_file: "a\\b.gguf" },
+    ]) {
       const res = await app.inject({ method: "POST", url: "/api/models", headers: t.h, payload: { ...body, ...over } });
       expect(res.statusCode).toBe(400);
     }
@@ -455,7 +573,12 @@ describe("a shared catalog row carries no adder's claims", () => {
 
   it("caps client metadata", async () => {
     const t = tenant("squat-big");
-    const res = await app.inject({ method: "POST", url: "/api/models", headers: t.h, payload: { ...body, metadata: { pad: "x".repeat(70_000) } } });
+    const res = await app.inject({
+      method: "POST",
+      url: "/api/models",
+      headers: t.h,
+      payload: { ...body, metadata: { pad: "x".repeat(70_000) } },
+    });
     expect(res.statusCode).toBe(400);
   });
 });
@@ -472,20 +595,29 @@ describe("a model id only works for someone who can see it", () => {
     expect(hidden.json()).toEqual(unknown.json());
 
     const fit = (id: string) =>
-      app.inject({ method: "POST", url: `/api/workers/${mallory.worker.id}/fit-check`, headers: mallory.h, payload: { ctx: 4096, model_ids: [id] } });
+      app.inject({
+        method: "POST",
+        url: `/api/workers/${mallory.worker.id}/fit-check`,
+        headers: mallory.h,
+        payload: { ctx: 4096, model_ids: [id] },
+      });
     expect((await fit(secret)).statusCode).toBe((await fit("no-such-model")).statusCode);
 
     const modelFit = (id: string) =>
-      app.inject({ method: "POST", url: `/api/workers/${mallory.worker.id}/model-fit`, headers: mallory.h, payload: { targets: [{ model_id: id }] } });
+      app.inject({
+        method: "POST",
+        url: `/api/workers/${mallory.worker.id}/model-fit`,
+        headers: mallory.h,
+        payload: { targets: [{ model_id: id }] },
+      });
     expect((await modelFit(secret)).statusCode).toBe(400);
 
-    for (const path of [
-      `/api/models/${secret}/curve`,
-      `/api/models/${secret}/rates`,
-    ]) {
+    for (const path of [`/api/models/${secret}/curve`, `/api/models/${secret}/rates`]) {
       expect((await app.inject({ method: "GET", url: path, headers: mallory.h })).statusCode).toBe(404);
     }
-    expect((await app.inject({ method: "DELETE", url: `/api/models/${secret}`, headers: mallory.h })).statusCode).toBe(404);
+    expect((await app.inject({ method: "DELETE", url: `/api/models/${secret}`, headers: mallory.h })).statusCode).toBe(
+      404
+    );
     expect(repo.getModel(secret)).toBeDefined();
   });
 
@@ -500,7 +632,9 @@ describe("a model id only works for someone who can see it", () => {
     const sha = "d".repeat(64);
     repo.registerModel({ id: sha, filename: "x.gguf", size_bytes: 1, source: "local", metadata: {} });
     expect(repo.isModelVisibleTo(t.id, sha)).toBe(false);
-    getDb().prepare(`UPDATE workers SET model_files_json = ? WHERE id = ?`).run(JSON.stringify([{ path: "x.gguf", size_bytes: 1, sha256: sha }]), t.worker.id);
+    getDb()
+      .prepare(`UPDATE workers SET model_files_json = ? WHERE id = ?`)
+      .run(JSON.stringify([{ path: "x.gguf", size_bytes: 1, sha256: sha }]), t.worker.id);
     expect(repo.isModelVisibleTo(t.id, sha)).toBe(true);
     // The list and the single check are the same rule.
     expect(repo.listModelsVisibleTo(t.id).some((m) => m.id === sha)).toBe(true);
@@ -590,7 +724,12 @@ describe("run logs leave with their account", () => {
     const path = join(process.env.LOG_DIR!, `run-${run.id}.log.gz`);
     expect(existsSync(path)).toBe(true);
 
-    const del = await app.inject({ method: "DELETE", url: "/api/auth/account", headers: t.h, payload: { confirm: true } });
+    const del = await app.inject({
+      method: "DELETE",
+      url: "/api/auth/account",
+      headers: t.h,
+      payload: { confirm: true },
+    });
     expect(del.statusCode).toBe(200);
     expect(existsSync(path)).toBe(false);
   });
@@ -647,7 +786,13 @@ describe("the trigger route", () => {
             published_at: "2026-01-01",
             draft: false,
             prerelease: true,
-            assets: [{ name: "llama-b9-bin-ubuntu-vulkan-x64.tar.gz", browser_download_url: "https://github.com/ggml-org/llama.cpp/releases/download/b9/a.tar.gz", size: 1 }],
+            assets: [
+              {
+                name: "llama-b9-bin-ubuntu-vulkan-x64.tar.gz",
+                browser_download_url: "https://github.com/ggml-org/llama.cpp/releases/download/b9/a.tar.gz",
+                size: 1,
+              },
+            ],
           },
         ]),
         { status: 200 }

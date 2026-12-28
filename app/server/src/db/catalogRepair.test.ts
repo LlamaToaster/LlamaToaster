@@ -6,10 +6,10 @@ import { join } from "node:path";
 const tmpDir = mkdtempSync(join(tmpdir(), "llamatoaster-catalog-repair-test-"));
 process.env.DB_PATH = join(tmpDir, "test.db");
 
-let repo: typeof import("./repo.js")["repo"];
-let getDb: typeof import("./migrate.js")["getDb"];
-let findN3Repairs: typeof import("./catalogRepair.js")["findN3Repairs"];
-let applyN3Repairs: typeof import("./catalogRepair.js")["applyN3Repairs"];
+let repo: (typeof import("./repo.js"))["repo"];
+let getDb: (typeof import("./migrate.js"))["getDb"];
+let findN3Repairs: (typeof import("./catalogRepair.js"))["findN3Repairs"];
+let applyN3Repairs: (typeof import("./catalogRepair.js"))["applyN3Repairs"];
 
 beforeAll(async () => {
   ({ repo } = await import("./repo.js"));
@@ -62,17 +62,33 @@ function index(sha: string, repoId: string, filename: string) {
 
 describe("catalog repair", () => {
   it("releases squats, keeps legitimate owned rows, and lists unverifiable locks", () => {
-    const user = repo.userRepo.upsertByIdentity("github", { providerUserId: "squatter", login: "squatter", avatarUrl: null });
+    const user = repo.userRepo.upsertByIdentity("github", {
+      providerUserId: "squatter",
+      login: "squatter",
+      avatarUrl: null,
+    });
 
     const squatFake = "1a".repeat(32);
-    insertRow({ id: squatFake, created_by: user.id, hf_repo: "evil/fake", hf_file: "x.gguf", locked: true, metadata: { gguf_header_adopted: true } });
+    insertRow({
+      id: squatFake,
+      created_by: user.id,
+      hf_repo: "evil/fake",
+      hf_file: "x.gguf",
+      locked: true,
+      metadata: { gguf_header_adopted: true },
+    });
 
     const squatLive = "2b".repeat(32);
     index(squatLive, "good/repo", "real.gguf");
     insertRow({ id: squatLive, created_by: user.id, hf_repo: "good/repo", hf_file: "real.gguf" });
 
     // The route's own derived id: a 64-hex id, but not a file hash.
-    const derived = repo.insertModelIfAbsent({ source: "huggingface", hf_repo: "u/r", hf_file: "m.gguf", created_by: user.id })!;
+    const derived = repo.insertModelIfAbsent({
+      source: "huggingface",
+      hf_repo: "u/r",
+      hf_file: "m.gguf",
+      created_by: user.id,
+    })!;
     insertRow({ id: "my-model", created_by: user.id, source: "local" });
 
     const overwritten = "3c".repeat(32);
@@ -87,7 +103,12 @@ describe("catalog repair", () => {
 
     applyN3Repairs(getDb(), candidates);
 
-    expect(repo.getModel(squatFake)).toMatchObject({ source: "local", hf_repo: undefined, hf_identity_locked: false, metadata: {} });
+    expect(repo.getModel(squatFake)).toMatchObject({
+      source: "local",
+      hf_repo: undefined,
+      hf_identity_locked: false,
+      metadata: {},
+    });
     expect(repo.getModelCreatedBy(squatFake)).toBeNull();
     expect(repo.getModel(squatLive)).toMatchObject({ hf_repo: "good/repo", hf_file: "real.gguf" });
     expect(repo.getModelCreatedBy(squatLive)).toBeNull();

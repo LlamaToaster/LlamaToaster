@@ -64,13 +64,25 @@ describe("speedCurve", () => {
 
 describe("summarizeUsage", () => {
   it("adds up tokens and the cache share", () => {
-    const p = summarizeUsage([row({ processed_tokens: 100, cached_tokens: 300, generated_tokens: 50 }), row({ processed_tokens: 100, cached_tokens: 500, generated_tokens: 50 })]);
+    const p = summarizeUsage([
+      row({ processed_tokens: 100, cached_tokens: 300, generated_tokens: 50 }),
+      row({ processed_tokens: 100, cached_tokens: 500, generated_tokens: 50 }),
+    ]);
     expect(p.tokens).toEqual({ processed: 200, cached: 800, generated: 100 });
     expect(p.cacheShare).toBeCloseTo(0.8);
   });
 
   it("does not count a failed request's tokens as served", () => {
-    const p = summarizeUsage([row({ status: 400, processed_tokens: null, cached_tokens: null, generated_tokens: null, prompt_ms: null, predicted_ms: null })]);
+    const p = summarizeUsage([
+      row({
+        status: 400,
+        processed_tokens: null,
+        cached_tokens: null,
+        generated_tokens: null,
+        prompt_ms: null,
+        predicted_ms: null,
+      }),
+    ]);
     expect(p.requests).toBe(1);
     expect(p.errors).toBe(1);
     expect(p.tokens.processed).toBe(0);
@@ -97,8 +109,17 @@ describe("summarizeUsage", () => {
   });
 
   it("gives the later optimization loop the sizes to test", () => {
-    const p = summarizeUsage(Array.from({ length: 30 }, () => row({ processed_tokens: 200, cached_tokens: 8000, generated_tokens: 100 })));
-    expect(p.workload).toEqual({ prompt_p50: 8200, prompt_p95: 8200, generated_p50: 100, generated_p95: 100, cache_share: 8000 / 8200, concurrency_p95: 1 });
+    const p = summarizeUsage(
+      Array.from({ length: 30 }, () => row({ processed_tokens: 200, cached_tokens: 8000, generated_tokens: 100 }))
+    );
+    expect(p.workload).toEqual({
+      prompt_p50: 8200,
+      prompt_p95: 8200,
+      generated_p50: 100,
+      generated_p95: 100,
+      cache_share: 8000 / 8200,
+      concurrency_p95: 1,
+    });
   });
 
   it("splits the wait between prefill, generation and everything else", () => {
@@ -114,7 +135,17 @@ describe("summarizeUsage", () => {
   });
 
   it("counts a request cut off as cancelled, not failed", () => {
-    const p = summarizeUsage([row({ status: 499, cancelled: true, processed_tokens: null, cached_tokens: null, generated_tokens: null, prompt_ms: null, predicted_ms: null })]);
+    const p = summarizeUsage([
+      row({
+        status: 499,
+        cancelled: true,
+        processed_tokens: null,
+        cached_tokens: null,
+        generated_tokens: null,
+        prompt_ms: null,
+        predicted_ms: null,
+      }),
+    ]);
     expect(p.errors).toBe(0);
     expect(p.cancelled).toBe(1);
   });

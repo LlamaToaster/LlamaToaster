@@ -346,13 +346,13 @@ export interface LocalModelCacheEntry {
 // Local model state machine -- see app/worker/src/local-cache.ts for the full
 // flow. Each state is a distinct UI signal on the Models page.
 export const LOCAL_MODEL_STATES = [
-  "detected",   // File discovered locally, hash not yet computed
-  "hashing",    // SHA-256 calculation in progress
-  "verified",   // Exact Hugging Face match found
-  "unknown",    // No matching SHA-256 found in the HF index
-  "modified",   // File changed since last verification
-  "corrupted",  // Download verification failed
-  "missing",    // Cached file no longer exists on disk
+  "detected", // File discovered locally, hash not yet computed
+  "hashing", // SHA-256 calculation in progress
+  "verified", // Exact Hugging Face match found
+  "unknown", // No matching SHA-256 found in the HF index
+  "modified", // File changed since last verification
+  "corrupted", // Download verification failed
+  "missing", // Cached file no longer exists on disk
 ] as const;
 
 export type LocalModelState = (typeof LOCAL_MODEL_STATES)[number];

@@ -74,24 +74,45 @@ const DARK_SCALE: Partial<Record<Shade, number>> = { 1: 0.9, 2: 0.94, 3: 0.97 };
 function slice(x: number, s: Shade, style: BreadMarkStyle, dark: boolean): MarkupElement {
   const c = SHADES[s];
   const crustFix = dark && (style.darkFix === "crust" || style.darkFix === "both") && DARK_CRUST[s] != null;
-  const shrink = dark && (style.darkFix === "shrink" || style.darkFix === "both") ? DARK_SCALE[s] ?? 1 : 1;
+  const shrink = dark && (style.darkFix === "shrink" || style.darkFix === "both") ? (DARK_SCALE[s] ?? 1) : 1;
   const crust = crustFix ? DARK_CRUST[s]! : c.crust;
   const width = crustFix ? 1.6 : 1.25;
   const sc = shrink !== 1 ? ` translate(6,7.8) scale(${shrink}) translate(-6,-7.8)` : "";
   let extra: MarkupElement | null = null;
   if (s === 4 && style.golden === "shine") {
-    extra = h("path", { d: "M3.4,4.2 Q4.4,2.7 6.6,2.6", fill: "none", stroke: "#FFF6D8", "stroke-width": "1", "stroke-linecap": "round" });
+    extra = h("path", {
+      d: "M3.4,4.2 Q4.4,2.7 6.6,2.6",
+      fill: "none",
+      stroke: "#FFF6D8",
+      "stroke-width": "1",
+      "stroke-linecap": "round",
+    });
   } else if (s === 4 && style.golden === "butter") {
-    extra = h("rect", { x: "4.1", y: "6.3", width: "3.8", height: "3.2", rx: ".6", fill: "#FFF4B8", stroke: "#D9B648", "stroke-width": ".5" });
+    extra = h("rect", {
+      x: "4.1",
+      y: "6.3",
+      width: "3.8",
+      height: "3.2",
+      rx: ".6",
+      fill: "#FFF4B8",
+      stroke: "#D9B648",
+      "stroke-width": ".5",
+    });
   } else if (s === 0) {
     // Doesn't fit: a light cross on the burnt slice (reads like ✖️).
-    extra = h("path", { d: "M3.2,5.8 L8.8,11.4 M8.8,5.8 L3.2,11.4", fill: "none", stroke: "#F4EFE6", "stroke-width": "1.7", "stroke-linecap": "round" });
+    extra = h("path", {
+      d: "M3.2,5.8 L8.8,11.4 M8.8,5.8 L3.2,11.4",
+      fill: "none",
+      stroke: "#F4EFE6",
+      "stroke-width": "1.7",
+      "stroke-linecap": "round",
+    });
   }
   return h(
     "g",
     { transform: `translate(${round(x)},0)${sc}` },
     h("path", { d: SLICE, fill: c.fill, stroke: crust, "stroke-width": width, "stroke-linejoin": "round" }),
-    extra,
+    extra
   );
 }
 
@@ -141,10 +162,19 @@ export function stackNode(shades: Shade[], opts: StackOptions): MarkupElement {
   const body = shades.map((s, i) => slice(style.direction === "ltr" ? off[i] : last - off[i], s, style, !!opts.dark));
   const vbW = round(12 + last + 0.6);
   const vbH = 14.6;
-  return h("svg", { ...SVG_ATTRS, viewBox: `-0.3 0 ${vbW} ${vbH}`, height: opts.px, width: round((opts.px * vbW) / vbH) }, ...body);
+  return h(
+    "svg",
+    { ...SVG_ATTRS, viewBox: `-0.3 0 ${vbW} ${vbH}`, height: opts.px, width: round((opts.px * vbW) / vbH) },
+    ...body
+  );
 }
 
-const SVG_ATTRS = { xmlns: "http://www.w3.org/2000/svg", "aria-hidden": "true", focusable: "false", style: "display:block" };
+const SVG_ATTRS = {
+  xmlns: "http://www.w3.org/2000/svg",
+  "aria-hidden": "true",
+  focusable: "false",
+  style: "display:block",
+};
 
 export function stackSvg(shades: Shade[], opts: StackOptions): string {
   return toMarkup(stackNode(shades, opts));
@@ -165,8 +195,27 @@ export function uncheckedNode(px: number, color = "#ab9f8d", markColor = color):
   return h(
     "svg",
     { ...SVG_ATTRS, viewBox: "-0.3 0 12.6 14.6", height: px, width: round((px * 12.6) / 14.6) },
-    h("path", { d: SLICE, fill: "none", stroke: color, "stroke-opacity": ".55", "stroke-width": "1", "stroke-linejoin": "round" }),
-    h("text", { x: "6", y: "11.7", "font-size": "10.6", "font-weight": "800", "text-anchor": "middle", fill: markColor, "font-family": "system-ui, sans-serif" }, "?"),
+    h("path", {
+      d: SLICE,
+      fill: "none",
+      stroke: color,
+      "stroke-opacity": ".55",
+      "stroke-width": "1",
+      "stroke-linejoin": "round",
+    }),
+    h(
+      "text",
+      {
+        x: "6",
+        y: "11.7",
+        "font-size": "10.6",
+        "font-weight": "800",
+        "text-anchor": "middle",
+        fill: markColor,
+        "font-family": "system-ui, sans-serif",
+      },
+      "?"
+    )
   );
 }
 

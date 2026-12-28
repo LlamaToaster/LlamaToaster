@@ -20,7 +20,10 @@ describe("vulkaninfo buffer limits", () => {
   });
 
   it("puts the limit on the GPU it names", () => {
-    const g = withVulkanLimits([{ model: "Radeon RX 6600 XT" }, { model: "Intel UHD 770" }], parseVulkanBufferLimits(out));
+    const g = withVulkanLimits(
+      [{ model: "Radeon RX 6600 XT" }, { model: "Intel UHD 770" }],
+      parseVulkanBufferLimits(out)
+    );
     expect(g).toEqual([{ model: "Radeon RX 6600 XT", vulkan_max_buffer_mib: 2048 }, { model: "Intel UHD 770" }]);
   });
 

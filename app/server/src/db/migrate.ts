@@ -67,9 +67,7 @@ function migrate(database: Database.Database): void {
   try {
     database.exec(sql);
   } catch (err) {
-    log.warn(
-      `[migrate] schema.sql failed on first pass (${(err as Error).message}) -- retrying after column backfill`
-    );
+    log.warn(`[migrate] schema.sql failed on first pass (${(err as Error).message}) -- retrying after column backfill`);
     applyColumnMigrations(database);
     database.exec(sql);
   }
@@ -106,7 +104,8 @@ function dropCaveatFlagsColumn(database: Database.Database): void {
 function raiseStoredProbeMaxLoads(database: Database.Database): void {
   const done = database.prepare(`SELECT value FROM meta WHERE key = 'probe_max_loads_v2_raised'`).get();
   if (done) return;
-  const stored = database.prepare(`SELECT value FROM meta WHERE key = 'probe_max_loads'`).get() as { value: string } | undefined;
+  const stored = database.prepare(`SELECT value FROM meta WHERE key = 'probe_max_loads'`).get() as
+    { value: string } | undefined;
   if (stored?.value === "24") {
     database.prepare(`UPDATE meta SET value = '40' WHERE key = 'probe_max_loads'`).run();
     log.warn("[migrate] probe_max_loads was the old default 24 -- raised to 40 for context tests v2");
@@ -507,9 +506,7 @@ function applyColumnMigrations(database: Database.Database): void {
     // and gets skipped correctly, but the ALTER below would still throw "no
     // such table". Skip it: the imminent retry's CREATE TABLE will create it
     // with every current column anyway, so there is nothing to backfill.
-    const tableExists = database
-      .prepare(`SELECT 1 FROM sqlite_master WHERE type = 'table' AND name = ?`)
-      .get(table);
+    const tableExists = database.prepare(`SELECT 1 FROM sqlite_master WHERE type = 'table' AND name = ?`).get(table);
     if (!tableExists) continue;
     const columns = database.prepare(`PRAGMA table_info(${table})`).all() as { name: string }[];
     if (columns.some((c) => c.name === column)) continue;
@@ -659,7 +656,10 @@ function migrateHfGgufIndexPk(database: Database.Database): void {
     pk: number;
   }[];
   if (tableInfo.length === 0) return;
-  const pkCols = tableInfo.filter((c) => c.pk > 0).map((c) => c.name).sort();
+  const pkCols = tableInfo
+    .filter((c) => c.pk > 0)
+    .map((c) => c.name)
+    .sort();
   const needsMigration = pkCols.length === 1 && pkCols[0] === "sha256";
   if (!needsMigration) return;
   // Legacy table -- recreate with composite PK. The rebuilt column list is

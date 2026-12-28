@@ -26,7 +26,14 @@ vi.mock("./cpuTopology.js", () => ({
 }));
 
 import siModule from "systeminformation";
-import { detectHardware, describeOs, describeMemType, mergeListedDevices, withMetalLimit, type HardwareInfo } from "./hardware.js";
+import {
+  detectHardware,
+  describeOs,
+  describeMemType,
+  mergeListedDevices,
+  withMetalLimit,
+  type HardwareInfo,
+} from "./hardware.js";
 
 const si = vi.mocked(siModule);
 
@@ -97,8 +104,13 @@ describe("describeOs", () => {
     });
   });
   it("names Linux by distro + version and macOS with its codename", () => {
-    expect(describeOs("linux", { distro: "Ubuntu", release: "22.04" })).toEqual({ family: "Linux", name: "Ubuntu 22.04" });
-    expect(describeOs("darwin", { distro: "macOS", release: "14.5", codename: "macOS Sonoma" }).name).toBe("macOS 14.5 (Sonoma)");
+    expect(describeOs("linux", { distro: "Ubuntu", release: "22.04" })).toEqual({
+      family: "Linux",
+      name: "Ubuntu 22.04",
+    });
+    expect(describeOs("darwin", { distro: "macOS", release: "14.5", codename: "macOS Sonoma" }).name).toBe(
+      "macOS 14.5 (Sonoma)"
+    );
   });
   it("falls back to the family when nothing is reported", () => {
     expect(describeOs("linux", null)).toEqual({ family: "Linux", name: "Linux" });
@@ -109,7 +121,12 @@ describe("describeMemType", () => {
   it("reports type and speed from the first module that names a DDR type", () => {
     expect(describeMemType([{ type: "" }, { type: "DDR4", clockSpeed: 3200 }])).toBe("DDR4-3200");
     expect(describeMemType([{ type: "ddr5" }])).toBe("DDR5");
-    expect(describeMemType([{ type: null, clockSpeed: null }, { type: "LPDDR5X", clockSpeed: 8533 }])).toBe("LPDDR5X-8533");
+    expect(
+      describeMemType([
+        { type: null, clockSpeed: null },
+        { type: "LPDDR5X", clockSpeed: 8533 },
+      ])
+    ).toBe("LPDDR5X-8533");
   });
   it("is null when nothing usable is reported", () => {
     expect(describeMemType(null)).toBeNull();
@@ -134,13 +151,17 @@ describe("mergeListedDevices", () => {
     gpu,
     ...extra,
   });
-  const dev = (name: string, description: string, totalMib: number, freeMib: number) => ({ name, description, totalMib, freeMib });
+  const dev = (name: string, description: string, totalMib: number, freeMib: number) => ({
+    name,
+    description,
+    totalMib,
+    freeMib,
+  });
 
   it("attaches max usable and listed total to a matching GPU", () => {
-    const hw = mergeListedDevices(
-      base([{ vendor: "AMD", model: "AMD Radeon RX 6600 XT", vram_mb: 8192 }]),
-      [dev("Vulkan0", "AMD Radeon RX 6600 XT", 8176, 7378)]
-    );
+    const hw = mergeListedDevices(base([{ vendor: "AMD", model: "AMD Radeon RX 6600 XT", vram_mb: 8192 }]), [
+      dev("Vulkan0", "AMD Radeon RX 6600 XT", 8176, 7378),
+    ]);
     expect(hw.gpu[0]).toMatchObject({ vram_usable_mb: 7378, vram_listed_total_mb: 8176 });
   });
 
@@ -170,7 +191,11 @@ describe("mergeListedDevices", () => {
 
   it("gives Apple silicon the Metal working-set limit as its listed total", () => {
     const apple = mergeListedDevices(
-      base([{ vendor: "Apple", model: "Apple M2 Pro", vram_mb: null }], { platform: "darwin", arch: "arm64", unified_memory: true }),
+      base([{ vendor: "Apple", model: "Apple M2 Pro", vram_mb: null }], {
+        platform: "darwin",
+        arch: "arm64",
+        unified_memory: true,
+      }),
       [dev("MTL0", "Apple M2 Pro", 21845, 20000)]
     );
     expect(apple.gpu[0]).toMatchObject({ vram_usable_mb: 20000, vram_listed_total_mb: 21845 });
@@ -185,7 +210,10 @@ describe("mergeListedDevices", () => {
   });
 
   it("does not mutate its input and skips unmatched GPUs", () => {
-    const input = base([{ vendor: "NVIDIA", model: "NVIDIA GeForce RTX 3060", vram_mb: 12288 }, { vendor: "AMD", model: "Radeon RX 7900 XTX", vram_mb: 24576 }]);
+    const input = base([
+      { vendor: "NVIDIA", model: "NVIDIA GeForce RTX 3060", vram_mb: 12288 },
+      { vendor: "AMD", model: "Radeon RX 7900 XTX", vram_mb: 24576 },
+    ]);
     const out = mergeListedDevices(input, [dev("CUDA0", "NVIDIA GeForce RTX 3060", 12288, 11000)]);
     expect(input.gpu[0].vram_usable_mb).toBeUndefined();
     expect(out.gpu[0].vram_usable_mb).toBe(11000);

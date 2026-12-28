@@ -15,7 +15,14 @@
 import { useEffect, useState } from "react";
 import { api } from "../api/client";
 import { useTestView } from "../api/testView";
-import type { GoalsConfig, ProfileCard, ProfilesResponse, ScoredConfig, VerifiedLimitDto, QualityRowDto } from "../types";
+import type {
+  GoalsConfig,
+  ProfileCard,
+  ProfilesResponse,
+  ScoredConfig,
+  VerifiedLimitDto,
+  QualityRowDto,
+} from "../types";
 import { QUALITY_NOT_MEASURED_DISCLAIMER } from "../../../../shared/scoring";
 import { WORKLOAD_WEIGHTS } from "../goals";
 import { DEFAULT_QUALITY_DATASET_HASH, DEFAULT_QUALITY_DATASET_LABEL } from "../types";
@@ -411,9 +418,7 @@ function Card({
           {PROFILE_ICON[card.id]} {card.title.toUpperCase()}
         </h4>
         {card.unverified ? (
-          <span className="rounded-full bg-warning-bg px-2 py-0.5 text-[10px] font-bold text-warning">
-            unverified
-          </span>
+          <span className="rounded-full bg-warning-bg px-2 py-0.5 text-[10px] font-bold text-warning">unverified</span>
         ) : (
           <span className="rounded-full bg-accent/10 px-2 py-0.5 text-[10px] font-bold text-accent">
             {goals.goal === "max_context" && card.id === "max_context" ? "this goal" : "scored"}
@@ -460,9 +465,8 @@ function Card({
         <p className="border-l-2 border-success pl-2 text-[11px] leading-relaxed text-muted">
           Verified: <b className="text-fg">up to {verified.verified_ctx_tokens.toLocaleString()} tokens</b> on this
           machine at {verified.kv_type}
-          {verified.margin_observed_frac != null &&
-            ` · margin ${(verified.margin_observed_frac * 100).toFixed(0)} %`}
-          . Verification is per machine + build + KV pair + placement — changing any of them needs a fresh probe.{" "}
+          {verified.margin_observed_frac != null && ` · margin ${(verified.margin_observed_frac * 100).toFixed(0)} %`}.
+          Verification is per machine + build + KV pair + placement — changing any of them needs a fresh probe.{" "}
           {onDeleteVerified && (
             <button
               type="button"

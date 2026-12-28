@@ -87,9 +87,12 @@ export function fitDetails(r: ModelFitResult): string[] {
   if (p) {
     const available = r.memory.devices.reduce((sum, d) => sum + d.free_mib, 0);
     if (r.memory.devices.length > 0) {
-      lines.push(`${r.memory.unified ? "Unified memory" : "VRAM"}: needs ${gb(p.dev_used_mib ?? 0)} of ${gb(available)} available, keeping ${gb(r.margin_mib)} free`);
+      lines.push(
+        `${r.memory.unified ? "Unified memory" : "VRAM"}: needs ${gb(p.dev_used_mib ?? 0)} of ${gb(available)} available, keeping ${gb(r.margin_mib)} free`
+      );
     }
-    if (r.memory.ram_available_mib != null) lines.push(`RAM: needs ${gb(p.host_used_mib ?? 0)} of ${gb(r.memory.ram_available_mib)} available`);
+    if (r.memory.ram_available_mib != null)
+      lines.push(`RAM: needs ${gb(p.host_used_mib ?? 0)} of ${gb(r.memory.ram_available_mib)} available`);
     else lines.push(`RAM: needs ${gb(p.host_used_mib ?? 0)}`);
     lines.push(`Context: ${p.ctx.toLocaleString("en-US")} tokens`);
   }
@@ -97,11 +100,17 @@ export function fitDetails(r: ModelFitResult): string[] {
   if (c) {
     const trained = `${c.trained_ctx.toLocaleString("en-US")} tokens`;
     if (c.fits_at_trained) lines.push(`Maximum context: ${trained}, fits as well`);
-    else if (c.max_full_ctx) lines.push(`Maximum context: ${trained}; every layer stays on the GPU up to ${c.max_full_ctx.toLocaleString("en-US")}`);
+    else if (c.max_full_ctx)
+      lines.push(
+        `Maximum context: ${trained}; every layer stays on the GPU up to ${c.max_full_ctx.toLocaleString("en-US")}`
+      );
     else lines.push(`Maximum context: ${trained}, does not fit as well`);
   }
   lines.push(`llama.cpp ${r.llama_cpp_build} (${r.backend})`);
-  if (r.source === "header") lines.push(`Sized from the model's header: ${r.fetched_bytes != null ? formatBytes(r.fetched_bytes) : "a few MB"} downloaded, then deleted`);
+  if (r.source === "header")
+    lines.push(
+      `Sized from the model's header: ${r.fetched_bytes != null ? formatBytes(r.fetched_bytes) : "a few MB"} downloaded, then deleted`
+    );
   else if (r.source === "local") lines.push("Sized from the file already on this machine");
   return lines;
 }

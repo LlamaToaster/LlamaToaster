@@ -25,7 +25,14 @@ export function skuCore(name: string): string {
 export function matchHfCard(items: HfHardwareItem[], gpuName: string): HfHardwareItem | null {
   const want = skuCore(gpuName);
   if (!want) return null;
-  const hits = items.filter((i) => Array.isArray(i.sku) && i.sku[0] === "GPU" && typeof i.mem === "number" && i.mem > 0 && skuCore(i.sku[2] ?? "") === want);
+  const hits = items.filter(
+    (i) =>
+      Array.isArray(i.sku) &&
+      i.sku[0] === "GPU" &&
+      typeof i.mem === "number" &&
+      i.mem > 0 &&
+      skuCore(i.sku[2] ?? "") === want
+  );
   return hits.find((i) => i.isPrimary) ?? hits[0] ?? null;
 }
 
@@ -33,7 +40,14 @@ export function matchHfCard(items: HfHardwareItem[], gpuName: string): HfHardwar
  * list leaves no choice: the primary one, or the only one. */
 export function matchHfMaker(items: HfHardwareItem[], gpuName: string): HfHardwareItem | null {
   const maker = gpuName.split(" ")[0].toLowerCase();
-  const own = items.filter((i) => Array.isArray(i.sku) && i.sku[0] === "GPU" && typeof i.mem === "number" && i.mem > 0 && String(i.sku[1] ?? "").toLowerCase() === maker);
+  const own = items.filter(
+    (i) =>
+      Array.isArray(i.sku) &&
+      i.sku[0] === "GPU" &&
+      typeof i.mem === "number" &&
+      i.mem > 0 &&
+      String(i.sku[1] ?? "").toLowerCase() === maker
+  );
   return own.find((i) => i.isPrimary) ?? (new Set(own.map((i) => `${i.sku[2]}|${i.mem}`)).size === 1 ? own[0] : null);
 }
 
@@ -46,7 +60,10 @@ export function hfVramMib(items: HfHardwareItem[], gpuName: string, modelHidden 
 /** The computer's RAM in MiB from the user's list: the size picked with the processor, or with the Mac on
  * Apple silicon. With several, the primary one, or the size they share; null when that leaves a choice. */
 export function hfRamMib(items: HfHardwareItem[], apple: boolean): number | null {
-  const own = items.filter((i) => Array.isArray(i.sku) && i.sku[0] === (apple ? "Apple Silicon" : "CPU") && typeof i.mem === "number" && i.mem > 0);
+  const own = items.filter(
+    (i) =>
+      Array.isArray(i.sku) && i.sku[0] === (apple ? "Apple Silicon" : "CPU") && typeof i.mem === "number" && i.mem > 0
+  );
   const hit = own.find((i) => i.isPrimary) ?? (new Set(own.map((i) => i.mem)).size === 1 ? own[0] : null);
   return hit ? Math.round((hit.mem ?? 0) * 1024) : null;
 }
@@ -55,7 +72,9 @@ export function hfRamMib(items: HfHardwareItem[], apple: boolean): number | null
 export function pageHardware(page: ParentNode): HfHardwareItem[] {
   for (const el of page.querySelectorAll('[data-props*="hardwareItems"]')) {
     try {
-      const props = JSON.parse(el.getAttribute("data-props") ?? "") as { authLight?: { u?: { hardwareItems?: unknown } } } | null;
+      const props = JSON.parse(el.getAttribute("data-props") ?? "") as {
+        authLight?: { u?: { hardwareItems?: unknown } };
+      } | null;
       // authLight.u is the visitor. Other parts of a page can describe other users.
       const items = props?.authLight?.u?.hardwareItems;
       if (Array.isArray(items)) return items.filter((i) => i && typeof i === "object") as HfHardwareItem[];

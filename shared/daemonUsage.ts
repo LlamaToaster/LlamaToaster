@@ -43,12 +43,14 @@ export function contextUsed(r: Pick<DaemonUsageRow, "processed_tokens" | "cached
 }
 
 export function ppSpeed(r: DaemonUsageRow): number | null {
-  if (r.processed_tokens == null || r.prompt_ms == null || r.processed_tokens < MIN_PP_TOKENS || r.prompt_ms <= 0) return null;
+  if (r.processed_tokens == null || r.prompt_ms == null || r.processed_tokens < MIN_PP_TOKENS || r.prompt_ms <= 0)
+    return null;
   return r.processed_tokens / (r.prompt_ms / 1000);
 }
 
 export function tgSpeed(r: DaemonUsageRow): number | null {
-  if (r.generated_tokens == null || r.predicted_ms == null || r.generated_tokens < MIN_TG_TOKENS || r.predicted_ms <= 0) return null;
+  if (r.generated_tokens == null || r.predicted_ms == null || r.generated_tokens < MIN_TG_TOKENS || r.predicted_ms <= 0)
+    return null;
   return r.generated_tokens / (r.predicted_ms / 1000);
 }
 
@@ -62,7 +64,11 @@ function percentile(sorted: number[], p: number): number | null {
 
 function percentiles(values: (number | null)[]): { p50: number | null; p95: number | null; max: number | null } {
   const sorted = values.filter((v): v is number => v != null).sort((a, b) => a - b);
-  return { p50: percentile(sorted, 0.5), p95: percentile(sorted, 0.95), max: sorted.length ? sorted[sorted.length - 1] : null };
+  return {
+    p50: percentile(sorted, 0.5),
+    p95: percentile(sorted, 0.95),
+    max: sorted.length ? sorted[sorted.length - 1] : null,
+  };
 }
 
 export interface SpeedCurvePoint {
@@ -95,9 +101,15 @@ export function speedCurve(rows: DaemonUsageRow[]): SpeedCurvePoint[] {
     .map(([exponent, b]) => ({
       from: 2 ** exponent,
       to: 2 ** (exponent + 1),
-      pp: percentile([...b.pp].sort((x, y) => x - y), 0.5),
+      pp: percentile(
+        [...b.pp].sort((x, y) => x - y),
+        0.5
+      ),
       ppCount: b.pp.length,
-      tg: percentile([...b.tg].sort((x, y) => x - y), 0.5),
+      tg: percentile(
+        [...b.tg].sort((x, y) => x - y),
+        0.5
+      ),
       tgCount: b.tg.length,
     }));
 }
@@ -105,10 +117,19 @@ export function speedCurve(rows: DaemonUsageRow[]): SpeedCurvePoint[] {
 export type UsageShape = "agent_loop" | "cold_prompts" | "short_chat" | "long_generation" | "batch" | "mixed";
 
 export const USAGE_SHAPE_LABELS: Record<UsageShape, { title: string; detail: string }> = {
-  agent_loop: { title: "Agent loop", detail: "Long prompts, mostly served from the cache. Each turn evaluates only what changed." },
-  cold_prompts: { title: "Cold long prompts", detail: "Long prompts evaluated from scratch. Prefill is most of the wait." },
+  agent_loop: {
+    title: "Agent loop",
+    detail: "Long prompts, mostly served from the cache. Each turn evaluates only what changed.",
+  },
+  cold_prompts: {
+    title: "Cold long prompts",
+    detail: "Long prompts evaluated from scratch. Prefill is most of the wait.",
+  },
   short_chat: { title: "Short chat", detail: "Short prompts and short answers." },
-  long_generation: { title: "Long generation", detail: "Short prompts and long answers. Generation is most of the wait." },
+  long_generation: {
+    title: "Long generation",
+    detail: "Short prompts and long answers. Generation is most of the wait.",
+  },
   batch: { title: "Parallel batch", detail: "Several requests at once, sharing throughput across slots." },
   mixed: { title: "Mixed", detail: "No single pattern dominates." },
 };
@@ -163,7 +184,12 @@ const LONG_PROMPT = 2048;
 const CACHED_PROMPT = 512;
 const LONG_ANSWER = 256;
 
-function classify(input: { cacheShare: number | null; promptP50: number; generatedP50: number; concurrencyP95: number }): UsageShape {
+function classify(input: {
+  cacheShare: number | null;
+  promptP50: number;
+  generatedP50: number;
+  concurrencyP95: number;
+}): UsageShape {
   if (input.concurrencyP95 >= 2) return "batch";
   // A conversation that keeps growing, however short it still is: live, a loop at
   // 1.8k tokens and 96% cached read as "short chat" against the long-prompt bar alone.
@@ -239,33 +265,57 @@ export function summarizeUsage(rows: DaemonUsageRow[], ctx: ProfileContext = {})
       }
     : null;
   const shape: UsageShape | null = workload
-    ? classify({ cacheShare, promptP50: workload.prompt_p50, generatedP50: workload.generated_p50, concurrencyP95: workload.concurrency_p95 })
+    ? classify({
+        cacheShare,
+        promptP50: workload.prompt_p50,
+        generatedP50: workload.generated_p50,
+        concurrencyP95: workload.concurrency_p95,
+      })
     : null;
 
   const observations: UsageObservation[] = [];
   const rejected = rows.filter((r) => r.status === 400).length;
   if (rejected > 0) {
-    observations.push({ kind: "rejected", text: `${rejected} request${rejected === 1 ? " was" : "s were"} refused with HTTP 400. A prompt larger than the context is refused this way.` });
+    observations.push({
+      kind: "rejected",
+      text: `${rejected} request${rejected === 1 ? " was" : "s were"} refused with HTTP 400. A prompt larger than the context is refused this way.`,
+    });
   }
   if (!enough && rows.length > 0) {
-    observations.push({ kind: "little_data", text: `${served.length} of ${MIN_PROFILE_REQUESTS} requests needed before this describes a pattern.` });
+    observations.push({
+      kind: "little_data",
+      text: `${served.length} of ${MIN_PROFILE_REQUESTS} requests needed before this describes a pattern.`,
+    });
   }
   if (enough) {
     const peak = concurrency.max ?? 1;
     if (ctx.slots != null && ctx.slots > 1 && peak < ctx.slots) {
-      observations.push({ kind: "unused_slots", text: `The model has ${ctx.slots} slots and traffic never used more than ${peak} at once.` });
+      observations.push({
+        kind: "unused_slots",
+        text: `The model has ${ctx.slots} slots and traffic never used more than ${peak} at once.`,
+      });
     }
     const p95 = (promptTokens.p95 ?? 0) + (generatedTokens.p95 ?? 0);
     if (ctx.nCtx != null && ctx.nCtx > 0) {
       if (p95 >= ctx.nCtx * 0.9) {
-        observations.push({ kind: "context_tight", text: `The 95th-percentile request reaches ${Math.round(p95).toLocaleString("en-US")} of ${ctx.nCtx.toLocaleString("en-US")} context tokens.` });
+        observations.push({
+          kind: "context_tight",
+          text: `The 95th-percentile request reaches ${Math.round(p95).toLocaleString("en-US")} of ${ctx.nCtx.toLocaleString("en-US")} context tokens.`,
+        });
       } else if (promptTokens.max != null && (promptTokens.max + (generatedTokens.max ?? 0)) * 4 <= ctx.nCtx) {
-        const kv = ctx.kvMib != null ? ` The KV cache holds ${Math.round(ctx.kvMib).toLocaleString("en-US")} MiB for it.` : "";
-        observations.push({ kind: "context_headroom", text: `The largest request used under a quarter of the ${ctx.nCtx.toLocaleString("en-US")}-token context.${kv}` });
+        const kv =
+          ctx.kvMib != null ? ` The KV cache holds ${Math.round(ctx.kvMib).toLocaleString("en-US")} MiB for it.` : "";
+        observations.push({
+          kind: "context_headroom",
+          text: `The largest request used under a quarter of the ${ctx.nCtx.toLocaleString("en-US")}-token context.${kv}`,
+        });
       }
     }
     if (coldLarge / served.length >= 0.25 && (cacheShare ?? 0) < 0.6) {
-      observations.push({ kind: "cold_prompts", text: `${coldLarge} of ${served.length} requests evaluated a long prompt almost from scratch. A prompt that changes near its start, such as a timestamp in a system message, defeats the cache.` });
+      observations.push({
+        kind: "cold_prompts",
+        text: `${coldLarge} of ${served.length} requests evaluated a long prompt almost from scratch. A prompt that changes near its start, such as a timestamp in a system message, defeats the cache.`,
+      });
     }
   }
 

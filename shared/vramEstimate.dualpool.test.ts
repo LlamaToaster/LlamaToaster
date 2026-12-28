@@ -1,5 +1,10 @@
 import { describe, expect, it } from "vitest";
-import { computeDualPoolFit, estimateKvCacheMib, type DualPoolInput, type TensorLayerBreakdown } from "./vramEstimate.js";
+import {
+  computeDualPoolFit,
+  estimateKvCacheMib,
+  type DualPoolInput,
+  type TensorLayerBreakdown,
+} from "./vramEstimate.js";
 
 const BYTES_PER_MIB = 1024 * 1024;
 
@@ -78,7 +83,13 @@ describe("computeDualPoolFit", () => {
   });
 
   it("keeps unified-pool need identical for every ngl -- VRAM and RAM are the same bytes", () => {
-    const base = { ...MODEL, ctxTokens: 5000, vram: { freeMib: 50_000, totalMib: 50_000 }, ram: { freeMib: 50_000, totalMib: 50_000 }, unifiedPool: true };
+    const base = {
+      ...MODEL,
+      ctxTokens: 5000,
+      vram: { freeMib: 50_000, totalMib: 50_000 },
+      ram: { freeMib: 50_000, totalMib: 50_000 },
+      unifiedPool: true,
+    };
     const at0 = computeDualPoolFit({ ...base, ngl: 0 });
     const at5 = computeDualPoolFit({ ...base, ngl: 5 });
     const at10 = computeDualPoolFit({ ...base, ngl: 10 });
@@ -89,7 +100,13 @@ describe("computeDualPoolFit", () => {
   });
 
   it("unified pool: the GPU-resident part must fit the Metal budget even when the whole pool has room", () => {
-    const base = { ...MODEL, ctxTokens: 2000, ngl: MODEL.totalModelLayers, ram: { freeMib: 100_000, totalMib: 100_000 }, unifiedPool: true };
+    const base = {
+      ...MODEL,
+      ctxTokens: 2000,
+      ngl: MODEL.totalModelLayers,
+      ram: { freeMib: 100_000, totalMib: 100_000 },
+      unifiedPool: true,
+    };
     const wide = computeDualPoolFit({ ...base, vram: { freeMib: 100_000, totalMib: 100_000 } });
     expect(wide.fits).toBe(true);
     expect(wide.gpuBudget?.fits).toBe(true);

@@ -17,7 +17,19 @@ import type { HeaderError, ModelFacts } from "./hfHeader";
 import type { NotModelKind } from "./headerKind";
 import { transformerLayers } from "./layers";
 import { tipTable, tipText } from "./tooltip";
-import { CTX_SLIDER_MAX, thinTicks, ctxFromSlider, ctxLabel, getGpu, getSettings, setSettings, sliderFromCtx, ticksNodes, type GpuInfo, type Settings } from "./settings";
+import {
+  CTX_SLIDER_MAX,
+  thinTicks,
+  ctxFromSlider,
+  ctxLabel,
+  getGpu,
+  getSettings,
+  setSettings,
+  sliderFromCtx,
+  ticksNodes,
+  type GpuInfo,
+  type Settings,
+} from "./settings";
 import { mapChipFiles, mapChipsBySize, modelParts, NOT_MODEL_TAGS, tableCandidates, type ChipTag } from "./fileMap";
 import { chipGb, chipLabel, findChipButtons, hardwareHead, hfBadge, pageIsDark, repoFromPath } from "./hfPage";
 import { gradeNode } from "../../shared/breadMarks";
@@ -32,19 +44,31 @@ const valueRollers = new WeakMap<HTMLElement, (ctx: number, instant?: boolean) =
 
 let port: chrome.runtime.Port | null = null;
 let nextId = 1;
-const waiting = new Map<number, { resolve: (v: any) => void; reject: (e: Error) => void; progress?: (p: any) => void }>();
+const waiting = new Map<
+  number,
+  { resolve: (v: any) => void; reject: (e: Error) => void; progress?: (p: any) => void }
+>();
 
 function getPort(): chrome.runtime.Port {
   if (port) return port;
   port = chrome.runtime.connect({ name: "lt" });
-  port.onMessage.addListener((msg: { id: number; ok?: boolean; result?: unknown; error?: string; reason?: HeaderError["reason"]; progress?: unknown }) => {
-    const w = waiting.get(msg.id);
-    if (!w) return;
-    if (msg.progress) return w.progress?.(msg.progress);
-    waiting.delete(msg.id);
-    if (msg.ok) w.resolve(msg.result);
-    else w.reject(Object.assign(new Error(msg.error ?? "failed"), { reason: msg.reason }));
-  });
+  port.onMessage.addListener(
+    (msg: {
+      id: number;
+      ok?: boolean;
+      result?: unknown;
+      error?: string;
+      reason?: HeaderError["reason"];
+      progress?: unknown;
+    }) => {
+      const w = waiting.get(msg.id);
+      if (!w) return;
+      if (msg.progress) return w.progress?.(msg.progress);
+      waiting.delete(msg.id);
+      if (msg.ok) w.resolve(msg.result);
+      else w.reject(Object.assign(new Error(msg.error ?? "failed"), { reason: msg.reason }));
+    }
+  );
   port.onDisconnect.addListener(() => {
     port = null;
     for (const w of waiting.values()) w.reject(new Error("The extension restarted; try again"));
@@ -171,7 +195,8 @@ let ram: RamReading | null = null;
 
 /** Hugging Face puts no badge on an EAGLE3 draft, nor on any chip of a repo of
  * drafts only: ours goes there, in Hugging Face's own badge style and words. */
-const HF_BADGE_CLASSES = "lt-badge flex h-[13px] items-center rounded-[3px] border border-gray-200 px-[3px] text-[10px] font-semibold leading-none text-gray-500 dark:border-gray-700 dark:text-gray-400";
+const HF_BADGE_CLASSES =
+  "lt-badge flex h-[13px] items-center rounded-[3px] border border-gray-200 px-[3px] text-[10px] font-semibold leading-none text-gray-500 dark:border-gray-700 dark:text-gray-400";
 function badgeChip(c: Chip, tag: ChipTag) {
   let badge = c.button.querySelector<HTMLSpanElement>(".lt-badge");
   if (!badge) {
@@ -183,7 +208,9 @@ function badgeChip(c: Chip, tag: ChipTag) {
   const shown = badge;
   c.button.onmouseenter = () => showTip(shown);
   c.button.onmouseleave = hideTip;
-  c.button.onfocus = () => { if (c.button.matches(":focus-visible")) showTip(shown); };
+  c.button.onfocus = () => {
+    if (c.button.matches(":focus-visible")) showTip(shown);
+  };
   c.button.onblur = hideTip;
 }
 
@@ -220,7 +247,9 @@ function hideTip() {
   tip?.remove();
 }
 // Escape hides the tip without moving the pointer (WCAG 1.4.13); the page keeps the key.
-document.addEventListener("keydown", (e) => { if (e.key === "Escape") hideTip(); });
+document.addEventListener("keydown", (e) => {
+  if (e.key === "Escape") hideTip();
+});
 
 function renderChip(c: Chip) {
   const m = c.mark;
@@ -241,7 +270,8 @@ function renderChip(c: Chip) {
     tipAnswers.delete(m);
   } else if (c.answer) {
     tipAnswers.set(m, c.answer);
-    if (c.answer.grade != null) render(m, gradeNode(c.answer.scale, c.answer.grade, { px: 14, dark: pageIsDark(document) }));
+    if (c.answer.grade != null)
+      render(m, gradeNode(c.answer.scale, c.answer.grade, { px: 14, dark: pageIsDark(document) }));
     else m.textContent = c.answer.mark;
     m.dataset.tip = tipText(c.answer, settings.moreDetails);
   }
@@ -250,15 +280,25 @@ function renderChip(c: Chip) {
   // The bread mark is a picture: say its verdict to screen readers (it joins the chip's name),
   // and show the same tip when the chip gets keyboard focus, not only on hover.
   m.setAttribute("role", "img");
-  m.setAttribute("aria-label", c.state === "error" || readingLong ? `LlamaToaster: ${m.dataset.tip}` : `LlamaToaster: ${c.answer ? tipText(c.answer, false) : ""}`);
-  c.button.onfocus = () => { if (c.button.matches(":focus-visible")) showTip(m); };
+  m.setAttribute(
+    "aria-label",
+    c.state === "error" || readingLong
+      ? `LlamaToaster: ${m.dataset.tip}`
+      : `LlamaToaster: ${c.answer ? tipText(c.answer, false) : ""}`
+  );
+  c.button.onfocus = () => {
+    if (c.button.matches(":focus-visible")) showTip(m);
+  };
   c.button.onblur = hideTip;
   if (!m.isConnected) c.button.insertBefore(m, c.button.firstChild);
 }
 
 /** What the user has to type before anything can be judged; null when every size is known. Only Firefox can lack the RAM's. */
 function missingSize(mem: MemoryPicture): string | null {
-  const parts = [...(mem.ramTotalMib == null ? ["your computer's RAM size"] : []), ...(mem.kind === "vram" && mem.vramUnknown ? ["your GPU's VRAM size"] : [])];
+  const parts = [
+    ...(mem.ramTotalMib == null ? ["your computer's RAM size"] : []),
+    ...(mem.kind === "vram" && mem.vramUnknown ? ["your GPU's VRAM size"] : []),
+  ];
   return parts.length ? `Enter ${parts.join(" and ")} in the LlamaToaster popup` : null;
 }
 
@@ -287,7 +327,9 @@ function installBar(p: PageState) {
   if (!where) return;
   if (!p.bar) {
     // Hugging Face's own heading classes: same size, font and colour as "Hardware compatibility".
-    const root = Object.assign(document.createElement("div"), { className: "lt-bar text-smd -ml-0.5 flex items-center gap-1" });
+    const root = Object.assign(document.createElement("div"), {
+      className: "lt-bar text-smd -ml-0.5 flex items-center gap-1",
+    });
     const button = Object.assign(document.createElement("button"), { type: "button", className: "lt-toaster" });
     render(button, toasterSvg);
     button.setAttribute("aria-label", "LlamaToaster: check which quants fit this machine");
@@ -333,7 +375,8 @@ function updateBar() {
     title = "Reading each quant's header from Hugging Face (only the header, a few MB)";
   } else if (p.chips.length > 0 && total === 0) {
     text = "No standalone model in these files: nothing to check.";
-    title = "Every file here goes with a model and does not run on its own: a draft model, an MTP head, a LoRA, an n-gram table.";
+    title =
+      "Every file here goes with a model and does not run on its own: a draft model, an MTP head, a LoRA, an n-gram table.";
   } else if (p.ready && p.armed) {
     const failed = p.chips.every((c) => c.state === "error" || c.state === "skipped");
     const limited = p.chips.find((c) => c.state === "error" && isRateLimitMessage(c.error))?.error;
@@ -341,8 +384,11 @@ function updateBar() {
       text = failed ? limited : `${limited} Some quants weren't checked.`;
       title = `${text}\n\nHugging Face allows only so many requests in a few minutes. Click the toaster to check again once the wait is over.`;
     } else {
-      text = failed ? "Couldn't check these files. Click the toaster to try again." : "Checked for this machine. Click to check again.";
-      title = "Hover a mark for the figures. Context and memory settings are under the LlamaToaster button in the toolbar.";
+      text = failed
+        ? "Couldn't check these files. Click the toaster to try again."
+        : "Checked for this machine. Click to check again.";
+      title =
+        "Hover a mark for the figures. Context and memory settings are under the LlamaToaster button in the toolbar.";
     }
   } else {
     text = "Will it fit? Click the toaster to check.";
@@ -365,7 +411,9 @@ function buildInfo(): ModelInfo {
     if (!(e.target as Element).closest(".lt-warn-hide")) return;
     warn.hidden = true;
     settings = { ...settings, hideNotices: true };
-    void setSettings({ hideNotices: true }).catch((err) => console.warn("LlamaToaster: could not save the setting", err));
+    void setSettings({ hideNotices: true }).catch((err) =>
+      console.warn("LlamaToaster: could not save the setting", err)
+    );
   });
   const row = Object.assign(document.createElement("div"), { className: "lt-info-ctx" });
   const label = Object.assign(document.createElement("span"), { className: "lt-info-k", textContent: "Context:" });
@@ -378,7 +426,12 @@ function buildInfo(): ModelInfo {
   moreLabel.addEventListener("mouseenter", () => showTip(moreLabel));
   moreLabel.addEventListener("mouseleave", hideTip);
   row.append(moreLabel, label, value);
-  const slider = Object.assign(document.createElement("input"), { type: "range", min: "0", step: "1", className: "lt-range" });
+  const slider = Object.assign(document.createElement("input"), {
+    type: "range",
+    min: "0",
+    step: "1",
+    className: "lt-range",
+  });
   slider.setAttribute("aria-label", "Context size for the fit check");
   const ticks = Object.assign(document.createElement("div"), { className: "lt-ticks" });
   root.append(facts, slider, ticks, row); // "Context  N tokens" reads under the scale
@@ -387,7 +440,9 @@ function buildInfo(): ModelInfo {
   more.addEventListener("change", () => {
     settings = { ...settings, moreDetails: more.checked };
     reevaluate();
-    void setSettings({ moreDetails: more.checked }).catch((err) => console.warn("LlamaToaster: could not save the setting", err));
+    void setSettings({ moreDetails: more.checked }).catch((err) =>
+      console.warn("LlamaToaster: could not save the setting", err)
+    );
   });
   // Same setting as the popup's slider: moving either moves the other.
   slider.addEventListener("input", () => {
@@ -401,10 +456,16 @@ function buildInfo(): ModelInfo {
   slider.addEventListener("change", () => flushCtxSave());
   // The dot under the handle is found from the scale's width: 0 until the block is on the page,
   // and it changes with the page. Repaint when it does.
-  new ResizeObserver(() => { thinTicks(ticks, "lt-quiet"); paintSlider(info); }).observe(ticks);
+  new ResizeObserver(() => {
+    thinTicks(ticks, "lt-quiet");
+    paintSlider(info);
+  }).observe(ticks);
   // Not activeElement: the slider keeps focus after a drag, which froze it against changes from the popup.
   slider.addEventListener("pointerdown", () => (sliderDragging = true));
-  for (const ev of ["pointerup", "pointercancel"]) window.addEventListener(ev, () => { sliderDragging = false; });
+  for (const ev of ["pointerup", "pointercancel"])
+    window.addEventListener(ev, () => {
+      sliderDragging = false;
+    });
   // Clicks on the slider must not reach Hugging Face's handlers.
   root.addEventListener("click", (e) => e.stopPropagation());
   return info;
@@ -476,7 +537,8 @@ function renderMarginNotice(info: ModelInfo) {
   } else if (over) {
     level = "lt-yellow";
     icon = HF_ICON_WARN;
-    text = "Only part of the memory used for the fit calculation is free right now. A model marked as fitting may still fail to load.";
+    text =
+      "Only part of the memory used for the fit calculation is free right now. A model marked as fitting may still fail to load.";
     hint = "Close other apps, or raise the margin in the LlamaToaster extension.";
   } else if (vramBlind || ramBlind) {
     level = "lt-yellow";
@@ -494,19 +556,56 @@ function renderMarginNotice(info: ModelInfo) {
   render(
     w,
     h("span", { class: "lt-warn-ico" }, icon),
-    h("span", { class: "lt-warn-text" }, h("span", null, text), hint ? h("span", { class: "lt-warn-hint" }, hint) : null),
-    h("button", { type: "button", class: "lt-warn-hide", title: "Hide this notice (switch it back on in the LlamaToaster popup)" }, "Hide"),
+    h(
+      "span",
+      { class: "lt-warn-text" },
+      h("span", null, text),
+      hint ? h("span", { class: "lt-warn-hint" }, hint) : null
+    ),
+    h(
+      "button",
+      {
+        type: "button",
+        class: "lt-warn-hide",
+        title: "Hide this notice (switch it back on in the LlamaToaster popup)",
+      },
+      "Hide"
+    )
   );
 }
 
 // Hugging Face's own hardware-compatibility icons (IconHardwareCross chunk): chip body in currentColor, glyph in white.
-const HF_CHIP = h("path", { "fill-rule": "evenodd", "clip-rule": "evenodd", d: "M26.16 19.7H28a.92.92 0 0 0 0-1.85h-1.84v-3.7H28a.92.92 0 0 0 0-1.84h-1.84V7.69a1.85 1.85 0 0 0-1.85-1.85H19.7V4a.92.92 0 0 0-1.84 0v1.84h-3.7V4a.92.92 0 1 0-1.84 0v1.84H7.69A1.85 1.85 0 0 0 5.84 7.7v4.62H4a.92.92 0 1 0 0 1.84h1.84v3.7H4a.92.92 0 0 0 0 1.84h1.84v4.62a1.85 1.85 0 0 0 1.85 1.85h4.62V28a.92.92 0 1 0 1.84 0v-1.84h3.7V28a.92.92 0 1 0 1.84 0v-1.84h4.62a1.85 1.85 0 0 0 1.85-1.85V19.7Z", fill: "currentColor" });
+const HF_CHIP = h("path", {
+  "fill-rule": "evenodd",
+  "clip-rule": "evenodd",
+  d: "M26.16 19.7H28a.92.92 0 0 0 0-1.85h-1.84v-3.7H28a.92.92 0 0 0 0-1.84h-1.84V7.69a1.85 1.85 0 0 0-1.85-1.85H19.7V4a.92.92 0 0 0-1.84 0v1.84h-3.7V4a.92.92 0 1 0-1.84 0v1.84H7.69A1.85 1.85 0 0 0 5.84 7.7v4.62H4a.92.92 0 1 0 0 1.84h1.84v3.7H4a.92.92 0 0 0 0 1.84h1.84v4.62a1.85 1.85 0 0 0 1.85 1.85h4.62V28a.92.92 0 1 0 1.84 0v-1.84h3.7V28a.92.92 0 1 0 1.84 0v-1.84h4.62a1.85 1.85 0 0 0 1.85-1.85V19.7Z",
+  fill: "currentColor",
+});
 const hfIcon = (glyph: MarkupElement) =>
-  h("svg", { "aria-hidden": "true", focusable: "false", role: "img", width: "1em", height: "1em", viewBox: "0 0 32 32" }, HF_CHIP, glyph);
-const HF_ICON_CHECK = hfIcon(h("path", { d: "m10.39 14.95 4.15 4.15 6.97-6.98", stroke: "#fff", "stroke-width": "2.37", fill: "none" }));
-const HF_ICON_CROSS = hfIcon(h("path", { "fill-rule": "evenodd", "clip-rule": "evenodd", d: "m16 17.68 3.66 3.65 1.67-1.67L17.68 16l3.66-3.66-1.68-1.68L16 14.33l-3.66-3.67-1.68 1.68L14.33 16l-3.66 3.66 1.67 1.67L16 17.68Z", fill: "#fff" }));
+  h(
+    "svg",
+    { "aria-hidden": "true", focusable: "false", role: "img", width: "1em", height: "1em", viewBox: "0 0 32 32" },
+    HF_CHIP,
+    glyph
+  );
+const HF_ICON_CHECK = hfIcon(
+  h("path", { d: "m10.39 14.95 4.15 4.15 6.97-6.98", stroke: "#fff", "stroke-width": "2.37", fill: "none" })
+);
+const HF_ICON_CROSS = hfIcon(
+  h("path", {
+    "fill-rule": "evenodd",
+    "clip-rule": "evenodd",
+    d: "m16 17.68 3.66 3.65 1.67-1.67L17.68 16l3.66-3.66-1.68-1.68L16 14.33l-3.66-3.67-1.68 1.68L14.33 16l-3.66 3.66 1.67 1.67L16 17.68Z",
+    fill: "#fff",
+  })
+);
 // HF's yellow "recommended / unsure" chip (question mark).
-const HF_ICON_WARN = hfIcon(h("path", { d: "M14.59 18.28c-.08-.5-.05-.94.09-1.33.13-.4.31-.76.54-1.07.25-.33.5-.63.75-.9.26-.28.47-.55.64-.8.18-.27.28-.54.28-.8 0-.38-.12-.67-.35-.86-.22-.2-.51-.3-.88-.3-.34 0-.64.09-.9.24-.26.16-.51.36-.76.6l-1.48-1.34c.43-.5.94-.9 1.54-1.2.6-.31 1.24-.46 1.95-.46.66 0 1.24.1 1.75.32.52.22.94.56 1.24 1.03.3.46.46 1.05.46 1.77 0 .45-.1.85-.28 1.2-.18.34-.4.66-.67.95l-.79.87c-.25.28-.46.6-.62.94-.15.32-.2.7-.16 1.14h-2.35Zm1.16 4.44c-.46 0-.84-.16-1.15-.48a1.7 1.7 0 0 1-.45-1.2c0-.49.15-.89.45-1.2.3-.33.7-.5 1.15-.5.47 0 .85.17 1.15.5.32.31.48.71.48 1.2 0 .47-.16.88-.48 1.2-.3.32-.68.48-1.15.48Z", fill: "#fff" }));
+const HF_ICON_WARN = hfIcon(
+  h("path", {
+    d: "M14.59 18.28c-.08-.5-.05-.94.09-1.33.13-.4.31-.76.54-1.07.25-.33.5-.63.75-.9.26-.28.47-.55.64-.8.18-.27.28-.54.28-.8 0-.38-.12-.67-.35-.86-.22-.2-.51-.3-.88-.3-.34 0-.64.09-.9.24-.26.16-.51.36-.76.6l-1.48-1.34c.43-.5.94-.9 1.54-1.2.6-.31 1.24-.46 1.95-.46.66 0 1.24.1 1.75.32.52.22.94.56 1.24 1.03.3.46.46 1.05.46 1.77 0 .45-.1.85-.28 1.2-.18.34-.4.66-.67.95l-.79.87c-.25.28-.46.6-.62.94-.15.32-.2.7-.16 1.14h-2.35Zm1.16 4.44c-.46 0-.84-.16-1.15-.48a1.7 1.7 0 0 1-.45-1.2c0-.49.15-.89.45-1.2.3-.33.7-.5 1.15-.5.47 0 .85.17 1.15.5.32.31.48.71.48 1.2 0 .47-.16.88-.48 1.2-.3.32-.68.48-1.15.48Z",
+    fill: "#fff",
+  })
+);
 
 function renderInfo(p: PageState) {
   const info = p.bar?.info;
@@ -520,10 +619,13 @@ function renderInfo(p: PageState) {
     // Headers cached by an older version have no expert count: the tensor list still tells MoE apart.
     const isMoe = !!f.expertCount || (f.breakdown.moe?.some((b) => b > 0) ?? false);
     const parts = [isMoe ? "MoE" : "Dense", `${transformerLayers(f)} layers`];
-    if (isMoe && f.expertCount) parts.push(`${f.expertCount} experts${f.expertUsedCount ? ` (${f.expertUsedCount} active)` : ""}`);
+    if (isMoe && f.expertCount)
+      parts.push(`${f.expertCount} experts${f.expertUsedCount ? ` (${f.expertUsedCount} active)` : ""}`);
     if (f.trainedCtx) parts.push(`max context ${ctxLabel(f.trainedCtx)}`);
     info.facts.textContent = parts.join(" · ");
-    info.facts.title = f.trainedCtx ? "Max context is the header's context_length: the longest context the model accepts, not necessarily what it was trained on." : "";
+    info.facts.title = f.trainedCtx
+      ? "Max context is the header's context_length: the longest context the model accepts, not necessarily what it was trained on."
+      : "";
     info.facts.classList.remove("lt-empty");
   } else {
     // Keep the row (CSS min-height) so the block does not jump when the header arrives.
@@ -639,8 +741,14 @@ function repoListing(p: PageState): Promise<Listing> {
 async function mapChips(p: PageState): Promise<boolean> {
   const listing = await repoListing(p);
   p.sha = listing.sha;
-  const { models, drafts } = mapChipFiles(p.chips.map((c) => c.label), listing.files);
-  const bySize = mapChipsBySize(p.chips.map((c) => ({ label: c.label, gb: c.gb, badged: !!hfBadge(c.button) })), listing.files);
+  const { models, drafts } = mapChipFiles(
+    p.chips.map((c) => c.label),
+    listing.files
+  );
+  const bySize = mapChipsBySize(
+    p.chips.map((c) => ({ label: c.label, gb: c.gb, badged: !!hfBadge(c.button) })),
+    listing.files
+  );
   const tables = tableCandidates(listing.files);
   p.chips.forEach((c, i) => {
     const badged = !!hfBadge(c.button);
@@ -683,9 +791,22 @@ async function runChip(p: PageState, c: Chip, force: boolean, cacheOnly = false,
     return;
   }
   try {
-    const res = await ask<{ facts: ModelFacts | null; kind?: NotModelKind }>({ type: "facts", repo: p.repo, file: c.file, parts: c.parts, tables: c.tables, sha: p.sha, force, cacheOnly, long }, (prog: { shard: number; shards: number; fetchedBytes: number }) => {
-      c.progress = `${(prog.fetchedBytes / 1048576).toFixed(0)} MB${prog.shards > 1 ? ` · part ${prog.shard}/${prog.shards}` : ""}`;
-    });
+    const res = await ask<{ facts: ModelFacts | null; kind?: NotModelKind }>(
+      {
+        type: "facts",
+        repo: p.repo,
+        file: c.file,
+        parts: c.parts,
+        tables: c.tables,
+        sha: p.sha,
+        force,
+        cacheOnly,
+        long,
+      },
+      (prog: { shard: number; shards: number; fetchedBytes: number }) => {
+        c.progress = `${(prog.fetchedBytes / 1048576).toFixed(0)} MB${prog.shards > 1 ? ` · part ${prog.shard}/${prog.shards}` : ""}`;
+      }
+    );
     c.longHeader = false;
     if (res.kind) {
       // The header says so, whatever the file is called (headerKind.ts).
@@ -838,7 +959,18 @@ function scan() {
   // New chips (HF re-renders, "show more"): mark them too.
   for (const b of buttons) {
     if (page.chips.some((c) => c.button === b)) continue;
-    const chip: Chip = { label: chipLabel(b), gb: chipGb(b), button: b, mark: document.createElement("span"), file: null, state: "idle", facts: null, answer: null, error: null, progress: null };
+    const chip: Chip = {
+      label: chipLabel(b),
+      gb: chipGb(b),
+      button: b,
+      mark: document.createElement("span"),
+      file: null,
+      state: "idle",
+      facts: null,
+      answer: null,
+      error: null,
+      progress: null,
+    };
     const p = page;
     // Capture: before Hugging Face's own handler, which opens the file's panel.
     b.addEventListener("click", (e) => void readLongHeader(e, p, chip), true);
@@ -848,11 +980,20 @@ function scan() {
   page.chips = page.chips.filter((c) => c.button.isConnected);
   for (const c of page.chips) if (c.state === "done" || c.state === "error") renderChip(c);
   // Hugging Face re-renders can drop the toaster: put it back.
-  if (!page.bar?.root.isConnected || !page.bar.info.root.isConnected || !page.bar.info.warn.isConnected || (page.bar.head && !page.bar.head.classList.contains("lt-hw-head"))) installBar(page);
+  if (
+    !page.bar?.root.isConnected ||
+    !page.bar.info.root.isConnected ||
+    !page.bar.info.warn.isConnected ||
+    (page.bar.head && !page.bar.head.classList.contains("lt-hw-head"))
+  )
+    installBar(page);
   // Drafts get their badge straight away: one file list, no header read.
   if (added) {
     const p = page;
-    void mapChips(p).then(() => updateBar(), () => undefined);
+    void mapChips(p).then(
+      () => updateBar(),
+      () => undefined
+    );
   }
   if (added && !page.running && (page.armed || settings.mode === "auto")) void calculate();
   else if (added) {
@@ -914,10 +1055,14 @@ async function init() {
     });
   }).observe(document.body, { childList: true, subtree: true });
   scan();
-  if (settings.mode !== "off") void lookUpHfHardware().catch((err) => console.warn("LlamaToaster: could not read the Hugging Face hardware list", err));
+  if (settings.mode !== "off")
+    void lookUpHfHardware().catch((err) =>
+      console.warn("LlamaToaster: could not read the Hugging Face hardware list", err)
+    );
   // Available RAM moves; keep the marks honest while the tab is in view.
   setInterval(() => {
-    if (page && document.visibilityState === "visible" && page.chips.some((c) => c.facts)) void refreshRam().then(reevaluate);
+    if (page && document.visibilityState === "visible" && page.chips.some((c) => c.facts))
+      void refreshRam().then(reevaluate);
   }, 3_000);
 }
 

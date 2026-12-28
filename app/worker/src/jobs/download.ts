@@ -107,7 +107,9 @@ export async function executeDownloadModelJob(
       log.info(`${progressKey} already present at ${target}, skipping re-download`);
     } else {
       if (hadTarget) {
-        log.warn(`${progressKey}: the file at ${target} isn't the one wanted -- set aside as ${setAsidePath(target)} until the download is verified`);
+        log.warn(
+          `${progressKey}: the file at ${target} isn't the one wanted -- set aside as ${setAsidePath(target)} until the download is verified`
+        );
         job.report({ phase: "downloading", detail: progressKey });
       }
       try {
@@ -132,7 +134,9 @@ export async function executeDownloadModelJob(
         const tm = tRaw.match(/t\s*=\s*(\d+)/i) ?? upstream.headers.get("retry-after")?.match(/(\d+)/);
         const waitSec = tm ? Number(tm[1]) : 15;
         const waitMs = Number.isFinite(waitSec) && waitSec > 0 && waitSec <= 300 ? waitSec * 1000 : 15000;
-        log.warn(`[hf] download 429 for ${progressKey} (resolvers bucket) -- retrying after ${Math.ceil(waitMs / 1000)}s`);
+        log.warn(
+          `[hf] download 429 for ${progressKey} (resolvers bucket) -- retrying after ${Math.ceil(waitMs / 1000)}s`
+        );
         await sleepUntil(waitMs, undefined, { signal });
         upstream = await fetch(sourceUrl, { headers, redirect: "follow", signal });
       }
@@ -175,7 +179,9 @@ export async function executeDownloadModelJob(
       try {
         if (dropSetAside(target)) log.warn(`${progressKey}: replaced the different file that was at ${target}`);
       } catch (err) {
-        log.warn(`${progressKey}: couldn't remove ${setAsidePath(target)}: ${err instanceof Error ? err.message : String(err)}`);
+        log.warn(
+          `${progressKey}: couldn't remove ${setAsidePath(target)}: ${err instanceof Error ? err.message : String(err)}`
+        );
       }
     }
     const { sha256, byteLength } = hashed!;
@@ -312,7 +318,9 @@ export async function executeDownloadModelJob(
     try {
       restoreSetAside(target);
     } catch (restoreErr) {
-      log.warn(`${progressKey}: couldn't put ${setAsidePath(target)} back: ${restoreErr instanceof Error ? restoreErr.message : String(restoreErr)}`);
+      log.warn(
+        `${progressKey}: couldn't put ${setAsidePath(target)} back: ${restoreErr instanceof Error ? restoreErr.message : String(restoreErr)}`
+      );
     }
     const discard = signal.aborted && job.discardRequested();
     if (discard) {

@@ -15,7 +15,12 @@ import { fileLayerLabel } from "../../../../../shared/layerCount.js";
 const FIT_TABLE_CTX = 8192;
 
 function label(m: Model): string {
-  return (m.hf_file ?? m.filename ?? m.id).replace(/\.gguf$/i, "").split(/[\\/]/).pop() ?? m.id;
+  return (
+    (m.hf_file ?? m.filename ?? m.id)
+      .replace(/\.gguf$/i, "")
+      .split(/[\\/]/)
+      .pop() ?? m.id
+  );
 }
 
 export function ModelFitTable() {
@@ -39,7 +44,10 @@ export function ModelFitTable() {
     };
   }, []);
 
-  const rows = useMemo(() => models.filter((m) => !isDraftModel(m) && (locations[m.id]?.length ?? 0) > 0), [models, locations]);
+  const rows = useMemo(
+    () => models.filter((m) => !isDraftModel(m) && (locations[m.id]?.length ?? 0) > 0),
+    [models, locations]
+  );
   if (rows.length === 0 || workers.length === 0) return null;
 
   return (
@@ -49,7 +57,12 @@ export function ModelFitTable() {
           Fit per machine
         </h2>
         <span className="font-mono text-xs text-muted">quick estimate at 8K context</span>
-        <button type="button" onClick={() => setOpen((o) => !o)} aria-expanded={open} className="text-sm text-accent hover:text-accent-hover">
+        <button
+          type="button"
+          onClick={() => setOpen((o) => !o)}
+          aria-expanded={open}
+          className="text-sm text-accent hover:text-accent-hover"
+        >
           {open ? "Hide" : "Show"}
         </button>
       </div>
@@ -58,7 +71,9 @@ export function ModelFitTable() {
           <table className="w-full border-collapse text-left">
             <thead>
               <tr className="border-b border-border-strong font-mono text-xs text-muted">
-                <th scope="col" className="px-4 py-2.5 font-normal">Model</th>
+                <th scope="col" className="px-4 py-2.5 font-normal">
+                  Model
+                </th>
                 {workers.map((w) => (
                   <th key={w.id} scope="col" className="px-2 py-2.5 font-normal">
                     {w.displayName}
@@ -72,7 +87,10 @@ export function ModelFitTable() {
                   <th scope="row" className="px-4 py-2.5 text-left font-medium">
                     <span className="block text-sm">{label(m)}</span>
                     <span className="block font-mono text-xs font-normal text-muted">
-                      {(m.size_bytes / 1073741824).toFixed(1)} GB{typeof m.metadata.n_layer === "number" ? ` · ${fileLayerLabel({ n_layer: m.metadata.n_layer, mtp_layers: m.metadata.mtp_layers })}` : ""}
+                      {(m.size_bytes / 1073741824).toFixed(1)} GB
+                      {typeof m.metadata.n_layer === "number"
+                        ? ` · ${fileLayerLabel({ n_layer: m.metadata.n_layer, mtp_layers: m.metadata.mtp_layers })}`
+                        : ""}
                     </span>
                   </th>
                   {workers.map((w) => {
@@ -91,7 +109,10 @@ export function ModelFitTable() {
                         )}
                         {!here && <span className="block font-mono text-xs text-muted">not on this machine</span>}
                         {here && w.status !== "offline" && (
-                          <Link to={`/benchmark?worker=${encodeURIComponent(w.id)}&model=${encodeURIComponent(m.id)}`} className="block font-mono text-xs text-accent">
+                          <Link
+                            to={`/benchmark?worker=${encodeURIComponent(w.id)}&model=${encodeURIComponent(m.id)}`}
+                            className="block font-mono text-xs text-accent"
+                          >
                             map it
                           </Link>
                         )}

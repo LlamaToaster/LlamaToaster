@@ -42,7 +42,10 @@ export const appSettingsRepo = {
   // The closed-beta gate runs on every authenticated request; it needs this
   // one flag, not the eight reads get() does.
   registrationAllowlistOnly(): boolean {
-    const raw = (getDb().prepare(`SELECT value FROM meta WHERE key = 'registration_allowlist_only'`).get() as { value: string } | undefined)?.value;
+    const raw = (
+      getDb().prepare(`SELECT value FROM meta WHERE key = 'registration_allowlist_only'`).get() as
+        { value: string } | undefined
+    )?.value;
     return raw !== undefined ? raw === "1" : allowlistOnlyDefault();
   },
 
@@ -60,12 +63,8 @@ export const appSettingsRepo = {
       communitySharingAllowed: read("community_sharing_allowed") === "1",
       communityUserChoiceAllowed: read("community_user_choice_allowed") !== "0",
       accountDeletionAllowed: read("account_deletion_allowed") !== "0",
-      workerVramDiscrepancyPolicy: isVramDiscrepancyPolicy(rawPolicy)
-        ? rawPolicy
-        : "warn", // documented default -- the shipped v1 record-with-warning behavior
-      probeMaxLoads: isValidProbeMaxLoads(parsedProbeMaxLoads)
-        ? parsedProbeMaxLoads
-        : DEFAULT_PROBE_MAX_LOADS, // documented default -- see that const's own comment
+      workerVramDiscrepancyPolicy: isVramDiscrepancyPolicy(rawPolicy) ? rawPolicy : "warn", // documented default -- the shipped v1 record-with-warning behavior
+      probeMaxLoads: isValidProbeMaxLoads(parsedProbeMaxLoads) ? parsedProbeMaxLoads : DEFAULT_PROBE_MAX_LOADS, // documented default -- see that const's own comment
       breadMarksEnabled: read("bread_marks_enabled") !== "0",
       breadMarkStyle: readBreadMarkStyle(read("bread_mark_style")),
       registrationAllowlistOnly,

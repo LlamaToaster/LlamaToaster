@@ -39,11 +39,7 @@ export function createServerReports({
   // it, retry with backoff rather than silently dropping the outcome and
   // leaving that item (and potentially the whole run) stuck "running" forever
   // with no way to recover it short of manual DB surgery.
-  async function safeItemTerminal(
-    runId: string,
-    idx: number,
-    payload: TestItemTerminalInput
-  ): Promise<void> {
+  async function safeItemTerminal(runId: string, idx: number, payload: TestItemTerminalInput): Promise<void> {
     for (let attempt = 0; ; attempt++) {
       try {
         await withAuth((token) => postTestItemUpdate(config.url, token, runId, idx, payload, 10_000));
@@ -82,9 +78,12 @@ export function createServerReports({
         return;
       } catch (err) {
         const message = err instanceof Error ? err.message : String(err);
-        const clientError = err instanceof HttpError && err.status >= 400 && err.status < 500 && err.status !== 408 && err.status !== 429;
+        const clientError =
+          err instanceof HttpError && err.status >= 400 && err.status < 500 && err.status !== 408 && err.status !== 429;
         if (clientError || attempt >= ITEM_RETRY_DELAYS_MS.length) {
-          log.error(`could not report job ${jobId} ${outcome.ok ? "completion" : "failure"} to the server, giving up: ${message}`);
+          log.error(
+            `could not report job ${jobId} ${outcome.ok ? "completion" : "failure"} to the server, giving up: ${message}`
+          );
           return;
         }
         const delay = ITEM_RETRY_DELAYS_MS[attempt];

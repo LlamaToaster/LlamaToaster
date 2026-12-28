@@ -160,12 +160,7 @@ export async function fetchFillerBlocks(port: number): Promise<FillerBlocks> {
  * rather than replayed byte-for-byte, which under greedy decoding would fail
  * identically.
  */
-export function buildPromptTokens(
-  tokenCount: number,
-  offset = 0,
-  nonce = 0,
-  blocks: FillerBlocks
-): number[] {
+export function buildPromptTokens(tokenCount: number, offset = 0, nonce = 0, blocks: FillerBlocks): number[] {
   const count = Math.max(0, Math.trunc(tokenCount));
   if (count === 0) return [];
   const usable = blocks.filter((b) => b.length > 0);

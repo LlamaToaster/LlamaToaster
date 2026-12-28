@@ -334,7 +334,11 @@ export async function parseGgufInfo(source: GgufByteSource, chunkBytes = READ_CH
         mtpLayerCounts.set(key, await reader.numeric(valueType));
       } else if (key.endsWith(".context_length") && valueType !== GGUF_TYPE.ARRAY && valueType !== GGUF_TYPE.STRING) {
         contextLengths.set(key, await reader.numeric(valueType));
-      } else if ((key.endsWith(".expert_count") || key.endsWith(".expert_used_count")) && valueType !== GGUF_TYPE.ARRAY && valueType !== GGUF_TYPE.STRING) {
+      } else if (
+        (key.endsWith(".expert_count") || key.endsWith(".expert_used_count")) &&
+        valueType !== GGUF_TYPE.ARRAY &&
+        valueType !== GGUF_TYPE.STRING
+      ) {
         expertCounts.set(key, await reader.numeric(valueType));
       } else if (key.endsWith(".attention.head_count_kv") && valueType !== GGUF_TYPE.STRING) {
         // ARRAY-typed for some architectures (real Gemma-4 files: one
@@ -359,9 +363,17 @@ export async function parseGgufInfo(source: GgufByteSource, chunkBytes = READ_CH
           valueLengths.set(key, arr[arr.length - 1]);
           valueLengthArrays.set(key, arr);
         }
-      } else if (key.endsWith(".attention.key_length_swa") && valueType !== GGUF_TYPE.ARRAY && valueType !== GGUF_TYPE.STRING) {
+      } else if (
+        key.endsWith(".attention.key_length_swa") &&
+        valueType !== GGUF_TYPE.ARRAY &&
+        valueType !== GGUF_TYPE.STRING
+      ) {
         keyLengthSwa.set(key, await reader.numeric(valueType));
-      } else if (key.endsWith(".attention.value_length_swa") && valueType !== GGUF_TYPE.ARRAY && valueType !== GGUF_TYPE.STRING) {
+      } else if (
+        key.endsWith(".attention.value_length_swa") &&
+        valueType !== GGUF_TYPE.ARRAY &&
+        valueType !== GGUF_TYPE.STRING
+      ) {
         valueLengthSwa.set(key, await reader.numeric(valueType));
       } else if (key.endsWith(".vocab_size_out") && valueType !== GGUF_TYPE.ARRAY && valueType !== GGUF_TYPE.STRING) {
         nVocabOut = await reader.numeric(valueType);
@@ -377,29 +389,53 @@ export async function parseGgufInfo(source: GgufByteSource, chunkBytes = READ_CH
         valueType !== GGUF_TYPE.STRING
       ) {
         ssmKeys.set(key, await reader.numeric(valueType));
-      } else if (key.endsWith(".full_attention_interval") && valueType !== GGUF_TYPE.ARRAY && valueType !== GGUF_TYPE.STRING) {
+      } else if (
+        key.endsWith(".full_attention_interval") &&
+        valueType !== GGUF_TYPE.ARRAY &&
+        valueType !== GGUF_TYPE.STRING
+      ) {
         fullAttentionIntervals.set(key, await reader.numeric(valueType));
       } else if (key.endsWith(".attention.recurrent_layers") && valueType === GGUF_TYPE.ARRAY) {
         recurrentLayerArrays.set(key, await reader.numericScalarOrArray(valueType));
       } else if (key.endsWith(".attention.causal") && valueType === GGUF_TYPE.BOOL) {
         causalFlags.set(key, (await reader.u8()) !== 0);
-      } else if (key.endsWith(".decision.block_count") && valueType !== GGUF_TYPE.ARRAY && valueType !== GGUF_TYPE.STRING) {
+      } else if (
+        key.endsWith(".decision.block_count") &&
+        valueType !== GGUF_TYPE.ARRAY &&
+        valueType !== GGUF_TYPE.STRING
+      ) {
         decisionBlockCounts.set(key, await reader.numeric(valueType));
-      } else if (key.endsWith(".attention.indexer.key_length") && valueType !== GGUF_TYPE.ARRAY && valueType !== GGUF_TYPE.STRING) {
+      } else if (
+        key.endsWith(".attention.indexer.key_length") &&
+        valueType !== GGUF_TYPE.ARRAY &&
+        valueType !== GGUF_TYPE.STRING
+      ) {
         indexerKeyLengths.set(key, await reader.numeric(valueType));
       } else if (key.endsWith(".attention.compress_ratios") && valueType === GGUF_TYPE.ARRAY) {
         compressRatioArrays.set(key, await reader.numericScalarOrArray(valueType));
-      } else if (key.endsWith(".attention.indexer.kpool") && valueType !== GGUF_TYPE.ARRAY && valueType !== GGUF_TYPE.STRING) {
+      } else if (
+        key.endsWith(".attention.indexer.kpool") &&
+        valueType !== GGUF_TYPE.ARRAY &&
+        valueType !== GGUF_TYPE.STRING
+      ) {
         indexerKpools.set(key, await reader.numeric(valueType));
       } else if (key.endsWith(".attention.indexer.types") && valueType === GGUF_TYPE.ARRAY) {
         indexerTypeArrays.set(key, await reader.numericScalarOrArray(valueType));
-      } else if ((key.endsWith(".attention.key_length_mla") || key.endsWith(".attention.value_length_mla")) && valueType !== GGUF_TYPE.ARRAY && valueType !== GGUF_TYPE.STRING) {
+      } else if (
+        (key.endsWith(".attention.key_length_mla") || key.endsWith(".attention.value_length_mla")) &&
+        valueType !== GGUF_TYPE.ARRAY &&
+        valueType !== GGUF_TYPE.STRING
+      ) {
         if ((await reader.numeric(valueType)) > 0) mlaKeys.add(key);
       } else if (key.endsWith(".attention.kv_source_map") && valueType === GGUF_TYPE.ARRAY) {
         kvSourceMapArrays.set(key, await reader.numericScalarOrArray(valueType));
       } else if (key.endsWith(".attention.kv_source_layers") && valueType === GGUF_TYPE.ARRAY) {
         kvSourceLayerArrays.set(key, await reader.numericScalarOrArray(valueType));
-      } else if (/\.(loop\.(start|end|count)|num_loops)$/.test(key) && valueType !== GGUF_TYPE.ARRAY && valueType !== GGUF_TYPE.STRING) {
+      } else if (
+        /\.(loop\.(start|end|count)|num_loops)$/.test(key) &&
+        valueType !== GGUF_TYPE.ARRAY &&
+        valueType !== GGUF_TYPE.STRING
+      ) {
         loopKeys.set(key, await reader.numeric(valueType));
       } else if (key.endsWith(".attention.sliding_window_pattern") && valueType === GGUF_TYPE.ARRAY) {
         // Per-layer is-SWA flags (Gemma-4) -- kept for buildKvLayout only.
@@ -411,7 +447,11 @@ export async function parseGgufInfo(source: GgufByteSource, chunkBytes = READ_CH
         // ".head_count_kv" doesn't end in ".attention.head_count".
         const v = await reader.numericScalarOrArrayLast(valueType);
         if (v != null) headCounts.set(key, v);
-      } else if (key.endsWith(".attention.sliding_window") && valueType !== GGUF_TYPE.ARRAY && valueType !== GGUF_TYPE.STRING) {
+      } else if (
+        key.endsWith(".attention.sliding_window") &&
+        valueType !== GGUF_TYPE.ARRAY &&
+        valueType !== GGUF_TYPE.STRING
+      ) {
         slidingWindows.set(key, await reader.numeric(valueType));
       } else if (
         key.endsWith(".attention.sliding_window_pattern") &&
@@ -514,12 +554,29 @@ export async function parseGgufInfo(source: GgufByteSource, chunkBytes = READ_CH
           const next = i + 1 < sorted.length ? sorted[i + 1].offset : fileSize - dataSectionStart;
           sizes.set(sorted[i].name, Math.max(0, next - sorted[i].offset));
         }
-        tensor_sizes = tensorOffsets.map((t) => ({ name: t.name, size: sizes.get(t.name) ?? 0, rows: t.rows, type: t.type }));
+        tensor_sizes = tensorOffsets.map((t) => ({
+          name: t.name,
+          size: sizes.get(t.name) ?? 0,
+          rows: t.rows,
+          type: t.type,
+        }));
         if (n_layer != null && n_layer > 0 && tensorOffsets.length > 0) {
-          tensor_layer_bytes = buildTensorLayerBreakdown(tensor_sizes, n_layer, mtpLayerCounts.get(`${architecture}.nextn_predict_layers`) ?? 0, rowTablesReadLazily(architecture), engram_heads);
+          tensor_layer_bytes = buildTensorLayerBreakdown(
+            tensor_sizes,
+            n_layer,
+            mtpLayerCounts.get(`${architecture}.nextn_predict_layers`) ?? 0,
+            rowTablesReadLazily(architecture),
+            engram_heads
+          );
           // One shard of several says nothing about the others' tensors.
           if (shardCount > 1 && tensor_layer_bytes.row_tables_external) {
-            const { row_tables_external: _e, row_tables_token_rows: _r, row_tables_kind: _k, row_tables_lazy: _l, ...own } = tensor_layer_bytes;
+            const {
+              row_tables_external: _e,
+              row_tables_token_rows: _r,
+              row_tables_kind: _k,
+              row_tables_lazy: _l,
+              ...own
+            } = tensor_layer_bytes;
             tensor_layer_bytes = own;
           }
         }
@@ -556,7 +613,9 @@ export async function parseGgufInfo(source: GgufByteSource, chunkBytes = READ_CH
             noCache: keepsNoMemory(
               architecture,
               causalFlags.get(`${architecture}.attention.causal`),
-              (decisionBlockCounts.get(`${architecture}.decision.block_count`) ?? blockCounts.get(`${architecture}.decision.block_count`)) ?? 0,
+              decisionBlockCounts.get(`${architecture}.decision.block_count`) ??
+                blockCounts.get(`${architecture}.decision.block_count`) ??
+                0
             ),
             noCacheLogits: architecture === "lfm3" && causalFlags.get(`${architecture}.attention.causal`) === false,
             ssmConvKernel: ssmKeys.get(`${architecture}.ssm.conv_kernel`) ?? null,
@@ -571,7 +630,9 @@ export async function parseGgufInfo(source: GgufByteSource, chunkBytes = READ_CH
             kvSourceMap: kvSourceMapArrays.get(`${architecture}.attention.kv_source_map`) ?? null,
             indexerTypes: indexerTypeArrays.get(`${architecture}.attention.indexer.types`) ?? null,
             indexerKpool: indexerKpools.get(`${architecture}.attention.indexer.kpool`) ?? null,
-            mla: mlaKeys.has(`${architecture}.attention.key_length_mla`) && mlaKeys.has(`${architecture}.attention.value_length_mla`),
+            mla:
+              mlaKeys.has(`${architecture}.attention.key_length_mla`) &&
+              mlaKeys.has(`${architecture}.attention.value_length_mla`),
             trainedCtx: contextLengths.get(`${architecture}.context_length`) ?? null,
             loopStart: loopKeys.get(`${architecture}.loop.start`) ?? null,
             loopEnd: loopKeys.get(`${architecture}.loop.end`) ?? null,
@@ -586,8 +647,14 @@ export async function parseGgufInfo(source: GgufByteSource, chunkBytes = READ_CH
       quant: fileType != null ? quantLabelFromFileType(fileType) : null,
       param_count,
       trained_ctx: contextLengths.get(`${architecture}.context_length`) ?? null,
-      expert_count: (expertCounts.get(`${architecture}.expert_count`) ?? 0) > 0 ? expertCounts.get(`${architecture}.expert_count`)! : null,
-      expert_used_count: (expertCounts.get(`${architecture}.expert_count`) ?? 0) > 0 ? expertCounts.get(`${architecture}.expert_used_count`) ?? null : null,
+      expert_count:
+        (expertCounts.get(`${architecture}.expert_count`) ?? 0) > 0
+          ? expertCounts.get(`${architecture}.expert_count`)!
+          : null,
+      expert_used_count:
+        (expertCounts.get(`${architecture}.expert_count`) ?? 0) > 0
+          ? (expertCounts.get(`${architecture}.expert_used_count`) ?? null)
+          : null,
       // attention.head_count_kv is OPTIONAL in the GGUF spec: a model that
       // doesn't use grouped-query attention (plain multi-head) often has no
       // such key at all, and llama.cpp's own hparam loader defaults it to
@@ -603,8 +670,7 @@ export async function parseGgufInfo(source: GgufByteSource, chunkBytes = READ_CH
       n_embd: embeddingLengths.get(`${architecture}.embedding_length`) ?? null,
       n_head: headCounts.get(`${architecture}.attention.head_count`) ?? null,
       sliding_window: slidingWindows.get(`${architecture}.attention.sliding_window`) ?? null,
-      sliding_window_pattern:
-        slidingWindowPatterns.get(`${architecture}.attention.sliding_window_pattern`) ?? null,
+      sliding_window_pattern: slidingWindowPatterns.get(`${architecture}.attention.sliding_window_pattern`) ?? null,
       shared_kv_layers: sharedKvLayerCounts.get(`${architecture}.attention.shared_kv_layers`) ?? null,
       kv_layout: kvInputs ? buildKvLayout(kvInputs) : null,
       kv_inputs: kvInputs,
@@ -616,7 +682,9 @@ export async function parseGgufInfo(source: GgufByteSource, chunkBytes = READ_CH
       // made for forks before it (ds4, Maya, GSQ-RCO 1017) name them otherwise
       // or leave them out, and lack more keys it requires. b13412 refused all
       // 13 such files tried.
-      ...(architecture === "deepseek41" && n_layer !== null && !engram_heads ? { unsupported: "a DeepSeek-V4.1 GGUF written for another engine: no deepseek41.ple.head_vocab_sizes" } : {}),
+      ...(architecture === "deepseek41" && n_layer !== null && !engram_heads
+        ? { unsupported: "a DeepSeek-V4.1 GGUF written for another engine: no deepseek41.ple.head_vocab_sizes" }
+        : {}),
       debugReason:
         n_layer === null
           ? foreignKeys

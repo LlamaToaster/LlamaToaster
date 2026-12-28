@@ -23,7 +23,15 @@ describe("HardwareSummary", () => {
           os: { family: "Windows", name: "Windows 10 Pro N (10.0.19045)" },
           mem_total_bytes: 32 * GIB,
           mem_type: "DDR4-3200",
-          gpu: [{ vendor: "AMD", model: "AMD Radeon RX 6600 XT", vram_mb: 8192, vram_usable_mb: 7378, vram_listed_total_mb: 8176 }],
+          gpu: [
+            {
+              vendor: "AMD",
+              model: "AMD Radeon RX 6600 XT",
+              vram_mb: 8192,
+              vram_usable_mb: 7378,
+              vram_listed_total_mb: 8176,
+            },
+          ],
         })}
       />
     );
@@ -49,7 +57,10 @@ describe("HardwareSummary", () => {
   it("shows no memory for an iGPU and says 'unified memory' on Apple Silicon", () => {
     const igpu = render(
       <HardwareSummary
-        hardware={hw({ mem_total_bytes: 16 * GIB, gpu: [{ vendor: "Intel", model: "Intel(R) UHD Graphics 620", vram_mb: 1024 }] })}
+        hardware={hw({
+          mem_total_bytes: 16 * GIB,
+          gpu: [{ vendor: "Intel", model: "Intel(R) UHD Graphics 620", vram_mb: 1024 }],
+        })}
       />
     );
     expect(igpu.container.textContent).toContain("Intel(R) UHD Graphics 620");
@@ -57,7 +68,12 @@ describe("HardwareSummary", () => {
     igpu.unmount();
     const apple = render(
       <HardwareSummary
-        hardware={hw({ platform: "darwin", unified_memory: true, mem_total_bytes: 32 * GIB, gpu: [{ vendor: "Apple", model: "Apple M2 Pro", vram_mb: null }] })}
+        hardware={hw({
+          platform: "darwin",
+          unified_memory: true,
+          mem_total_bytes: 32 * GIB,
+          gpu: [{ vendor: "Apple", model: "Apple M2 Pro", vram_mb: null }],
+        })}
       />
     );
     expect(apple.container.textContent).toContain("32.0 GB unified memory · Apple M2 Pro");
@@ -66,7 +82,13 @@ describe("HardwareSummary", () => {
 
   it("explains max usable vs total VRAM on hover", () => {
     render(
-      <HardwareSummary hardware={hw({ gpu: [{ vendor: "NVIDIA", model: "RTX 3060", vram_mb: 12288, vram_usable_mb: 11000, vram_listed_total_mb: 12288 }] })} />
+      <HardwareSummary
+        hardware={hw({
+          gpu: [
+            { vendor: "NVIDIA", model: "RTX 3060", vram_mb: 12288, vram_usable_mb: 11000, vram_listed_total_mb: 12288 },
+          ],
+        })}
+      />
     );
     fireEvent.mouseEnter(screen.getByText("10.7 / 12.0 GB"));
     expect(screen.getByRole("tooltip").textContent).toMatch(/Max usable VRAM/);

@@ -73,7 +73,11 @@ afterEach(() => {
 });
 
 const outOfMemory = () => {
-  throw new RuntimeServerStartupError("llama-server exited", { stderr: "ggml_vulkan: failed to allocate", code: 1, signal: null });
+  throw new RuntimeServerStartupError("llama-server exited", {
+    stderr: "ggml_vulkan: failed to allocate",
+    code: 1,
+    signal: null,
+  });
 };
 const stopAndFail = () => {
   job.requestStop();
@@ -81,13 +85,19 @@ const stopAndFail = () => {
 };
 
 describe("a context curve", () => {
-  const curve = (over = {}) => benchmarkJob({ mode: "context_curve", curve_point: { effective_ctx: [1024, 2048, 4096], n_gen: 64, repeats: 2, ...over } });
+  const curve = (over = {}) =>
+    benchmarkJob({
+      mode: "context_curve",
+      curve_point: { effective_ctx: [1024, 2048, 4096], n_gen: 64, repeats: 2, ...over },
+    });
 
   it("gives every context a server of its own and reports it as its own item", async () => {
     await executeBenchmarkJob(t.worker, job, curve({ placement: { ngl: 7 }, kv_pair: ["f16", "f16"] }));
     expect(servers.map((s) => s.item.n_prompt)).toEqual([1024, 2048, 4096]);
     // The rows take their configuration from the item the requests were given.
-    expect(requests.every((r) => r.item.n_gpu_layers === 7 && r.item.cache_type_k === "f16" && r.nGen === 64)).toBe(true);
+    expect(requests.every((r) => r.item.n_gpu_layers === 7 && r.item.cache_type_k === "f16" && r.nGen === 64)).toBe(
+      true
+    );
     expect(t.statuses()).toEqual(["0:done", "1:done", "2:done"]);
     expect(t.pushed).toEqual(["run"]);
   });
@@ -164,11 +174,15 @@ describe("a slot ladder", () => {
 });
 
 describe("a fill curve", () => {
-  const fill = () => benchmarkJob({ mode: "fill_curve", fill_curve: { ctx: 8192, steps: 4 } }, { n_gpu_layers: [10, 29] });
+  const fill = () =>
+    benchmarkJob({ mode: "fill_curve", fill_curve: { ctx: 8192, steps: 4 } }, { n_gpu_layers: [10, 29] });
 
   it("starts each curve's server at the context it names", async () => {
     await executeBenchmarkJob(t.worker, job, fill());
-    expect(servers.map((s) => [s.contextSizeOverride, s.item.n_gpu_layers])).toEqual([[8192, 10], [8192, 29]]);
+    expect(servers.map((s) => [s.contextSizeOverride, s.item.n_gpu_layers])).toEqual([
+      [8192, 10],
+      [8192, 29],
+    ]);
     expect(t.statuses()).toEqual(["0:done", "1:done"]);
   });
 
@@ -193,7 +207,15 @@ describe("a fill curve", () => {
 });
 
 describe("a speed run", () => {
-  const candidate = { label: "c", source: "baseline", ot: null, ctk: "f16", ctv: "f16", fa: "on", threads: null } as const;
+  const candidate = {
+    label: "c",
+    source: "baseline",
+    ot: null,
+    ctk: "f16",
+    ctv: "f16",
+    fa: "on",
+    threads: null,
+  } as const;
   const speed = () =>
     benchmarkJob({
       mode: "speed_run",
@@ -202,17 +224,22 @@ describe("a speed run", () => {
         prompt_tokens: 1280,
         n_gen: 512,
         repeats: 3,
-        candidates: [
-          { ...candidate, ngl: 5 } as never,
-          { ...candidate, ngl: 29, ub: 1024 } as never,
-        ],
+        candidates: [{ ...candidate, ngl: 5 } as never, { ...candidate, ngl: 29, ub: 1024 } as never],
       },
     });
 
   it("warms each server up, measures at the target context, and stamps its own method", async () => {
     await executeBenchmarkJob(t.worker, job, speed());
-    expect(servers.map((s) => [s.contextSizeOverride, s.item.n_gpu_layers, s.item.ubatch_size])).toEqual([[16384, 5, 512], [16384, 29, 1024]]);
-    expect(requests.map((r) => [r.effectiveCtx, r.repeats])).toEqual([[256, 1], [1280, 3], [256, 1], [1280, 3]]);
+    expect(servers.map((s) => [s.contextSizeOverride, s.item.n_gpu_layers, s.item.ubatch_size])).toEqual([
+      [16384, 5, 512],
+      [16384, 29, 1024],
+    ]);
+    expect(requests.map((r) => [r.effectiveCtx, r.repeats])).toEqual([
+      [256, 1],
+      [1280, 3],
+      [256, 1],
+      [1280, 3],
+    ]);
     expect(t.statuses()).toEqual(["0:done", "1:done"]);
     expect(t.ended.flatMap((e) => e.results!).every((r) => r.method_version === SPEED_RUN_METHOD_VERSION)).toBe(true);
   });

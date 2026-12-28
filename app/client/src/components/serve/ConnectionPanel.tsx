@@ -1,6 +1,11 @@
 import { useEffect, useState } from "react";
 import { api, ApiError } from "../../api/client";
-import { ALL_INTERFACES_HOST, isLoopbackHost, LOOPBACK_HOST, type GatewaySettings } from "../../../../../shared/daemonSettings";
+import {
+  ALL_INTERFACES_HOST,
+  isLoopbackHost,
+  LOOPBACK_HOST,
+  type GatewaySettings,
+} from "../../../../../shared/daemonSettings";
 import type { DaemonApiKeyInfo, DaemonStatus } from "../../../../../shared/daemonTypes";
 import { LtIcon } from "../ltIcons";
 import { Btn, Kicker, Panel, StepTitle } from "../optimize/ui";
@@ -68,7 +73,10 @@ export function ConnectionPanel({
   const url = baseUrl(gateway.host, gateway.port, status);
   const exposed = !isLoopbackHost(gateway.host);
   const addresses = status?.interfaces ?? [];
-  const customHost = draft.host !== LOOPBACK_HOST && draft.host !== ALL_INTERFACES_HOST && !addresses.some((a) => a.address === draft.host);
+  const customHost =
+    draft.host !== LOOPBACK_HOST &&
+    draft.host !== ALL_INTERFACES_HOST &&
+    !addresses.some((a) => a.address === draft.host);
   const run = (fn: () => Promise<unknown>) => {
     setError(null);
     fn().then(onChanged, (err: unknown) => setError(err instanceof ApiError ? err.message : String(err)));
@@ -116,13 +124,18 @@ export function ConnectionPanel({
           <Kicker>API keys</Kicker>
           {newKey && (
             <div className="mt-1 border border-warning bg-warning-bg p-2">
-              <p className="m-0 mb-1 text-sm text-warning">Copy this key now. It is only stored hashed, so it cannot be shown again.</p>
+              <p className="m-0 mb-1 text-sm text-warning">
+                Copy this key now. It is only stored hashed, so it cannot be shown again.
+              </p>
               <CodeLine text={newKey} label="Copy the new API key" />
             </div>
           )}
           <ul className="m-0 mt-1 flex list-none flex-col p-0">
             {active.map((k) => (
-              <li key={k.id} className="flex items-center justify-between gap-2 border-t border-border py-1 text-sm first:border-t-0">
+              <li
+                key={k.id}
+                className="flex items-center justify-between gap-2 border-t border-border py-1 text-sm first:border-t-0"
+              >
                 <span className="min-w-0 truncate text-fg">
                   {k.name} <span className="font-mono text-xs text-muted">{k.prefix}…</span>
                 </span>
@@ -132,7 +145,12 @@ export function ConnectionPanel({
               </li>
             ))}
           </ul>
-          {active.length === 0 && <p className="m-0 mt-1 text-xs text-muted">None. Without a key, anything running on that machine can use the endpoint, and it cannot be opened to the network.</p>}
+          {active.length === 0 && (
+            <p className="m-0 mt-1 text-xs text-muted">
+              None. Without a key, anything running on that machine can use the endpoint, and it cannot be opened to the
+              network.
+            </p>
+          )}
           <form
             className="mt-2 flex gap-2"
             onSubmit={(e) => {
@@ -144,7 +162,15 @@ export function ConnectionPanel({
               });
             }}
           >
-            <input type="text" aria-label="New key name" value={keyName} maxLength={64} placeholder="Key name" onChange={(e) => setKeyName(e.target.value)} className="min-h-10 min-w-0 flex-1 border border-border-strong bg-well px-2 text-sm text-fg" />
+            <input
+              type="text"
+              aria-label="New key name"
+              value={keyName}
+              maxLength={64}
+              placeholder="Key name"
+              onChange={(e) => setKeyName(e.target.value)}
+              className="min-h-10 min-w-0 flex-1 border border-border-strong bg-well px-2 text-sm text-fg"
+            />
             <Btn type="submit">Create key</Btn>
           </form>
         </div>
@@ -173,25 +199,49 @@ export function ConnectionPanel({
             </label>
             <label className="flex flex-col gap-1 text-sm text-fg-2">
               Port
-              <input type="number" min={1024} max={65535} value={draft.port} onChange={(e) => setDraft({ ...draft, port: Number(e.target.value) })} className="min-h-10 border border-border-strong bg-well px-2 font-mono text-sm text-fg" />
+              <input
+                type="number"
+                min={1024}
+                max={65535}
+                value={draft.port}
+                onChange={(e) => setDraft({ ...draft, port: Number(e.target.value) })}
+                className="min-h-10 border border-border-strong bg-well px-2 font-mono text-sm text-fg"
+              />
             </label>
             <label className="flex flex-col gap-1 text-sm text-fg-2">
               Allowed browser origins
-              <input type="text" value={originsText} placeholder="None. Agents outside a browser need none." onChange={(e) => setOriginsText(e.target.value)} className="min-h-10 border border-border-strong bg-well px-2 font-mono text-sm text-fg" />
+              <input
+                type="text"
+                value={originsText}
+                placeholder="None. Agents outside a browser need none."
+                onChange={(e) => setOriginsText(e.target.value)}
+                className="min-h-10 border border-border-strong bg-well px-2 font-mono text-sm text-fg"
+              />
             </label>
             <label className="flex min-h-10 items-center gap-2 text-sm text-fg-2">
-              <input type="checkbox" checked={draft.autostart} onChange={(e) => setDraft({ ...draft, autostart: e.target.checked })} />
+              <input
+                type="checkbox"
+                checked={draft.autostart}
+                onChange={(e) => setDraft({ ...draft, autostart: e.target.checked })}
+              />
               Load the last model when the worker starts
             </label>
             <div>
-              <Btn disabled={!dirty} onClick={() => run(() => api.saveDaemonGateway(workerId, { ...draft, cors_origins: parseOrigins(originsText) }))}>
+              <Btn
+                disabled={!dirty}
+                onClick={() =>
+                  run(() => api.saveDaemonGateway(workerId, { ...draft, cors_origins: parseOrigins(originsText) }))
+                }
+              >
                 Save
               </Btn>
             </div>
           </div>
         </details>
         {error && <p className="m-0 text-sm text-danger">{error}</p>}
-        <p className="m-0 text-xs text-muted">Prompts and answers stay on that machine. Only token counts and speeds reach the LlamaToaster server.</p>
+        <p className="m-0 text-xs text-muted">
+          Prompts and answers stay on that machine. Only token counts and speeds reach the LlamaToaster server.
+        </p>
       </div>
     </Panel>
   );

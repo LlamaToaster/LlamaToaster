@@ -34,7 +34,17 @@ async function withOtherShards(filePath: string, info: GgufInfo): Promise<GgufIn
     tensors.push(...part.tensor_sizes);
   }
   try {
-    return { ...info, tensor_layer_bytes: buildTensorLayerBreakdown(tensors, info.n_layer, info.mtp_layers ?? 0, rowTablesReadLazily(info.architecture), info.engram_heads ?? null), tensor_sizes: tensors };
+    return {
+      ...info,
+      tensor_layer_bytes: buildTensorLayerBreakdown(
+        tensors,
+        info.n_layer,
+        info.mtp_layers ?? 0,
+        rowTablesReadLazily(info.architecture),
+        info.engram_heads ?? null
+      ),
+      tensor_sizes: tensors,
+    };
   } catch {
     return info;
   }

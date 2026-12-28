@@ -28,7 +28,8 @@ import { pickThreadWinner } from "../../../../../shared/threadPlan.js";
 // New test page shows the same pieces in context; this is the deep link.
 
 export function isFlowRun(run: Test | null): boolean {
-  const c = run?.config as { flow_step?: string; fit_map?: unknown; speed_run?: unknown; thread_sweep?: unknown } | undefined;
+  const c = run?.config as
+    { flow_step?: string; fit_map?: unknown; speed_run?: unknown; thread_sweep?: unknown } | undefined;
   return !!c && (!!c.flow_step || !!c.fit_map || !!c.speed_run || !!c.thread_sweep);
 }
 
@@ -64,8 +65,9 @@ export function FlowRunPanels({
       {speed && (
         <div>
           <Kicker className="mb-2">
-            Speed test · {ctxLabel(speed.spec.target_ctx)} context · {speed.spec.prompt_tokens.toLocaleString("en-US")}-token prompt +{" "}
-            {speed.spec.n_gen} generated · {speed.spec.repeats} repeat{speed.spec.repeats === 1 ? "" : "s"}
+            Speed test · {ctxLabel(speed.spec.target_ctx)} context · {speed.spec.prompt_tokens.toLocaleString("en-US")}
+            -token prompt + {speed.spec.n_gen} generated · {speed.spec.repeats} repeat
+            {speed.spec.repeats === 1 ? "" : "s"}
           </Kicker>
           <SpeedTable view={speed} baseline={speed} />
         </div>
@@ -76,9 +78,23 @@ export function FlowRunPanels({
             const rows = threads.rows.filter((r) => r.item.role === role);
             if (rows.length === 0) return null;
             const verdict = pickThreadWinner(
-              rows.filter((r) => r.reading).map((r) => ({ kind: r.item.kind, mean: r.reading!.mean, stddev: r.reading!.stddev, samples: r.reading!.samples }))
+              rows
+                .filter((r) => r.reading)
+                .map((r) => ({
+                  kind: r.item.kind,
+                  mean: r.reading!.mean,
+                  stddev: r.reading!.stddev,
+                  samples: r.reading!.samples,
+                }))
             );
-            return <ThreadBars key={role} title={role === "t" ? "tg tok/s by -t" : "pp tok/s by -tb"} rows={rows} verdict={verdict} />;
+            return (
+              <ThreadBars
+                key={role}
+                title={role === "t" ? "tg tok/s by -t" : "pp tok/s by -tb"}
+                rows={rows}
+                verdict={verdict}
+              />
+            );
           })}
         </div>
       )}
@@ -120,7 +136,8 @@ function FitRunPanel({ testId, model, refreshKey }: { testId: string; model: Mod
       <div className="flex flex-wrap items-baseline justify-between gap-2">
         <h2 className="m-0 font-display text-lg font-semibold">Fit paths</h2>
         <span className="font-mono text-xs text-muted">
-          margin {data.spec?.margin_mib ?? data.points[0].margin_mib} MiB · {data.points.length} answers · {data.kv.length} KV checks
+          margin {data.spec?.margin_mib ?? data.points[0].margin_mib} MiB · {data.points.length} answers ·{" "}
+          {data.kv.length} KV checks
         </span>
       </div>
       <FitLegend
@@ -133,17 +150,35 @@ function FitRunPanel({ testId, model, refreshKey }: { testId: string; model: Mod
         }}
       />
       {allSeries.length > series.length || showAll ? (
-        <button type="button" onClick={() => setShowAll((v) => !v)} className="self-start text-sm text-accent hover:text-accent-hover">
+        <button
+          type="button"
+          onClick={() => setShowAll((v) => !v)}
+          className="self-start text-sm text-accent hover:text-accent-hover"
+        >
           {showAll ? "Show only the cache sizes that gain something" : `Show all ${allSeries.length - 2} cache sizes`}
         </button>
       ) : null}
-      <FitPathsChart series={series} selection={selection} onSelect={setSelection} moe={moe} machine={machine} targetCtx={target} layersTotal={layersTotal} />
+      <FitPathsChart
+        series={series}
+        selection={selection}
+        onSelect={setSelection}
+        moe={moe}
+        machine={machine}
+        targetCtx={target}
+        layersTotal={layersTotal}
+      />
       {p && selSeries && selection && (
         <>
           <div className="grid grid-cols-1 gap-3 sm:grid-cols-4">
             <StatCard label="Setting" value={`${selSeries.label} · ${ctxLabel(p.ctx)}`} sub={selSeries.subtitle} />
             <StatCard
-              label={moe?.isMoe && machine === "dgpu" ? (pointY(p, moe).band === "main" ? "Experts on GPU" : "Dense-only layers") : "Layers on GPU"}
+              label={
+                moe?.isMoe && machine === "dgpu"
+                  ? pointY(p, moe).band === "main"
+                    ? "Experts on GPU"
+                    : "Dense-only layers"
+                  : "Layers on GPU"
+              }
               value={
                 !fits(p)
                   ? "doesn't fit"
@@ -153,7 +188,12 @@ function FitRunPanel({ testId, model, refreshKey }: { testId: string; model: Mod
               }
               sub={moe?.isMoe && fits(p) ? describeFitPlacement(p, moe) : undefined}
             />
-            <StatCard label="Total memory" value={p.total_mib != null ? `≈ ${fmtGb(p.total_mib)}` : "—"} sub={`${fmtGb(p.dev_used_mib)} device + ${fmtGb(p.host_used_mib)} host`} wide />
+            <StatCard
+              label="Total memory"
+              value={p.total_mib != null ? `≈ ${fmtGb(p.total_mib)}` : "—"}
+              sub={`${fmtGb(p.dev_used_mib)} device + ${fmtGb(p.host_used_mib)} host`}
+              wide
+            />
           </div>
           <p className="text-[13px] text-fg-2">{fitInsight({ series, selection, moe, machine })}</p>
         </>

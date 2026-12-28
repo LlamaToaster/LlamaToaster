@@ -12,25 +12,38 @@ import { readSystemRamMib } from "../sampler.js";
 import { postFitChecks, postModelFit } from "../vps-client.js";
 import { type WorkerServices, sleep, type PreparedModel } from "./services.js";
 
-const DAEMON_FIT_REFUSAL = "A model is loaded on this machine, so free memory would read low. Unload it on the Serve page, then check again.";
+const DAEMON_FIT_REFUSAL =
+  "A model is loaded on this machine, so free memory would read low. Unload it on the Serve page, then check again.";
 
 function sharesRam({ hardware }: WorkerServices): boolean {
-  return hardware.unified_memory === true || hardware.platform === "darwin" || hardware.gpu.some((g) => g.vram_dynamic === true);
+  return (
+    hardware.unified_memory === true ||
+    hardware.platform === "darwin" ||
+    hardware.gpu.some((g) => g.vram_dynamic === true)
+  );
 }
 
 // One llama-fit-params call per model at one
 // context (FA on, f16 KV), for the model list's verdicts. Each answer is
 // posted as it comes; one model failing never stops the rest.
-export async function executeFitCheckJob(worker: WorkerServices, job: JobControl, payload: FitCheckJobPayload): Promise<void> {
+export async function executeFitCheckJob(
+  worker: WorkerServices,
+  job: JobControl,
+  payload: FitCheckJobPayload
+): Promise<void> {
   if (payload.target_keys) return executeModelFitJob(worker, job, payload, payload.target_keys);
   const base = { ctx: payload.ctx, margin_mib: payload.margin_mib, llama_cpp_build: payload.llama_cpp_build };
   const post = async (r: FitCheckResult) => {
     for (let attempt = 0; attempt < 3; attempt++) {
       try {
-        await worker.withAuth((token) => postFitChecks(worker.url, token, { machine_id: worker.machineId, results: [r] }));
+        await worker.withAuth((token) =>
+          postFitChecks(worker.url, token, { machine_id: worker.machineId, results: [r] })
+        );
         return;
       } catch (err) {
-        log.warn(`fit check post failed (attempt ${attempt + 1}/3): ${err instanceof Error ? err.message : String(err)}`);
+        log.warn(
+          `fit check post failed (attempt ${attempt + 1}/3): ${err instanceof Error ? err.message : String(err)}`
+        );
         await sleep(1000 * (attempt + 1));
       }
     }
@@ -39,11 +52,20 @@ export async function executeFitCheckJob(worker: WorkerServices, job: JobControl
   const fitPath = resolvedBuild?.fit_params_path ?? null;
   if (!fitPath || !(await supportsFlag(fitPath, "--fit-target").catch(() => false))) {
     const error = `llama.cpp build ${payload.llama_cpp_build} has no llama-fit-params with --fit-target on this machine`;
-    for (const m of payload.models) await post({ ...base, model_id: m.id, source: null, vram_free_mib: null, point: null, error });
+    for (const m of payload.models)
+      await post({ ...base, model_id: m.id, source: null, vram_free_mib: null, point: null, error });
     return;
   }
   if (worker.daemonHoldsGpu()) {
-    for (const m of payload.models) await post({ ...base, model_id: m.id, source: null, vram_free_mib: null, point: null, error: DAEMON_FIT_REFUSAL });
+    for (const m of payload.models)
+      await post({
+        ...base,
+        model_id: m.id,
+        source: null,
+        vram_free_mib: null,
+        point: null,
+        error: DAEMON_FIT_REFUSAL,
+      });
     return;
   }
   const deviceArgs = payload.main_gpu != null ? ["-sm", "none", "-mg", String(payload.main_gpu)] : [];
@@ -56,16 +78,33 @@ export async function executeFitCheckJob(worker: WorkerServices, job: JobControl
   for (const [i, model] of payload.models.entries()) {
     if (job.stopped) break;
     const label = model.hf_file ?? model.filename ?? model.id;
-    worker.updateJobReport({ phase: "benchmarking", item_idx: i, items_total: payload.models.length, detail: `sizing ${label}` });
+    worker.updateJobReport({
+      phase: "benchmarking",
+      item_idx: i,
+      items_total: payload.models.length,
+      detail: `sizing ${label}`,
+    });
     let prepared: PreparedModel | null = null;
     try {
       prepared = await worker.modelPathOrHeader(model, `fit-check-${i}`);
       const res = await call([
-        ...buildFitArgs({ modelPath: prepared.path, ctx: payload.ctx, fa: "on", marginMib: payload.margin_mib, deviceArgs }),
+        ...buildFitArgs({
+          modelPath: prepared.path,
+          ctx: payload.ctx,
+          fa: "on",
+          marginMib: payload.margin_mib,
+          deviceArgs,
+        }),
         ...loadArgs,
       ]);
       let parsed = parseFitOutput(res.stdout, res.log);
-      if (canReadByRow) parsed = fitWithTableByRow(parsed, await modelFacts(prepared.path), payload.ram_budget_mib ?? null, sharesRam(worker));
+      if (canReadByRow)
+        parsed = fitWithTableByRow(
+          parsed,
+          await modelFacts(prepared.path),
+          payload.ram_budget_mib ?? null,
+          sharesRam(worker)
+        );
       const point = fitPointFromOutput(parsed, {
         ctx: payload.ctx,
         fa: "on",
@@ -76,7 +115,10 @@ export async function executeFitCheckJob(worker: WorkerServices, job: JobControl
       });
       const error =
         point.verdict === "error"
-          ? point.error ?? (res.timedOut ? "llama-fit-params gave no answer in time" : `llama-fit-params exited ${res.code ?? "abnormally"}`)
+          ? (point.error ??
+            (res.timedOut
+              ? "llama-fit-params gave no answer in time"
+              : `llama-fit-params exited ${res.code ?? "abnormally"}`))
           : null;
       await post({
         ...base,
@@ -87,11 +129,20 @@ export async function executeFitCheckJob(worker: WorkerServices, job: JobControl
         error,
         ...(prepared.fetchedBytes > 0 ? { fetched_bytes: prepared.fetchedBytes } : {}),
       });
-      log.info(`fit check ${label} @ ${payload.ctx}: ${error ?? `${point.verdict}, ${point.layers_gpu}/${point.layers_total} layers`} (${prepared.source})`);
+      log.info(
+        `fit check ${label} @ ${payload.ctx}: ${error ?? `${point.verdict}, ${point.layers_gpu}/${point.layers_total} layers`} (${prepared.source})`
+      );
     } catch (err) {
       const message = err instanceof Error ? err.message : String(err);
       log.warn(`fit check ${label} failed: ${message}`);
-      await post({ ...base, model_id: model.id, source: prepared?.source ?? null, vram_free_mib: null, point: null, error: message.slice(0, 2000) });
+      await post({
+        ...base,
+        model_id: model.id,
+        source: prepared?.source ?? null,
+        vram_free_mib: null,
+        point: null,
+        error: message.slice(0, 2000),
+      });
     } finally {
       await prepared?.cleanup().catch(() => {});
     }
@@ -158,7 +209,12 @@ async function sizeTrainedContext(
 // maximum context when that is smaller, with what the machine has available.
 // llama.cpp's --list-devices has no row for the CPU, so RAM is the OS's reading.
 // Each answer is posted as it comes; one target failing never stops the rest.
-async function executeModelFitJob(worker: WorkerServices, job: JobControl, payload: FitCheckJobPayload, targetKeys: string[]): Promise<void> {
+async function executeModelFitJob(
+  worker: WorkerServices,
+  job: JobControl,
+  payload: FitCheckJobPayload,
+  targetKeys: string[]
+): Promise<void> {
   const base = {
     ctx: payload.ctx,
     margin_mib: payload.margin_mib,
@@ -168,10 +224,14 @@ async function executeModelFitJob(worker: WorkerServices, job: JobControl, paylo
   const post = async (r: ModelFitReport) => {
     for (let attempt = 0; attempt < 3; attempt++) {
       try {
-        await worker.withAuth((token) => postModelFit(worker.url, token, { machine_id: worker.machineId, results: [r] }));
+        await worker.withAuth((token) =>
+          postModelFit(worker.url, token, { machine_id: worker.machineId, results: [r] })
+        );
         return;
       } catch (err) {
-        log.warn(`model fit post failed (attempt ${attempt + 1}/3): ${err instanceof Error ? err.message : String(err)}`);
+        log.warn(
+          `model fit post failed (attempt ${attempt + 1}/3): ${err instanceof Error ? err.message : String(err)}`
+        );
         await sleep(1000 * (attempt + 1));
       }
     }
@@ -190,7 +250,8 @@ async function executeModelFitJob(worker: WorkerServices, job: JobControl, paylo
   }
   if (worker.daemonHoldsGpu()) {
     const memory = { devices: [], ...(await ram()), unified };
-    for (const key of targetKeys) await post({ ...base, target_key: key, source: null, memory, point: null, error: DAEMON_FIT_REFUSAL });
+    for (const key of targetKeys)
+      await post({ ...base, target_key: key, source: null, memory, point: null, error: DAEMON_FIT_REFUSAL });
     return;
   }
   const devices = (await readListDevices(fitPath).catch(() => [])).map((d) => ({
@@ -210,7 +271,12 @@ async function executeModelFitJob(worker: WorkerServices, job: JobControl, paylo
     if (job.stopped) break;
     const key = targetKeys[i];
     const label = model.hf_file ?? model.filename ?? model.id;
-    worker.updateJobReport({ phase: "benchmarking", item_idx: i, items_total: payload.models.length, detail: `will it fit: ${label}` });
+    worker.updateJobReport({
+      phase: "benchmarking",
+      item_idx: i,
+      items_total: payload.models.length,
+      detail: `will it fit: ${label}`,
+    });
     const memory = { devices, ...(await ram()), unified };
     let prepared: PreparedModel | null = null;
     try {
@@ -242,16 +308,28 @@ async function executeModelFitJob(worker: WorkerServices, job: JobControl, paylo
       });
       const error =
         point.verdict === "error"
-          ? point.error ?? (res.timedOut ? "llama-fit-params gave no answer in time" : `llama-fit-params exited ${res.code ?? "abnormally"}`)
+          ? (point.error ??
+            (res.timedOut
+              ? "llama-fit-params gave no answer in time"
+              : `llama-fit-params exited ${res.code ?? "abnormally"}`))
           : null;
       const ceiling = error
         ? null
-        : await sizeTrainedContext(point, parsed.nCtxTrain, memory, ctx, (c) => size(c), parse, payload.margin_mib, devices.length === 0).catch(
-            (err) => {
-              log.warn(`will it fit: ${label} maximum-context check failed: ${err instanceof Error ? err.message : String(err)}`);
-              return null;
-            }
-          );
+        : await sizeTrainedContext(
+            point,
+            parsed.nCtxTrain,
+            memory,
+            ctx,
+            (c) => size(c),
+            parse,
+            payload.margin_mib,
+            devices.length === 0
+          ).catch((err) => {
+            log.warn(
+              `will it fit: ${label} maximum-context check failed: ${err instanceof Error ? err.message : String(err)}`
+            );
+            return null;
+          });
       await post({
         ...base,
         target_key: key,
@@ -269,7 +347,14 @@ async function executeModelFitJob(worker: WorkerServices, job: JobControl, paylo
     } catch (err) {
       const message = err instanceof Error ? err.message : String(err);
       log.warn(`will it fit: ${label} failed: ${message}`);
-      await post({ ...base, target_key: key, source: prepared?.source ?? null, memory, point: null, error: message.slice(0, 2000) });
+      await post({
+        ...base,
+        target_key: key,
+        source: prepared?.source ?? null,
+        memory,
+        point: null,
+        error: message.slice(0, 2000),
+      });
     } finally {
       await prepared?.cleanup().catch(() => {});
     }

@@ -32,7 +32,11 @@ export function setAsidePath(target: string): string {
  * (restoreSetAside), and is deleted once the replacement is verified (dropSetAside),
  * so no multi-gigabyte file stays on disk that the scanners skip and nothing shows.
  */
-export async function keepExistingTarget(target: string, expected: string | null, hashFile: HashFile): Promise<HashedFile | null> {
+export async function keepExistingTarget(
+  target: string,
+  expected: string | null,
+  hashFile: HashFile
+): Promise<HashedFile | null> {
   if (!existsSync(target)) return null;
   const hashed = await hashFile(target);
   if (matches(hashed.sha256, expected)) {
@@ -110,11 +114,18 @@ export function settleSetAsides(
  * A bad one is deleted: a resume of it could never come out right, because the
  * bad bytes are already in it.
  */
-export async function finishPart(partPath: string, target: string, expected: string | null, hashFile: HashFile): Promise<HashedFile> {
+export async function finishPart(
+  partPath: string,
+  target: string,
+  expected: string | null,
+  hashFile: HashFile
+): Promise<HashedFile> {
   const hashed = await hashFile(partPath);
   if (!matches(hashed.sha256, expected)) {
     rmSync(partPath, { force: true });
-    throw new Error(`SHA256 mismatch: expected ${expected} but got ${hashed.sha256} (download discarded, retrying starts over)`);
+    throw new Error(
+      `SHA256 mismatch: expected ${expected} but got ${hashed.sha256} (download discarded, retrying starts over)`
+    );
   }
   renameSync(partPath, target);
   return hashed;

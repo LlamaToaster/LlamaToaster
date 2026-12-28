@@ -21,7 +21,12 @@ import { finalizeSweepItemResult } from "./sweepItem.js";
 // -c = the spec's ctx at that item's placement/KV, so every curve is measured
 // in exactly the configuration it names; the item's own n_prompt/n_gen are
 // not used, the spec decides how far and in how many slices the prompt grows.
-export async function executeFillCurveJob(worker: WorkerServices, job: JobControl, payload: BenchmarkJob, spec: FillCurveSpec): Promise<void> {
+export async function executeFillCurveJob(
+  worker: WorkerServices,
+  job: JobControl,
+  payload: BenchmarkJob,
+  spec: FillCurveSpec
+): Promise<void> {
   const modelPath = await worker.resolveModelPath(payload.model);
   if (!existsSync(modelPath)) throw new Error(`model file not found at ${modelPath}`);
   // This machine's own read of the file beats the server's shared copy.

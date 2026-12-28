@@ -79,7 +79,11 @@ function probePlacementFor(payload: TestProbeJobPayload, index: number): { ngl: 
   return toPlacementArgs(state, detectMoe(payload.model.metadata.tensor_layer_bytes ?? null));
 }
 
-export async function runOneProbeLoad(worker: WorkerServices, job: JobControl, input: ProbeLoadInput): Promise<ProbeAttemptOutcome> {
+export async function runOneProbeLoad(
+  worker: WorkerServices,
+  job: JobControl,
+  input: ProbeLoadInput
+): Promise<ProbeAttemptOutcome> {
   const { payload, candidateCtx, estimate } = input;
   // ngl stays the ladder coordinate on the stored row; placed is what loads.
   const ngl = input.ngl;
@@ -194,10 +198,10 @@ export async function runOneProbeLoad(worker: WorkerServices, job: JobControl, i
         error: fits
           ? undefined
           : `llama.cpp's GPU claim (${Object.entries(claimAtReady.byDeviceMib)
-            .map(([device, mib]) => `${device} ${Math.round(mib)}MiB`)
-            .join(", ")}) does not fit what --list-devices reported free (${Object.entries(input.freeByDevice ?? {})
-            .map(([device, mib]) => `${device} ${Math.round(mib)}MiB`)
-            .join(", ")}) -- stopped without generating`,
+              .map(([device, mib]) => `${device} ${Math.round(mib)}MiB`)
+              .join(", ")}) does not fit what --list-devices reported free (${Object.entries(input.freeByDevice ?? {})
+              .map(([device, mib]) => `${device} ${Math.round(mib)}MiB`)
+              .join(", ")}) -- stopped without generating`,
       };
     }
     await sleep(PROBE_READY_HOLD_MS);
@@ -264,10 +268,14 @@ export async function runOneProbeLoad(worker: WorkerServices, job: JobControl, i
         : input.anchorRole === "control" && input.spillAnchor
           ? withAnchorControl(input.spillAnchor, measuredLoad)
           : (input.spillAnchor ?? null);
-    const phased = measureGrowthSpill({ ...measuredLoad, atSmallestContext: candidateCtx <= PROBE_LADDER_MIN_CTX }, anchor);
+    const phased = measureGrowthSpill(
+      { ...measuredLoad, atSmallestContext: candidateCtx <= PROBE_LADDER_MIN_CTX },
+      anchor
+    );
     // Every reading, in the run's log: what the phases were judged on.
     if (readings.length > 0) {
-      const phaseOf = (at: number) => (at <= readyAtMs ? "load" : at <= workFromMs + 1000 ? "ready" : at <= workToMs + 1000 ? "work" : "after");
+      const phaseOf = (at: number) =>
+        at <= readyAtMs ? "load" : at <= workFromMs + 1000 ? "ready" : at <= workToMs + 1000 ? "work" : "after";
       const round = (v: number | null | undefined) => (v != null ? Math.round(v) : "?");
       log.info(
         `${input.label}: dedicated/shared GPU memory once a second (${Math.round(gpuBuffers?.deviceMib ?? 0)}MiB claimed): ` +
@@ -309,7 +317,9 @@ export async function runOneProbeLoad(worker: WorkerServices, job: JobControl, i
         : null;
     const modelBufferSizes = parseModelBufferSizes(serverOutput)?.main ?? null;
     const resident = computeResidentLayers(
-      placed.ngl > 0 && totalModelLayers != null ? { gpu_layers_loaded: placed.ngl, total_model_layers: totalModelLayers } : null,
+      placed.ngl > 0 && totalModelLayers != null
+        ? { gpu_layers_loaded: placed.ngl, total_model_layers: totalModelLayers }
+        : null,
       modelBufferSizes,
       /* exactOnly */ true
     );

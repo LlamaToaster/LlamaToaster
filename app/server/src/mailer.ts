@@ -10,8 +10,7 @@ export interface MailMessage {
 }
 
 export type MailSendResult =
-  | { delivered: true; transport: "brevo" | "resend" | "smtp" | "custom" }
-  | { delivered: false; transport: "log" };
+  { delivered: true; transport: "brevo" | "resend" | "smtp" | "custom" } | { delivered: false; transport: "log" };
 
 export type MailSender = (msg: MailMessage) => Promise<MailSendResult>;
 
@@ -33,7 +32,10 @@ const DEFAULT_MAIL_FROM = "LlamaToaster <toast@llamatoaster.com>";
 // The pm2 config keeps quotes from orchestrator.env as part of the value, so
 // drop a pair that wraps the whole of it. An empty value means the default.
 export function resolveMailFrom(raw = process.env.MAIL_FROM): string {
-  const value = (raw ?? "").trim().replace(/^(["'])(.*)\1$/, "$2").trim();
+  const value = (raw ?? "")
+    .trim()
+    .replace(/^(["'])(.*)\1$/, "$2")
+    .trim();
   return value || DEFAULT_MAIL_FROM;
 }
 
@@ -87,7 +89,12 @@ function buildMimeMessage(from: string, msg: MailMessage): string {
       `--${boundary}--`
     );
   } else {
-    lines.push(`Content-Type: text/plain; charset=UTF-8`, `Content-Transfer-Encoding: base64`, "", encodeBase64Lines(msg.text));
+    lines.push(
+      `Content-Type: text/plain; charset=UTF-8`,
+      `Content-Transfer-Encoding: base64`,
+      "",
+      encodeBase64Lines(msg.text)
+    );
   }
   return lines.join("\r\n") + "\r\n";
 }
@@ -188,7 +195,12 @@ function smtpTimeoutMs(): number {
 
 // Waits for `event` on a socket, rejecting on error or after timeoutMs
 // (the socket is destroyed then).
-function waitForSocket(socket: net.Socket | tls.TLSSocket, event: "connect" | "secureConnect", timeoutMs: number, step: string): Promise<void> {
+function waitForSocket(
+  socket: net.Socket | tls.TLSSocket,
+  event: "connect" | "secureConnect",
+  timeoutMs: number,
+  step: string
+): Promise<void> {
   return new Promise<void>((resolve, reject) => {
     const done = (err?: Error) => {
       clearTimeout(timer);
@@ -248,7 +260,8 @@ async function sendViaSmtp(from: string, msg: MailMessage): Promise<void> {
     if (user || pass) {
       // A server that does not offer STARTTLS (or a man in the middle that
       // stripped the line) would otherwise get the password in clear text.
-      if (!secure) throw new Error("SMTP server did not offer STARTTLS; refusing to send credentials over a plain connection");
+      if (!secure)
+        throw new Error("SMTP server did not offer STARTTLS; refusing to send credentials over a plain connection");
       if (/\bAUTH\b[^\n]*\bPLAIN\b/i.test(ehlo.text)) {
         const creds = Buffer.from(`\u0000${user}\u0000${pass}`, "utf8").toString("base64");
         await writeCmd(socket, `AUTH PLAIN ${creds}`);

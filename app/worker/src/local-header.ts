@@ -51,11 +51,7 @@ export type HeaderReader = (path: string) => Promise<GgufInfo>;
 // `path` (read now, straight from disk -- no cache, so a file replaced in
 // place can never be described by stale facts). Fields the local read
 // couldn't produce keep the server's value; a failed read keeps them all.
-export async function applyLocalHeader(
-  model: Model,
-  path: string,
-  read: HeaderReader = readGgufInfo
-): Promise<Model> {
+export async function applyLocalHeader(model: Model, path: string, read: HeaderReader = readGgufInfo): Promise<Model> {
   let info: GgufInfo;
   try {
     info = await read(path);
@@ -72,18 +68,19 @@ export async function applyLocalHeader(
     const local = info[key];
     if (local === null || local === undefined) continue;
     const server = model.metadata[key];
-    if (
-      DECISION_FIELDS.includes(key) &&
-      server !== undefined &&
-      server !== null &&
-      !sameValue(server, local)
-    ) {
-      differs.push((key === "tensor_layer_bytes" || key === "kv_layout") ? key : `${key} ${JSON.stringify(server)}→${JSON.stringify(local)}`);
+    if (DECISION_FIELDS.includes(key) && server !== undefined && server !== null && !sameValue(server, local)) {
+      differs.push(
+        key === "tensor_layer_bytes" || key === "kv_layout"
+          ? key
+          : `${key} ${JSON.stringify(server)}→${JSON.stringify(local)}`
+      );
     }
     (metadata as Record<string, unknown>)[key] = local;
   }
   if (differs.length > 0) {
-    log.warn(`[local-header] server metadata for ${model.id} disagrees with the local file (using local): ${differs.join(", ")}`);
+    log.warn(
+      `[local-header] server metadata for ${model.id} disagrees with the local file (using local): ${differs.join(", ")}`
+    );
   }
   return { ...model, metadata };
 }

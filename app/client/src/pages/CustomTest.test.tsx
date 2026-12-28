@@ -141,7 +141,11 @@ describe("CustomTest", () => {
     await open();
     expect(screen.getByText("Draft GPU layers (-ngld)")).toBeTruthy();
     const options = [...(screen.getByLabelText("MTP model (draft)") as HTMLSelectElement).options];
-    expect(options.map((o) => [o.value, o.disabled])).toEqual([["", false], ["draft", false], ["other", true]]);
+    expect(options.map((o) => [o.value, o.disabled])).toEqual([
+      ["", false],
+      ["draft", false],
+      ["other", true],
+    ]);
     await submit();
     expect(sent().mtp_model_id).toBe("draft");
     expect(sent().sweep.n_gpu_layers_draft).toEqual([5]);

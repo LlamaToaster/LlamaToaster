@@ -33,7 +33,12 @@ function firefoxManifest(m) {
     ...rest,
     // Firefox runs the background as an event page: it has no extension service workers.
     background: { scripts: [m.background.service_worker], type: "module" },
-    sidebar_action: { default_panel: side_panel.default_path, default_title: m.name, default_icon: m.action.default_icon, open_at_install: false },
+    sidebar_action: {
+      default_panel: side_panel.default_path,
+      default_title: m.name,
+      default_icon: m.action.default_icon,
+      open_at_install: false,
+    },
     permissions: m.permissions.filter((p) => !["system.memory", "system.cpu", "sidePanel"].includes(p)),
     browser_specific_settings: {
       gecko: {
@@ -46,10 +51,16 @@ function firefoxManifest(m) {
   };
 }
 const manifest = JSON.parse(readFileSync(join(here, "manifest.json"), "utf8"));
-writeFileSync(join(out, "manifest.json"), JSON.stringify(firefox ? firefoxManifest(manifest) : manifest, null, 2) + "\n");
+writeFileSync(
+  join(out, "manifest.json"),
+  JSON.stringify(firefox ? firefoxManifest(manifest) : manifest, null, 2) + "\n"
+);
 for (const f of ["popup.html", "popup.css", "content.css"]) cpSync(join(here, f), join(out, f));
 // The side panel is the popup page, marked so it fills the panel's width.
-writeFileSync(join(out, "panel.html"), readFileSync(join(here, "popup.html"), "utf8").replace("<body>", '<body class="panel">'));
+writeFileSync(
+  join(out, "panel.html"),
+  readFileSync(join(here, "popup.html"), "utf8").replace("<body>", '<body class="panel">')
+);
 for (const s of [16, 32, 48, 128]) cpSync(join(here, "icons", `icon-${s}.png`), join(out, "icons", `icon-${s}.png`));
 // The toolbar button shows the toaster with flames (the app's toaster_favicon:
 // 16 and 32 are its hand-made sizes, 48 is scaled from the 55px art); the
@@ -75,14 +86,17 @@ for (const [name, src] of Object.entries(fonts)) cpSync(join(fontDir, src), join
 // circle-clipped copy in the .lt-knob group, which turns while headers are read.
 function toasterSvg() {
   const svg = readFileSync(join(here, "icons", "toaster.svg"), "utf8");
-  if (!svg.includes('class="lt-knob"')) throw new Error("toaster.svg: the dial must be a <g class=\"lt-knob\">");
+  if (!svg.includes('class="lt-knob"')) throw new Error('toaster.svg: the dial must be a <g class="lt-knob">');
   return svgTree(svg);
 }
 const virtualPlugin = {
   name: "lt-virtual",
   setup(b) {
     b.onResolve({ filter: /^virtual:toaster-svg$/ }, (a) => ({ path: a.path, namespace: "lt-virtual" }));
-    b.onLoad({ filter: /.*/, namespace: "lt-virtual" }, () => ({ contents: `export default ${JSON.stringify(toasterSvg())};`, loader: "js" }));
+    b.onLoad({ filter: /.*/, namespace: "lt-virtual" }, () => ({
+      contents: `export default ${JSON.stringify(toasterSvg())};`,
+      loader: "js",
+    }));
   },
 };
 
@@ -104,8 +118,15 @@ const options = {
 
 // Content scripts are classic scripts: no top-level import/export allowed.
 // The theme boot script runs in <head> before the page paints: classic too.
-const contentOptions = { ...options, entryPoints: { content: options.entryPoints.content, theme: options.entryPoints.theme }, format: "iife" };
-const moduleOptions = { ...options, entryPoints: { background: options.entryPoints.background, popup: options.entryPoints.popup } };
+const contentOptions = {
+  ...options,
+  entryPoints: { content: options.entryPoints.content, theme: options.entryPoints.theme },
+  format: "iife",
+};
+const moduleOptions = {
+  ...options,
+  entryPoints: { background: options.entryPoints.background, popup: options.entryPoints.popup },
+};
 
 if (watch) {
   const a = await esbuild.context(contentOptions);

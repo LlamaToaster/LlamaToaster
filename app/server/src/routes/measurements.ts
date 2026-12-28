@@ -149,7 +149,10 @@ function validateOneProbeAttempt(raw: unknown, label: string): ProbeAttemptRepor
     vram_process_peak_mib: optionalNonNegative(a.vram_process_peak_mib, `${label}.vram_process_peak_mib`),
     ram_total_peak_mib: optionalNonNegative(a.ram_total_peak_mib, `${label}.ram_total_peak_mib`),
     vram_shared_peak_mib: optionalNonNegative(a.vram_shared_peak_mib, `${label}.vram_shared_peak_mib`),
-    vram_shared_total_peak_mib: optionalNonNegative(a.vram_shared_total_peak_mib, `${label}.vram_shared_total_peak_mib`),
+    vram_shared_total_peak_mib: optionalNonNegative(
+      a.vram_shared_total_peak_mib,
+      `${label}.vram_shared_total_peak_mib`
+    ),
     vram_claimed_peak_mib: optionalNonNegative(a.vram_claimed_peak_mib, `${label}.vram_claimed_peak_mib`),
     gpu_host_pinned_mib: optionalNonNegative(a.gpu_host_pinned_mib, `${label}.gpu_host_pinned_mib`),
     gpu_cpu_mapped_mib: optionalNonNegative(a.gpu_cpu_mapped_mib, `${label}.gpu_cpu_mapped_mib`),
@@ -161,9 +164,8 @@ function validateOneProbeAttempt(raw: unknown, label: string): ProbeAttemptRepor
     // rejected, same fail-soft posture as every other optional worker field.
     host_backed_method:
       a.host_backed_method === "slope" || a.host_backed_method === "ratio" ? a.host_backed_method : null,
-    host_backed_slope: typeof a.host_backed_slope === "number" && Number.isFinite(a.host_backed_slope)
-      ? a.host_backed_slope
-      : null,
+    host_backed_slope:
+      typeof a.host_backed_slope === "number" && Number.isFinite(a.host_backed_slope) ? a.host_backed_slope : null,
     kv_host_backed_frac: optionalNonNegative(a.kv_host_backed_frac, `${label}.kv_host_backed_frac`),
     gpu_buffers_mib: optionalNonNegative(a.gpu_buffers_mib, `${label}.gpu_buffers_mib`),
     // Signed on purpose: a clean load reads below zero (VRAM holds more than
@@ -180,14 +182,17 @@ function validateOneProbeAttempt(raw: unknown, label: string): ProbeAttemptRepor
         : undefined,
     claim_fits_free: typeof a.claim_fits_free === "boolean" ? a.claim_fits_free : null,
     // Signed, like gpu_in_system_ram_mib: a clean phase reads below zero.
-    spill_ready_mib: typeof a.spill_ready_mib === "number" && Number.isFinite(a.spill_ready_mib) ? a.spill_ready_mib : null,
+    spill_ready_mib:
+      typeof a.spill_ready_mib === "number" && Number.isFinite(a.spill_ready_mib) ? a.spill_ready_mib : null,
     spill_ready_jitter_mib: optionalNonNegative(a.spill_ready_jitter_mib, `${label}.spill_ready_jitter_mib`),
     spill_work_mib: typeof a.spill_work_mib === "number" && Number.isFinite(a.spill_work_mib) ? a.spill_work_mib : null,
     spill_work_jitter_mib: optionalNonNegative(a.spill_work_jitter_mib, `${label}.spill_work_jitter_mib`),
     spill_method: a.spill_method === "anchor" || a.spill_method === "growth" ? a.spill_method : null,
     // Signed: a buffer moving back into VRAM drives either account below zero.
     spill_shared_growth_mib:
-      typeof a.spill_shared_growth_mib === "number" && Number.isFinite(a.spill_shared_growth_mib) ? a.spill_shared_growth_mib : null,
+      typeof a.spill_shared_growth_mib === "number" && Number.isFinite(a.spill_shared_growth_mib)
+        ? a.spill_shared_growth_mib
+        : null,
     spill_unlanded_growth_mib:
       typeof a.spill_unlanded_growth_mib === "number" && Number.isFinite(a.spill_unlanded_growth_mib)
         ? a.spill_unlanded_growth_mib
@@ -241,124 +246,122 @@ export async function measurementRoutes(app: FastifyInstance): Promise<void> {
     request: FastifyRequest<{ Params: { id: string }; Body: ProbeResultInput }>,
     reply: FastifyReply
   ) => {
-      const worker = requireEnrolledWorkerSession(request);
-      const run = resolveTestForWorker(request.params.id, worker);
-      if (run.kind !== "probe") throw new BadRequestError("that run is not a probe run");
+    const worker = requireEnrolledWorkerSession(request);
+    const run = resolveTestForWorker(request.params.id, worker);
+    if (run.kind !== "probe") throw new BadRequestError("that run is not a probe run");
 
-      const spec = (run.config as TestConfig).probe;
-      if (!spec) throw new BadRequestError("that probe run has no stored probe spec");
+    const spec = (run.config as TestConfig).probe;
+    if (!spec) throw new BadRequestError("that probe run has no stored probe spec");
 
-      const body = request.body ?? ({} as ProbeResultInput);
+    const body = request.body ?? ({} as ProbeResultInput);
+    if (
+      body.status !== "verified" &&
+      body.status !== "failed" &&
+      body.status !== "failed_oom" &&
+      body.status !== "failed_unsupported" &&
+      body.status !== "stopped"
+    ) {
+      throw new BadRequestError("status must be verified/failed/failed_oom/failed_unsupported/stopped");
+    }
+    const attempts = validateProbeAttempts(body.attempts);
+
+    // The KV pair and placement come from the RUN's stored spec, never the
+    // payload: verification is per (machine, build, KV pair, placement).
+    const [cacheK, cacheV] = spec.kv_pair;
+    if (!isKnownCacheType(cacheK) || !isKnownCacheType(cacheV)) {
+      throw new BadRequestError(`probe kv_pair must be drawn from ${CACHE_TYPE_VALUES.join(", ")}`);
+    }
+
+    // Every rung, not just the winner -- written before the ceiling upsert
+    // so a probe that reached no usable context still leaves the evidence
+    // of what it tried. Replaces the run's previous rows, so a worker retry
+    // reports one ladder rather than two interleaved ones.
+    repo.probeAttemptsRepo.replaceForTest({
+      run_id: run.id,
+      worker_id: worker.id,
+      model_id: run.model_id,
+      attempts,
+    });
+
+    let stored = null;
+    if (body.status === "verified") {
+      const verifiedCtx = requireFiniteInt(
+        body.verified_ctx_tokens,
+        "verified_ctx_tokens",
+        MIN_PROBE_CTX,
+        MAX_PROBE_CTX
+      );
       if (
-        body.status !== "verified" &&
-        body.status !== "failed" &&
-        body.status !== "failed_oom" &&
-        body.status !== "failed_unsupported" &&
-        body.status !== "stopped"
+        body.margin_observed_frac !== undefined &&
+        body.margin_observed_frac !== null &&
+        (typeof body.margin_observed_frac !== "number" ||
+          !Number.isFinite(body.margin_observed_frac) ||
+          body.margin_observed_frac < 0 ||
+          body.margin_observed_frac > 1)
       ) {
-        throw new BadRequestError("status must be verified/failed/failed_oom/failed_unsupported/stopped");
+        throw new BadRequestError("margin_observed_frac must be a fraction in [0, 1] or null");
       }
-      const attempts = validateProbeAttempts(body.attempts);
-
-      // The KV pair and placement come from the RUN's stored spec, never the
-      // payload: verification is per (machine, build, KV pair, placement).
-      const [cacheK, cacheV] = spec.kv_pair;
-      if (!isKnownCacheType(cacheK) || !isKnownCacheType(cacheV)) {
-        throw new BadRequestError(`probe kv_pair must be drawn from ${CACHE_TYPE_VALUES.join(", ")}`);
-      }
-
-      // Every rung, not just the winner -- written before the ceiling upsert
-      // so a probe that reached no usable context still leaves the evidence
-      // of what it tried. Replaces the run's previous rows, so a worker retry
-      // reports one ladder rather than two interleaved ones.
-      repo.probeAttemptsRepo.replaceForTest({
-        run_id: run.id,
+      // The ladder moves ngl in every mode but fixed_offload/custom, so the
+      // placement that was REQUESTED is routinely not the placement the
+      // ceiling was verified at -- keying the row on the request would file
+      // "N tokens loaded here" under a placement that may well have failed
+      // outright (max_gpu's very first rung is every layer, and that is the
+      // one that usually doesn't fit). Key on what the worker actually
+      // loaded, falling back to the request only for a worker predating the
+      // field.
+      const verifiedNgl =
+        body.verified_ngl === undefined || body.verified_ngl === null
+          ? null
+          : requireFiniteInt(body.verified_ngl, "verified_ngl", 0, MAX_PROBE_NGL);
+      stored = repo.limitsRepo.upsert({
         worker_id: worker.id,
         model_id: run.model_id,
-        attempts,
+        llama_cpp_build: run.llama_cpp_build ?? "",
+        cache_type_k: cacheK,
+        cache_type_v: cacheV,
+        placement_hash: placementHash({
+          ngl: verifiedNgl ?? spec.placement.ngl,
+          n_cpu_moe: spec.placement.n_cpu_moe,
+          slots: spec.placement.slots,
+        }),
+        verified_ctx_tokens: verifiedCtx,
+        verified_ngl: verifiedNgl,
+        margin_observed_frac: body.margin_observed_frac ?? null,
+        method_version: optionalMethodVersion(body.method_version) ?? METHOD_VERSION,
       });
+    }
 
-      let stored = null;
-      if (body.status === "verified") {
-        const verifiedCtx = requireFiniteInt(
-          body.verified_ctx_tokens,
-          "verified_ctx_tokens",
-          MIN_PROBE_CTX,
-          MAX_PROBE_CTX
-        );
-        if (
-          body.margin_observed_frac !== undefined &&
-          body.margin_observed_frac !== null &&
-          (typeof body.margin_observed_frac !== "number" ||
-            !Number.isFinite(body.margin_observed_frac) ||
-            body.margin_observed_frac < 0 ||
-            body.margin_observed_frac > 1)
-        ) {
-          throw new BadRequestError("margin_observed_frac must be a fraction in [0, 1] or null");
-        }
-        // The ladder moves ngl in every mode but fixed_offload/custom, so the
-        // placement that was REQUESTED is routinely not the placement the
-        // ceiling was verified at -- keying the row on the request would file
-        // "N tokens loaded here" under a placement that may well have failed
-        // outright (max_gpu's very first rung is every layer, and that is the
-        // one that usually doesn't fit). Key on what the worker actually
-        // loaded, falling back to the request only for a worker predating the
-        // field.
-        const verifiedNgl =
-          body.verified_ngl === undefined || body.verified_ngl === null
-            ? null
-            : requireFiniteInt(body.verified_ngl, "verified_ngl", 0, MAX_PROBE_NGL);
-        stored = repo.limitsRepo.upsert({
-          worker_id: worker.id,
-          model_id: run.model_id,
-          llama_cpp_build: run.llama_cpp_build ?? "",
-          cache_type_k: cacheK,
-          cache_type_v: cacheV,
-          placement_hash: placementHash({
-            ngl: verifiedNgl ?? spec.placement.ngl,
-            n_cpu_moe: spec.placement.n_cpu_moe,
-            slots: spec.placement.slots,
-          }),
-          verified_ctx_tokens: verifiedCtx,
-          verified_ngl: verifiedNgl,
-          margin_observed_frac: body.margin_observed_frac ?? null,
-          method_version: optionalMethodVersion(body.method_version) ?? METHOD_VERSION,
-        });
-      }
+    // The run itself finalizes through the ordinary item path, so a probe
+    // shows up in the Runs list badged like anything else. "stopped" maps
+    // to the ordinary "cancelled" item status -- the same one the sweep-item
+    // loop's own job.stopped branch uses (app/worker/src/jobs/probe.ts) -- so
+    // finalizeTest's existing no-cancelReason branch (repo.ts) reads it as a
+    // genuine user stop rather than a bench failure. "failed_unsupported"
+    // passes straight through: TerminalTestItemStatus has its own value for
+    // it, parallel to failed_oom, so callers can tell "this model can't be
+    // tested at all" apart from an ordinary failure programmatically
+    // instead of pattern-matching the error text.
+    const itemStatus = body.status === "verified" ? "done" : body.status === "stopped" ? "cancelled" : body.status;
+    repo.recordTestItemTerminal(run.id, 0, {
+      status: itemStatus,
+      error:
+        body.status === "verified"
+          ? undefined
+          : ((typeof body.error === "string" ? body.error.slice(0, MAX_REPORT_ERROR_CHARS) : undefined) ??
+            (body.status === "stopped" ? "stopped by user" : "probe did not reach a usable context at this placement")),
+    });
 
-      // The run itself finalizes through the ordinary item path, so a probe
-      // shows up in the Runs list badged like anything else. "stopped" maps
-      // to the ordinary "cancelled" item status -- the same one the sweep-item
-      // loop's own job.stopped branch uses (app/worker/src/jobs/probe.ts) -- so
-      // finalizeTest's existing no-cancelReason branch (repo.ts) reads it as a
-      // genuine user stop rather than a bench failure. "failed_unsupported"
-      // passes straight through: TerminalTestItemStatus has its own value for
-      // it, parallel to failed_oom, so callers can tell "this model can't be
-      // tested at all" apart from an ordinary failure programmatically
-      // instead of pattern-matching the error text.
-      const itemStatus = body.status === "verified" ? "done" : body.status === "stopped" ? "cancelled" : body.status;
-      repo.recordTestItemTerminal(run.id, 0, {
-        status: itemStatus,
-        error:
-          body.status === "verified"
-            ? undefined
-            : ((typeof body.error === "string" ? body.error.slice(0, MAX_REPORT_ERROR_CHARS) : undefined) ??
-              (body.status === "stopped"
-                ? "stopped by user"
-                : "probe did not reach a usable context at this placement")),
-      });
-
-      request.log.info(
-        {
-          probe_finished: true,
-          outcome: body.status,
-          loads_used: attempts.length,
-          run_id: run.id,
-          worker_id: worker.id,
-        },
-        "probe_finished"
-      );
-      return reply.code(200).send({ ok: true, limit: stored, attempts_stored: attempts.length });
+    request.log.info(
+      {
+        probe_finished: true,
+        outcome: body.status,
+        loads_used: attempts.length,
+        run_id: run.id,
+        worker_id: worker.id,
+      },
+      "probe_finished"
+    );
+    return reply.code(200).send({ ok: true, limit: stored, attempts_stored: attempts.length });
   };
   app.post("/api/tests/:id/probe-result", postProbeResultHandler);
   app.post("/api/runs/:id/probe-result", postProbeResultHandler);
@@ -374,23 +377,23 @@ export async function measurementRoutes(app: FastifyInstance): Promise<void> {
     request: FastifyRequest<{ Params: { id: string }; Body: { seq?: unknown } & Record<string, unknown> }>,
     reply: FastifyReply
   ) => {
-      const worker = requireEnrolledWorkerSession(request);
-      const run = resolveTestForWorker(request.params.id, worker);
-      if (run.kind !== "probe") throw new BadRequestError("that run is not a probe run");
+    const worker = requireEnrolledWorkerSession(request);
+    const run = resolveTestForWorker(request.params.id, worker);
+    if (run.kind !== "probe") throw new BadRequestError("that run is not a probe run");
 
-      const body = request.body ?? ({} as { seq?: unknown });
-      const maxProbeAttempts = repo.appSettingsRepo.getProbeMaxLoads();
-      const seq = requireFiniteInt(body.seq, "seq", 0, maxProbeAttempts - 1);
-      const attempt = validateOneProbeAttempt(body, "attempt");
+    const body = request.body ?? ({} as { seq?: unknown });
+    const maxProbeAttempts = repo.appSettingsRepo.getProbeMaxLoads();
+    const seq = requireFiniteInt(body.seq, "seq", 0, maxProbeAttempts - 1);
+    const attempt = validateOneProbeAttempt(body, "attempt");
 
-      repo.probeAttemptsRepo.upsertOne({
-        run_id: run.id,
-        worker_id: worker.id,
-        model_id: run.model_id,
-        seq,
-        attempt,
-      });
-      return reply.code(200).send({ ok: true });
+    repo.probeAttemptsRepo.upsertOne({
+      run_id: run.id,
+      worker_id: worker.id,
+      model_id: run.model_id,
+      seq,
+      attempt,
+    });
+    return reply.code(200).send({ ok: true });
   };
   app.post("/api/tests/:id/probe-attempt", postProbeAttemptHandler);
   app.post("/api/runs/:id/probe-attempt", postProbeAttemptHandler);
@@ -463,7 +466,10 @@ export async function measurementRoutes(app: FastifyInstance): Promise<void> {
         gpu_spill_jitter_mib: row.gpu_spill_jitter_mib,
         list_devices_free_mib: row.list_devices_free_mib,
         load_kind:
-          row.load_kind === "claim_stop" || row.load_kind === "claim_only" || row.load_kind === "full" || row.load_kind === "error"
+          row.load_kind === "claim_stop" ||
+          row.load_kind === "claim_only" ||
+          row.load_kind === "full" ||
+          row.load_kind === "error"
             ? (row.load_kind as "claim_stop" | "claim_only" | "full" | "error")
             : null,
         claim_fits_free: row.claim_fits_free == null ? null : row.claim_fits_free === 1,
@@ -494,74 +500,72 @@ export async function measurementRoutes(app: FastifyInstance): Promise<void> {
     request: FastifyRequest<{ Params: { id: string }; Body: QualityResultInput }>,
     reply: FastifyReply
   ) => {
-      const worker = requireEnrolledWorkerSession(request);
-      const run = resolveTestForWorker(request.params.id, worker);
-      if (run.kind !== "quality") throw new BadRequestError("that run is not a quality run");
+    const worker = requireEnrolledWorkerSession(request);
+    const run = resolveTestForWorker(request.params.id, worker);
+    if (run.kind !== "quality") throw new BadRequestError("that run is not a quality run");
 
-      const body = request.body ?? ({} as QualityResultInput);
-      // Validation BEFORE any write -- malformed readings are a 400, never
-      // stored as data.
-      if (typeof body.dataset_hash !== "string" || !DATASET_HASH_RE.test(body.dataset_hash)) {
-        throw new BadRequestError("dataset_hash must match sha256:<64 lowercase hex>");
-      }
-      const ctxTokens = requireFiniteInt(body.ctx_tokens, "ctx_tokens", MIN_PROBE_CTX, MAX_PROBE_CTX);
-      // What this row says it measured comes from the run's stored spec -- a
-      // worker reports the reading, not its labels. Same
-      // rule as the probe route's KV pair above. A run with no stored spec
-      // (none created today) keeps the payload's.
-      const spec = (run.config as TestConfig).quality;
-      if (
-        spec &&
-        (spec.dataset_hash !== body.dataset_hash ||
-          spec.ctx_tokens !== ctxTokens ||
-          spec.kv_pair[0] !== body.cache_type_k ||
-          spec.kv_pair[1] !== body.cache_type_v)
-      ) {
-        throw new BadRequestError("this quality result doesn't match what the run asked for");
-      }
-      if (typeof body.ppl !== "number" || !Number.isFinite(body.ppl) || body.ppl <= 0) {
-        throw new BadRequestError("ppl must be a finite number greater than 0");
-      }
-      if (
-        body.kld_vs_baseline !== undefined &&
-        body.kld_vs_baseline !== null &&
-        (typeof body.kld_vs_baseline !== "number" ||
-          !Number.isFinite(body.kld_vs_baseline) ||
-          body.kld_vs_baseline < 0)
-      ) {
-        throw new BadRequestError("kld_vs_baseline must be a finite number >= 0, or null");
-      }
-      if (!isKnownCacheType(body.cache_type_k) || !isKnownCacheType(body.cache_type_v)) {
-        throw new BadRequestError(`cache_type_k/cache_type_v must be drawn from ${CACHE_TYPE_VALUES.join(", ")}`);
-      }
+    const body = request.body ?? ({} as QualityResultInput);
+    // Validation BEFORE any write -- malformed readings are a 400, never
+    // stored as data.
+    if (typeof body.dataset_hash !== "string" || !DATASET_HASH_RE.test(body.dataset_hash)) {
+      throw new BadRequestError("dataset_hash must match sha256:<64 lowercase hex>");
+    }
+    const ctxTokens = requireFiniteInt(body.ctx_tokens, "ctx_tokens", MIN_PROBE_CTX, MAX_PROBE_CTX);
+    // What this row says it measured comes from the run's stored spec -- a
+    // worker reports the reading, not its labels. Same
+    // rule as the probe route's KV pair above. A run with no stored spec
+    // (none created today) keeps the payload's.
+    const spec = (run.config as TestConfig).quality;
+    if (
+      spec &&
+      (spec.dataset_hash !== body.dataset_hash ||
+        spec.ctx_tokens !== ctxTokens ||
+        spec.kv_pair[0] !== body.cache_type_k ||
+        spec.kv_pair[1] !== body.cache_type_v)
+    ) {
+      throw new BadRequestError("this quality result doesn't match what the run asked for");
+    }
+    if (typeof body.ppl !== "number" || !Number.isFinite(body.ppl) || body.ppl <= 0) {
+      throw new BadRequestError("ppl must be a finite number greater than 0");
+    }
+    if (
+      body.kld_vs_baseline !== undefined &&
+      body.kld_vs_baseline !== null &&
+      (typeof body.kld_vs_baseline !== "number" || !Number.isFinite(body.kld_vs_baseline) || body.kld_vs_baseline < 0)
+    ) {
+      throw new BadRequestError("kld_vs_baseline must be a finite number >= 0, or null");
+    }
+    if (!isKnownCacheType(body.cache_type_k) || !isKnownCacheType(body.cache_type_v)) {
+      throw new BadRequestError(`cache_type_k/cache_type_v must be drawn from ${CACHE_TYPE_VALUES.join(", ")}`);
+    }
 
-      const row = repo.qualityRepo.upsert({
-        // Quality work is run-scoped like everything else, and the root is
-        // what groups it.
-        root_run_id: run.root_run_id ?? run.id,
-        model_id: run.model_id,
-        worker_id: worker.id,
-        llama_cpp_build: run.llama_cpp_build ?? "",
-        ctx_tokens: ctxTokens,
-        cache_type_k: body.cache_type_k,
-        cache_type_v: body.cache_type_v,
-        ppl: body.ppl,
-        kld_vs_baseline: body.kld_vs_baseline ?? null,
-        dataset_hash: body.dataset_hash,
-        method_version: optionalMethodVersion(body.method_version) ?? METHOD_VERSION,
-      });
+    const row = repo.qualityRepo.upsert({
+      // Quality work is run-scoped like everything else, and the root is
+      // what groups it.
+      root_run_id: run.root_run_id ?? run.id,
+      model_id: run.model_id,
+      worker_id: worker.id,
+      llama_cpp_build: run.llama_cpp_build ?? "",
+      ctx_tokens: ctxTokens,
+      cache_type_k: body.cache_type_k,
+      cache_type_v: body.cache_type_v,
+      ppl: body.ppl,
+      kld_vs_baseline: body.kld_vs_baseline ?? null,
+      dataset_hash: body.dataset_hash,
+      method_version: optionalMethodVersion(body.method_version) ?? METHOD_VERSION,
+    });
 
-      // A quality run is a single measurement, same shape as a probe -- it
-      // always finalizes its one run_item (idx 0) here, the same place a
-      // probe's own result route does. Without this the run never reaches a
-      // terminal status: nothing else ever reports this item done.
-      repo.recordTestItemTerminal(run.id, 0, { status: "done" });
+    // A quality run is a single measurement, same shape as a probe -- it
+    // always finalizes its one run_item (idx 0) here, the same place a
+    // probe's own result route does. Without this the run never reaches a
+    // terminal status: nothing else ever reports this item done.
+    repo.recordTestItemTerminal(run.id, 0, { status: "done" });
 
-      request.log.info(
-        { quality_job_finished: true, outcome: "ok", run_id: run.id, worker_id: worker.id },
-        "quality_job_finished"
-      );
-      return reply.code(200).send({ ok: true, quality: row });
+    request.log.info(
+      { quality_job_finished: true, outcome: "ok", run_id: run.id, worker_id: worker.id },
+      "quality_job_finished"
+    );
+    return reply.code(200).send({ ok: true, quality: row });
   };
   app.post("/api/tests/:id/quality-result", postQualityResultHandler);
   app.post("/api/runs/:id/quality-result", postQualityResultHandler);

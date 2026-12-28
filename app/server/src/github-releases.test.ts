@@ -10,32 +10,38 @@ const RELEASE_JSON = {
   assets: [
     {
       name: "cudart-llama-bin-win-cuda-12.4-x64.zip",
-      browser_download_url: "https://github.com/ggml-org/llama.cpp/releases/download/b10612/cudart-llama-bin-win-cuda-12.4-x64.zip",
+      browser_download_url:
+        "https://github.com/ggml-org/llama.cpp/releases/download/b10612/cudart-llama-bin-win-cuda-12.4-x64.zip",
       size: 391_443_627,
     },
     {
       name: "cudart-llama-bin-win-cuda-13.3-x64.zip",
-      browser_download_url: "https://github.com/ggml-org/llama.cpp/releases/download/b10612/cudart-llama-bin-win-cuda-13.3-x64.zip",
+      browser_download_url:
+        "https://github.com/ggml-org/llama.cpp/releases/download/b10612/cudart-llama-bin-win-cuda-13.3-x64.zip",
       size: 390_970_417,
     },
     {
       name: "llama-b10612-bin-win-cpu-x64.zip",
-      browser_download_url: "https://github.com/ggml-org/llama.cpp/releases/download/b10612/llama-b10612-bin-win-cpu-x64.zip",
+      browser_download_url:
+        "https://github.com/ggml-org/llama.cpp/releases/download/b10612/llama-b10612-bin-win-cpu-x64.zip",
       size: 18_067_753,
     },
     {
       name: "llama-b10612-bin-win-cuda-12.4-x64.zip",
-      browser_download_url: "https://github.com/ggml-org/llama.cpp/releases/download/b10612/llama-b10612-bin-win-cuda-12.4-x64.zip",
+      browser_download_url:
+        "https://github.com/ggml-org/llama.cpp/releases/download/b10612/llama-b10612-bin-win-cuda-12.4-x64.zip",
       size: 250_464_246,
     },
     {
       name: "llama-b10612-bin-win-cuda-13.3-x64.zip",
-      browser_download_url: "https://github.com/ggml-org/llama.cpp/releases/download/b10612/llama-b10612-bin-win-cuda-13.3-x64.zip",
+      browser_download_url:
+        "https://github.com/ggml-org/llama.cpp/releases/download/b10612/llama-b10612-bin-win-cuda-13.3-x64.zip",
       size: 146_446_415,
     },
     {
       name: "llama-b10612-bin-win-vulkan-x64.zip",
-      browser_download_url: "https://github.com/ggml-org/llama.cpp/releases/download/b10612/llama-b10612-bin-win-vulkan-x64.zip",
+      browser_download_url:
+        "https://github.com/ggml-org/llama.cpp/releases/download/b10612/llama-b10612-bin-win-vulkan-x64.zip",
       size: 34_403_266,
     },
   ],
@@ -44,11 +50,12 @@ const RELEASE_JSON = {
 beforeAll(() => {
   vi.stubGlobal(
     "fetch",
-    vi.fn(async () =>
-      new Response(JSON.stringify([RELEASE_JSON]), {
-        status: 200,
-        headers: { "content-type": "application/json" },
-      })
+    vi.fn(
+      async () =>
+        new Response(JSON.stringify([RELEASE_JSON]), {
+          status: 200,
+          headers: { "content-type": "application/json" },
+        })
     )
   );
 });
@@ -147,7 +154,11 @@ describe("filterOtherBuildsForWorker", () => {
     const rows = other.flatMap((r) => r.assets.map((x) => x.name));
     // cuda (the worker's own backend), linux and arm64 are excluded; the older
     // vulkan zip is a duplicate variant of the newer one and is dropped.
-    expect(rows).toEqual(["llama-b2-bin-win-cpu-x64.zip", "llama-b2-bin-win-vulkan-x64.zip", "llama-b1-bin-win-sycl-x64.zip"]);
+    expect(rows).toEqual([
+      "llama-b2-bin-win-cpu-x64.zip",
+      "llama-b2-bin-win-vulkan-x64.zip",
+      "llama-b1-bin-win-sycl-x64.zip",
+    ]);
   });
 
   it("carries cudart pairings for CUDA builds offered on a non-CUDA worker", async () => {
@@ -166,7 +177,10 @@ describe("getReleases refresh", () => {
     const gate = new Promise<void>((r) => (release = r));
     const fetchMock = vi.fn(async (_url: string, _init?: RequestInit) => {
       await gate;
-      return new Response(JSON.stringify([RELEASE_JSON]), { status: 200, headers: { "content-type": "application/json" } });
+      return new Response(JSON.stringify([RELEASE_JSON]), {
+        status: 200,
+        headers: { "content-type": "application/json" },
+      });
     });
     vi.stubGlobal("fetch", fetchMock);
     const { getReleases } = await import("./github-releases.js");

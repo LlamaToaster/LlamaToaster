@@ -17,10 +17,7 @@ export function Tooltip({ text, children }: { text: string; children: ReactNode 
   function show() {
     const rect = ref.current?.getBoundingClientRect();
     if (!rect) return;
-    const left = Math.min(
-      Math.max(TOOLTIP_MARGIN, rect.left),
-      window.innerWidth - TOOLTIP_MAX_WIDTH - TOOLTIP_MARGIN
-    );
+    const left = Math.min(Math.max(TOOLTIP_MARGIN, rect.left), window.innerWidth - TOOLTIP_MAX_WIDTH - TOOLTIP_MARGIN);
     setPos({ top: rect.bottom + 6, left });
   }
 

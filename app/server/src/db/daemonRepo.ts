@@ -12,7 +12,12 @@ import {
   type SamplingSettings,
   type SettingValues,
 } from "../../../../shared/daemonSettings.js";
-import type { DaemonActualLoad, DaemonApiKeyInfo, DaemonConfig, DaemonModelSettings } from "../../../../shared/daemonTypes.js";
+import type {
+  DaemonActualLoad,
+  DaemonApiKeyInfo,
+  DaemonConfig,
+  DaemonModelSettings,
+} from "../../../../shared/daemonTypes.js";
 import type { DaemonEndpoint, DaemonUsageRow } from "../../../../shared/daemonUsage.js";
 
 export const USAGE_RETENTION_DAYS = 90;
@@ -61,10 +66,12 @@ function parseJson<T>(raw: string | null | undefined, fallback: T): T {
 export const daemonRepo = {
   getGateway(workerId: string): { gateway: GatewaySettings; version: number } | null {
     const row = getDb().prepare(`SELECT version, gateway_json FROM daemon_config WHERE worker_id = ?`).get(workerId) as
-      | { version: number; gateway_json: string }
-      | undefined;
+      { version: number; gateway_json: string } | undefined;
     if (!row) return null;
-    return { gateway: { ...DEFAULT_GATEWAY, ...parseJson<Partial<GatewaySettings>>(row.gateway_json, {}) }, version: row.version };
+    return {
+      gateway: { ...DEFAULT_GATEWAY, ...parseJson<Partial<GatewaySettings>>(row.gateway_json, {}) },
+      version: row.version,
+    };
   },
 
   /** Any change the worker must hear about goes through here. */
@@ -79,7 +86,8 @@ export const daemonRepo = {
          gateway_json = COALESCE(?, gateway_json),
          updated_at = excluded.updated_at`
     ).run(workerId, JSON.stringify(gateway ?? DEFAULT_GATEWAY), now, gateway ? JSON.stringify(gateway) : null);
-    return (db.prepare(`SELECT version FROM daemon_config WHERE worker_id = ?`).get(workerId) as { version: number }).version;
+    return (db.prepare(`SELECT version FROM daemon_config WHERE worker_id = ?`).get(workerId) as { version: number })
+      .version;
   },
 
   /** What the worker runs on. Null until the owner has used the page: until then a
@@ -97,36 +105,55 @@ export const daemonRepo = {
   },
 
   activeKeyHashes(workerId: string): string[] {
-    const rows = getDb().prepare(`SELECT sha256 FROM daemon_api_keys WHERE worker_id = ? AND revoked_at IS NULL`).all(workerId) as { sha256: string }[];
+    const rows = getDb()
+      .prepare(`SELECT sha256 FROM daemon_api_keys WHERE worker_id = ? AND revoked_at IS NULL`)
+      .all(workerId) as { sha256: string }[];
     return rows.map((r) => r.sha256);
   },
 
   listKeys(workerId: string): DaemonApiKeyInfo[] {
     return getDb()
-      .prepare(`SELECT id, name, prefix, created_at, revoked_at FROM daemon_api_keys WHERE worker_id = ? ORDER BY created_at DESC`)
+      .prepare(
+        `SELECT id, name, prefix, created_at, revoked_at FROM daemon_api_keys WHERE worker_id = ? ORDER BY created_at DESC`
+      )
       .all(workerId) as DaemonApiKeyInfo[];
   },
 
   /** The only place the key exists in the clear: returned once, stored hashed. */
   createKey(workerId: string, name: string): { info: DaemonApiKeyInfo; key: string } {
     const key = `lt-${randomBytes(32).toString("base64url")}`;
-    const info: DaemonApiKeyInfo = { id: randomUUID(), name, prefix: key.slice(0, 10), created_at: Date.now(), revoked_at: null };
+    const info: DaemonApiKeyInfo = {
+      id: randomUUID(),
+      name,
+      prefix: key.slice(0, 10),
+      created_at: Date.now(),
+      revoked_at: null,
+    };
     getDb()
-      .prepare(`INSERT INTO daemon_api_keys (id, worker_id, name, prefix, sha256, created_at) VALUES (?, ?, ?, ?, ?, ?)`)
+      .prepare(
+        `INSERT INTO daemon_api_keys (id, worker_id, name, prefix, sha256, created_at) VALUES (?, ?, ?, ?, ?, ?)`
+      )
       .run(info.id, workerId, name, info.prefix, createHash("sha256").update(key).digest("hex"), info.created_at);
     this.bumpConfig(workerId);
     return { info, key };
   },
 
   countActiveKeys(workerId: string): number {
-    return (getDb().prepare(`SELECT COUNT(*) AS n FROM daemon_api_keys WHERE worker_id = ? AND revoked_at IS NULL`).get(workerId) as { n: number }).n;
+    return (
+      getDb()
+        .prepare(`SELECT COUNT(*) AS n FROM daemon_api_keys WHERE worker_id = ? AND revoked_at IS NULL`)
+        .get(workerId) as { n: number }
+    ).n;
   },
 
   /** Always succeeds, even for the last key on an open endpoint: revoking must never
    * be blocked. The endpoint falls back to this machine only, instead of staying open. */
   revokeKey(workerId: string, keyId: string): boolean {
     const db = getDb();
-    const changed = db.prepare(`UPDATE daemon_api_keys SET revoked_at = ? WHERE id = ? AND worker_id = ? AND revoked_at IS NULL`).run(Date.now(), keyId, workerId).changes > 0;
+    const changed =
+      db
+        .prepare(`UPDATE daemon_api_keys SET revoked_at = ? WHERE id = ? AND worker_id = ? AND revoked_at IS NULL`)
+        .run(Date.now(), keyId, workerId).changes > 0;
     if (!changed) return false;
     const stored = this.getGateway(workerId);
     if (stored && !isLoopbackHost(stored.gateway.host) && this.countActiveKeys(workerId) === 0) {
@@ -139,8 +166,18 @@ export const daemonRepo = {
 
   getModelSettings(workerId: string, modelId: string): DaemonModelSettings | null {
     const row = getDb()
-      .prepare(`SELECT settings_json, sampling_json, alias, mmproj_filename, draft_model_id FROM daemon_model_settings WHERE worker_id = ? AND model_id = ?`)
-      .get(workerId, modelId) as { settings_json: string; sampling_json: string; alias: string | null; mmproj_filename: string | null; draft_model_id: string | null } | undefined;
+      .prepare(
+        `SELECT settings_json, sampling_json, alias, mmproj_filename, draft_model_id FROM daemon_model_settings WHERE worker_id = ? AND model_id = ?`
+      )
+      .get(workerId, modelId) as
+      | {
+          settings_json: string;
+          sampling_json: string;
+          alias: string | null;
+          mmproj_filename: string | null;
+          draft_model_id: string | null;
+        }
+      | undefined;
     if (!row) return null;
     return {
       settings: parseJson<SettingValues>(row.settings_json, {}),
@@ -164,7 +201,16 @@ export const daemonRepo = {
            draft_model_id = excluded.draft_model_id,
            updated_at = excluded.updated_at`
       )
-      .run(workerId, modelId, JSON.stringify(s.settings), JSON.stringify(s.sampling), s.alias, s.mmproj_filename, s.draft_model_id, Date.now());
+      .run(
+        workerId,
+        modelId,
+        JSON.stringify(s.settings),
+        JSON.stringify(s.sampling),
+        s.alias,
+        s.mmproj_filename,
+        s.draft_model_id,
+        Date.now()
+      );
   },
 
   saveSampling(workerId: string, modelId: string, sampling: SamplingSettings): void {
@@ -178,17 +224,36 @@ export const daemonRepo = {
   },
 
   hasLoad(workerId: string, loadHash: string): boolean {
-    return !!getDb().prepare(`SELECT 1 FROM daemon_loads WHERE worker_id = ? AND load_hash = ?`).get(workerId, loadHash);
+    return !!getDb()
+      .prepare(`SELECT 1 FROM daemon_loads WHERE worker_id = ? AND load_hash = ?`)
+      .get(workerId, loadHash);
   },
 
-  recordLoad(workerId: string, load: { load_hash: string; model_id: string; build_tag: string | null; settings: SettingValues; actual: DaemonActualLoad | null }): void {
+  recordLoad(
+    workerId: string,
+    load: {
+      load_hash: string;
+      model_id: string;
+      build_tag: string | null;
+      settings: SettingValues;
+      actual: DaemonActualLoad | null;
+    }
+  ): void {
     getDb()
       .prepare(
         `INSERT INTO daemon_loads (worker_id, load_hash, model_id, build_tag, settings_json, actual_json, first_seen)
          VALUES (?, ?, ?, ?, ?, ?, ?)
          ON CONFLICT(worker_id, load_hash) DO UPDATE SET actual_json = COALESCE(excluded.actual_json, actual_json)`
       )
-      .run(workerId, load.load_hash, load.model_id, load.build_tag, JSON.stringify(load.settings), load.actual ? JSON.stringify(load.actual) : null, Date.now());
+      .run(
+        workerId,
+        load.load_hash,
+        load.model_id,
+        load.build_tag,
+        JSON.stringify(load.settings),
+        load.actual ? JSON.stringify(load.actual) : null,
+        Date.now()
+      );
     // Oldest go first. A real machine never gets near this; the hash is reported by
     // the worker, so a broken or hostile one could otherwise add rows forever.
     getDb()
@@ -206,7 +271,15 @@ export const daemonRepo = {
                 (SELECT COUNT(*) FROM daemon_usage u WHERE u.worker_id = l.worker_id AND u.load_hash = l.load_hash) AS requests
          FROM daemon_loads l WHERE l.worker_id = ? AND l.model_id = ? ORDER BY l.first_seen DESC LIMIT 50`
       )
-      .all(workerId, modelId) as { load_hash: string; model_id: string; build_tag: string | null; settings_json: string; actual_json: string | null; first_seen: number; requests: number }[];
+      .all(workerId, modelId) as {
+      load_hash: string;
+      model_id: string;
+      build_tag: string | null;
+      settings_json: string;
+      actual_json: string | null;
+      first_seen: number;
+      requests: number;
+    }[];
     return rows.map((r) => ({
       load_hash: r.load_hash,
       model_id: r.model_id,
@@ -231,21 +304,42 @@ export const daemonRepo = {
     db.transaction(() => {
       for (const r of rows) {
         stmt.run(
-          workerId, r.id, r.at, r.model_id, r.load_hash, r.endpoint, r.stream ? 1 : 0, r.status, r.cancelled ? 1 : 0,
-          r.processed_tokens, r.cached_tokens, r.generated_tokens, r.prompt_ms, r.predicted_ms, r.total_ms, r.concurrency, r.watched ? 1 : 0
+          workerId,
+          r.id,
+          r.at,
+          r.model_id,
+          r.load_hash,
+          r.endpoint,
+          r.stream ? 1 : 0,
+          r.status,
+          r.cancelled ? 1 : 0,
+          r.processed_tokens,
+          r.cached_tokens,
+          r.generated_tokens,
+          r.prompt_ms,
+          r.predicted_ms,
+          r.total_ms,
+          r.concurrency,
+          r.watched ? 1 : 0
         );
       }
     })();
   },
 
   /** Newest first. */
-  listUsage(workerId: string, modelId: string, opts: { since: number; loadHash?: string | null; limit: number }): DaemonUsageRow[] {
+  listUsage(
+    workerId: string,
+    modelId: string,
+    opts: { since: number; loadHash?: string | null; limit: number }
+  ): DaemonUsageRow[] {
     const hashClause = opts.loadHash ? "AND load_hash = ?" : "";
     const args: (string | number)[] = [workerId, modelId, opts.since];
     if (opts.loadHash) args.push(opts.loadHash);
     args.push(opts.limit);
     const rows = getDb()
-      .prepare(`SELECT * FROM daemon_usage WHERE worker_id = ? AND model_id = ? AND at >= ? ${hashClause} ORDER BY at DESC LIMIT ?`)
+      .prepare(
+        `SELECT * FROM daemon_usage WHERE worker_id = ? AND model_id = ? AND at >= ? ${hashClause} ORDER BY at DESC LIMIT ?`
+      )
       .all(...args) as UsageDbRow[];
     return rows.map((r) => ({
       id: r.id,
@@ -269,7 +363,9 @@ export const daemonRepo = {
 
   clearUsage(workerId: string, modelId: string): number {
     const db = getDb();
-    const removed = db.prepare(`DELETE FROM daemon_usage WHERE worker_id = ? AND model_id = ?`).run(workerId, modelId).changes;
+    const removed = db
+      .prepare(`DELETE FROM daemon_usage WHERE worker_id = ? AND model_id = ?`)
+      .run(workerId, modelId).changes;
     db.prepare(`DELETE FROM daemon_loads WHERE worker_id = ? AND model_id = ?`).run(workerId, modelId);
     return removed;
   },
@@ -315,10 +411,15 @@ export const daemonRepo = {
     return { cancelledPending, claimedLoadIds: claimed.map((c) => c.id) };
   },
 
-  latestJob(workerId: string): { id: string; type: "daemon_load" | "daemon_unload"; status: string; error: string | null } | null {
+  latestJob(
+    workerId: string
+  ): { id: string; type: "daemon_load" | "daemon_unload"; status: string; error: string | null } | null {
     const row = getDb()
-      .prepare(`SELECT id, job_type, status, error FROM worker_jobs WHERE worker_id = ? AND job_type IN ('daemon_load', 'daemon_unload') ORDER BY created_at DESC, rowid DESC LIMIT 1`)
-      .get(workerId) as { id: string; job_type: "daemon_load" | "daemon_unload"; status: string; error: string | null } | undefined;
+      .prepare(
+        `SELECT id, job_type, status, error FROM worker_jobs WHERE worker_id = ? AND job_type IN ('daemon_load', 'daemon_unload') ORDER BY created_at DESC, rowid DESC LIMIT 1`
+      )
+      .get(workerId) as
+      { id: string; job_type: "daemon_load" | "daemon_unload"; status: string; error: string | null } | undefined;
     return row ? { id: row.id, type: row.job_type, status: row.status, error: row.error } : null;
   },
 };

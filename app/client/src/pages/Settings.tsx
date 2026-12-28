@@ -125,8 +125,7 @@ export function Settings() {
       <div>
         <h1 className="m-0 font-display text-[32px] font-semibold leading-tight text-fg">Settings</h1>
         <p className="mt-4 text-sm text-muted">
-          Account settings aren't available on this deployment — it isn't running with user
-          accounts enabled.
+          Account settings aren't available on this deployment — it isn't running with user accounts enabled.
         </p>
       </div>
     );
@@ -152,8 +151,8 @@ export function Settings() {
       <section className="mt-8">
         <h2 className="text-sm font-semibold text-fg">Connected accounts</h2>
         <p className="mt-1 text-sm text-muted">
-          Sign-in providers linked to this account. Linking a new one attaches it here rather than
-          creating a separate account.
+          Sign-in providers linked to this account. Linking a new one attaches it here rather than creating a separate
+          account.
         </p>
         <div className="mt-3 flex flex-col gap-2">
           {identities === null ? (
@@ -192,13 +191,13 @@ export function Settings() {
         <section className="mt-8">
           <h2 className="text-sm font-semibold text-fg">Community benchmark data</h2>
           <p className="mt-1 text-sm text-muted">
-            While this is on, your tests count towards the averages other users can ask the AI assistant
-            for: GPU model, platform, backend, model and results, never your name, account or hostname. An
-            average may come from a single machine, so a rare GPU could be recognizable.
+            While this is on, your tests count towards the averages other users can ask the AI assistant for: GPU model,
+            platform, backend, model and results, never your name, account or hostname. An average may come from a
+            single machine, so a rare GPU could be recognizable.
           </p>
           <p className="mt-2 text-sm text-muted">
-            Turning it off takes all your tests out of those averages. They stay in your account, where the
-            operator of this server can still see them.
+            Turning it off takes all your tests out of those averages. They stay in your account, where the operator of
+            this server can still see them.
           </p>
           {!appSettings.communityUserChoiceAllowed && (
             <p className="mt-2 text-sm text-muted">
@@ -215,9 +214,7 @@ export function Settings() {
               aria-checked={shareBenchmarks ?? false}
               aria-label="Contribute to the community benchmark database"
               onClick={() => void handleToggleShareBenchmarks()}
-              disabled={
-                shareBenchmarks === null || (!shareBenchmarks && !appSettings.communityUserChoiceAllowed)
-              }
+              disabled={shareBenchmarks === null || (!shareBenchmarks && !appSettings.communityUserChoiceAllowed)}
               className={`relative h-6 w-11 flex-none rounded-full transition-colors disabled:opacity-50 ${
                 shareBenchmarks ? "bg-accent" : "bg-white/10"
               }`}
@@ -270,7 +267,8 @@ export function Settings() {
                     )}
                   </div>
                   <div className="text-xs text-muted">
-                    Last active {formatRelativeTime(s.lastSeenAt ? new Date(s.lastSeenAt).toISOString() : null) ?? "just now"} ·
+                    Last active{" "}
+                    {formatRelativeTime(s.lastSeenAt ? new Date(s.lastSeenAt).toISOString() : null) ?? "just now"} ·
                     Created {formatRelativeTime(new Date(s.createdAt).toISOString()) ?? "recently"}
                   </div>
                 </div>
@@ -296,9 +294,9 @@ export function Settings() {
         <section className="mt-8">
           <h2 className="text-sm font-semibold text-danger">Danger zone</h2>
           <p className="mt-1 text-sm text-muted">
-            Permanently deletes your account: every linked sign-in, active session, machine, test, and
-            result. Models you registered stay in the shared catalog for other users, just no longer
-            attributed to you. This cannot be undone —{" "}
+            Permanently deletes your account: every linked sign-in, active session, machine, test, and result. Models
+            you registered stay in the shared catalog for other users, just no longer attributed to you. This cannot be
+            undone —{" "}
             <a href="/api/results/export?format=csv" className="text-accent hover:underline">
               export your results first
             </a>{" "}

@@ -8,12 +8,7 @@
 // consistently -- no caller should call bare fetch() for huggingface.co.
 
 import { extraQuant } from "../../../shared/quantName.js";
-import {
-  acquireRateLimitSlot,
-  getHfAuthHeaders,
-  parse429WaitSeconds,
-  recordRateLimit,
-} from "./hf-rate-limit.js";
+import { acquireRateLimitSlot, getHfAuthHeaders, parse429WaitSeconds, recordRateLimit } from "./hf-rate-limit.js";
 import { log } from "./log.js";
 
 export interface HfSearchResult {
@@ -295,7 +290,8 @@ export async function listHfGgufFiles(
   onMoved?: (newRepoId: string) => void
 ): Promise<HfFileEntry[]> {
   const encRepo = repoId.split("/").map(encodeURIComponent).join("/");
-  let url: string | null = `https://huggingface.co/api/models/${encRepo}/tree/${encodeURIComponent(revision)}?recursive=true`;
+  let url: string | null =
+    `https://huggingface.co/api/models/${encRepo}/tree/${encodeURIComponent(revision)}?recursive=true`;
   const files: HfFileEntry[] = [];
   // The tree endpoint paginates via Link header (default ~1000 entries/page,
   // like huggingface_hub's paginate()). A truncated tree would make the

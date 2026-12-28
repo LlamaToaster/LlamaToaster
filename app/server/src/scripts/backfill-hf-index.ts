@@ -140,9 +140,7 @@ async function fetchAllHfRepoIds(): Promise<Set<string>> {
 }
 
 function readDbRepoIds(): Set<string> {
-  const rows = getDb()
-    .prepare("SELECT DISTINCT repo_id FROM hf_gguf_index")
-    .all() as { repo_id: string }[];
+  const rows = getDb().prepare("SELECT DISTINCT repo_id FROM hf_gguf_index").all() as { repo_id: string }[];
   return new Set(rows.map((r) => r.repo_id));
 }
 
@@ -157,7 +155,9 @@ async function main(): Promise<void> {
   console.log(`[backfill] DB has ${dbIdsBefore.size} distinct repo_id before backfill`);
 
   const missing = [...hfIds].filter((id) => !dbIdsBefore.has(id));
-  console.log(`[backfill] missing from DB: ${missing.length} repos (${((missing.length / hfIds.size) * 100).toFixed(2)}%) -- scanning each now`);
+  console.log(
+    `[backfill] missing from DB: ${missing.length} repos (${((missing.length / hfIds.size) * 100).toFixed(2)}%) -- scanning each now`
+  );
 
   let indexed = 0;
   let scanned = 0;
@@ -176,7 +176,9 @@ async function main(): Promise<void> {
     }
     scanned++;
     if (scanned % 100 === 0) {
-      console.log(`[backfill] progress: ${scanned}/${missing.length} scanned, ${indexed} files indexed so far, ${errors} errors`);
+      console.log(
+        `[backfill] progress: ${scanned}/${missing.length} scanned, ${indexed} files indexed so far, ${errors} errors`
+      );
     }
   }
 

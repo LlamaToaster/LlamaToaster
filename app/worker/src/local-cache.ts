@@ -95,7 +95,9 @@ export class LocalModelCache {
     } catch (err) {
       // Read-only or permission error - fallback to in-memory DB to keep worker alive
       // Cache will be ephemeral but hashing will still work (just rehash each startup)
-      log.warn(`Failed to create cache dir ${this.cacheDir}: ${err instanceof Error ? err.message : String(err)} - using in-memory cache`);
+      log.warn(
+        `Failed to create cache dir ${this.cacheDir}: ${err instanceof Error ? err.message : String(err)} - using in-memory cache`
+      );
       this.db = new Database(":memory:");
       this.db.pragma("foreign_keys = ON");
       this.createTables();
@@ -107,17 +109,27 @@ export class LocalModelCache {
     try {
       this.db = new Database(this.dbPath);
     } catch (err) {
-      log.warn(`Failed to open cache DB at ${this.dbPath}: ${err instanceof Error ? err.message : String(err)} - attempting recovery`);
+      log.warn(
+        `Failed to open cache DB at ${this.dbPath}: ${err instanceof Error ? err.message : String(err)} - attempting recovery`
+      );
       try {
         // Try to delete corrupted file and recreate
         const { unlinkSync } = await import("node:fs");
-        try { unlinkSync(this.dbPath); } catch {}
-        try { unlinkSync(`${this.dbPath}-wal`); } catch {}
-        try { unlinkSync(`${this.dbPath}-shm`); } catch {}
+        try {
+          unlinkSync(this.dbPath);
+        } catch {}
+        try {
+          unlinkSync(`${this.dbPath}-wal`);
+        } catch {}
+        try {
+          unlinkSync(`${this.dbPath}-shm`);
+        } catch {}
         this.db = new Database(this.dbPath);
         log.info(`Cache DB recovered by deleting corrupted file`);
       } catch (recoveryErr) {
-        log.error(`Cache recovery failed: ${recoveryErr instanceof Error ? recoveryErr.message : String(recoveryErr)} - using in-memory`);
+        log.error(
+          `Cache recovery failed: ${recoveryErr instanceof Error ? recoveryErr.message : String(recoveryErr)} - using in-memory`
+        );
         this.db = new Database(":memory:");
       }
     }
@@ -315,9 +327,7 @@ export class LocalModelCache {
   async getAll(): Promise<LocalCacheEntry[]> {
     if (!this.db) throw new Error("Database not initialized");
 
-    const rows = this.db
-      .prepare(`SELECT ${LocalModelCache.SELECT_COLS} FROM local_model_cache`)
-      .all();
+    const rows = this.db.prepare(`SELECT ${LocalModelCache.SELECT_COLS} FROM local_model_cache`).all();
 
     return (rows as Parameters<LocalModelCache["mapRow"]>[0][]).map((r) => this.mapRow(r));
   }

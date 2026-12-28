@@ -278,9 +278,7 @@ export function isPinnedRefusalLine(line: string): boolean {
   return line.search(PINNED_REFUSAL_SIZED_RE) >= 0 || line.search(PINNED_REFUSAL_UNSIZED_RE) >= 0;
 }
 
-export function parseGpuBufferReport(
-  stderr: string
-): {
+export function parseGpuBufferReport(stderr: string): {
   deviceMib: number;
   contextMib: number;
   byDeviceMib: Record<string, number>;
@@ -333,7 +331,8 @@ export function parseGpuBufferReport(
   // Refused chunks were reported under <backend>_Host but live in ordinary RAM.
   const pinnedRefusedMib = [...stderr.matchAll(PINNED_REFUSAL_SIZED_RE)].reduce((sum, m) => sum + Number(m[1]), 0);
   const pinnedRefusalsUnsized = (stderr.match(PINNED_REFUSAL_UNSIZED_RE) ?? []).length;
-  if (pinnedRefusedMib === 0 && pinnedRefusalsUnsized === 0) return { deviceMib, contextMib, byDeviceMib, hostPinnedMib, cpuMappedMib };
+  if (pinnedRefusedMib === 0 && pinnedRefusalsUnsized === 0)
+    return { deviceMib, contextMib, byDeviceMib, hostPinnedMib, cpuMappedMib };
   return {
     deviceMib,
     contextMib,

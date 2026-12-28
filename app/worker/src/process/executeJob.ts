@@ -50,11 +50,7 @@ export const JOB_NEEDS_GPU_TO_ITSELF: Record<SerialQueueJob["type"], boolean> = 
 };
 
 export function jobInitialPhase(type: QueueJob["type"]): ActiveJobReport["phase"] {
-  return type === "download_model"
-    ? "downloading"
-    : type === "fit_check"
-      ? "benchmarking"
-      : "loading";
+  return type === "download_model" ? "downloading" : type === "fit_check" ? "benchmarking" : "loading";
 }
 
 export type JobExecutor = ReturnType<typeof createJobExecutor>;
@@ -78,7 +74,6 @@ export function createJobExecutor({
   updateJobReport: Activity["updateJobReport"];
   authToken: WorkerAuth["authToken"];
 }) {
-
   // Only asks: the queue loop exits once this job's outcome has been reported. A fixed
   // delay here could beat a slow report, and the job would then be handed out
   // again and stop the worker's next run as well.
@@ -106,13 +101,7 @@ export function createJobExecutor({
 
   async function executeRefreshModelsJob(): Promise<void> {
     log.info("Starting model directory refresh via job queue");
-    await runStartupReconciliation(
-      config.model_dir,
-      localModelCache,
-      config.url,
-      authToken,
-      config.raw_json_dir
-    );
+    await runStartupReconciliation(config.model_dir, localModelCache, config.url, authToken, config.raw_json_dir);
     log.info("Model directory refresh completed");
   }
 

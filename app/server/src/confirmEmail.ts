@@ -29,7 +29,10 @@ const FONTS = [
   ["Barlow", 600, "barlow-600"],
   ["Barlow Condensed", 600, "barlow-condensed-600"],
 ]
-  .map(([family, weight, file]) => `@font-face{font-family:"${family}";font-weight:${weight};src:url("${SITE}/assets/fonts/${file}.woff2") format("woff2")}`)
+  .map(
+    ([family, weight, file]) =>
+      `@font-face{font-family:"${family}";font-weight:${weight};src:url("${SITE}/assets/fonts/${file}.woff2") format("woff2")}`
+  )
   .join("\n");
 
 // The signup confirmation. It says who is writing and why, and shows the address
@@ -37,14 +40,20 @@ const FONTS = [
 // The brand name is text, so it is there even while images are blocked.
 export function confirmEmail(to: string, confirmUrl: string, unsubUrl: string): MailMessage {
   const slogan = ["You can run AI on your hardware.", "Even if it's a toaster."];
-  const why = "You signed up on llamatoaster.com. Confirm your email, and we'll write when the full app is ready or a new version is out. No spam.";
+  const why =
+    "You signed up on llamatoaster.com. Confirm your email, and we'll write when the full app is ready or a new version is out. No spam.";
   const ignore = "The link works for 24 hours. Didn't sign up? Just ignore this email.";
   const meanwhile = "Meanwhile, the free browser extension shows which model and quant fit your machine.";
   const url = escapeHtml(confirmUrl);
-  const link = (href: string, label: string) => `<a href="${href}" style="color:${C.faint};text-decoration:none">${label}</a>`;
+  const link = (href: string, label: string) =>
+    `<a href="${href}" style="color:${C.faint};text-decoration:none">${label}</a>`;
   // Mail clients turn a bare domain into a link of their own, in blue.
-  const whyHtml = why.replace("llamatoaster.com", `<a href="${SITE}" style="color:${C.amber};text-decoration:none">llamatoaster.com</a>`);
-  const cell = (content: string) => `<td align="center" style="${BODY};font-size:14px;line-height:1.4;white-space:nowrap">${content}</td>`;
+  const whyHtml = why.replace(
+    "llamatoaster.com",
+    `<a href="${SITE}" style="color:${C.amber};text-decoration:none">llamatoaster.com</a>`
+  );
+  const cell = (content: string) =>
+    `<td align="center" style="${BODY};font-size:14px;line-height:1.4;white-space:nowrap">${content}</td>`;
 
   return {
     to,

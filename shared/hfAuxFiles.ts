@@ -27,8 +27,10 @@ export const HF_AUX_KINDS: Record<HfAuxKind, AuxKindInfo> = {
     label: "MTP",
     tooltips: {
       neutral: "Built with Multi-Token Prediction (MTP) to speed up inference.",
-      model: "Includes a Multi-Token Prediction (MTP) head, which predicts several tokens at once to speed up inference.",
-      standalone: "Multi-Token Prediction (MTP) head: an auxiliary module that speeds up inference, not a standalone model.",
+      model:
+        "Includes a Multi-Token Prediction (MTP) head, which predicts several tokens at once to speed up inference.",
+      standalone:
+        "Multi-Token Prediction (MTP) head: an auxiliary module that speeds up inference, not a standalone model.",
     },
   },
   dflash: {
@@ -37,7 +39,8 @@ export const HF_AUX_KINDS: Record<HfAuxKind, AuxKindInfo> = {
     tooltips: {
       neutral: "Built with a DFlash draft model to speed up inference through speculative decoding.",
       model: "Includes a DFlash draft model, which speeds up inference through speculative decoding.",
-      standalone: "DFlash draft model: an auxiliary model that speeds up inference through speculative decoding, not a standalone model.",
+      standalone:
+        "DFlash draft model: an auxiliary model that speeds up inference through speculative decoding, not a standalone model.",
     },
   },
   dspark: {
@@ -46,7 +49,8 @@ export const HF_AUX_KINDS: Record<HfAuxKind, AuxKindInfo> = {
     tooltips: {
       neutral: "Built with a DSpark draft model to speed up inference through speculative decoding.",
       model: "Includes a DSpark draft model, which speeds up inference through speculative decoding.",
-      standalone: "DSpark draft model: an auxiliary model that speeds up inference through speculative decoding, not a standalone model.",
+      standalone:
+        "DSpark draft model: an auxiliary model that speeds up inference through speculative decoding, not a standalone model.",
     },
   },
 };
@@ -59,7 +63,8 @@ const EAGLE3: AuxKindInfo = {
   tooltips: {
     neutral: "Built with an EAGLE3 draft model to speed up inference through speculative decoding.",
     model: "Includes an EAGLE3 draft model, which speeds up inference through speculative decoding.",
-    standalone: "EAGLE3 draft model: an auxiliary model that speeds up inference through speculative decoding, not a standalone model.",
+    standalone:
+      "EAGLE3 draft model: an auxiliary model that speeds up inference through speculative decoding, not a standalone model.",
   },
 };
 
@@ -107,7 +112,14 @@ const MTP_HEAD_NAME = /(^|\/)mtp[-_.]/i;
  * DFlash/DSpark drafts and lone MTP heads. A file with no tag is a model. */
 export function auxTags(chips: { path: string; sizeBytes: number; level: string }[]): Map<string, AuxTag> {
   const out = new Map<string, AuxTag>();
-  const ours = (path: string, kind: AuxKind) => out.set(path, { kind, label: ALL_KINDS[kind].label, role: "standalone", tooltip: ALL_KINDS[kind].tooltips.standalone, byHf: false });
+  const ours = (path: string, kind: AuxKind) =>
+    out.set(path, {
+      kind,
+      label: ALL_KINDS[kind].label,
+      role: "standalone",
+      tooltip: ALL_KINDS[kind].tooltips.standalone,
+      byHf: false,
+    });
 
   if (chips.length > 0 && chips.every((c) => hfAuxKind(c.path))) {
     for (const c of chips) {
@@ -131,7 +143,13 @@ export function auxTags(chips: { path: string; sizeBytes: number; level: string 
       continue;
     }
     const role = hfAuxRole(c.sizeBytes, perLevelMax.get(c.level) ?? min);
-    out.set(c.path, { kind, label: HF_AUX_KINDS[kind].label, role, tooltip: HF_AUX_KINDS[kind].tooltips[role], byHf: true });
+    out.set(c.path, {
+      kind,
+      label: HF_AUX_KINDS[kind].label,
+      role,
+      tooltip: HF_AUX_KINDS[kind].tooltips[role],
+      byHf: true,
+    });
   }
   return out;
 }

@@ -47,10 +47,10 @@ export function ComparisonView({ comparisonId }: { comparisonId: string }) {
     <div className="flex flex-col gap-4">
       {data.drifted_members.length > 0 && (
         <p className="rounded-lg border border-danger/40 bg-danger-bg px-3.5 py-2.5 text-xs leading-relaxed text-danger">
-          <b>{data.drifted_members.length} member(s) drifted.</b> The interesting variable in a comparison is the
-          model file, so everything else is held fixed — same machine, build, backend, GPU, flags, repeats and
-          methodology version. A drifted member fails loudly rather than shifting the conclusion; the members that
-          finished cleanly below stay comparable with each other.
+          <b>{data.drifted_members.length} member(s) drifted.</b> The interesting variable in a comparison is the model
+          file, so everything else is held fixed — same machine, build, backend, GPU, flags, repeats and methodology
+          version. A drifted member fails loudly rather than shifting the conclusion; the members that finished cleanly
+          below stay comparable with each other.
         </p>
       )}
 
@@ -77,7 +77,10 @@ export function ComparisonView({ comparisonId }: { comparisonId: string }) {
                 <td className="px-3 py-2 text-muted">
                   {member.quant_label ?? "—"}
                   {member.file_sha256 && (
-                    <span className="ml-1 font-mono text-[9px] text-muted" title="file hash — identical labels on different files stay distinct rows">
+                    <span
+                      className="ml-1 font-mono text-[9px] text-muted"
+                      title="file hash — identical labels on different files stay distinct rows"
+                    >
                       {member.file_sha256.slice(0, 8)}
                     </span>
                   )}
@@ -124,9 +127,7 @@ export function ComparisonView({ comparisonId }: { comparisonId: string }) {
 
       {data.pareto.length > 0 && (
         <div className="border-t border-border pt-4">
-          <span className="text-[11px] font-semibold text-muted">
-            Pareto — speed × memory across models
-          </span>
+          <span className="text-[11px] font-semibold text-muted">Pareto — speed × memory across models</span>
           <div className="relative mt-3 h-48">
             {data.pareto.map((point) => (
               <span

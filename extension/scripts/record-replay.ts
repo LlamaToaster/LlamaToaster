@@ -19,12 +19,28 @@ import { CTX_PRESETS, MEMORY_PRESETS, replaySettings, snapshot, type ReplayExpec
 
 const MODELS: { repo: string; file: string; note: string }[] = [
   { repo: "unsloth/Qwen3-0.6B-GGUF", file: "Qwen3-0.6B-Q4_K_M.gguf", note: "small dense model" },
-  { repo: "bartowski/Llama-3.2-1B-Instruct-GGUF", file: "Llama-3.2-1B-Instruct-Q4_K_M.gguf", note: "dense, output tied to the token embedding" },
-  { repo: "unsloth/gemma-3-1b-it-GGUF", file: "gemma-3-1b-it-Q4_K_M.gguf", note: "sliding-window attention on most layers" },
+  {
+    repo: "bartowski/Llama-3.2-1B-Instruct-GGUF",
+    file: "Llama-3.2-1B-Instruct-Q4_K_M.gguf",
+    note: "dense, output tied to the token embedding",
+  },
+  {
+    repo: "unsloth/gemma-3-1b-it-GGUF",
+    file: "gemma-3-1b-it-Q4_K_M.gguf",
+    note: "sliding-window attention on most layers",
+  },
   { repo: "LiquidAI/LFM2-1.2B-GGUF", file: "LFM2-1.2B-Q4_K_M.gguf", note: "hybrid: convolution and attention layers" },
   { repo: "unsloth/Qwen3-30B-A3B-GGUF", file: "Qwen3-30B-A3B-Q4_K_M.gguf", note: "mixture of experts" },
-  { repo: "ggml-org/gpt-oss-20b-GGUF", file: "gpt-oss-20b-MXFP4.gguf", note: "mixture of experts, sliding-window layers, MXFP4" },
-  { repo: "unsloth/gpt-oss-120b-GGUF", file: "Q4_K_M/gpt-oss-120b-Q4_K_M-00001-of-00002.gguf", note: "split into two shards" },
+  {
+    repo: "ggml-org/gpt-oss-20b-GGUF",
+    file: "gpt-oss-20b-MXFP4.gguf",
+    note: "mixture of experts, sliding-window layers, MXFP4",
+  },
+  {
+    repo: "unsloth/gpt-oss-120b-GGUF",
+    file: "Q4_K_M/gpt-oss-120b-Q4_K_M-00001-of-00002.gguf",
+    note: "split into two shards",
+  },
 ];
 
 export interface ReplayCall {
@@ -81,7 +97,8 @@ async function headerFacts(repo: string, file: string, revision: string): Promis
 /** Two-space JSON, but arrays of numbers on one line: the tensor breakdown stays readable. */
 function format(value: unknown, indent = ""): string {
   if (Array.isArray(value)) {
-    if (value.every((x) => x === null || typeof x !== "object")) return `[${value.map((x) => JSON.stringify(x)).join(", ")}]`;
+    if (value.every((x) => x === null || typeof x !== "object"))
+      return `[${value.map((x) => JSON.stringify(x)).join(", ")}]`;
     const items = value.map((x) => `${indent}  ${format(x, indent + "  ")}`);
     return `[\n${items.join(",\n")}\n${indent}]`;
   }
@@ -100,10 +117,13 @@ async function record(root: string): Promise<void> {
     const revision = await commitOf(spec.repo);
     const facts = await headerFacts(spec.repo, spec.file, revision);
     models.push({ repo: spec.repo, file: spec.file, note: spec.note, revision, facts, calls: callsFor(facts) });
-    console.log(`recorded ${spec.repo} @ ${revision.slice(0, 7)}: ${facts.nLayer} layers, ${facts.fetchedBytes} header bytes read`);
+    console.log(
+      `recorded ${spec.repo} @ ${revision.slice(0, 7)}: ${facts.nLayer} layers, ${facts.fetchedBytes} header bytes read`
+    );
   }
   const fixtures: Fixtures = {
-    about: "Recorded by scripts/record-replay.ts from real Hugging Face headers. Do not edit by hand: run npm run record-replay.",
+    about:
+      "Recorded by scripts/record-replay.ts from real Hugging Face headers. Do not edit by hand: run npm run record-replay.",
     models,
   };
   writeFileSync(join(root, ...FIXTURES_PATH), format(fixtures) + "\n");

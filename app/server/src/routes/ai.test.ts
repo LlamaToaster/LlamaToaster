@@ -20,15 +20,14 @@ process.env.AI_MODEL = "test-model";
 
 let app: FastifyInstance;
 let baseUrl: string;
-let repo: typeof import("../db/repo.js")["repo"];
+let repo: (typeof import("../db/repo.js"))["repo"];
 
 // A minimal, valid OpenAI-compatible SSE stream: one content delta, then
 // [DONE] -- enough for the route's own streaming loop to reach a final
 // answer immediately, without ever calling a tool (no tool_choice:required
 // complications to simulate for a budget-focused test).
 function fakeProviderStream(): Response {
-  const body =
-    `data: ${JSON.stringify({ choices: [{ delta: { content: "hi" } }] })}\n\n` + `data: [DONE]\n\n`;
+  const body = `data: ${JSON.stringify({ choices: [{ delta: { content: "hi" } }] })}\n\n` + `data: [DONE]\n\n`;
   return new Response(body, { status: 200, headers: { "content-type": "text/event-stream" } });
 }
 
@@ -116,7 +115,11 @@ describe("GET /api/ai/status", () => {
   });
 
   it("reports the caller's own remaining quota when authenticated", async () => {
-    const user = repo.userRepo.upsertByIdentity("github", { providerUserId: "status-1", login: "status-user", avatarUrl: null });
+    const user = repo.userRepo.upsertByIdentity("github", {
+      providerUserId: "status-1",
+      login: "status-user",
+      avatarUrl: null,
+    });
     const { token } = repo.sessionRepo.create(user.id, { label: "test" });
     const res = await fetch(`${baseUrl}/api/ai/status`, { headers: authed(token) });
     const body = (await res.json()) as { quota?: { remainingHour: number; remainingDay: number } };
@@ -129,7 +132,9 @@ describe("POST /api/ai/chat -- message shape limits", () => {
     const messages = Array.from({ length: 41 }, (_, i) => ({ role: "user" as const, content: `m${i}` }));
     const res = await chat({ messages });
     expect(res.status).toBe(400);
-    expect((await res.json()) as { error: string }).toMatchObject({ error: expect.stringContaining("too many messages") });
+    expect((await res.json()) as { error: string }).toMatchObject({
+      error: expect.stringContaining("too many messages"),
+    });
   });
 
   it("400s a conversation whose total content exceeds the character budget", async () => {
@@ -194,8 +199,16 @@ describe("POST /api/ai/chat -- server owns the system prompt", () => {
 
 describe("POST /api/ai/chat -- per-user budget", () => {
   it("blocks with 429 once the hourly limit is reached, but a DIFFERENT user is unaffected", async () => {
-    const userA = repo.userRepo.upsertByIdentity("github", { providerUserId: "budget-a", login: "budget-a-user", avatarUrl: null });
-    const userB = repo.userRepo.upsertByIdentity("github", { providerUserId: "budget-b", login: "budget-b-user", avatarUrl: null });
+    const userA = repo.userRepo.upsertByIdentity("github", {
+      providerUserId: "budget-a",
+      login: "budget-a-user",
+      avatarUrl: null,
+    });
+    const userB = repo.userRepo.upsertByIdentity("github", {
+      providerUserId: "budget-b",
+      login: "budget-b-user",
+      avatarUrl: null,
+    });
     const sessionA = repo.sessionRepo.create(userA.id, { label: "a" });
     const sessionB = repo.sessionRepo.create(userB.id, { label: "b" });
 
@@ -223,7 +236,11 @@ describe("POST /api/ai/chat -- per-user budget", () => {
     vi.useFakeTimers({ toFake: ["Date"] });
     vi.setSystemTime(Date.UTC(now.getUTCFullYear(), now.getUTCMonth(), now.getUTCDate(), 3, 30));
     try {
-      const user = repo.userRepo.upsertByIdentity("github", { providerUserId: "budget-day", login: "budget-day-user", avatarUrl: null });
+      const user = repo.userRepo.upsertByIdentity("github", {
+        providerUserId: "budget-day",
+        login: "budget-day-user",
+        avatarUrl: null,
+      });
       const { token } = repo.sessionRepo.create(user.id, { label: "day" });
       const day = new Date().toISOString().slice(0, 10);
       const currentHour = new Date().getUTCHours();
@@ -255,7 +272,11 @@ describe("POST /api/ai/chat -- per-user budget", () => {
 
 describe("POST /api/ai/chat -- usage is only recorded for real calls, not rejected ones", () => {
   it("does not increment usage for a request rejected on message-shape grounds", async () => {
-    const user = repo.userRepo.upsertByIdentity("github", { providerUserId: "no-count", login: "no-count-user", avatarUrl: null });
+    const user = repo.userRepo.upsertByIdentity("github", {
+      providerUserId: "no-count",
+      login: "no-count-user",
+      avatarUrl: null,
+    });
     const { token } = repo.sessionRepo.create(user.id, { label: "no-count" });
     const day = new Date().toISOString().slice(0, 10);
     const before = repo.aiUsageRepo.getUserDayCount(user.id, day);
@@ -305,26 +326,44 @@ describe("POST /api/ai/chat -- community tools", () => {
     repo.appSettingsRepo.setCommunitySharingAllowed(true);
     // Five OTHER opted-in users sharing one exact group, plus the caller
     // themselves also in that same group (must be excluded, not counted).
-    const caller = repo.userRepo.upsertByIdentity("github", { providerUserId: "community-caller", login: "caller", avatarUrl: null });
+    const caller = repo.userRepo.upsertByIdentity("github", {
+      providerUserId: "community-caller",
+      login: "caller",
+      avatarUrl: null,
+    });
     const { token } = repo.sessionRepo.create(caller.id, { label: "community" });
     const db = (await import("../db/migrate.js")).getDb();
     const modelId = "route-test-model";
-    repo.registerModel({ id: modelId, filename: "route-test.gguf", size_bytes: 1, source: "huggingface", hf_repo: "org/route-test", hf_file: "route-test.gguf", metadata: {} });
-    db.prepare(`INSERT INTO hf_gguf_index (sha256, repo_id, filename, last_seen) VALUES (?, 'org/route-test', 'route-test.gguf', ?)`).run(modelId, Date.now());
+    repo.registerModel({
+      id: modelId,
+      filename: "route-test.gguf",
+      size_bytes: 1,
+      source: "huggingface",
+      hf_repo: "org/route-test",
+      hf_file: "route-test.gguf",
+      metadata: {},
+    });
+    db.prepare(
+      `INSERT INTO hf_gguf_index (sha256, repo_id, filename, last_seen) VALUES (?, 'org/route-test', 'route-test.gguf', ?)`
+    ).run(modelId, Date.now());
     const seedUserIds = [caller.id, "route-c1", "route-c2", "route-c3", "route-c4", "route-c5"];
     for (const uid of seedUserIds) {
       if (uid !== caller.id) {
-        db.prepare(`INSERT INTO users (id, display_name, share_benchmarks, created_at, updated_at) VALUES (?, ?, 1, ?, ?)`).run(
-          uid,
-          uid,
-          Date.now(),
-          Date.now()
-        );
+        db.prepare(
+          `INSERT INTO users (id, display_name, share_benchmarks, created_at, updated_at) VALUES (?, ?, 1, ?, ?)`
+        ).run(uid, uid, Date.now(), Date.now());
       }
       const workerId = `${uid}-worker`;
       db.prepare(
         `INSERT INTO workers (id, machine_id, display_name, hardware_json, created_at, updated_at) VALUES (?, ?, ?, ?, ?, ?)`
-      ).run(workerId, workerId, workerId, JSON.stringify({ platform: "linux", gpu: [{ model: "RTX 4090" }] }), Date.now(), Date.now());
+      ).run(
+        workerId,
+        workerId,
+        workerId,
+        JSON.stringify({ platform: "linux", gpu: [{ model: "RTX 4090" }] }),
+        Date.now(),
+        Date.now()
+      );
       const runId = `${uid}-run`;
       db.prepare(
         `INSERT INTO runs (id, worker_id, user_id, model_id, llama_cpp_backend, status, started_at) VALUES (?, ?, ?, ?, 'cuda', 'done', ?)`
@@ -334,7 +373,10 @@ describe("POST /api/ai/chat -- community tools", () => {
       ).run(`${runId}-result`, runId, uid, modelId, Date.now());
     }
 
-    pendingToolCall = { name: "get_community_aggregates", args: JSON.stringify({ model_id: modelId, backend: "cuda" }) };
+    pendingToolCall = {
+      name: "get_community_aggregates",
+      args: JSON.stringify({ model_id: modelId, backend: "cuda" }),
+    };
     const res = await chat({ messages: [{ role: "user", content: "aggregate please" }] }, authed(token));
     expect(res.status).toBe(200);
     await res.text();

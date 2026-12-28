@@ -83,7 +83,12 @@ export function shownError(err: unknown): string {
 }
 
 export class HeaderError extends Error {
-  constructor(message: string, readonly reason: "not_model" | "gated" | "not_found" | "not_gguf" | "too_large" | "http" | "unsupported" | "rate_limited", /** For "not_model": what the file is instead. */ readonly kind?: NotModelKind) {
+  constructor(
+    message: string,
+    readonly reason:
+      "not_model" | "gated" | "not_found" | "not_gguf" | "too_large" | "http" | "unsupported" | "rate_limited",
+    /** For "not_model": what the file is instead. */ readonly kind?: NotModelKind
+  ) {
     super(message);
   }
 }
@@ -189,7 +194,8 @@ function walkHeader(buf: Uint8Array, size: number): TensorWalk | LongValue | "mo
         if (sz == null) return null;
         need(sz);
         if (key === "general.alignment" && t === 4) alignment = view.getUint32(o, true) || 32;
-        if ((t === 4 || t === 5) && /\.(?:block_count|nextn_predict_layers)$/.test(key)) counts.set(key, view.getUint32(o, true));
+        if ((t === 4 || t === 5) && /\.(?:block_count|nextn_predict_layers)$/.test(key))
+          counts.set(key, view.getUint32(o, true));
         o += sz;
       }
     }
@@ -204,7 +210,14 @@ function walkHeader(buf: Uint8Array, size: number): TensorWalk | LongValue | "mo
       skip(4);
       tensors.push({ name, offset: u64(), rows: dims.at(-1) ?? 0, dims });
     }
-    return { headerEnd: Math.ceil(o / alignment) * alignment, architecture, type, blocks: counts.get(`${architecture}.block_count`) ?? null, mtpBlocks: counts.get(`${architecture}.nextn_predict_layers`) ?? null, tensors };
+    return {
+      headerEnd: Math.ceil(o / alignment) * alignment,
+      architecture,
+      type,
+      blocks: counts.get(`${architecture}.block_count`) ?? null,
+      mtpBlocks: counts.get(`${architecture}.nextn_predict_layers`) ?? null,
+      tensors,
+    };
   } catch (err) {
     if (err instanceof NeedMore) return "more";
     return null;
@@ -225,12 +238,22 @@ interface ShardHeader {
   skipped: number;
 }
 
-const tooLarge = (bytes: number) => new HeaderError(`This file's header is over ${Math.floor(bytes / 1e6)} MB, far more than usual. Click to read it.`, "too_large");
+const tooLarge = (bytes: number) =>
+  new HeaderError(
+    `This file's header is over ${Math.floor(bytes / 1e6)} MB, far more than usual. Click to read it.`,
+    "too_large"
+  );
 
 /** Range-reads one shard until its header ends: `firstChunk` bytes, then 2 MiB
  * steps, past any long value. A header over HEADER_MAX_BYTES is read only when
  * the user asked for it (`long`). */
-async function fetchShardHeader(url: string, firstChunk: number, onBytes: (n: number) => void, signal?: AbortSignal, long = false): Promise<ShardHeader> {
+async function fetchShardHeader(
+  url: string,
+  firstChunk: number,
+  onBytes: (n: number) => void,
+  signal?: AbortSignal,
+  long = false
+): Promise<ShardHeader> {
   let held = new Uint8Array(0);
   let skipped = 0;
   let size = NaN;
@@ -258,11 +281,13 @@ async function fetchShardHeader(url: string, firstChunk: number, onBytes: (n: nu
         try {
           res = await get();
         } catch (err) {
-          if (err instanceof TypeError) throw new HeaderError("Gated or private repo: accept its terms on Hugging Face while signed in", "gated");
+          if (err instanceof TypeError)
+            throw new HeaderError("Gated or private repo: accept its terms on Hugging Face while signed in", "gated");
           throw err;
         }
       }
-      if (res.status === 401 || res.status === 403) throw new HeaderError("Gated or private repo: accept its terms on Hugging Face while signed in", "gated");
+      if (res.status === 401 || res.status === 403)
+        throw new HeaderError("Gated or private repo: accept its terms on Hugging Face while signed in", "gated");
       if (res.status === 404) throw new HeaderError("File not found", "not_found");
       if (res.status === 429) throw new HeaderError(rateLimitError(res.headers), "rate_limited");
       if (res.status !== 206 && res.status !== 200) throw new HeaderError(`HTTP ${res.status}`, "http");
@@ -304,8 +329,10 @@ async function fetchShardHeader(url: string, firstChunk: number, onBytes: (n: nu
       if (!Number.isFinite(size)) throw new HeaderError("No file size in the response", "http");
       return { bytes: held, walk: { ...walk, headerEnd: walk.headerEnd + skipped }, size, fetched, skipped };
     }
-    if (body.length === 0 || (Number.isFinite(size) && held.length + skipped >= size)) throw new HeaderError("File ends inside its own header", "not_gguf");
-    if (held.length >= HEADER_MAX_BYTES) throw long ? new HeaderError("Header is too long to read", "unsupported") : tooLarge(HEADER_MAX_BYTES);
+    if (body.length === 0 || (Number.isFinite(size) && held.length + skipped >= size))
+      throw new HeaderError("File ends inside its own header", "not_gguf");
+    if (held.length >= HEADER_MAX_BYTES)
+      throw long ? new HeaderError("Header is too long to read", "unsupported") : tooLarge(HEADER_MAX_BYTES);
   }
 }
 
@@ -319,7 +346,13 @@ export interface FactsProgress {
 const tableReads = new Map<string, Promise<SeparateTable | null>>();
 
 /** The table in a file, or null when its header shows something else. */
-function readTable(url: string, path: string, bytes: number, onBytes: (n: number) => void, signal?: AbortSignal): Promise<SeparateTable | null> {
+function readTable(
+  url: string,
+  path: string,
+  bytes: number,
+  onBytes: (n: number) => void,
+  signal?: AbortSignal
+): Promise<SeparateTable | null> {
   const known = tableReads.get(url);
   if (known) return known;
   const read = fetchShardHeader(url, LATER_PART_CHUNK_BYTES, onBytes, signal).then(({ walk }) => {
@@ -337,7 +370,17 @@ function readTable(url: string, path: string, bytes: number, onBytes: (n: number
 export async function readModelFacts(
   repo: string,
   file: string,
-  opts: { revision?: string; /** The model's files when they are not simply its shards (fileMap.ts modelParts). */ parts?: string[]; /** Files that may be the model's separate table (fileMap.ts tableCandidates). */ tables?: { path: string; bytes: number }[]; onProgress?: (p: FactsProgress) => void; signal?: AbortSignal; /** Read a header over HEADER_MAX_BYTES too. */ long?: boolean } = {}
+  opts: {
+    revision?: string;
+    /** The model's files when they are not simply its shards (fileMap.ts modelParts). */ parts?: string[];
+    /** Files that may be the model's separate table (fileMap.ts tableCandidates). */ tables?: {
+      path: string;
+      bytes: number;
+    }[];
+    onProgress?: (p: FactsProgress) => void;
+    signal?: AbortSignal;
+    /** Read a header over HEADER_MAX_BYTES too. */ long?: boolean;
+  } = {}
 ): Promise<ModelFacts> {
   const shards = opts.parts ?? shardNames(file);
   let fetched = 0;
@@ -392,20 +435,35 @@ export async function readModelFacts(
     },
     CHUNK_BYTES
   );
-  if (info.n_layer == null || info.n_layer <= 0) throw new HeaderError(`Cannot size this model (${info.debugReason ?? "no layer count"})`, "unsupported");
+  if (info.n_layer == null || info.n_layer <= 0)
+    throw new HeaderError(`Cannot size this model (${info.debugReason ?? "no layer count"})`, "unsupported");
   if (info.unsupported) throw new HeaderError(`Not supported: ${info.unsupported}`, "unsupported");
   if (!info.kv_layout) throw new HeaderError("Cannot read this model's attention layout", "unsupported");
   // A part of a split model is counted with the parts read here (a shared table may be all that is missing).
-  const breakdown = shards.length > 1 || shardNames(file).length > 1 ? buildTensorLayerBreakdown(allTensors, info.n_layer, info.mtp_layers ?? 0, rowTablesReadLazily(first.walk.architecture), info.engram_heads ?? null) : info.tensor_layer_bytes;
+  const breakdown =
+    shards.length > 1 || shardNames(file).length > 1
+      ? buildTensorLayerBreakdown(
+          allTensors,
+          info.n_layer,
+          info.mtp_layers ?? 0,
+          rowTablesReadLazily(first.walk.architecture),
+          info.engram_heads ?? null
+        )
+      : info.tensor_layer_bytes;
   if (!breakdown) throw new HeaderError("Cannot read this model's tensor list", "unsupported");
 
-  if (shards.length < shardNames(file).length && !breakdown.row_tables_external) throw new HeaderError("A part of this model is not in the repo", "not_found");
+  if (shards.length < shardNames(file).length && !breakdown.row_tables_external)
+    throw new HeaderError("A part of this model is not in the repo", "not_found");
   let tables: SeparateTable[] | undefined;
   if (breakdown.row_tables_external) {
     const count = (n: number) => {
       fetched += n;
     };
-    const read = await Promise.all((opts.tables ?? []).slice(0, MAX_TABLES).map((t) => readTable(resolveUrl(repo, t.path, opts.revision), t.path, t.bytes, count, opts.signal)));
+    const read = await Promise.all(
+      (opts.tables ?? [])
+        .slice(0, MAX_TABLES)
+        .map((t) => readTable(resolveUrl(repo, t.path, opts.revision), t.path, t.bytes, count, opts.signal))
+    );
     tables = read.filter((t) => t != null).toSorted((a, b) => a.bytes - b.bytes);
   }
 

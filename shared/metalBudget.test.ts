@@ -45,11 +45,17 @@ describe("metalBudgetNote", () => {
 
 describe("resolveMetalBudget", () => {
   it("prefers what llama.cpp listed", () => {
-    expect(resolveMetalBudget({ totalMib: 32 * GIB, listedMib: 21845, wiredLimitMib: 28000 })).toEqual({ mib: 21845, source: "listed" });
+    expect(resolveMetalBudget({ totalMib: 32 * GIB, listedMib: 21845, wiredLimitMib: 28000 })).toEqual({
+      mib: 21845,
+      source: "listed",
+    });
   });
   it("uses a non-zero iogpu.wired_limit_mb next, capped at the installed RAM", () => {
     expect(resolveMetalBudget({ totalMib: 32 * GIB, wiredLimitMib: 28000 })).toEqual({ mib: 28000, source: "sysctl" });
-    expect(resolveMetalBudget({ totalMib: 16 * GIB, wiredLimitMib: 99999 })).toEqual({ mib: 16 * GIB, source: "sysctl" });
+    expect(resolveMetalBudget({ totalMib: 16 * GIB, wiredLimitMib: 99999 })).toEqual({
+      mib: 16 * GIB,
+      source: "sysctl",
+    });
   });
   it("treats a zero sysctl as the default and falls back to the estimate", () => {
     expect(resolveMetalBudget({ totalMib: 64 * GIB, wiredLimitMib: 0 })).toEqual({ mib: 48 * GIB, source: "estimate" });

@@ -39,11 +39,29 @@ describe("speedWorkload", () => {
 
 describe("args", () => {
   it("adds only what the base server args lack", () => {
-    expect(candidateExtraServerArgs(fitCand)).toEqual(["-ot", OT, "-tb", "6", "-C", "0x555", "-Cb", "0x555", "--cpu-strict", "1"]);
+    expect(candidateExtraServerArgs(fitCand)).toEqual([
+      "-ot",
+      OT,
+      "-tb",
+      "6",
+      "-C",
+      "0x555",
+      "-Cb",
+      "0x555",
+      "--cpu-strict",
+      "1",
+    ]);
     expect(candidateExtraServerArgs(baselineCandidate())).toEqual([]);
   });
   it("llama-bench wants ';' between -ot entries", () => {
-    const a = threadSweepBenchArgs(OT, { role: "t", kind: "default", label: "x", threads: 6, mask: "0x555", strict: true });
+    const a = threadSweepBenchArgs(OT, {
+      role: "t",
+      kind: "default",
+      label: "x",
+      threads: 6,
+      mask: "0x555",
+      strict: true,
+    });
     expect(a[1]).toBe(OT.replace(",", ";"));
     expect(a.slice(2)).toEqual(["-C", "0x555", "--cpu-strict", "1"]);
   });
@@ -52,7 +70,9 @@ describe("args", () => {
     expect(cmd).toContain(`-ot '${OT}'`);
     expect(cmd.startsWith("llama-server -m model.gguf -c 32768 -ngl 41 -fa on -ctk q8_0 -ctv q8_0")).toBe(true);
     expect(cmd.endsWith("--fit off")).toBe(true);
-    expect(serverCommandLine("model.gguf", 32768, fitCand, weightLoadFlags("b13412"))).toContain("--load-mode mlock --fit off");
+    expect(serverCommandLine("model.gguf", 32768, fitCand, weightLoadFlags("b13412"))).toContain(
+      "--load-mode mlock --fit off"
+    );
     expect(shellQuote("it's")).toBe(`'it'"'"'s'`);
   });
 });
@@ -60,7 +80,12 @@ describe("args", () => {
 describe("weightLoadFlags", () => {
   it("holds the weights as the measured server did", () => {
     expect(weightLoadFlags("b13412")).toEqual(["--load-mode", "mlock"]);
-    expect(weightLoadFlags("b13412-vulkan", [null, "rows were read from the file (--lazy-mode on)"])).toEqual(["--load-mode", "mlock", "--lazy-mode", "on"]);
+    expect(weightLoadFlags("b13412-vulkan", [null, "rows were read from the file (--lazy-mode on)"])).toEqual([
+      "--load-mode",
+      "mlock",
+      "--lazy-mode",
+      "on",
+    ]);
   });
   it("adds nothing for a build without the flag, or an unknown one", () => {
     expect(weightLoadFlags("b9058")).toEqual([]);
@@ -71,7 +96,12 @@ describe("weightLoadFlags", () => {
 describe("batch sizes", () => {
   it("the batch step measures each -ub with -b at least 2048, default included", () => {
     const list = batchCandidates(fitCand);
-    expect(list.map((c) => [c.b, c.ub])).toEqual([[2048, 256], [2048, 512], [2048, 1024], [2048, 2048]]);
+    expect(list.map((c) => [c.b, c.ub])).toEqual([
+      [2048, 256],
+      [2048, 512],
+      [2048, 1024],
+      [2048, 2048],
+    ]);
     expect(list.every((c) => c.ot === fitCand.ot && c.ctk === "q8_0")).toBe(true);
     expect(new Set(list.map(candidateKey)).size).toBe(4);
   });
@@ -86,8 +116,12 @@ describe("batch sizes", () => {
     const spec = { target_ctx: 32768, prompt_tokens: 4096, n_gen: 512, repeats: 3 };
     expect(validateSpeedRunSpec({ ...spec, candidates: batchCandidates(fitCand) }, null)).toBeNull();
     expect(validateSpeedRunSpec({ ...spec, candidates: [{ ...fitCand, ub: 1000 }] }, null)).toMatch(/power of two/);
-    expect(validateSpeedRunSpec({ ...spec, candidates: [{ ...fitCand, b: 512, ub: 1024 }] }, null)).toMatch(/ub must not exceed b/);
-    expect(validateSpeedRunSpec({ ...spec, candidates: [{ ...fitCand, ub: 4096 }] }, null)).toMatch(/ub must not exceed b/);
+    expect(validateSpeedRunSpec({ ...spec, candidates: [{ ...fitCand, b: 512, ub: 1024 }] }, null)).toMatch(
+      /ub must not exceed b/
+    );
+    expect(validateSpeedRunSpec({ ...spec, candidates: [{ ...fitCand, ub: 4096 }] }, null)).toMatch(
+      /ub must not exceed b/
+    );
   });
 });
 
@@ -101,14 +135,26 @@ describe("dedupe", () => {
 
 describe("compareToBaseline", () => {
   it("calls a gap clear only beyond both spreads, never without spread", () => {
-    expect(compareToBaseline({ mean: 110, stddev: 2, samples: 3 }, { mean: 100, stddev: 2, samples: 3 })).toMatchObject({ clear: true });
-    expect(compareToBaseline({ mean: 103, stddev: 2, samples: 3 }, { mean: 100, stddev: 2, samples: 3 })).toMatchObject({ clear: false });
-    expect(compareToBaseline({ mean: 150, stddev: 0, samples: 1 }, { mean: 100, stddev: 0, samples: 1 })).toMatchObject({ clear: false, noSpread: true });
+    expect(compareToBaseline({ mean: 110, stddev: 2, samples: 3 }, { mean: 100, stddev: 2, samples: 3 })).toMatchObject(
+      { clear: true }
+    );
+    expect(compareToBaseline({ mean: 103, stddev: 2, samples: 3 }, { mean: 100, stddev: 2, samples: 3 })).toMatchObject(
+      { clear: false }
+    );
+    expect(compareToBaseline({ mean: 150, stddev: 0, samples: 1 }, { mean: 100, stddev: 0, samples: 1 })).toMatchObject(
+      { clear: false, noSpread: true }
+    );
   });
 });
 
 describe("validateSpeedRunSpec", () => {
-  const spec = { target_ctx: 32768, prompt_tokens: 4096, n_gen: 512, repeats: 3, candidates: [baselineCandidate(), fitCand] };
+  const spec = {
+    target_ctx: 32768,
+    prompt_tokens: 4096,
+    n_gen: 512,
+    repeats: 3,
+    candidates: [baselineCandidate(), fitCand],
+  };
   it("accepts a real spec", () => {
     expect(validateSpeedRunSpec(spec, 262144)).toBeNull();
   });
@@ -118,7 +164,12 @@ describe("validateSpeedRunSpec", () => {
     expect(validateSpeedRunSpec({ ...spec, repeats: 0 }, null)).toMatch(/repeats/);
     expect(validateSpeedRunSpec({ ...spec, candidates: [{ ...fitCand, ot: "x;rm -rf /=CPU" }] }, null)).toMatch(/ot/);
     expect(validateSpeedRunSpec({ ...spec, candidates: [{ ...fitCand, ctk: "f32" }] }, null)).toMatch(/cache/);
-    expect(validateSpeedRunSpec({ ...spec, candidates: [{ ...fitCand, threads: { ...fitCand.threads!, mask: "555" } }] }, null)).toMatch(/mask/);
+    expect(
+      validateSpeedRunSpec(
+        { ...spec, candidates: [{ ...fitCand, threads: { ...fitCand.threads!, mask: "555" } }] },
+        null
+      )
+    ).toMatch(/mask/);
     expect(validateSpeedRunSpec({ ...spec, candidates: [] }, null)).toMatch(/candidates/);
   });
 });

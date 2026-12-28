@@ -119,7 +119,9 @@ export default function App() {
 // as in the v2 design.
 function useNarrow(): boolean {
   const query = "(max-width: 759px)";
-  const [narrow, setNarrow] = useState(() => typeof window !== "undefined" && window.matchMedia?.(query).matches === true);
+  const [narrow, setNarrow] = useState(
+    () => typeof window !== "undefined" && window.matchMedia?.(query).matches === true
+  );
   useEffect(() => {
     const mq = window.matchMedia?.(query);
     if (!mq) return;
@@ -146,7 +148,13 @@ function Shell({ authStatus }: { authStatus: AuthStatus }) {
       >
         Skip to content
       </a>
-      {!narrow && <Sidebar authEnabled={authStatus.authEnabled} footer={footer} status={<StatusBar workers={workers} variant="sidebar" />} />}
+      {!narrow && (
+        <Sidebar
+          authEnabled={authStatus.authEnabled}
+          footer={footer}
+          status={<StatusBar workers={workers} variant="sidebar" />}
+        />
+      )}
       {narrow && (
         <>
           <header className="sticky top-0 z-[8] flex flex-[1_0_100%] items-center gap-2.5 border-b border-border bg-bg px-4 py-1.5">
@@ -163,7 +171,11 @@ function Shell({ authStatus }: { authStatus: AuthStatus }) {
             </button>
           </header>
           {drawer && (
-            <nav id="lt-drawer" aria-label="Main" className="flex flex-[1_0_100%] flex-col gap-0.5 border-b border-border bg-surface p-2">
+            <nav
+              id="lt-drawer"
+              aria-label="Main"
+              className="flex flex-[1_0_100%] flex-col gap-0.5 border-b border-border bg-surface p-2"
+            >
               <NavList authEnabled={authStatus.authEnabled} large onNavigate={() => setDrawer(false)} />
             </nav>
           )}

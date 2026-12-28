@@ -79,7 +79,9 @@ export async function fetchExpectedSha256(
         const tm = tRaw.match(/t\s*=\s*(\d+)/i) ?? res.headers.get("retry-after")?.match(/(\d+)/);
         const waitSec = tm ? Number(tm[1]) : 15;
         const waitMs = Number.isFinite(waitSec) && waitSec > 0 && waitSec <= 300 ? waitSec * 1000 : 15000;
-        log.warn(`[hf] fetchExpectedSha256 429 for ${repoId}/${filename} -- retrying after ${Math.ceil(waitMs / 1000)}s`);
+        log.warn(
+          `[hf] fetchExpectedSha256 429 for ${repoId}/${filename} -- retrying after ${Math.ceil(waitMs / 1000)}s`
+        );
         await sleepUntil(waitMs, undefined, { signal });
         res = await fetch(url, { headers: getWorkerHfHeaders(), signal: requestSignal() });
       }

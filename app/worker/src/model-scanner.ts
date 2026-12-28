@@ -222,7 +222,9 @@ export class HashingQueue {
           else if (finalStat && finalStat.mtime instanceof Date) finalMtime = finalStat.mtime.getTime();
           // If size changed during hash, the hash is stale - log and use fresh values
           if (finalSize !== byteLength) {
-            log.warn(`File ${item.file.path} size changed during hashing (${byteLength} -> ${finalSize}), hash may be stale`);
+            log.warn(
+              `File ${item.file.path} size changed during hashing (${byteLength} -> ${finalSize}), hash may be stale`
+            );
           }
         } catch {
           // File deleted during hashing - propagate as missing
@@ -288,7 +290,11 @@ export class HashingQueue {
  * unknown marking. For partial failures, successful batches are returned and
  * failed batches are left for retry (not marked unknown).
  */
-export async function lookupHashes(apiBaseUrl: string, authToken: TokenSource, hashes: string[]): Promise<Map<string, HashMatch>> {
+export async function lookupHashes(
+  apiBaseUrl: string,
+  authToken: TokenSource,
+  hashes: string[]
+): Promise<Map<string, HashMatch>> {
   return (await lookupHashesWithFailures(apiBaseUrl, authToken, hashes)).matches;
 }
 
@@ -418,7 +424,6 @@ export async function resolveHfMetadata(
     return;
   }
 
-
   for (const entry of entries) {
     if (needsLookup(entry)) {
       // If this specific hash's batch failed, skip (retry later) rather than marking unknown
@@ -428,7 +433,12 @@ export async function resolveHfMetadata(
       }
       const match = matches.get(entry.sha256!);
       if (match) {
-        await cache.updateHfMatch(entry.path, `${match.repo_id}/${match.filename}`, match.deleted_at, match.replaced_by_sha256);
+        await cache.updateHfMatch(
+          entry.path,
+          `${match.repo_id}/${match.filename}`,
+          match.deleted_at,
+          match.replaced_by_sha256
+        );
       } else {
         await cache.updateState(entry.path, "unknown");
       }
@@ -499,8 +509,8 @@ export async function runStartupReconciliation(
   const scanResult = await scanModelDirectory(modelDir, cache, rawJsonDir);
   log.info(
     `[model-scan] Found ${scanResult.allFiles.length} files: ` +
-    `${scanResult.newFiles.length} new, ${scanResult.modifiedFiles.length} modified, ` +
-    `${scanResult.unchangedFiles.length} unchanged, ${scanResult.missingFiles.length} missing`
+      `${scanResult.newFiles.length} new, ${scanResult.modifiedFiles.length} modified, ` +
+      `${scanResult.unchangedFiles.length} unchanged, ${scanResult.missingFiles.length} missing`
   );
 
   // Step 2: Update cache for unchanged files (just update last_verified)
@@ -604,12 +614,16 @@ export async function runStartupReconciliation(
 
   // Count results
   const finalEntries = await cache.getAll();
-  const hashed = finalEntries.filter((e) => e.sha256 && (scanResult.newFiles.some((f) => f.path === e.path) || scanResult.modifiedFiles.some((f) => f.path === e.path))).length;
+  const hashed = finalEntries.filter(
+    (e) =>
+      e.sha256 &&
+      (scanResult.newFiles.some((f) => f.path === e.path) || scanResult.modifiedFiles.some((f) => f.path === e.path))
+  ).length;
   const resolved = finalEntries.filter((e) => e.hf_model_id && e.state === "verified").length;
 
   log.info(
     `[model-scan] Reconciliation complete: ${scanResult.allFiles.length} scanned, ` +
-    `${hashed} hashed, ${resolved} resolved, ${scanResult.missingFiles.length} missing`
+      `${hashed} hashed, ${resolved} resolved, ${scanResult.missingFiles.length} missing`
   );
 
   return {
@@ -663,10 +677,7 @@ function buildHfMatch(entry: LocalCacheEntry): ModelDirFile["hf_match"] {
 /**
  * Get model files with state for heartbeat reporting
  */
-export async function getModelFilesWithState(
-  cache: LocalModelCache,
-  modelDir: string
-): Promise<ModelDirFile[]> {
+export async function getModelFilesWithState(cache: LocalModelCache, modelDir: string): Promise<ModelDirFile[]> {
   const entries = await cache.getAll();
   const results: ModelDirFile[] = [];
 

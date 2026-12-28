@@ -11,9 +11,12 @@ beforeEach(() => {
 });
 
 describe("isSafeReturnPath", () => {
-  it.each(["/workers", "/tests/abc?tab=log", "/device?code=ABCD-1234", "/settings#sessions"])("accepts app path %s", (p) => {
-    expect(isSafeReturnPath(p)).toBe(true);
-  });
+  it.each(["/workers", "/tests/abc?tab=log", "/device?code=ABCD-1234", "/settings#sessions"])(
+    "accepts app path %s",
+    (p) => {
+      expect(isSafeReturnPath(p)).toBe(true);
+    }
+  );
 
   it.each([
     "//evil.example",

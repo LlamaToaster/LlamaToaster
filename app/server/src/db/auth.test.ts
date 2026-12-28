@@ -53,8 +53,16 @@ describe("userRepo.upsertByIdentity", () => {
   });
 
   it("refreshes provider_login on a later login without creating a new account", () => {
-    const first = repo.userRepo.upsertByIdentity("github", { providerUserId: "gh-2", login: "old-name", avatarUrl: null });
-    const renamed = repo.userRepo.upsertByIdentity("github", { providerUserId: "gh-2", login: "new-name", avatarUrl: null });
+    const first = repo.userRepo.upsertByIdentity("github", {
+      providerUserId: "gh-2",
+      login: "old-name",
+      avatarUrl: null,
+    });
+    const renamed = repo.userRepo.upsertByIdentity("github", {
+      providerUserId: "gh-2",
+      login: "new-name",
+      avatarUrl: null,
+    });
     expect(renamed.id).toBe(first.id);
     const identities = repo.userRepo.getIdentities(first.id);
     expect(identities).toHaveLength(1);
@@ -110,7 +118,11 @@ describe("userRepo.upsertByIdentity", () => {
 // toggle, default-on (schema.sql's own DEFAULT 1).
 describe("userRepo.setShareBenchmarks", () => {
   it("defaults to true and can be flipped in either direction", () => {
-    const user = repo.userRepo.upsertByIdentity("github", { providerUserId: "share-1", login: "share-user", avatarUrl: null });
+    const user = repo.userRepo.upsertByIdentity("github", {
+      providerUserId: "share-1",
+      login: "share-user",
+      avatarUrl: null,
+    });
     expect(user.shareBenchmarks).toBe(true);
 
     const off = repo.userRepo.setShareBenchmarks(user.id, false);
@@ -127,8 +139,16 @@ describe("userRepo.deleteAccount", () => {
   it("cascades every owned row, reassigns (not deletes) a created model, and never touches another user's data", () => {
     const db = getDb();
 
-    const owner = repo.userRepo.upsertByIdentity("github", { providerUserId: "delete-owner", login: "owner", avatarUrl: null });
-    repo.userRepo.linkIdentity(owner.id, "google", { providerUserId: "delete-owner-google", login: "owner-g", avatarUrl: null });
+    const owner = repo.userRepo.upsertByIdentity("github", {
+      providerUserId: "delete-owner",
+      login: "owner",
+      avatarUrl: null,
+    });
+    repo.userRepo.linkIdentity(owner.id, "google", {
+      providerUserId: "delete-owner-google",
+      login: "owner-g",
+      avatarUrl: null,
+    });
     const session = repo.sessionRepo.create(owner.id, { label: "to-be-deleted" });
 
     const worker = repo.workerRepo.getOrCreateByMachineId("delete-owner-machine", "delete-owner-machine");
@@ -155,13 +175,9 @@ describe("userRepo.deleteAccount", () => {
       status: "done",
       started_at: Date.now(),
     });
-    db.prepare(`INSERT INTO results (id, run_id, user_id, model_id, test_type, avg_tps, created_at) VALUES (?, ?, ?, ?, 'tg', 10, ?)`).run(
-      "delete-owner-result",
-      "delete-owner-run",
-      owner.id,
-      model.id,
-      Date.now()
-    );
+    db.prepare(
+      `INSERT INTO results (id, run_id, user_id, model_id, test_type, avg_tps, created_at) VALUES (?, ?, ?, ?, 'tg', 10, ?)`
+    ).run("delete-owner-result", "delete-owner-run", owner.id, model.id, Date.now());
     db.prepare(`INSERT INTO run_items (id, run_id, user_id, idx, status) VALUES (?, ?, ?, 0, 'done')`).run(
       "delete-owner-item",
       "delete-owner-run",
@@ -170,7 +186,11 @@ describe("userRepo.deleteAccount", () => {
 
     // A completely unrelated user + their own resources -- must survive
     // untouched, proving this isn't a blunt "clear everything" operation.
-    const other = repo.userRepo.upsertByIdentity("github", { providerUserId: "delete-bystander", login: "bystander", avatarUrl: null });
+    const other = repo.userRepo.upsertByIdentity("github", {
+      providerUserId: "delete-bystander",
+      login: "bystander",
+      avatarUrl: null,
+    });
     const otherSession = repo.sessionRepo.create(other.id, { label: "bystander-session" });
     const otherWorker = repo.workerRepo.getOrCreateByMachineId("bystander-machine", "bystander-machine");
     repo.workerRepo.approve(otherWorker.id, other.id);
@@ -205,7 +225,11 @@ describe("userRepo.deleteAccount", () => {
 
 describe("userRepo.linkIdentity / findByIdentity", () => {
   it("attaches a new provider to an existing account without creating a second one", () => {
-    const primary = repo.userRepo.upsertByIdentity("github", { providerUserId: "link-1", login: "primary", avatarUrl: null });
+    const primary = repo.userRepo.upsertByIdentity("github", {
+      providerUserId: "link-1",
+      login: "primary",
+      avatarUrl: null,
+    });
     const linked = repo.userRepo.linkIdentity(primary.id, "google", {
       providerUserId: "google-link-1",
       login: "primary-on-google",
@@ -219,7 +243,11 @@ describe("userRepo.linkIdentity / findByIdentity", () => {
   it("findByIdentity is what a caller uses to detect an identity already belongs to someone else, before linking", () => {
     const userA = repo.userRepo.upsertByIdentity("github", { providerUserId: "owner-a", login: "a", avatarUrl: null });
     const userB = repo.userRepo.upsertByIdentity("github", { providerUserId: "owner-b", login: "b", avatarUrl: null });
-    repo.userRepo.linkIdentity(userA.id, "google", { providerUserId: "shared-google-id", login: "a-google", avatarUrl: null });
+    repo.userRepo.linkIdentity(userA.id, "google", {
+      providerUserId: "shared-google-id",
+      login: "a-google",
+      avatarUrl: null,
+    });
 
     const owner = repo.userRepo.findByIdentity("google", "shared-google-id");
     expect(owner?.id).toBe(userA.id);
@@ -233,7 +261,11 @@ describe("userRepo.linkIdentity / findByIdentity", () => {
 
 describe("sessionRepo", () => {
   it("create() returns the raw token/refresh once -- only their hashes are persisted", () => {
-    const user = repo.userRepo.upsertByIdentity("github", { providerUserId: "sess-1", login: "sess-user", avatarUrl: null });
+    const user = repo.userRepo.upsertByIdentity("github", {
+      providerUserId: "sess-1",
+      login: "sess-user",
+      avatarUrl: null,
+    });
     const { token, refresh, expiresAt } = repo.sessionRepo.create(user.id, { label: "test browser" });
     expect(token).toHaveLength(43); // base64url(32 bytes)
     expect(refresh).toBeNull(); // non-worker session
@@ -248,7 +280,11 @@ describe("sessionRepo", () => {
   });
 
   it("a worker session gets a refresh token too", () => {
-    const user = repo.userRepo.upsertByIdentity("github", { providerUserId: "sess-2", login: "sess-worker-owner", avatarUrl: null });
+    const user = repo.userRepo.upsertByIdentity("github", {
+      providerUserId: "sess-2",
+      login: "sess-worker-owner",
+      avatarUrl: null,
+    });
     const { refresh } = repo.sessionRepo.create(user.id, { isWorker: true, workerId: "worker-abc", label: "GPU box" });
     expect(refresh).not.toBeNull();
     const found = repo.sessionRepo.getByRefreshHash(hashToken(refresh!));
@@ -257,7 +293,11 @@ describe("sessionRepo", () => {
   });
 
   it("rotate() issues new token+refresh, keeps the session id stable, and remembers the old refresh for replay detection", () => {
-    const user = repo.userRepo.upsertByIdentity("github", { providerUserId: "sess-3", login: "sess-rotate", avatarUrl: null });
+    const user = repo.userRepo.upsertByIdentity("github", {
+      providerUserId: "sess-3",
+      login: "sess-rotate",
+      avatarUrl: null,
+    });
     const created = repo.sessionRepo.create(user.id, { isWorker: true, workerId: "worker-rot" });
     const before = repo.sessionRepo.getByRefreshHash(hashToken(created.refresh!))!;
 
@@ -280,7 +320,11 @@ describe("sessionRepo", () => {
   });
 
   it("revokeById removes the session; revokeAllExcept keeps only the named one", () => {
-    const user = repo.userRepo.upsertByIdentity("github", { providerUserId: "sess-4", login: "sess-revoke", avatarUrl: null });
+    const user = repo.userRepo.upsertByIdentity("github", {
+      providerUserId: "sess-4",
+      login: "sess-revoke",
+      avatarUrl: null,
+    });
     const a = repo.sessionRepo.create(user.id, { label: "a" });
     const b = repo.sessionRepo.create(user.id, { label: "b" });
     const c = repo.sessionRepo.create(user.id, { label: "c" });
@@ -297,8 +341,16 @@ describe("sessionRepo", () => {
   });
 
   it("listForUser lists newest first and never includes another user's sessions", () => {
-    const userA = repo.userRepo.upsertByIdentity("github", { providerUserId: "sess-5a", login: "list-a", avatarUrl: null });
-    const userB = repo.userRepo.upsertByIdentity("github", { providerUserId: "sess-5b", login: "list-b", avatarUrl: null });
+    const userA = repo.userRepo.upsertByIdentity("github", {
+      providerUserId: "sess-5a",
+      login: "list-a",
+      avatarUrl: null,
+    });
+    const userB = repo.userRepo.upsertByIdentity("github", {
+      providerUserId: "sess-5b",
+      login: "list-b",
+      avatarUrl: null,
+    });
     repo.sessionRepo.create(userA.id, { label: "a1" });
     repo.sessionRepo.create(userB.id, { label: "b1" });
     const sessionsA = repo.sessionRepo.listForUser(userA.id);
@@ -307,7 +359,11 @@ describe("sessionRepo", () => {
   });
 
   it("touch() is throttled to one write per hour per session", () => {
-    const user = repo.userRepo.upsertByIdentity("github", { providerUserId: "sess-6", login: "sess-touch", avatarUrl: null });
+    const user = repo.userRepo.upsertByIdentity("github", {
+      providerUserId: "sess-6",
+      login: "sess-touch",
+      avatarUrl: null,
+    });
     const created = repo.sessionRepo.create(user.id, { label: "touch-test" });
     // create() itself stamps last_seen_at = now (same INSERT as created_at) --
     // touch() is only about extending an ALREADY-live session, not first-set.

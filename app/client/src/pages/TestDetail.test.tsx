@@ -13,7 +13,11 @@ vi.mock("../api/client", () => ({
   }),
   ApiError: class extends Error {},
 }));
-vi.mock("chart.js/auto", () => ({ Chart: class { destroy() {} } }));
+vi.mock("chart.js/auto", () => ({
+  Chart: class {
+    destroy() {}
+  },
+}));
 import { TestViewProvider, mainTestViewApi } from "../api/testView";
 import { TestDetail } from "./TestDetail";
 
@@ -50,7 +54,15 @@ const item = (idx: number, over: Partial<TestItem> = {}): TestItem =>
     ...over,
   }) as unknown as TestItem;
 const result = (idx: number, test_type: "pp" | "tg", avg_tps: number): ResultRow =>
-  ({ id: `r${idx}${test_type}`, idx, test_type, avg_tps, stddev_tps: 0, n_prompt: 512, n_gen: 128 }) as unknown as ResultRow;
+  ({
+    id: `r${idx}${test_type}`,
+    idx,
+    test_type,
+    avg_tps,
+    stddev_tps: 0,
+    n_prompt: 512,
+    n_gen: 128,
+  }) as unknown as ResultRow;
 
 const answer = (r: Test, items: TestItem[], results: ResultRow[] = []) =>
   mocks.getTest.mockResolvedValue({ run: r, items, results, paused: false, paused_since: null });
@@ -63,12 +75,16 @@ async function open(readOnly = false) {
   );
   const view = render(
     <MemoryRouter initialEntries={["/tests/t1"]}>
-      <TestViewProvider value={{ api: mainTestViewApi, readOnly, testPath: (id) => `/tests/${id}` }}>{page}</TestViewProvider>
+      <TestViewProvider value={{ api: mainTestViewApi, readOnly, testPath: (id) => `/tests/${id}` }}>
+        {page}
+      </TestViewProvider>
     </MemoryRouter>
   );
   await passes();
   const column = (label: string) =>
-    [...view.container.querySelectorAll("thead tr:first-child th")].findIndex((th) => th.textContent?.startsWith(label));
+    [...view.container.querySelectorAll("thead tr:first-child th")].findIndex((th) =>
+      th.textContent?.startsWith(label)
+    );
   // Each item is two rows: its values and its progress strip.
   const cells = (label: string) =>
     [...view.container.querySelectorAll("tbody tr:nth-child(odd)")].map((tr) => tr.children[column(label)].textContent);
@@ -98,7 +114,11 @@ describe("TestDetail", () => {
   it("filters and sorts the finished table", async () => {
     answer(
       run({ status: "partial" }),
-      [item(0, { status: "done" }), item(1, { status: "failed_oom", error: "out of memory" }), item(2, { status: "done" })],
+      [
+        item(0, { status: "done" }),
+        item(1, { status: "failed_oom", error: "out of memory" }),
+        item(2, { status: "done" }),
+      ],
       [result(0, "tg", 30), result(2, "tg", 10)]
     );
     const { cells } = await open();
@@ -125,7 +145,12 @@ describe("TestDetail", () => {
 
   it("shows a context test's own section instead of the item table, one per batch member", async () => {
     const probe = (id: string, status: Test["status"]) =>
-      run({ id, kind: "probe", status, config: { sweep: {}, probe: { mode: "keep_context" } } as unknown as Test["config"] });
+      run({
+        id,
+        kind: "probe",
+        status,
+        config: { sweep: {}, probe: { mode: "keep_context" } } as unknown as Test["config"],
+      });
     mocks.getBatchMembers.mockResolvedValue({ members: [probe("t1", "running"), probe("t2", "scheduled")] });
     answer(probe("t1", "running"), [item(0)]);
     await open();

@@ -71,7 +71,10 @@ export function useHfSearch(initialPrefs: DisplayPrefs) {
   // results that then turn out empty once filtered. goToNextHfPage below is
   // what keeps this buffer topped up as the user pages forward.
   const filteredHfResults = useMemo(
-    () => hfPages.flatMap((p) => p.results).filter((r) => paramsInRange(paramsBFromText(r.id), hfParamsLoIndex, hfParamsHiIndex)),
+    () =>
+      hfPages
+        .flatMap((p) => p.results)
+        .filter((r) => paramsInRange(paramsBFromText(r.id), hfParamsLoIndex, hfParamsHiIndex)),
     [hfPages, hfParamsLoIndex, hfParamsHiIndex]
   );
   const visibleHfResults = useMemo(
@@ -119,7 +122,17 @@ export function useHfSearch(initialPrefs: DisplayPrefs) {
       sortField: hfSortField,
       sortDir: hfSortDir,
     });
-  }, [hfQuery, hfPages, hfPageIndex, expandedRepo, filesByRepo, hfParamsLoIndex, hfParamsHiIndex, hfSortField, hfSortDir]);
+  }, [
+    hfQuery,
+    hfPages,
+    hfPageIndex,
+    expandedRepo,
+    filesByRepo,
+    hfParamsLoIndex,
+    hfParamsHiIndex,
+    hfSortField,
+    hfSortDir,
+  ]);
 
   // Fetches page 0 fresh and replaces hfPages wholesale -- shared by the
   // search form's submit, and by the sort field/direction controls (which
@@ -233,8 +246,7 @@ export function useHfSearch(initialPrefs: DisplayPrefs) {
     // cursor still live (vs. the cursor genuinely running out) -- lets callers
     // distinguish "there is genuinely nothing further" from "didn't dig far
     // enough yet, keep clicking Next".
-    const capped =
-      attempts >= MAX_AUTO_FETCH_PAGES && filteredCount < needed && !!pages[pages.length - 1]?.nextCursor;
+    const capped = attempts >= MAX_AUTO_FETCH_PAGES && filteredCount < needed && !!pages[pages.length - 1]?.nextCursor;
     return { pages, filteredCount, capped };
   }
 

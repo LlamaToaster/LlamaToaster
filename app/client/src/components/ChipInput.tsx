@@ -23,9 +23,7 @@ export function ChipInput({ label, hint, value, onChange, presets, placeholder }
       .map((s) => s.trim())
       .filter(Boolean);
     if (!parts.length) return;
-    const additions = parts
-      .map((p) => Number(p))
-      .filter((n) => Number.isFinite(n) && !value.includes(n));
+    const additions = parts.map((p) => Number(p)).filter((n) => Number.isFinite(n) && !value.includes(n));
     if (additions.length) onChange([...value, ...additions]);
     setDraft("");
   }
@@ -58,10 +56,7 @@ export function ChipInput({ label, hint, value, onChange, presets, placeholder }
           .slice()
           .sort((a, b) => a - b)
           .map((n) => (
-            <span
-              key={n}
-              className="flex items-center gap-1 rounded-md bg-accent/15 px-2 py-0.5 text-sm text-accent"
-            >
+            <span key={n} className="flex items-center gap-1 rounded-md bg-accent/15 px-2 py-0.5 text-sm text-accent">
               {n}
               <button
                 type="button"
@@ -78,7 +73,7 @@ export function ChipInput({ label, hint, value, onChange, presets, placeholder }
           onChange={(e) => setDraft(e.target.value)}
           onKeyDown={handleKeyDown}
           onBlur={commit}
-          placeholder={value.length ? "" : placeholder ?? "type a number, Enter to add"}
+          placeholder={value.length ? "" : (placeholder ?? "type a number, Enter to add")}
           className="min-w-16 flex-1 bg-transparent text-sm text-fg outline-none placeholder:text-muted"
           inputMode="decimal"
         />

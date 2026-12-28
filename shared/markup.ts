@@ -18,7 +18,11 @@ export interface MarkupElement {
 export type MarkupNode = MarkupElement | string;
 
 /** Builds an element. Attributes set to null, undefined or false are left out; true writes an empty value. */
-export function h(tag: string, attrs?: MarkupAttrs | null, ...children: (MarkupNode | null | undefined | false)[]): MarkupElement {
+export function h(
+  tag: string,
+  attrs?: MarkupAttrs | null,
+  ...children: (MarkupNode | null | undefined | false)[]
+): MarkupElement {
   const el: MarkupElement = { tag };
   if (attrs) {
     const out: Record<string, string> = {};

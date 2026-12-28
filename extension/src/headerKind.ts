@@ -6,7 +6,8 @@
 
 import { rowTableKind } from "../../shared/gguf";
 
-export type NotModelKind = "table" | "mtp" | "dflash" | "dspark" | "eagle3" | "draft" | "adapter" | "cvector" | "mmproj" | "imatrix" | "part";
+export type NotModelKind =
+  "table" | "mtp" | "dflash" | "dspark" | "eagle3" | "draft" | "adapter" | "cvector" | "mmproj" | "imatrix" | "part";
 
 export interface HeaderFacts {
   architecture: string | null;
@@ -35,8 +36,12 @@ const NETWORK_TENSOR = /^(?:blk\.|output|(?:model\.)?(?:language_model\.)?layers
  * Judged by the tensors alone: some tables say general.type "model" and carry
  * its block_count, and the tensor's name differs by converter. */
 export function onlyLookupTables(tensors: { name: string; dims: number[] }[]): boolean {
-  const isTable = (t: { name: string; dims: number[] }) => rowTableKind(t.name, undefined, undefined) != null || (t.dims.filter((d) => d > 1).length > 1 && Math.max(...t.dims) > NGRAM_ROWS_MIN);
-  const besideTable = (t: { name: string; dims: number[] }) => t.name.startsWith("token_embd.") || (!NETWORK_TENSOR.test(t.name) && t.dims.reduce((n, d) => n * d, 1) <= TABLE_HELPER_MAX);
+  const isTable = (t: { name: string; dims: number[] }) =>
+    rowTableKind(t.name, undefined, undefined) != null ||
+    (t.dims.filter((d) => d > 1).length > 1 && Math.max(...t.dims) > NGRAM_ROWS_MIN);
+  const besideTable = (t: { name: string; dims: number[] }) =>
+    t.name.startsWith("token_embd.") ||
+    (!NETWORK_TENSOR.test(t.name) && t.dims.reduce((n, d) => n * d, 1) <= TABLE_HELPER_MAX);
   return tensors.some(isTable) && tensors.every((t) => isTable(t) || besideTable(t));
 }
 
@@ -60,9 +65,17 @@ function partKind(h: HeaderFacts): NotModelKind | null {
   const onlyHeads = heads.size > 0 && !inFile.has(0) && [...inFile].every((i) => heads.has(i));
   const ownInFile = !onlyHeads && (own == null ? inFile.has(0) : [...inFile].some((i) => i < own));
   if (!ownInFile) {
-    if (names.some((n) => n.startsWith("dspark.")) && names.every((n) => n.startsWith("dspark.") || HEAD_HELPER.test(n))) return "dspark";
+    if (
+      names.some((n) => n.startsWith("dspark.")) &&
+      names.every((n) => n.startsWith("dspark.") || HEAD_HELPER.test(n))
+    )
+      return "dspark";
     const lastBlocks = inFile.size > 0 && (own != null || names.some((n) => MTP_TENSOR.test(n)));
-    if (lastBlocks || (names.some((n) => MTP_TENSOR.test(n)) && names.every((n) => MTP_TENSOR.test(n) || HEAD_HELPER.test(n)))) return "mtp";
+    if (
+      lastBlocks ||
+      (names.some((n) => MTP_TENSOR.test(n)) && names.every((n) => MTP_TENSOR.test(n) || HEAD_HELPER.test(n)))
+    )
+      return "mtp";
   }
   // Missing blocks alone prove nothing: a looped model (Inkling 2, SenseNova
   // Loop) stores the blocks it repeats once. A part lacks an end of the network
@@ -74,7 +87,11 @@ function partKind(h: HeaderFacts): NotModelKind | null {
   if (inFile.size === 0 && !names.every((n) => HEAD_HELPER.test(n) || EMBEDDING.test(n))) return null;
   // One block shared by every layer (ALBERT, in Kokoro), or a static embedding
   // model: a table and nothing else.
-  if (names.some((n) => n.startsWith("token_embd.")) && (inFile.size === 0 ? own === 1 : inFile.size === 1 && inFile.has(0))) return null;
+  if (
+    names.some((n) => n.startsWith("token_embd.")) &&
+    (inFile.size === 0 ? own === 1 : inFile.size === 1 && inFile.has(0))
+  )
+    return null;
   let missing = false;
   for (let i = 0; i < own; i++) if (!inFile.has(i)) missing = true;
   const start = names.some((n) => n.startsWith("token_embd."));
@@ -87,7 +104,12 @@ export function notModelKind(h: HeaderFacts, path = ""): NotModelKind | null {
   const arch = (h.architecture ?? "").toLowerCase();
   const type = (h.type ?? "").toLowerCase();
   if (type === "imatrix" || arch === "imatrix") return "imatrix";
-  if (/^(?:mmproj|projector|clip-vision)$/.test(type) || arch === "clip" || /(?:^|[-_])(?:mmproj|projector|proj)$|^clipproj$/.test(arch)) return "mmproj";
+  if (
+    /^(?:mmproj|projector|clip-vision)$/.test(type) ||
+    arch === "clip" ||
+    /(?:^|[-_])(?:mmproj|projector|proj)$|^clipproj$/.test(arch)
+  )
+    return "mmproj";
   if (type === "adapter" || /[-_]lora$/.test(arch)) return "adapter";
   if (arch === "controlvector") return "cvector";
   if (/dspark/.test(arch)) return "dspark";

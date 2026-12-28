@@ -57,9 +57,9 @@ describe("rate selection order", () => {
   it("returns unavailable rather than a number when nothing matches", () => {
     expect(priceRate([], query, "pp")).toMatchObject({ tps: null, source: "unavailable" });
     // Another machine's rate is not this machine's rate.
-    expect(
-      priceRate([candidate({ tps: 1500, test_type: "pp", worker_id: "w2" })], query, "pp").source
-    ).toBe("unavailable");
+    expect(priceRate([candidate({ tps: 1500, test_type: "pp", worker_id: "w2" })], query, "pp").source).toBe(
+      "unavailable"
+    );
   });
 
   it("prices generation symmetrically with prompt processing", () => {

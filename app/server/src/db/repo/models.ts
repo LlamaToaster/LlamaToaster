@@ -42,9 +42,7 @@ export function deriveModelId(input: RegisterModelInput): string {
 
 export const modelRepo = {
   listModels(): Model[] {
-    const rows = getDb()
-      .prepare("SELECT * FROM models ORDER BY created_at DESC")
-      .all() as ModelRow[];
+    const rows = getDb().prepare("SELECT * FROM models ORDER BY created_at DESC").all() as ModelRow[];
     return rows.map(mapModel);
   },
 
@@ -74,9 +72,10 @@ export const modelRepo = {
     // be poisoned by another tenant at all.
     const own = new Map(
       (
-        getDb()
-          .prepare(`SELECT model_id, fields_json FROM model_header_reports WHERE scope = ?`)
-          .all(userId) as { model_id: string; fields_json: string }[]
+        getDb().prepare(`SELECT model_id, fields_json FROM model_header_reports WHERE scope = ?`).all(userId) as {
+          model_id: string;
+          fields_json: string;
+        }[]
       ).map((r) => [r.model_id, safeParseJson<Partial<ModelMetadata>>(r.fields_json, {})])
     );
     return rows.map((row) => {
@@ -118,7 +117,9 @@ export const modelRepo = {
     const own = getDb()
       .prepare(`SELECT fields_json FROM model_header_reports WHERE model_id = ? AND scope = ?`)
       .get(id, userId) as { fields_json: string } | undefined;
-    return own ? { ...model, metadata: { ...model.metadata, ...safeParseJson<Partial<ModelMetadata>>(own.fields_json, {}) } } : model;
+    return own
+      ? { ...model, metadata: { ...model.metadata, ...safeParseJson<Partial<ModelMetadata>>(own.fields_json, {}) } }
+      : model;
   },
 
   // A model as one specific machine should see it: the shared catalog row
@@ -132,8 +133,7 @@ export const modelRepo = {
     const model = this.getModel(id);
     if (!model || !workerId) return model;
     const row = getDb().prepare(`SELECT model_files_json FROM workers WHERE id = ?`).get(workerId) as
-      | { model_files_json: string | null }
-      | undefined;
+      { model_files_json: string | null } | undefined;
     const files = safeParseJson<ModelDirFile[]>(row?.model_files_json ?? null, []);
     const own = files.find((f) => f.sha256 === id && f.state !== "missing");
     if (!own) return model;
@@ -141,9 +141,7 @@ export const modelRepo = {
   },
 
   getModel(id: string): Model | undefined {
-    const row = getDb().prepare("SELECT * FROM models WHERE id = ?").get(id) as
-      | ModelRow
-      | undefined;
+    const row = getDb().prepare("SELECT * FROM models WHERE id = ?").get(id) as ModelRow | undefined;
     return row ? mapModel(row) : undefined;
   },
 
@@ -232,7 +230,9 @@ export const modelRepo = {
   // model_registrations table). Idempotent.
   addModelRegistration(userId: string, modelId: string): void {
     getDb()
-      .prepare(`INSERT INTO model_registrations (user_id, model_id, created_at) VALUES (?, ?, ?) ON CONFLICT DO NOTHING`)
+      .prepare(
+        `INSERT INTO model_registrations (user_id, model_id, created_at) VALUES (?, ?, ?) ON CONFLICT DO NOTHING`
+      )
       .run(userId, modelId, Date.now());
   },
 
@@ -310,8 +310,7 @@ export const modelRepo = {
   // null (exists, but unclaimed -- single-tenant mode or a legacy row).
   getModelCreatedBy(id: string): string | null | undefined {
     const row = getDb().prepare(`SELECT created_by FROM models WHERE id = ?`).get(id) as
-      | { created_by: string | null }
-      | undefined;
+      { created_by: string | null } | undefined;
     return row?.created_by;
   },
 

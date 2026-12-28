@@ -11,7 +11,12 @@ import {
 import type { LtIconName } from "../ltIcons";
 import { fmtGb } from "./ui";
 import { ctxLabel } from "../../../../../shared/optimizeFlow.js";
-import { macosMajor, metalBudgetNote, resolveMetalBudget, type MetalBudget } from "../../../../../shared/metalBudget.js";
+import {
+  macosMajor,
+  metalBudgetNote,
+  resolveMetalBudget,
+  type MetalBudget,
+} from "../../../../../shared/metalBudget.js";
 import { simulateFit } from "../../../../../shared/fitSimulate.js";
 import { DEFAULT_FIT_MARGIN_MIB } from "../../../../../shared/fitParams.js";
 import { pooledAttentionFor, type PooledAttention } from "../../../../../shared/pooledAttention.js";
@@ -30,7 +35,8 @@ export interface MachineKind {
 export function machineKind(w: Worker): MachineKind {
   const gpus = w.hardware ? (w.backend ? backendVisibleGpus(w.hardware.gpu, w.backend) : w.hardware.gpu) : [];
   const hasGpu = w.backend !== "cpu" && gpus.length > 0;
-  const unified = w.backend === "metal" || w.hardware?.unified_memory === true || gpus.some((g) => g.vram_dynamic === true);
+  const unified =
+    w.backend === "metal" || w.hardware?.unified_memory === true || gpus.some((g) => g.vram_dynamic === true);
   return { hasGpu, unified, gpus };
 }
 
@@ -82,7 +88,12 @@ const EXTERNAL_TABLE_NOTE = "Needs a separate n-gram table";
 // The header-only stand-in for llama-fit-params (shared/fitSimulate.ts), at
 // fit's default margin so it reads like a fit check. Null when the row lacks
 // the header facts it needs.
-export function estimateFitAnswer(model: Model, freeMib: number, ctx: number, device: DeviceFitOptions = {}): FitAnswer | null {
+export function estimateFitAnswer(
+  model: Model,
+  freeMib: number,
+  ctx: number,
+  device: DeviceFitOptions = {}
+): FitAnswer | null {
   const n = model.metadata.n_layer;
   const breakdown = model.metadata.tensor_layer_bytes ?? null;
   const layout = model.metadata.kv_layout ?? null;
@@ -96,34 +107,59 @@ function fitVerdict(a: FitAnswer, freeMib: number, ramMib: number | null, ctx: n
   const v = fitVerdictBase(a, freeMib, ramMib, ctx);
   if (a.row_tables_external) return { ...v, text: `${v.text} · ${EXTERNAL_TABLE_NOTE}` };
   if (!a.row_tables_on_ssd || !a.row_tables_file_mib) return v;
-  const name = a.row_tables_kind === "ple" ? "Per-layer embeddings" : a.row_tables_kind === "engram" ? "Engram" : "Row table";
-  const cache = a.row_tables_cache_mib ? `, about ${fmtGb(a.row_tables_cache_mib)} of it in the OS file cache at ${ctxLabel(ctx)}` : "";
+  const name =
+    a.row_tables_kind === "ple" ? "Per-layer embeddings" : a.row_tables_kind === "engram" ? "Engram" : "Row table";
+  const cache = a.row_tables_cache_mib
+    ? `, about ${fmtGb(a.row_tables_cache_mib)} of it in the OS file cache at ${ctxLabel(ctx)}`
+    : "";
   const note = `${name} (${fmtGb(a.row_tables_file_mib)}) is read from the SSD by row, not loaded into RAM whole: ${Math.max(1, Math.round(a.row_tables_mib ?? 0))} MB of it is counted in the RAM figure${cache}. The cache is reclaimable and not counted.`;
-  return { ...v, text: `${v.text} · ${name} ${fmtGb(a.row_tables_file_mib)} on SSD`, title: v.title ? `${v.title} ${note}` : note };
+  return {
+    ...v,
+    text: `${v.text} · ${name} ${fmtGb(a.row_tables_file_mib)} on SSD`,
+    title: v.title ? `${v.title} ${note}` : note,
+  };
 }
 
 function fitVerdictBase(a: FitAnswer, freeMib: number, ramMib: number | null, ctx: number): Verdict {
   const tag = a.source === "fit" ? " · llama.cpp fit" : " (estimate)";
   const ramPart = ramMib != null ? ` · RAM ${fmtGb(a.host_used_mib)} / ${fmtGb(ramMib, 0)}` : "";
   if (ramMib != null && a.host_used_mib > ramMib * 0.9) {
-    return { icon: "oom", text: `Too big for RAM · ${fmtGb(a.host_used_mib)} / ${fmtGb(ramMib, 0)} at ${ctxLabel(ctx)}${tag}`, tone: "text-danger" };
+    return {
+      icon: "oom",
+      text: `Too big for RAM · ${fmtGb(a.host_used_mib)} / ${fmtGb(ramMib, 0)} at ${ctxLabel(ctx)}${tag}`,
+      tone: "text-danger",
+    };
   }
   const vram = `VRAM ${fmtGb(a.dev_used_mib)} / ${fmtGb(freeMib)}`;
   const kept = a.kept_in_ram_mib ?? 0;
-  const keptNote = kept > 0
-    ? "Vulkan keeps weights stored with a weight scale (NVFP4) in RAM whatever the placement; that is included in the RAM figure."
-    : undefined;
+  const keptNote =
+    kept > 0
+      ? "Vulkan keeps weights stored with a weight scale (NVFP4) in RAM whatever the placement; that is included in the RAM figure."
+      : undefined;
   if (a.layers_gpu >= a.layers_total && a.overflow_layers === 0) {
     if (kept > 0) {
-      return { icon: "spill", text: `All layers on the GPU, ${fmtGb(kept)} of weights stay in RAM · ${vram}${ramPart}${tag}`, tone: "text-warning", title: keptNote };
+      return {
+        icon: "spill",
+        text: `All layers on the GPU, ${fmtGb(kept)} of weights stay in RAM · ${vram}${ramPart}${tag}`,
+        tone: "text-warning",
+        title: keptNote,
+      };
     }
     return { icon: "ok", text: `Fits · ${vram}${ramPart}${tag}`, tone: "text-fg" };
   }
   if (a.layers_gpu >= a.layers_total) {
-    return { icon: "spill", text: `Fits with ${a.overflow_layers} layers' experts in RAM · ${vram}${ramPart}${tag}`, tone: "text-warning" };
+    return {
+      icon: "spill",
+      text: `Fits with ${a.overflow_layers} layers' experts in RAM · ${vram}${ramPart}${tag}`,
+      tone: "text-warning",
+    };
   }
   if (a.layers_gpu === 0) {
-    return { icon: "spill", text: `No layers fit in VRAM at ${ctxLabel(ctx)} · runs on the CPU${ramPart}${tag}`, tone: "text-danger" };
+    return {
+      icon: "spill",
+      text: `No layers fit in VRAM at ${ctxLabel(ctx)} · runs on the CPU${ramPart}${tag}`,
+      tone: "text-danger",
+    };
   }
   return {
     icon: "spill",
@@ -167,7 +203,8 @@ export function modelVerdict(model: Model, w: Worker | undefined, ctx: number, f
   if (typeof n !== "number" || n <= 0) return { icon: "chip", text: "Layer count unknown", tone: "text-muted" };
   {
     const { hasGpu, unified } = machineKind(w);
-    const free = w.vram?.vram_free_before_mib ?? (w.hardware?.gpu[0]?.vram_usable_mb ?? w.hardware?.gpu[0]?.vram_mb ?? null);
+    const free =
+      w.vram?.vram_free_before_mib ?? w.hardware?.gpu[0]?.vram_usable_mb ?? w.hardware?.gpu[0]?.vram_mb ?? null;
     const ramMib = w.hardware?.mem_total_bytes ? w.hardware.mem_total_bytes / BYTES_PER_MIB : null;
     if (hasGpu && !unified && free != null) {
       const answer = fit ?? estimateFitAnswer(model, free, ctx, deviceFitOptions(w));
@@ -187,7 +224,8 @@ export function modelVerdict(model: Model, w: Worker | undefined, ctx: number, f
   let lazySavesMib = 0;
   if (breakdown) {
     const placed = placeWeightPools(breakdown, n, n + 1, 0, wholeRowTables);
-    if (wholeRowTables && breakdown.row_tables_lazy) lazySavesMib = (placed.cpuBytes - placeWeightPools(breakdown, n, n + 1).cpuBytes) / BYTES_PER_MIB;
+    if (wholeRowTables && breakdown.row_tables_lazy)
+      lazySavesMib = (placed.cpuBytes - placeWeightPools(breakdown, n, n + 1).cpuBytes) / BYTES_PER_MIB;
     gpuWeights = placed.gpuBytes / BYTES_PER_MIB;
     cpuWeights = placed.cpuBytes / BYTES_PER_MIB;
   } else if (model.size_bytes > 0) {
@@ -246,10 +284,15 @@ export function modelVerdict(model: Model, w: Worker | undefined, ctx: number, f
       };
     }
     return need <= ramMib * 0.9
-      ? { icon: "chip", text: `${unified ? "Unified" : "CPU only"} · ${fmtGb(need)} / ${fmtGb(ramMib, 0)}`, tone: "text-fg-2" }
+      ? {
+          icon: "chip",
+          text: `${unified ? "Unified" : "CPU only"} · ${fmtGb(need)} / ${fmtGb(ramMib, 0)}`,
+          tone: "text-fg-2",
+        }
       : { icon: "oom", text: "Too big for RAM", tone: "text-danger" };
   }
-  const free = w.vram?.vram_free_before_mib ?? (w.hardware?.gpu[0]?.vram_usable_mb ?? w.hardware?.gpu[0]?.vram_mb ?? null);
+  const free =
+    w.vram?.vram_free_before_mib ?? w.hardware?.gpu[0]?.vram_usable_mb ?? w.hardware?.gpu[0]?.vram_mb ?? null;
   if (free == null) return null;
   // Two pools: the GPU holds blocks + KV + compute, system RAM holds what
   // llama.cpp keeps CPU-side (+ the runtime's own allowance).
@@ -271,7 +314,15 @@ export function modelVerdict(model: Model, w: Worker | undefined, ctx: number, f
   if (ramBudget == null) return { icon: "spill", text: overText, tone: "text-danger" };
   // The overflow has to live in RAM too (partial offload).
   if (ramNeed + over > ramBudget) {
-    return { icon: "oom", text: `${overText} · no room in RAM (${fmtGb(ramNeed + over)} / ${fmtGb(ramMib!, 0)})`, tone: "text-danger" };
+    return {
+      icon: "oom",
+      text: `${overText} · no room in RAM (${fmtGb(ramNeed + over)} / ${fmtGb(ramMib!, 0)})`,
+      tone: "text-danger",
+    };
   }
-  return { icon: "spill", text: `${overText} · fits with offload to RAM (${fmtGb(ramNeed + over)} / ${fmtGb(ramMib!, 0)})`, tone: "text-warning" };
+  return {
+    icon: "spill",
+    text: `${overText} · fits with offload to RAM (${fmtGb(ramNeed + over)} / ${fmtGb(ramMib!, 0)})`,
+    tone: "text-warning",
+  };
 }

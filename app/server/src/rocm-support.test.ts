@@ -66,21 +66,25 @@ function windowsPage(extraSupported: string[] = []): string {
       winRow("AMD Radeon RX 6600 XT", "gfx1032", false),
     ]),
     // APU table: rows are CPU names -- skipped.
-    table(["Name", "Architecture", "LLVM target", "Runtime", "HIP SDK"], [
-      ["AMD Ryzen AI Max+ 395", "RDNA3.5", "gfx1151", yes, yes],
-    ]),
+    table(
+      ["Name", "Architecture", "LLVM target", "Runtime", "HIP SDK"],
+      [["AMD Ryzen AI Max+ 395", "RDNA3.5", "gfx1151", yes, yes]]
+    ),
   ].join("\n");
 }
 
 const LIN_HEAD = ["GPU", "Architecture", "LLVM target", "Support"];
 function linuxPage(): string {
   return [
-    table(["GPU", "Series", "Architecture", "LLVM target", "Support"], [
-      ["AMD Instinct MI300X", "MI300", "CDNA3", "gfx942", `${yes} [3]`],
-      ["AMD Instinct MI250X", "MI200", "CDNA2", "gfx90a", `${yes} [5]`],
-      ["AMD Instinct MI250", "MI200", "CDNA2", "gfx90a", `${yes} [5]`],
-      ["AMD Instinct MI50", "MI50", "GCN5.1", "gfx906", no],
-    ]),
+    table(
+      ["GPU", "Series", "Architecture", "LLVM target", "Support"],
+      [
+        ["AMD Instinct MI300X", "MI300", "CDNA3", "gfx942", `${yes} [3]`],
+        ["AMD Instinct MI250X", "MI200", "CDNA2", "gfx90a", `${yes} [5]`],
+        ["AMD Instinct MI250", "MI200", "CDNA2", "gfx90a", `${yes} [5]`],
+        ["AMD Instinct MI50", "MI50", "GCN5.1", "gfx906", no],
+      ]
+    ),
     table(LIN_HEAD, [
       ["AMD Radeon AI PRO R9700", "RDNA4", "gfx1201", `${yes} [7]`],
       ["AMD Radeon PRO W6800", "RDNA2", "gfx1030", `${yes} [7]`],
@@ -135,7 +139,10 @@ describe("page parsing", () => {
   });
 
   it("returns empty lists for a page with no recognizable tables", () => {
-    expect(mod.parseWindowsRocmPage("<html><body>redesigned</body></html>")).toEqual({ supported: [], unsupported: [] });
+    expect(mod.parseWindowsRocmPage("<html><body>redesigned</body></html>")).toEqual({
+      supported: [],
+      unsupported: [],
+    });
   });
 
   it("yields lists that classify the user's RX 6600 XT as unsupported on both platforms", () => {
@@ -217,7 +224,9 @@ describe("isRocmRefreshDue", () => {
   const DAY = 24 * 60 * 60 * 1000;
   const HOUR = 60 * 60 * 1000;
   const set = (key: string, value: string) =>
-    getDb().prepare(`INSERT INTO meta (key, value) VALUES (?, ?) ON CONFLICT(key) DO UPDATE SET value = excluded.value`).run(key, value);
+    getDb()
+      .prepare(`INSERT INTO meta (key, value) VALUES (?, ?) ON CONFLICT(key) DO UPDATE SET value = excluded.value`)
+      .run(key, value);
 
   it("is due when nothing was ever fetched", () => {
     expect(mod.isRocmRefreshDue()).toBe(true);

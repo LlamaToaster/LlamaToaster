@@ -55,31 +55,28 @@ export async function modelsRoutes(app: FastifyInstance): Promise<void> {
   });
 
   // Trigger a full model refresh on a specific worker
-  app.post<{ Body: { worker_id?: string } }>(
-    "/api/models/refresh",
-    async (request, reply) => {
-      const { worker_id } = request.body ?? {};
-      const authed = resolveAuthUser(request);
-      
-      // If worker_id specified, verify ownership and queue refresh job
-      if (worker_id) {
-        const worker = repo.workerRepo.getWorker(worker_id);
-        if (!worker) {
-          return reply.code(404).send({ error: "unknown machine" });
-        }
-        assertOwnsWorker(authed?.user.id, worker.id);
-        
-        const jobId = repo.queueRepo.enqueueJob(worker.id, { type: "refresh_models", payload: {} });
-        // Wakes the machine's waiting queue poll, like every other enqueue;
-        // without it the job sat until the poll's 5 s backstop.
-        queueEvents.emit(worker.id);
-        return reply.code(202).send({ ok: true, queued: true, job_id: jobId, message: "Model refresh job queued" });
+  app.post<{ Body: { worker_id?: string } }>("/api/models/refresh", async (request, reply) => {
+    const { worker_id } = request.body ?? {};
+    const authed = resolveAuthUser(request);
+
+    // If worker_id specified, verify ownership and queue refresh job
+    if (worker_id) {
+      const worker = repo.workerRepo.getWorker(worker_id);
+      if (!worker) {
+        return reply.code(404).send({ error: "unknown machine" });
       }
-      
-      // If no worker_id, return guidance
-      return reply.code(400).send({ error: "worker_id is required to trigger a model refresh" });
+      assertOwnsWorker(authed?.user.id, worker.id);
+
+      const jobId = repo.queueRepo.enqueueJob(worker.id, { type: "refresh_models", payload: {} });
+      // Wakes the machine's waiting queue poll, like every other enqueue;
+      // without it the job sat until the poll's 5 s backstop.
+      queueEvents.emit(worker.id);
+      return reply.code(202).send({ ok: true, queued: true, job_id: jobId, message: "Model refresh job queued" });
     }
-  );
+
+    // If no worker_id, return guidance
+    return reply.code(400).send({ error: "worker_id is required to trigger a model refresh" });
+  });
 
   // The Models page's "Add a model manually" form. Create-only: an existing
   // row -- shared catalog or someone else's -- is never changed from here.
@@ -92,14 +89,22 @@ export async function modelsRoutes(app: FastifyInstance): Promise<void> {
       const body = (request.body ?? {}) as Partial<Record<keyof RegisterModelInput, unknown>>;
       const { source, filename, size_bytes, hf_repo, hf_file, metadata } = body;
       if (source !== "local" && source !== "huggingface") {
-        return reply.code(400).send({ error: "source must be \"local\" or \"huggingface\"" });
+        return reply.code(400).send({ error: 'source must be "local" or "huggingface"' });
       }
-      for (const [field, v] of [["id", body.id], ["filename", filename], ["hf_repo", hf_repo], ["hf_file", hf_file]] as const) {
+      for (const [field, v] of [
+        ["id", body.id],
+        ["filename", filename],
+        ["hf_repo", hf_repo],
+        ["hf_file", hf_file],
+      ] as const) {
         if (v !== undefined && (typeof v !== "string" || v.length > 512)) {
           return reply.code(400).send({ error: `${field} must be a string of at most 512 characters` });
         }
       }
-      if (size_bytes !== undefined && (typeof size_bytes !== "number" || !Number.isSafeInteger(size_bytes) || size_bytes < 0)) {
+      if (
+        size_bytes !== undefined &&
+        (typeof size_bytes !== "number" || !Number.isSafeInteger(size_bytes) || size_bytes < 0)
+      ) {
         return reply.code(400).send({ error: "size_bytes must be a non-negative integer" });
       }
       if (metadata !== undefined && (metadata === null || typeof metadata !== "object" || Array.isArray(metadata))) {
@@ -116,9 +121,7 @@ export async function modelsRoutes(app: FastifyInstance): Promise<void> {
         return reply.code(400).send({ error: "hf_file must be a relative path to a .gguf file" });
       }
       if (source === "huggingface" && (!hf_repo || !hf_file)) {
-        return reply
-          .code(400)
-          .send({ error: "hf_repo and hf_file are required for huggingface source" });
+        return reply.code(400).send({ error: "hf_repo and hf_file are required for huggingface source" });
       }
       let id = (body.id as string | undefined)?.trim() || undefined;
       // A 64-hex id is a file's own sha256 -- the key a worker's heartbeat and
@@ -141,10 +144,16 @@ export async function modelsRoutes(app: FastifyInstance): Promise<void> {
       // and each adder's own metadata becomes their own reading of it, on top
       // of the shared row for them alone (repo.listModelsVisibleTo).
       const sharedRow = !!authed && !id;
-      const ownMetadata = sharedRow && metadata && Object.keys(metadata).length > 0 ? (metadata as RegisterModelInput["metadata"]) : undefined;
+      const ownMetadata =
+        sharedRow && metadata && Object.keys(metadata).length > 0
+          ? (metadata as RegisterModelInput["metadata"])
+          : undefined;
       const input: RegisterModelInput = {
         id,
-        filename: sharedRow && source === "huggingface" ? (hf_file as string).split("/").pop() : (filename as string | undefined),
+        filename:
+          sharedRow && source === "huggingface"
+            ? (hf_file as string).split("/").pop()
+            : (filename as string | undefined),
         size_bytes: sharedRow && source === "huggingface" ? 0 : (size_bytes as number | undefined),
         source,
         hf_repo: hf_repo as string | undefined,
@@ -397,7 +406,9 @@ export async function modelsRoutes(app: FastifyInstance): Promise<void> {
   // deduped by repo since several registered models (different quants) often
   // share one -- no reason to ask HF the same question twice.
   app.get("/api/models/hf-updates", { config: { rateLimit: HF_UPDATES_RATE_LIMIT } }, async (request) => {
-    const withRepo = repo.listModelsVisibleTo(resolveAuthUser(request)?.user.id).filter((m): m is typeof m & { hf_repo: string } => Boolean(m.hf_repo));
+    const withRepo = repo
+      .listModelsVisibleTo(resolveAuthUser(request)?.user.id)
+      .filter((m): m is typeof m & { hf_repo: string } => Boolean(m.hf_repo));
     const byRepo = new Map<string, Promise<string | null>>();
     for (const m of withRepo) {
       if (byRepo.has(m.hf_repo)) continue;

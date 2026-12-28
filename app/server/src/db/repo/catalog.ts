@@ -30,9 +30,10 @@ export const catalogRepo = {
     const hour = Math.floor(Date.now() / 3600_000);
     return database.transaction(() => {
       const used = (s: string) =>
-        (database.prepare(`SELECT count FROM catalog_row_budget WHERE scope = ? AND hour = ?`).get(s, hour) as
-          | { count: number }
-          | undefined)?.count ?? 0;
+        (
+          database.prepare(`SELECT count FROM catalog_row_budget WHERE scope = ? AND hour = ?`).get(s, hour) as
+            { count: number } | undefined
+        )?.count ?? 0;
       if (used(scope) >= perScopeLimit || used("global") >= globalLimit) return false;
       const bump = database.prepare(
         `INSERT INTO catalog_row_budget (scope, hour, count) VALUES (?, ?, 1)
@@ -54,9 +55,10 @@ export const catalogRepo = {
     const hour = Math.floor(Date.now() / 3600_000);
     return database.transaction(() => {
       const used =
-        (database.prepare(`SELECT count FROM catalog_row_budget WHERE scope = ? AND hour = ?`).get(key, hour) as
-          | { count: number }
-          | undefined)?.count ?? 0;
+        (
+          database.prepare(`SELECT count FROM catalog_row_budget WHERE scope = ? AND hour = ?`).get(key, hour) as
+            { count: number } | undefined
+        )?.count ?? 0;
       if (used + bytes > limit) return false;
       database
         .prepare(
@@ -154,7 +156,15 @@ export const catalogRepo = {
          ORDER BY m.created_at DESC
          LIMIT ?`
       )
-      .all(HF_HEADER_MAX_ATTEMPTS, now, HF_HEADER_MAX_ATTEMPTS, HF_HEADER_MAX_ATTEMPTS, HF_HEADER_MAX_ATTEMPTS, HF_HEADER_READER, limit) as { id: string; hf_repo: string; hf_file: string; revision: string | null }[];
+      .all(
+        HF_HEADER_MAX_ATTEMPTS,
+        now,
+        HF_HEADER_MAX_ATTEMPTS,
+        HF_HEADER_MAX_ATTEMPTS,
+        HF_HEADER_MAX_ATTEMPTS,
+        HF_HEADER_READER,
+        limit
+      ) as { id: string; hf_repo: string; hf_file: string; revision: string | null }[];
   },
 
   // Counts an HF header read as attempted BEFORE it runs, so a read that takes
@@ -166,8 +176,7 @@ export const catalogRepo = {
     const now = Date.now();
     const database = getDb();
     const prev = database.prepare(`SELECT attempts, status FROM model_hf_headers WHERE sha256 = ?`).get(sha256) as
-      | { attempts: number; status: string }
-      | undefined;
+      { attempts: number; status: string } | undefined;
     const attempts = (prev?.attempts ?? 0) + 1;
     const backoff = now + 10 * 60_000 * 2 ** (attempts - 1);
     if (!prev) {
@@ -179,7 +188,9 @@ export const catalogRepo = {
         .run(sha256, attempts, backoff, now);
     } else if (prev.status === "failed") {
       database
-        .prepare(`UPDATE model_hf_headers SET attempts = ?, next_attempt_at = ?, reason = 'read did not finish' WHERE sha256 = ?`)
+        .prepare(
+          `UPDATE model_hf_headers SET attempts = ?, next_attempt_at = ?, reason = 'read did not finish' WHERE sha256 = ?`
+        )
         .run(attempts, backoff, sha256);
     } else {
       database.prepare(`UPDATE model_hf_headers SET attempts = ? WHERE sha256 = ?`).run(attempts, sha256);
@@ -195,8 +206,7 @@ export const catalogRepo = {
     const now = Date.now();
     const database = getDb();
     const prev = database.prepare(`SELECT attempts, status FROM model_hf_headers WHERE sha256 = ?`).get(sha256) as
-      | { attempts: number; status: string }
-      | undefined;
+      { attempts: number; status: string } | undefined;
     const attempts = opts.attemptCounted && prev ? prev.attempts : (prev?.attempts ?? 0) + 1;
     // A failed re-read of a file already read ok keeps the good header; it
     // only spends an attempt so the re-read stays bounded.
@@ -230,14 +240,15 @@ export const catalogRepo = {
   // Budget scope for rows a worker adds: its owning user, else the worker.
   catalogBudgetScopeForWorker(workerId: string): string {
     const row = getDb().prepare(`SELECT user_id FROM workers WHERE id = ?`).get(workerId) as
-      | { user_id: string | null }
-      | undefined;
+      { user_id: string | null } | undefined;
     return row?.user_id ?? `worker:${workerId}`;
   },
 
   pruneOldCatalogRowBudget(): number {
     const hour = Math.floor(Date.now() / 3600_000);
-    return getDb().prepare(`DELETE FROM catalog_row_budget WHERE hour < ?`).run(hour - 1).changes;
+    return getDb()
+      .prepare(`DELETE FROM catalog_row_budget WHERE hour < ?`)
+      .run(hour - 1).changes;
   },
 
   pruneOldGpuClockSamples(days: number): number {

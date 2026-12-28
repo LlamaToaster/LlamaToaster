@@ -106,26 +106,59 @@ const waiting: Asking[] = [];
 const pending = new Map<string, Promise<HelperResult>>();
 let idleTimer: ReturnType<typeof setTimeout> | null = null;
 
-function failure(msg: string, missing = /not found|forbidden|not allowed|no such native application/i.test(msg)): HelperResult {
+function failure(
+  msg: string,
+  missing = /not found|forbidden|not allowed|no such native application/i.test(msg)
+): HelperResult {
   return { ok: false, missing, error: msg };
 }
 
 function toKvRows(v: unknown): HelperKvRows | null {
   const r = v as Partial<HelperKvRows> | null | undefined;
-  return r && typeof r.kvRows === "boolean" ? { build: String(r.build ?? ""), backend: String(r.backend ?? ""), kvRows: r.kvRows } : null;
+  return r && typeof r.kvRows === "boolean"
+    ? { build: String(r.build ?? ""), backend: String(r.backend ?? ""), kvRows: r.kvRows }
+    : null;
 }
 
 function toMemory(v: unknown): HelperMemory | null {
   const m = v as Partial<HelperMemory> | null | undefined;
-  return m && typeof m.totalMib === "number" && m.totalMib > 0 && typeof m.availableMib === "number" ? { totalMib: m.totalMib, availableMib: Math.max(0, Math.min(m.totalMib, m.availableMib)) } : null;
+  return m && typeof m.totalMib === "number" && m.totalMib > 0 && typeof m.availableMib === "number"
+    ? { totalMib: m.totalMib, availableMib: Math.max(0, Math.min(m.totalMib, m.availableMib)) }
+    : null;
 }
 
-export function toResult(resp: { ok?: boolean; error?: string; os?: string; gpus?: HelperGpu[]; ram?: HelperRam | null; memory?: unknown; llamaRamMib?: number; topRam?: HelperApp[] | null; kvRows?: unknown } | undefined): HelperResult {
+export function toResult(
+  resp:
+    | {
+        ok?: boolean;
+        error?: string;
+        os?: string;
+        gpus?: HelperGpu[];
+        ram?: HelperRam | null;
+        memory?: unknown;
+        llamaRamMib?: number;
+        topRam?: HelperApp[] | null;
+        kvRows?: unknown;
+      }
+    | undefined
+): HelperResult {
   if (!resp) return failure("no reply");
   if (!resp.ok) return { ok: false, missing: false, error: String(resp.error ?? "helper error") };
   const kvRows = toKvRows(resp.kvRows);
   const gpus = (resp.gpus ?? []).map((g) => ({ ...g, kvRows }));
-  return { ok: true, reading: { os: resp.os ?? "", gpus, ram: resp.ram ?? null, memory: toMemory(resp.memory), llamaRamMib: resp.llamaRamMib ?? 0, topRam: Array.isArray(resp.topRam) ? resp.topRam : null, kvRows, readAt: Date.now() } };
+  return {
+    ok: true,
+    reading: {
+      os: resp.os ?? "",
+      gpus,
+      ram: resp.ram ?? null,
+      memory: toMemory(resp.memory),
+      llamaRamMib: resp.llamaRamMib ?? 0,
+      topRam: Array.isArray(resp.topRam) ? resp.topRam : null,
+      kvRows,
+      readAt: Date.now(),
+    },
+  };
 }
 
 function settle(a: Asking, r: HelperResult) {
@@ -156,7 +189,10 @@ function onMessage(resp: Parameters<typeof toResult>[0]) {
 function onDisconnect(closed: chrome.runtime.Port) {
   // Reading lastError also stops Chrome logging it as unchecked.
   // Firefox gives the reason on the port instead.
-  const msg = chrome.runtime.lastError?.message ?? (closed as { error?: { message?: string } | null }).error?.message ?? "The helper closed the connection.";
+  const msg =
+    chrome.runtime.lastError?.message ??
+    (closed as { error?: { message?: string } | null }).error?.message ??
+    "The helper closed the connection.";
   if (closed !== port) return; // a port this module already dropped
   port = null;
   failAll(msg);
@@ -187,7 +223,11 @@ function pump() {
     const p = port;
     port = null;
     failAll(`The helper did not answer within ${REPLY_TIMEOUT_MS / 1000} s.`);
-    try { p?.disconnect(); } catch { /* already closed */ }
+    try {
+      p?.disconnect();
+    } catch {
+      /* already closed */
+    }
   }, REPLY_TIMEOUT_MS);
   let p: chrome.runtime.Port;
   try {
@@ -210,7 +250,11 @@ function armIdleClose() {
     if (onWire || waiting.length) return;
     const p = port;
     port = null;
-    try { p?.disconnect(); } catch { /* already closed */ }
+    try {
+      p?.disconnect();
+    } catch {
+      /* already closed */
+    }
   }, IDLE_CLOSE_MS);
 }
 

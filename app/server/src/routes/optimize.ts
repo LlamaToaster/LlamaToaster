@@ -88,7 +88,8 @@ export function validateFitPoint(raw: unknown, field: string): FitPoint {
   if (typeof p.verdict !== "string" || !(VERDICTS as readonly string[]).includes(p.verdict)) {
     throw new BadRequestError(`${field}.verdict must be one of ${VERDICTS.join(", ")}`);
   }
-  if (p.reason != null && p.reason !== "vram" && p.reason !== "ram") throw new BadRequestError(`${field}.reason must be vram, ram or null`);
+  if (p.reason != null && p.reason !== "vram" && p.reason !== "ram")
+    throw new BadRequestError(`${field}.reason must be vram, ram or null`);
   return {
     // As low as the smallest model trained: a "Will it fit?" answer sizes at
     // min(1k, n_ctx_train), and stories15M's is 128.
@@ -146,7 +147,8 @@ async function resolveFitRunForWorker(request: FastifyRequest<{ Params: { id: st
   const worker = await authenticateWorker(request);
   const run = repo.getTest(undefined, request.params.id);
   if (!run) throw new NotFoundError("run not found");
-  if (!run.worker_id || run.worker_id !== worker.id) throw new ForbiddenError("this run was dispatched to a different machine");
+  if (!run.worker_id || run.worker_id !== worker.id)
+    throw new ForbiddenError("this run was dispatched to a different machine");
   if (run.kind !== "fit") throw new BadRequestError("that run is not a fit-map run");
   // A finished, failed or cancelled run is closed; a lease re-claim puts it
   // back to running before the new attempt posts.
@@ -161,7 +163,12 @@ export const getFitPointsHandler =
     if (run.worker_id) assertOwnsWorker(scope(request), run.worker_id);
     const kv =
       run.worker_id && run.llama_cpp_build && run.llama_cpp_backend
-        ? fitRepo.listKv({ worker_id: run.worker_id, build: run.llama_cpp_build, backend: run.llama_cpp_backend, model_id: run.model_id })
+        ? fitRepo.listKv({
+            worker_id: run.worker_id,
+            build: run.llama_cpp_build,
+            backend: run.llama_cpp_backend,
+            model_id: run.model_id,
+          })
         : [];
     return reply.send({ points: fitRepo.listPoints(run.id), kv, spec: (run.config as TestConfig).fit_map ?? null });
   };
@@ -169,7 +176,8 @@ export const getFitPointsHandler =
 export const getFlowHandler =
   (scope: UserScope) => async (request: FastifyRequest<{ Params: { flowId: string } }>, reply: FastifyReply) => {
     const flowId = request.params.flowId;
-    if (typeof flowId !== "string" || !/^[A-Za-z0-9_-]{6,64}$/.test(flowId)) throw new BadRequestError("invalid flow id");
+    if (typeof flowId !== "string" || !/^[A-Za-z0-9_-]{6,64}$/.test(flowId))
+      throw new BadRequestError("invalid flow id");
     const userId = scope(request);
     const ids = getDb()
       .prepare(
@@ -219,7 +227,8 @@ export async function optimizeRoutes(app: FastifyInstance): Promise<void> {
     if (!Array.isArray(raw)) throw new BadRequestError("rows must be an array");
     if (raw.length > MAX_KV_ROWS) throw new BadRequestError(`at most ${MAX_KV_ROWS} rows`);
     const rows = raw.map((r, i) => validateKvRow(r, `rows[${i}]`));
-    if (!run.worker_id || !run.llama_cpp_build || !run.llama_cpp_backend) throw new BadRequestError("that run has no machine/build attached");
+    if (!run.worker_id || !run.llama_cpp_build || !run.llama_cpp_backend)
+      throw new BadRequestError("that run has no machine/build attached");
     const stored = fitRepo.upsertKv({
       worker_id: run.worker_id,
       build: run.llama_cpp_build,
@@ -253,10 +262,15 @@ export async function optimizeRoutes(app: FastifyInstance): Promise<void> {
       }
       const body = request.body ?? {};
       const ctx = Number(body.ctx);
-      if (!Number.isInteger(ctx) || ctx < 512 || ctx > 4_194_304) throw new BadRequestError("ctx must be an integer in [512, 4194304]");
+      if (!Number.isInteger(ctx) || ctx < 512 || ctx > 4_194_304)
+        throw new BadRequestError("ctx must be an integer in [512, 4194304]");
       const margin = body.margin_mib === undefined ? DEFAULT_FIT_MARGIN_MIB : Number(body.margin_mib);
       if (!isFitMargin(margin)) throw new BadRequestError("margin_mib must be 512, 1024 or 1536");
-      if (!Array.isArray(body.model_ids) || body.model_ids.length === 0 || body.model_ids.length > MAX_FIT_CHECK_MODELS) {
+      if (
+        !Array.isArray(body.model_ids) ||
+        body.model_ids.length === 0 ||
+        body.model_ids.length > MAX_FIT_CHECK_MODELS
+      ) {
         throw new BadRequestError(`model_ids must list 1..${MAX_FIT_CHECK_MODELS} models`);
       }
       const backend = worker.backend;
@@ -264,18 +278,24 @@ export async function optimizeRoutes(app: FastifyInstance): Promise<void> {
       if (!backend || !build) throw new ConflictError("no llama.cpp build installed on that machine for its backend");
 
       const freeNow = worker.vram?.vram_free_before_mib ?? null;
-      const known = new Map(fitRepo.listFitChecks({ worker_id: worker.id, ctx, margin_mib: margin }).map((r) => [r.model_id, r]));
+      const known = new Map(
+        fitRepo.listFitChecks({ worker_id: worker.id, ctx, margin_mib: margin }).map((r) => [r.model_id, r])
+      );
       const fresh = (id: string) => {
         const r = known.get(id);
         if (!r || r.llama_cpp_build !== build || r.created_at == null) return false;
         if (Date.now() - r.created_at > FIT_CHECK_FRESH_MS) return false;
         if (r.error) return false;
-        return freeNow == null || r.vram_free_mib == null || Math.abs(r.vram_free_mib - freeNow) <= FIT_CHECK_FREE_DRIFT_MIB;
+        return (
+          freeNow == null || r.vram_free_mib == null || Math.abs(r.vram_free_mib - freeNow) <= FIT_CHECK_FREE_DRIFT_MIB
+        );
       };
       const models: Model[] = [];
       for (const raw of body.model_ids) {
         if (typeof raw !== "string") throw new BadRequestError("model_ids must be strings");
-        const model = repo.isModelVisibleTo(sessionScope(request), raw) ? repo.getModelForWorker(raw, worker.id) : undefined;
+        const model = repo.isModelVisibleTo(sessionScope(request), raw)
+          ? repo.getModelForWorker(raw, worker.id)
+          : undefined;
         if (!model) throw new BadRequestError(`unknown model ${raw}`);
         if (!fresh(model.id)) models.push(model);
       }
@@ -283,7 +303,9 @@ export async function optimizeRoutes(app: FastifyInstance): Promise<void> {
       // One check job at a time per machine: a list re-render must not stack
       // copies behind a long benchmark.
       if (pendingNewTestFitChecks(worker.id) > 0) return reply.send({ ok: true, queued: 0, pending: true });
-      const memTotalMib = worker.hardware?.mem_total_bytes ? Math.floor(worker.hardware.mem_total_bytes / 1048576) : null;
+      const memTotalMib = worker.hardware?.mem_total_bytes
+        ? Math.floor(worker.hardware.mem_total_bytes / 1048576)
+        : null;
       const payload: FitCheckJobPayload = {
         ctx,
         margin_mib: margin,
@@ -308,19 +330,27 @@ export async function optimizeRoutes(app: FastifyInstance): Promise<void> {
       if (!Number.isInteger(ctx) || ctx <= 0) throw new BadRequestError("ctx must be a positive integer");
       const margin = request.query.margin_mib === undefined ? DEFAULT_FIT_MARGIN_MIB : Number(request.query.margin_mib);
       if (!isFitMargin(margin)) throw new BadRequestError("margin_mib must be 512, 1024 or 1536");
-      return reply.send({ results: fitRepo.listFitChecks({ worker_id: worker.id, ctx, margin_mib: margin }), pending: pendingNewTestFitChecks(worker.id) > 0 });
+      return reply.send({
+        results: fitRepo.listFitChecks({ worker_id: worker.id, ctx, margin_mib: margin }),
+        pending: pendingNewTestFitChecks(worker.id) > 0,
+      });
     }
   );
 
   // Worker -> server: answers of a fit_check job, posted as they come in.
-  app.post<{ Body: { results?: unknown } }>("/api/worker/fit-checks", { bodyLimit: 2 * 1024 * 1024 }, async (request, reply) => {
-    const worker = await authenticateWorker(request);
-    chargeIngest(repo.catalogBudgetScopeForWorker(worker.id), bodyBytes(request.headers, request.body));
-    const raw = request.body?.results;
-    if (!Array.isArray(raw) || raw.length > MAX_FIT_CHECK_MODELS) throw new BadRequestError(`results must be an array of at most ${MAX_FIT_CHECK_MODELS}`);
-    const results = raw.map((r, i) => validateFitCheckResult(r, `results[${i}]`));
-    return reply.send({ ok: true, stored: fitRepo.upsertFitChecks(worker.id, results) });
-  });
+  app.post<{ Body: { results?: unknown } }>(
+    "/api/worker/fit-checks",
+    { bodyLimit: 2 * 1024 * 1024 },
+    async (request, reply) => {
+      const worker = await authenticateWorker(request);
+      chargeIngest(repo.catalogBudgetScopeForWorker(worker.id), bodyBytes(request.headers, request.body));
+      const raw = request.body?.results;
+      if (!Array.isArray(raw) || raw.length > MAX_FIT_CHECK_MODELS)
+        throw new BadRequestError(`results must be an array of at most ${MAX_FIT_CHECK_MODELS}`);
+      const results = raw.map((r, i) => validateFitCheckResult(r, `results[${i}]`));
+      return reply.send({ ok: true, stored: fitRepo.upsertFitChecks(worker.id, results) });
+    }
+  );
 
   // "Will it fit?" on the Models page.
   // What the dialog shows before anything starts: which build would answer,
@@ -337,7 +367,7 @@ export async function optimizeRoutes(app: FastifyInstance): Promise<void> {
       detected_backend:
         worker.platform && worker.hardware
           ? detectBackend(worker.platform, worker.hardware.gpu, getRocmSupportSnapshot().list)
-          : worker.backend ?? null,
+          : (worker.backend ?? null),
       build: choice.build,
       ...(choice.error ? { build_error: choice.error } : {}),
       margin_mib: DEFAULT_FIT_MARGIN_MIB,
@@ -368,10 +398,16 @@ export async function optimizeRoutes(app: FastifyInstance): Promise<void> {
       if (!choice.build) throw new ConflictError(choice.error ?? "no llama.cpp build available for that machine");
       const build = choice.build;
       if (!build.installed && body.auto_install !== true) {
-        throw new ConflictError(`no suitable llama.cpp build on that machine -- b${build.tag.replace(/^b/, "")} would have to be downloaded first`);
+        throw new ConflictError(
+          `no suitable llama.cpp build on that machine -- b${build.tag.replace(/^b/, "")} would have to be downloaded first`
+        );
       }
 
-      const known = new Map(fitRepo.listModelFit({ worker_id: worker.id, ctx: MODEL_FIT_CTX, margin_mib: DEFAULT_FIT_MARGIN_MIB }).map((r) => [r.target_key, r]));
+      const known = new Map(
+        fitRepo
+          .listModelFit({ worker_id: worker.id, ctx: MODEL_FIT_CTX, margin_mib: DEFAULT_FIT_MARGIN_MIB })
+          .map((r) => [r.target_key, r])
+      );
       const fresh = (key: string) => {
         const r = known.get(key);
         return !!r && !r.error && r.llama_cpp_build === build.tag && Date.now() - r.created_at <= FIT_CHECK_FRESH_MS;
@@ -413,7 +449,12 @@ export async function optimizeRoutes(app: FastifyInstance): Promise<void> {
       };
       repo.queueRepo.enqueueJob(worker.id, { type: "fit_check", payload });
       queueEvents.emit(worker.id);
-      return reply.code(202).send({ ok: true, queued: wanted.length, queued_keys: wanted.map((t) => t.key), ...(installing ? { installing } : {}) });
+      return reply.code(202).send({
+        ok: true,
+        queued: wanted.length,
+        queued_keys: wanted.map((t) => t.key),
+        ...(installing ? { installing } : {}),
+      });
     }
   );
 
@@ -421,7 +462,11 @@ export async function optimizeRoutes(app: FastifyInstance): Promise<void> {
     const worker = repo.workerRepo.getWorker(request.params.id);
     if (!worker) throw new NotFoundError("unknown machine");
     assertOwnsWorker(sessionScope(request), worker.id);
-    const results: ModelFitResult[] = fitRepo.listModelFit({ worker_id: worker.id, ctx: MODEL_FIT_CTX, margin_mib: DEFAULT_FIT_MARGIN_MIB });
+    const results: ModelFitResult[] = fitRepo.listModelFit({
+      worker_id: worker.id,
+      ctx: MODEL_FIT_CTX,
+      margin_mib: DEFAULT_FIT_MARGIN_MIB,
+    });
     const byKey = new Map(results.map((r) => [r.target_key, r]));
     // A key stays pending until an answer newer than its job arrives; the job
     // ending without one clears it too, which the page shows as no answer.
@@ -436,14 +481,19 @@ export async function optimizeRoutes(app: FastifyInstance): Promise<void> {
   });
 
   // Worker -> server: "Will it fit?" answers, posted as they come in.
-  app.post<{ Body: { results?: unknown } }>("/api/worker/model-fit", { bodyLimit: 2 * 1024 * 1024 }, async (request, reply) => {
-    const worker = await authenticateWorker(request);
-    chargeIngest(repo.catalogBudgetScopeForWorker(worker.id), bodyBytes(request.headers, request.body));
-    const raw = request.body?.results;
-    if (!Array.isArray(raw) || raw.length > MAX_MODEL_FIT_TARGETS) throw new BadRequestError(`results must be an array of at most ${MAX_MODEL_FIT_TARGETS}`);
-    const results = raw.map((r, i) => validateModelFitReport(r, `results[${i}]`));
-    return reply.send({ ok: true, stored: fitRepo.upsertModelFit(worker.id, results) });
-  });
+  app.post<{ Body: { results?: unknown } }>(
+    "/api/worker/model-fit",
+    { bodyLimit: 2 * 1024 * 1024 },
+    async (request, reply) => {
+      const worker = await authenticateWorker(request);
+      chargeIngest(repo.catalogBudgetScopeForWorker(worker.id), bodyBytes(request.headers, request.body));
+      const raw = request.body?.results;
+      if (!Array.isArray(raw) || raw.length > MAX_MODEL_FIT_TARGETS)
+        throw new BadRequestError(`results must be an array of at most ${MAX_MODEL_FIT_TARGETS}`);
+      const results = raw.map((r, i) => validateModelFitReport(r, `results[${i}]`));
+      return reply.send({ ok: true, stored: fitRepo.upsertModelFit(worker.id, results) });
+    }
+  );
 }
 
 /** 1k, or what the model was trained on when that is less -- the worker reads
@@ -473,7 +523,9 @@ interface PendingFitJob {
 
 function pendingFitJobs(workerId: string): PendingFitJob[] {
   const rows = getDb()
-    .prepare(`SELECT payload_json, created_at FROM worker_jobs WHERE worker_id = ? AND job_type = 'fit_check' AND status IN ('pending','claimed')`)
+    .prepare(
+      `SELECT payload_json, created_at FROM worker_jobs WHERE worker_id = ? AND job_type = 'fit_check' AND status IN ('pending','claimed')`
+    )
     .all(workerId) as { payload_json: string; created_at: number }[];
   const jobs: PendingFitJob[] = [];
   for (const row of rows) {
@@ -487,7 +539,9 @@ function pendingFitJobs(workerId: string): PendingFitJob[] {
 /** The tag of a build install in the queue, or of `tag` only when given. */
 function pendingInstall(workerId: string, tag?: string): string | null {
   const rows = getDb()
-    .prepare(`SELECT payload_json FROM worker_jobs WHERE worker_id = ? AND job_type = 'install_build' AND status IN ('pending','claimed')`)
+    .prepare(
+      `SELECT payload_json FROM worker_jobs WHERE worker_id = ? AND job_type = 'install_build' AND status IN ('pending','claimed')`
+    )
     .all(workerId) as { payload_json: string }[];
   for (const row of rows) {
     const t = (JSON.parse(row.payload_json) as { tag: string }).tag;
@@ -511,7 +565,13 @@ async function chooseFitBuild(worker: Worker): Promise<FitBuildChoice> {
   const installed =
     canFit.find((b) => b.active) ??
     canFit
-      .filter((b) => backend && worker.platform && worker.arch && assetMatchesWorker(b.asset_name, worker.platform, worker.arch, backend))
+      .filter(
+        (b) =>
+          backend &&
+          worker.platform &&
+          worker.arch &&
+          assetMatchesWorker(b.asset_name, worker.platform, worker.arch, backend)
+      )
       .sort((a, b) => tagNum(b.tag) - tagNum(a.tag))[0];
   if (installed) {
     return {
@@ -523,17 +583,26 @@ async function chooseFitBuild(worker: Worker): Promise<FitBuildChoice> {
       },
     };
   }
-  if (!backend || !worker.platform || !worker.arch) return { build: null, error: "that machine has not reported its hardware yet" };
+  if (!backend || !worker.platform || !worker.arch)
+    return { build: null, error: "that machine has not reported its hardware yet" };
   let releases;
   try {
     releases = await getReleases();
   } catch (err) {
-    return { build: null, error: `could not look up llama.cpp releases: ${err instanceof Error ? err.message : String(err)}` };
+    return {
+      build: null,
+      error: `could not look up llama.cpp releases: ${err instanceof Error ? err.message : String(err)}`,
+    };
   }
-  const release = filterReleasesForWorker(releases, worker.platform, worker.arch, backend, worker.hardware?.nvidia_driver?.cuda_version ?? null).find(
-    (r) => r.assets.length > 0
-  );
-  if (!release) return { build: null, error: `no llama.cpp release found for ${backend} on ${worker.platform}/${worker.arch}` };
+  const release = filterReleasesForWorker(
+    releases,
+    worker.platform,
+    worker.arch,
+    backend,
+    worker.hardware?.nvidia_driver?.cuda_version ?? null
+  ).find((r) => r.assets.length > 0);
+  if (!release)
+    return { build: null, error: `no llama.cpp release found for ${backend} on ${worker.platform}/${worker.arch}` };
   const asset = release.assets[0];
   const cudart = release.cudart_assets?.[asset.name];
   return {
@@ -548,7 +617,12 @@ async function chooseFitBuild(worker: Worker): Promise<FitBuildChoice> {
   };
 }
 
-function modelFitTarget(raw: unknown, field: string, workerId: string, userId: string | undefined): { key: string; model: Model } {
+function modelFitTarget(
+  raw: unknown,
+  field: string,
+  workerId: string,
+  userId: string | undefined
+): { key: string; model: Model } {
   if (!raw || typeof raw !== "object") throw new BadRequestError(`${field} must be an object`);
   const t = raw as Record<string, unknown>;
   if (typeof t.model_id === "string") {
@@ -557,7 +631,8 @@ function modelFitTarget(raw: unknown, field: string, workerId: string, userId: s
     return { key: fitTargetKey(model)!, model };
   }
   const { hf_repo: hfRepo, hf_file: hfFile, size_bytes: sizeBytes } = t;
-  if (typeof hfRepo !== "string" || !HF_REPO_PATTERN.test(hfRepo)) throw new BadRequestError(`${field}.hf_repo is not a repo id`);
+  if (typeof hfRepo !== "string" || !HF_REPO_PATTERN.test(hfRepo))
+    throw new BadRequestError(`${field}.hf_repo is not a repo id`);
   if (!isHfFilePath(hfFile)) throw new BadRequestError(`${field}.hf_file is not a GGUF path`);
   const key = fitTargetKey({ hf_repo: hfRepo, hf_file: hfFile })!;
   // Never stored: the catalog is shared, and asking about a file must not publish it.
@@ -580,12 +655,14 @@ function validateModelFitReport(raw: unknown, field: string): ModelFitReport {
   if (!raw || typeof raw !== "object") throw new BadRequestError(`${field} must be an object`);
   const r = raw as Record<string, unknown>;
   const str = (v: unknown, f: string, max = 256): string => {
-    if (typeof v !== "string" || v.length === 0 || v.length > max) throw new BadRequestError(`${field}.${f} must be a non-empty string`);
+    if (typeof v !== "string" || v.length === 0 || v.length > max)
+      throw new BadRequestError(`${field}.${f} must be a non-empty string`);
     return v;
   };
   const key = str(r.target_key, "target_key", 800);
   if (!/^(hf|model):./.test(key)) throw new BadRequestError(`${field}.target_key is not a target key`);
-  if (typeof r.ctx !== "number" || !Number.isInteger(r.ctx) || r.ctx <= 0) throw new BadRequestError(`${field}.ctx must be a positive integer`);
+  if (typeof r.ctx !== "number" || !Number.isInteger(r.ctx) || r.ctx <= 0)
+    throw new BadRequestError(`${field}.ctx must be a positive integer`);
   if (!isFitMargin(r.margin_mib)) throw new BadRequestError(`${field}.margin_mib must be 512, 1024 or 1536`);
   if (r.source !== null && r.source !== undefined && r.source !== "local" && r.source !== "header") {
     throw new BadRequestError(`${field}.source must be local, header or null`);
@@ -593,8 +670,10 @@ function validateModelFitReport(raw: unknown, field: string): ModelFitReport {
   const error = r.error === null || r.error === undefined ? null : str(r.error, "error", 2000);
   const point = r.point === null || r.point === undefined ? null : validateFitPoint(r.point, `${field}.point`);
   if (!point && !error) throw new BadRequestError(`${field} needs a point or an error`);
-  const fetched = r.fetched_bytes === null || r.fetched_bytes === undefined ? null : mib(r.fetched_bytes, `${field}.fetched_bytes`);
-  const ceiling = r.ceiling === null || r.ceiling === undefined ? null : validateFitCeiling(r.ceiling, `${field}.ceiling`);
+  const fetched =
+    r.fetched_bytes === null || r.fetched_bytes === undefined ? null : mib(r.fetched_bytes, `${field}.fetched_bytes`);
+  const ceiling =
+    r.ceiling === null || r.ceiling === undefined ? null : validateFitCeiling(r.ceiling, `${field}.ceiling`);
   return {
     target_key: key,
     ctx: r.ctx,
@@ -618,14 +697,20 @@ function validateFitCeiling(raw: unknown, field: string): FitCeiling {
   const ctxOk = (v: unknown) => typeof v === "number" && Number.isInteger(v) && v > 0 && v <= MAX_CTX;
   if (!ctxOk(c.trained_ctx)) throw new BadRequestError(`${field}.trained_ctx must be a positive integer`);
   if (typeof c.fits_at_trained !== "boolean") throw new BadRequestError(`${field}.fits_at_trained must be a boolean`);
-  if (c.max_full_ctx !== null && !ctxOk(c.max_full_ctx)) throw new BadRequestError(`${field}.max_full_ctx must be a positive integer or null`);
-  return { trained_ctx: c.trained_ctx as number, fits_at_trained: c.fits_at_trained, max_full_ctx: (c.max_full_ctx as number | null) ?? null };
+  if (c.max_full_ctx !== null && !ctxOk(c.max_full_ctx))
+    throw new BadRequestError(`${field}.max_full_ctx must be a positive integer or null`);
+  return {
+    trained_ctx: c.trained_ctx as number,
+    fits_at_trained: c.fits_at_trained,
+    max_full_ctx: (c.max_full_ctx as number | null) ?? null,
+  };
 }
 
 function validateFitMemory(raw: unknown, field: string): FitMemory {
   if (!raw || typeof raw !== "object") throw new BadRequestError(`${field} must be an object`);
   const m = raw as Record<string, unknown>;
-  if (!Array.isArray(m.devices) || m.devices.length > 64) throw new BadRequestError(`${field}.devices must be an array of at most 64`);
+  if (!Array.isArray(m.devices) || m.devices.length > 64)
+    throw new BadRequestError(`${field}.devices must be an array of at most 64`);
   const devices = m.devices.map((d, i) => {
     const row = (d ?? {}) as Record<string, unknown>;
     const name = row.name;
@@ -665,7 +750,8 @@ function validateFitCheckResult(raw: unknown, field: string): FitCheckResult {
   if (!raw || typeof raw !== "object") throw new BadRequestError(`${field} must be an object`);
   const r = raw as Record<string, unknown>;
   const str = (v: unknown, f: string, max = 256): string => {
-    if (typeof v !== "string" || v.length === 0 || v.length > max) throw new BadRequestError(`${field}.${f} must be a non-empty string`);
+    if (typeof v !== "string" || v.length === 0 || v.length > max)
+      throw new BadRequestError(`${field}.${f} must be a non-empty string`);
     return v;
   };
   const optNum = (v: unknown, f: string): number | null => {
@@ -674,10 +760,12 @@ function validateFitCheckResult(raw: unknown, field: string): FitCheckResult {
     return v;
   };
   const ctx = r.ctx;
-  if (typeof ctx !== "number" || !Number.isInteger(ctx) || ctx <= 0) throw new BadRequestError(`${field}.ctx must be a positive integer`);
+  if (typeof ctx !== "number" || !Number.isInteger(ctx) || ctx <= 0)
+    throw new BadRequestError(`${field}.ctx must be a positive integer`);
   const margin = r.margin_mib;
   if (!isFitMargin(margin)) throw new BadRequestError(`${field}.margin_mib must be 512, 1024 or 1536`);
-  if (r.source !== null && r.source !== "local" && r.source !== "header") throw new BadRequestError(`${field}.source must be local, header or null`);
+  if (r.source !== null && r.source !== "local" && r.source !== "header")
+    throw new BadRequestError(`${field}.source must be local, header or null`);
   const error = r.error === null || r.error === undefined ? null : str(r.error, "error", 2000);
   const point = r.point === null || r.point === undefined ? null : validateFitPoint(r.point, `${field}.point`);
   if (!point && !error) throw new BadRequestError(`${field} needs a point or an error`);

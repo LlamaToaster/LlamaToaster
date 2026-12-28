@@ -3,7 +3,16 @@ import { recommend } from "./SpeedSections";
 import { spilledMib, type SpeedRunView } from "./flowData";
 import { baselineCandidate, type SpeedCandidate } from "../../../../../shared/speedRun.js";
 
-const cand: SpeedCandidate = { label: "Most layers", source: "fit", ngl: 17, ot: null, ctk: "q8_0", ctv: "q8_0", fa: "on", threads: null };
+const cand: SpeedCandidate = {
+  label: "Most layers",
+  source: "fit",
+  ngl: 17,
+  ot: null,
+  ctk: "q8_0",
+  ctv: "q8_0",
+  fa: "on",
+  threads: null,
+};
 
 function view(base: [number, number, number], other: [number, number, number], spill = 0): SpeedRunView {
   const outcome = (r: [number, number, number], idx: number, shared = 0) => ({
@@ -17,7 +26,13 @@ function view(base: [number, number, number], other: [number, number, number], s
     ramPeakMib: 1000,
   });
   return {
-    spec: { target_ctx: 32768, prompt_tokens: 4096, n_gen: 512, repeats: base[2], candidates: [baselineCandidate(), cand] },
+    spec: {
+      target_ctx: 32768,
+      prompt_tokens: 4096,
+      n_gen: 512,
+      repeats: base[2],
+      candidates: [baselineCandidate(), cand],
+    },
     rows: [
       { candidate: baselineCandidate(), outcome: outcome(base, 0) },
       { candidate: cand, outcome: outcome(other, 1, spill) },
@@ -26,8 +41,17 @@ function view(base: [number, number, number], other: [number, number, number], s
 }
 
 describe("spilledMib", () => {
-  const outcome = (sharedPeakMib: number, hostPinnedMib: number | null) =>
-    ({ idx: 0, status: "done" as const, error: null, pp: null, tg: null, sharedPeakMib, hostPinnedMib, vramPeakMib: 3000, ramPeakMib: 2000 });
+  const outcome = (sharedPeakMib: number, hostPinnedMib: number | null) => ({
+    idx: 0,
+    status: "done" as const,
+    error: null,
+    pp: null,
+    tg: null,
+    sharedPeakMib,
+    hostPinnedMib,
+    vramPeakMib: 3000,
+    ramPeakMib: 2000,
+  });
 
   it("does not count llama.cpp's own host buffers as spill", () => {
     expect(spilledMib(outcome(1929, 1928))).toBeNull();

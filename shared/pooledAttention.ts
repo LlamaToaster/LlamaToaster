@@ -18,7 +18,10 @@ export type PooledAttention = "kv_rows" | "cuda_mask";
  * copy of a CPU layer's cache (measured on an MX150, b13171). Anything else:
  * undefined, the default mask path.
  */
-export function pooledAttentionFor(backend: string | null | undefined, kvRows: boolean | null | undefined): PooledAttention | undefined {
+export function pooledAttentionFor(
+  backend: string | null | undefined,
+  kvRows: boolean | null | undefined
+): PooledAttention | undefined {
   if (kvRows === true) return "kv_rows";
   if (kvRows === false && /cuda/i.test(backend ?? "")) return "cuda_mask";
   return undefined;

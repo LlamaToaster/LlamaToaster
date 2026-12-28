@@ -20,9 +20,28 @@ describe("load settings", () => {
   it("offers nothing that runs tools, writes prompts to disk or moves the endpoint", () => {
     const flags = LOAD_SETTINGS.flatMap((d) => [d.flag, ...(d.kind === "toggle" && d.offFlag ? [d.offFlag] : [])]);
     for (const banned of [
-      "--tools", "--agent", "--mcp-servers-config", "--mcp-servers-json", "--ui-mcp-proxy", "--log-prompts-dir",
-      "--slot-save-path", "--media-path", "--path", "--host", "--port", "--api-key", "--api-key-file", "--cors-origins",
-      "--props", "--rpc", "--hf-repo", "--model-url", "--verbosity", "--log-file", "--grammar-file", "--lora",
+      "--tools",
+      "--agent",
+      "--mcp-servers-config",
+      "--mcp-servers-json",
+      "--ui-mcp-proxy",
+      "--log-prompts-dir",
+      "--slot-save-path",
+      "--media-path",
+      "--path",
+      "--host",
+      "--port",
+      "--api-key",
+      "--api-key-file",
+      "--cors-origins",
+      "--props",
+      "--rpc",
+      "--hf-repo",
+      "--model-url",
+      "--verbosity",
+      "--log-file",
+      "--grammar-file",
+      "--lora",
     ]) {
       expect(flags).not.toContain(banned);
     }
@@ -61,18 +80,22 @@ describe("load settings", () => {
   });
 
   it("builds flags in a stable order, using the off form of a toggle", () => {
-    expect(buildLoadArgs({ threads: 6, ctx_size: 8192, kv_offload: false, cache_prompt: true, cpu_moe: false })).toEqual([
-      "--ctx-size", "8192", "--no-kv-offload", "--threads", "6", "--cache-prompt",
-    ]);
+    expect(
+      buildLoadArgs({ threads: 6, ctx_size: 8192, kv_offload: false, cache_prompt: true, cpu_moe: false })
+    ).toEqual(["--ctx-size", "8192", "--no-kv-offload", "--threads", "6", "--cache-prompt"]);
   });
 
   it("knows a one-way switch set to off needs no support from the build", () => {
     const supported = new Set(["ctx_size"]);
-    expect(unsupportedSettings({ ctx_size: 1, cpu_moe: false, kv_offload: false, numa: "isolate" }, supported)).toEqual(["kv_offload", "numa"]);
+    expect(unsupportedSettings({ ctx_size: 1, cpu_moe: false, kv_offload: false, numa: "isolate" }, supported)).toEqual(
+      ["kv_offload", "numa"]
+    );
   });
 
   it("derives an API identifier from a file name", () => {
-    expect(defaultAlias("lmstudio-community/gemma-4-E2B-it-GGUF/gemma-4-E2B-it-Q4_K_M.gguf")).toBe("gemma-4-E2B-it-Q4_K_M");
+    expect(defaultAlias("lmstudio-community/gemma-4-E2B-it-GGUF/gemma-4-E2B-it-Q4_K_M.gguf")).toBe(
+      "gemma-4-E2B-it-Q4_K_M"
+    );
     expect(defaultAlias("weird name (1).gguf")).toBe("weird-name-1-");
   });
 });
@@ -106,8 +129,15 @@ describe("sampling", () => {
   });
 
   it("uses each endpoint's own field and skips what it does not take", () => {
-    expect(applySampling({}, "responses", { values: { max_tokens: 5, top_k: 7, min_p: 0.1 } })).toEqual({ max_output_tokens: 5, top_k: 7, min_p: 0.1 });
-    expect(applySampling({}, "messages", { values: { top_k: 7, min_p: 0.1 }, stop: ["x"] })).toEqual({ top_k: 7, stop_sequences: ["x"] });
+    expect(applySampling({}, "responses", { values: { max_tokens: 5, top_k: 7, min_p: 0.1 } })).toEqual({
+      max_output_tokens: 5,
+      top_k: 7,
+      min_p: 0.1,
+    });
+    expect(applySampling({}, "messages", { values: { top_k: 7, min_p: 0.1 }, stop: ["x"] })).toEqual({
+      top_k: 7,
+      stop_sequences: ["x"],
+    });
     expect(applySampling({}, "responses", { values: {}, stop: ["x"] })).toEqual({});
   });
 
@@ -116,8 +146,14 @@ describe("sampling", () => {
     const added = applySampling({ messages: [user] }, "chat", { values: {}, system_prompt: "be terse" });
     expect(added.messages).toEqual([{ role: "system", content: "be terse" }, user]);
     const own = { role: "system", content: "mine" };
-    expect(applySampling({ messages: [own, user] }, "chat", { values: {}, system_prompt: "be terse" }).messages).toEqual([own, user]);
-    const forced = applySampling({ messages: [own, user] }, "chat", { values: {}, system_prompt: "be terse", override_client: true });
+    expect(
+      applySampling({ messages: [own, user] }, "chat", { values: {}, system_prompt: "be terse" }).messages
+    ).toEqual([own, user]);
+    const forced = applySampling({ messages: [own, user] }, "chat", {
+      values: {},
+      system_prompt: "be terse",
+      override_client: true,
+    });
     expect(forced.messages).toEqual([{ role: "system", content: "be terse" }, user]);
     expect(applySampling({ system: "mine" }, "messages", { values: {}, system_prompt: "x" }).system).toBe("mine");
     expect(applySampling({}, "responses", { values: {}, system_prompt: "x" }).instructions).toBe("x");

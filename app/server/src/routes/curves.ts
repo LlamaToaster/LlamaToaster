@@ -45,92 +45,88 @@ type CurveRequest = FastifyRequest<{
 // Shared with the supervise console (routes/admin.ts mounts it again under
 // /api/admin/models/:id/curve with allUsersScope) -- see UserScope's doc
 // comment in auth-middleware.ts.
-export const getCurveHandler =
-  (scope: UserScope) => async (request: CurveRequest, reply: FastifyReply) => {
-    const userId = scope(request);
-    const model = repo.isModelVisibleTo(userId, request.params.id) ? repo.getModel(request.params.id) : undefined;
-    if (!model) return reply.code(404).send({ error: "model not found" });
+export const getCurveHandler = (scope: UserScope) => async (request: CurveRequest, reply: FastifyReply) => {
+  const userId = scope(request);
+  const model = repo.isModelVisibleTo(userId, request.params.id) ? repo.getModel(request.params.id) : undefined;
+  if (!model) return reply.code(404).send({ error: "model not found" });
 
-    const engine = request.query.engine;
-    if (engine !== undefined && engine !== "bench" && engine !== "server") {
-      return reply.code(400).send({ error: 'engine must be "bench" or "server"' });
+  const engine = request.query.engine;
+  if (engine !== undefined && engine !== "bench" && engine !== "server") {
+    return reply.code(400).send({ error: 'engine must be "bench" or "server"' });
+  }
+  const methodVersionRaw = request.query.method_version;
+  let methodVersion: number | null = null;
+  if (methodVersionRaw !== undefined) {
+    const parsed = Number(methodVersionRaw);
+    if (!Number.isInteger(parsed)) {
+      return reply.code(400).send({ error: "method_version must be an integer" });
     }
-    const methodVersionRaw = request.query.method_version;
-    let methodVersion: number | null = null;
-    if (methodVersionRaw !== undefined) {
-      const parsed = Number(methodVersionRaw);
-      if (!Number.isInteger(parsed)) {
-        return reply.code(400).send({ error: "method_version must be an integer" });
-      }
-      methodVersion = parsed;
-    } else if (engine === "server") {
-      // Choreographed server-path points stamp METHOD_VERSION 2 (the
-      // never-average rule then segregates them by construction), which is
-      // what keeps ordinary runtime rows' warm-biased TTFT out of curves.
-      methodVersion = CURVE_METHOD_VERSION;
-    }
+    methodVersion = parsed;
+  } else if (engine === "server") {
+    // Choreographed server-path points stamp METHOD_VERSION 2 (the
+    // never-average rule then segregates them by construction), which is
+    // what keeps ordinary runtime rows' warm-biased TTFT out of curves.
+    methodVersion = CURVE_METHOD_VERSION;
+  }
 
-    const rows = repo.listCurveRows(userId, model.id, {
-      workerId: request.query.worker,
-      build: request.query.build,
-      engine,
-      methodVersion,
-    });
-    const points = buildCurve(rows.map(toCurveRow));
+  const rows = repo.listCurveRows(userId, model.id, {
+    workerId: request.query.worker,
+    build: request.query.build,
+    engine,
+    methodVersion,
+  });
+  const points = buildCurve(rows.map(toCurveRow));
 
-    // M1's affordability ceiling for the widest measured placement -- the
-    // ladder renders anything past it as "unavailable — reason", never as a
-    // silent gap.
-    let affordableTokens: number | null = null;
-    const widest = rows
-      .filter((r) => r.vram_peak_mib != null && r.gpu_memory_total_mb != null)
-      .sort((a, b) => (b.n_depth ?? 0) + b.n_prompt - ((a.n_depth ?? 0) + a.n_prompt))[0];
-    if (widest) {
-      // Geometry as the machine that measured this row read its own file.
-      const meta = (repo.getModelForWorker(model.id, widest.worker_id) ?? model).metadata;
-      const geometry = {
-        nLayer: meta.n_layer ?? 0,
-        nHeadKv: meta.n_head_kv ?? 0,
-        headDimK: meta.head_dim_k,
-        headDimV: meta.head_dim_v,
-        nEmbd: meta.n_embd,
-        nHead: meta.n_head,
-        cacheTypeK: widest.cache_type_k,
-        cacheTypeV: widest.cache_type_v,
-        slidingWindow: meta.sliding_window,
-      };
-      const estimate = maxAffordableContext({
-        ...geometry,
-        totalMib: widest.gpu_memory_total_mb!,
-        weightsMib: residentWeightsMibFromPeak({
-          ...geometry,
-          vramPeakMib: widest.vram_peak_mib,
-          contextTokens: (widest.n_depth ?? 0) + widest.n_prompt + widest.n_gen,
-        }),
-        parallelSlots: widest.concurrency ?? 1,
-      });
-      if (estimate.confidence !== "unknown") affordableTokens = estimate.tokens;
-    }
-
-    const ladder = buildLadder(
-      points.filter((p) => !p.superseded).map((p) => p.effectiveCtx),
-      { trainedCtx: model.metadata.trained_ctx ?? null, affordableTokens }
-    );
-
-    request.log.info(
-      { curve_served: true, points: points.length, cache_hit: false, model_id: model.id },
-      "curve_served"
-    );
-    return {
-      model_id: model.id,
-      engine: engine ?? null,
-      method_version: methodVersion,
-      points,
-      ladder,
-      /** True when no ladder cell is still uncovered -- "Measure missing points" renders aria-disabled with this reason. */
-      all_points_covered: ladder.every((cell) => !cell.available || cell.measured),
+  // M1's affordability ceiling for the widest measured placement -- the
+  // ladder renders anything past it as "unavailable — reason", never as a
+  // silent gap.
+  let affordableTokens: number | null = null;
+  const widest = rows
+    .filter((r) => r.vram_peak_mib != null && r.gpu_memory_total_mb != null)
+    .sort((a, b) => (b.n_depth ?? 0) + b.n_prompt - ((a.n_depth ?? 0) + a.n_prompt))[0];
+  if (widest) {
+    // Geometry as the machine that measured this row read its own file.
+    const meta = (repo.getModelForWorker(model.id, widest.worker_id) ?? model).metadata;
+    const geometry = {
+      nLayer: meta.n_layer ?? 0,
+      nHeadKv: meta.n_head_kv ?? 0,
+      headDimK: meta.head_dim_k,
+      headDimV: meta.head_dim_v,
+      nEmbd: meta.n_embd,
+      nHead: meta.n_head,
+      cacheTypeK: widest.cache_type_k,
+      cacheTypeV: widest.cache_type_v,
+      slidingWindow: meta.sliding_window,
     };
+    const estimate = maxAffordableContext({
+      ...geometry,
+      totalMib: widest.gpu_memory_total_mb!,
+      weightsMib: residentWeightsMibFromPeak({
+        ...geometry,
+        vramPeakMib: widest.vram_peak_mib,
+        contextTokens: (widest.n_depth ?? 0) + widest.n_prompt + widest.n_gen,
+      }),
+      parallelSlots: widest.concurrency ?? 1,
+    });
+    if (estimate.confidence !== "unknown") affordableTokens = estimate.tokens;
+  }
+
+  const ladder = buildLadder(
+    points.filter((p) => !p.superseded).map((p) => p.effectiveCtx),
+    { trainedCtx: model.metadata.trained_ctx ?? null, affordableTokens }
+  );
+
+  request.log.info({ curve_served: true, points: points.length, cache_hit: false, model_id: model.id }, "curve_served");
+  return {
+    model_id: model.id,
+    engine: engine ?? null,
+    method_version: methodVersion,
+    points,
+    ladder,
+    /** True when no ladder cell is still uncovered -- "Measure missing points" renders aria-disabled with this reason. */
+    all_points_covered: ladder.every((cell) => !cell.available || cell.measured),
   };
+};
 
 // N5 -- the knee is a DERIVED read, not a stored verdict. Shared with the
 // supervise console the same way getCurveHandler is.

@@ -12,13 +12,7 @@ import { existsSync, mkdirSync, readFileSync, writeFileSync } from "node:fs";
 import { dirname, join, resolve } from "node:path";
 import { fileURLToPath } from "node:url";
 
-const FILES = [
-  "vram-host.ps1",
-  "vram-host.bat",
-  "vram-host.mjs",
-  "register.ps1",
-  "register.sh",
-];
+const FILES = ["vram-host.ps1", "vram-host.bat", "vram-host.mjs", "register.ps1", "register.sh"];
 
 const repoRoot = resolve(dirname(fileURLToPath(import.meta.url)), "..", "..");
 const upHelper = join(repoRoot, "extension", "helper");

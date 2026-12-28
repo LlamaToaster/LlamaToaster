@@ -123,7 +123,9 @@ describe("findChipButtons", () => {
   it("skips chips inside an inert part of the page and buttons with no text spans", () => {
     load("drafts");
     chipByText("BF16 3.86 GB").closest('div[class*="group/gguf"]')!.setAttribute("inert", "");
-    chipByText("Q8_0 2.06 GB").parentElement!.append(Object.assign(document.createElement("button"), { textContent: "Show more" }));
+    chipByText("Q8_0 2.06 GB").parentElement!.append(
+      Object.assign(document.createElement("button"), { textContent: "Show more" })
+    );
     expect(read(findChipButtons(document))).toEqual(["Q4_K_M 1.14", "Q8_0 2.06"]);
   });
 
@@ -156,7 +158,8 @@ describe("reading a chip", () => {
   });
 
   it("turns every unit Hugging Face prints into GB", () => {
-    const chip = (size: string) => Object.assign(document.createElement("button"), { innerHTML: `<span>Q4_0</span> <span>${size}</span>` });
+    const chip = (size: string) =>
+      Object.assign(document.createElement("button"), { innerHTML: `<span>Q4_0</span> <span>${size}</span>` });
     expect(chipGb(chip("512 KB"))).toBeCloseTo(0.000512, 9);
     expect(chipGb(chip("855 MB"))).toBeCloseTo(0.855, 9);
     expect(chipGb(chip("16.4 GB"))).toBe(16.4);
@@ -175,7 +178,15 @@ describe("repoFromPath", () => {
   });
 
   it("leaves out Hugging Face's own pages", () => {
-    for (const path of ["/models/trending", "/datasets/foo", "/spaces/foo", "/docs/hub", "/settings/tokens", "/api/models"]) expect(repoFromPath(path)).toBeNull();
+    for (const path of [
+      "/models/trending",
+      "/datasets/foo",
+      "/spaces/foo",
+      "/docs/hub",
+      "/settings/tokens",
+      "/api/models",
+    ])
+      expect(repoFromPath(path)).toBeNull();
   });
 });
 

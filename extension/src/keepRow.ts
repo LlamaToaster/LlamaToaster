@@ -47,7 +47,16 @@ export function keepRow(track: HTMLElement): (x: number, use: string, keep: stri
   const place = () => {
     const width = track.clientWidth;
     if (!width) return; // hidden: the observer calls again once it shows
-    const p = placeKeepRow({ width, use: useVal.offsetWidth, keep: keepVal.offsetWidth, useLabel: useLabel.offsetWidth, keepLabel: keepLabel.offsetWidth }, at);
+    const p = placeKeepRow(
+      {
+        width,
+        use: useVal.offsetWidth,
+        keep: keepVal.offsetWidth,
+        useLabel: useLabel.offsetWidth,
+        keepLabel: keepLabel.offsetWidth,
+      },
+      at
+    );
     useVal.style.transform = `translateX(${p.use}px)`;
     keepVal.style.transform = `translateX(${p.keep}px)`;
   };

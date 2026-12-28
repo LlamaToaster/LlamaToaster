@@ -1,5 +1,10 @@
 import { existsSync } from "node:fs";
-import { candidateExtraServerArgs, DEFAULT_BATCH, DEFAULT_UBATCH, type SpeedRunSpec } from "../../../../shared/speedRun.js";
+import {
+  candidateExtraServerArgs,
+  DEFAULT_BATCH,
+  DEFAULT_UBATCH,
+  type SpeedRunSpec,
+} from "../../../../shared/speedRun.js";
 import { expandSweep, type SweepItem } from "../../../../shared/sweep.js";
 import { type BenchmarkJob, SPEED_RUN_METHOD_VERSION } from "../../../../shared/types.js";
 import { classifyFailure } from "../bench.js";
@@ -19,13 +24,19 @@ import { finalizeSweepItemResult } from "./sweepItem.js";
 // context, then `repeats` cache-free requests of prompt_tokens + n_gen. Every
 // candidate -- the baseline included -- is measured by the same harness, so
 // the numbers compare directly.
-export async function executeSpeedRunJob(worker: WorkerServices, job: JobControl, payload: BenchmarkJob, spec: SpeedRunSpec): Promise<void> {
+export async function executeSpeedRunJob(
+  worker: WorkerServices,
+  job: JobControl,
+  payload: BenchmarkJob,
+  spec: SpeedRunSpec
+): Promise<void> {
   const modelPath = await worker.resolveModelPath(payload.model);
   if (!existsSync(modelPath)) throw new Error(`model file not found at ${modelPath}`);
   payload.model = await applyLocalHeader(payload.model, modelPath);
   const resolvedBuild = getInstalledBuild(worker.buildsDir, payload.llama_cpp_build);
   if (!resolvedBuild) throw new Error(`build ${payload.llama_cpp_build} is not installed on this worker`);
-  if (!resolvedBuild.server_path) throw new Error("a speed run needs llama-server, and this build has no llama-server binary");
+  if (!resolvedBuild.server_path)
+    throw new Error("a speed run needs llama-server, and this build has no llama-server binary");
   const serverPath = resolvedBuild.server_path;
 
   const template = expandSweep(payload.sweep)[0];
@@ -63,7 +74,12 @@ export async function executeSpeedRunJob(worker: WorkerServices, job: JobControl
         await worker.safeItemTerminal(payload.run_id, i, { status: "cancelled", error: "cancelled by user" });
         continue;
       }
-      worker.updateJobReport({ phase: "benchmarking", item_idx: i, items_total: spec.candidates.length, detail: c.label });
+      worker.updateJobReport({
+        phase: "benchmarking",
+        item_idx: i,
+        items_total: spec.candidates.length,
+        detail: c.label,
+      });
       const baseline = await captureFreeMemoryBaseline(payload.llama_cpp_backend);
       worker.sendTick(payload.run_id, i, {
         status: "loading",
@@ -104,10 +120,16 @@ export async function executeSpeedRunJob(worker: WorkerServices, job: JobControl
         // for the same config once warm), which would both widen the spread
         // and handicap whichever candidate happens to run first.
         worker.sendTick(payload.run_id, i, { status: "processing", detail: "warm-up request" });
-        await executeCurvePoint({ effectiveCtx: 256, nGen: 16, repeats: 1, port: server.port, item, log }).catch((err) =>
-          log.warn(`${label}: warm-up request failed (measuring anyway): ${err instanceof Error ? err.message : String(err)}`)
+        await executeCurvePoint({ effectiveCtx: 256, nGen: 16, repeats: 1, port: server.port, item, log }).catch(
+          (err) =>
+            log.warn(
+              `${label}: warm-up request failed (measuring anyway): ${err instanceof Error ? err.message : String(err)}`
+            )
         );
-        worker.sendTick(payload.run_id, i, { status: "processing", detail: `${spec.prompt_tokens}-token prompt · ${spec.repeats} repeat(s)` });
+        worker.sendTick(payload.run_id, i, {
+          status: "processing",
+          detail: `${spec.prompt_tokens}-token prompt · ${spec.repeats} repeat(s)`,
+        });
         const execution = await executeCurvePoint({
           effectiveCtx: spec.prompt_tokens,
           nGen: spec.n_gen,
@@ -126,10 +148,18 @@ export async function executeSpeedRunJob(worker: WorkerServices, job: JobControl
           continue;
         }
         if (execution.results.length === 0) {
-          throw new Error(`the server answered every repeat but reported no usable timing: ${execution.warning ?? "no readings at all"}`);
+          throw new Error(
+            `the server answered every repeat but reported no usable timing: ${execution.warning ?? "no readings at all"}`
+          );
         }
         const results = execution.results.map((r) => ({ ...r, method_version: SPEED_RUN_METHOD_VERSION }));
-        const bench = toBenchResult({ results, stderr, code: 0, signal: null, warning: joinNotes(execution.warning, load.note) });
+        const bench = toBenchResult({
+          results,
+          stderr,
+          code: 0,
+          signal: null,
+          warning: joinNotes(execution.warning, load.note),
+        });
         await finalizeSweepItemResult(
           worker,
           job,

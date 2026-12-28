@@ -18,7 +18,9 @@ afterEach(() => {
 describe("hfFetch", () => {
   it("gives up on a stalled request and says so in words", async () => {
     vi.stubGlobal("fetch", stalledFetch());
-    await expect(hfFetch("https://huggingface.co/api/models", {}, 20)).rejects.toThrow("Hugging Face did not answer within 0.02 s. Try again.");
+    await expect(hfFetch("https://huggingface.co/api/models", {}, 20)).rejects.toThrow(
+      "Hugging Face did not answer within 0.02 s. Try again."
+    );
   });
 
   it("keeps a caller's own signal instead of adding a limit", async () => {
@@ -30,7 +32,10 @@ describe("hfFetch", () => {
   });
 
   it("passes other failures through unchanged", async () => {
-    vi.stubGlobal("fetch", vi.fn(async () => Promise.reject(new TypeError("Failed to fetch"))));
+    vi.stubGlobal(
+      "fetch",
+      vi.fn(async () => Promise.reject(new TypeError("Failed to fetch")))
+    );
     await expect(hfFetch("https://huggingface.co/api/models")).rejects.toThrow(new TypeError("Failed to fetch"));
   });
 });

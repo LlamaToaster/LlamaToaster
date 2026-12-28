@@ -67,10 +67,22 @@ export function ctxLabel(ctx: number): string {
  * (a slider capped at a model's maximum shows the ticks it can reach). */
 export function ticksNodes(maxPos = CTX_SLIDER_MAX): MarkupElement[] {
   const pos = stopPositions();
-  return CTX_STOPS.map((c, i) => [c, pos[i]] as const)
-    .filter(([, p]) => p <= maxPos)
-    // The last two anchors sit close together: the 10M label hangs right of its tick.
-    .map(([c, p]) => h("span", { class: c === CTX_MAX ? "tail" : "", "data-ctx": c, style: `left: calc(12px + (100% - 24px) * ${p / maxPos})` }, ctxLabel(c)));
+  return (
+    CTX_STOPS.map((c, i) => [c, pos[i]] as const)
+      .filter(([, p]) => p <= maxPos)
+      // The last two anchors sit close together: the 10M label hangs right of its tick.
+      .map(([c, p]) =>
+        h(
+          "span",
+          {
+            class: c === CTX_MAX ? "tail" : "",
+            "data-ctx": c,
+            style: `left: calc(12px + (100% - 24px) * ${p / maxPos})`,
+          },
+          ctxLabel(c)
+        )
+      )
+  );
 }
 
 /** On a narrow scale the labels run into each other ("64k128k256k"): hide (with `cls`) every label

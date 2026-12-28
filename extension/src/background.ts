@@ -66,11 +66,15 @@ async function cachedFacts(key: string): Promise<CachedFacts | null> {
 }
 
 async function storeFacts(key: string, facts: ModelFacts | null, kind?: NotModelKind): Promise<void> {
-  await chrome.storage.local.set({ [key]: { v: FACTS_VERSION, key, at: Date.now(), facts, ...(kind ? { kind } : {}) } satisfies CachedFacts });
+  await chrome.storage.local.set({
+    [key]: { v: FACTS_VERSION, key, at: Date.now(), facts, ...(kind ? { kind } : {}) } satisfies CachedFacts,
+  });
   const keys = (await storedKeys(chrome.storage.local)).filter((k) => k.startsWith("facts:"));
   if (keys.length > MAX_CACHED) {
     const cached = await chrome.storage.local.get(keys);
-    const oldest = keys.sort((a, b) => (cached[a] as CachedFacts).at - (cached[b] as CachedFacts).at).slice(0, keys.length - MAX_CACHED);
+    const oldest = keys
+      .sort((a, b) => (cached[a] as CachedFacts).at - (cached[b] as CachedFacts).at)
+      .slice(0, keys.length - MAX_CACHED);
     await chrome.storage.local.remove(oldest);
   }
 }
@@ -81,7 +85,10 @@ export interface RepoFile {
 }
 
 async function listRepo(repo: string): Promise<{ sha: string | null; files: RepoFile[] }> {
-  const res = await fetch(`https://huggingface.co/api/models/${repo}?blobs=true`, { credentials: "include", signal: AbortSignal.timeout(30_000) });
+  const res = await fetch(`https://huggingface.co/api/models/${repo}?blobs=true`, {
+    credentials: "include",
+    signal: AbortSignal.timeout(30_000),
+  });
   if (res.status === 429) throw new Error(rateLimitError(res.headers));
   if (!res.ok) throw new Error(`Hugging Face API: HTTP ${res.status}`);
   const body = (await res.json()) as { sha?: string; siblings?: { rfilename: string; size?: number }[] };
@@ -93,7 +100,18 @@ async function listRepo(repo: string): Promise<{ sha: string | null; files: Repo
 
 type Req =
   | { type: "list"; id: number; repo: string }
-  | { type: "facts"; id: number; repo: string; file: string; parts?: string[]; tables?: { path: string; bytes: number }[]; sha: string | null; force?: boolean; cacheOnly?: boolean; long?: boolean }
+  | {
+      type: "facts";
+      id: number;
+      repo: string;
+      file: string;
+      parts?: string[];
+      tables?: { path: string; bytes: number }[];
+      sha: string | null;
+      force?: boolean;
+      cacheOnly?: boolean;
+      long?: boolean;
+    }
   | { type: "hasCached"; id: number; repo: string }
   | { type: "ram"; id: number };
 
@@ -108,20 +126,22 @@ async function helperReading(): Promise<HelperReading | null> {
 
 // The popup reads the helper through here, so the whole extension runs one host process
 // (each context that calls readHelper opens its own port, and with it its own host).
-chrome.runtime.onMessage.addListener((req: { type?: string; ram?: boolean; apps?: boolean; on?: boolean }, sender, reply) => {
-  if (!fromExtensionPage(sender, chrome.runtime.id, chrome.runtime.getURL(""))) return;
-  // From Firefox's popup or sidebar, which is gone right after asking.
-  if (req?.type === "dock") {
-    void setSettings({ sidePanel: !!req.on });
-    return;
+chrome.runtime.onMessage.addListener(
+  (req: { type?: string; ram?: boolean; apps?: boolean; on?: boolean }, sender, reply) => {
+    if (!fromExtensionPage(sender, chrome.runtime.id, chrome.runtime.getURL(""))) return;
+    // From Firefox's popup or sidebar, which is gone right after asking.
+    if (req?.type === "dock") {
+      void setSettings({ sidePanel: !!req.on });
+      return;
+    }
+    if (req?.type !== "helperRead") return;
+    void readHelper({ ram: !!req.ram, apps: !!req.apps }).then((r) => {
+      if (r.ok) helperCache = { at: Date.now(), reading: r.reading };
+      reply(r);
+    });
+    return true;
   }
-  if (req?.type !== "helperRead") return;
-  void readHelper({ ram: !!req.ram, apps: !!req.apps }).then((r) => {
-    if (r.ok) helperCache = { at: Date.now(), reading: r.reading };
-    reply(r);
-  });
-  return true;
-});
+);
 
 chrome.runtime.onConnect.addListener((port) => {
   if (port.name !== "lt") return;
@@ -147,7 +167,16 @@ chrome.runtime.onConnect.addListener((port) => {
       } else if (req.type === "ram") {
         const [m, h] = await Promise.all([readRam(), helperReading()]);
         const size = m ?? h?.memory ?? null;
-        send({ id: req.id, ok: true, result: { totalMib: size?.totalMib ?? null, availableMib: size?.availableMib ?? null, helper: primaryGpu(h), llamaRamMib: h?.llamaRamMib ?? 0 } satisfies RamReading });
+        send({
+          id: req.id,
+          ok: true,
+          result: {
+            totalMib: size?.totalMib ?? null,
+            availableMib: size?.availableMib ?? null,
+            helper: primaryGpu(h),
+            llamaRamMib: h?.llamaRamMib ?? 0,
+          } satisfies RamReading,
+        });
       } else if (req.type === "facts") {
         const key = factsKey(req.repo, req.file, req.sha);
         const hit = req.force ? null : await cachedFacts(key);

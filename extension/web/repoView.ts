@@ -13,7 +13,22 @@ import toasterSvg from "virtual:toaster-svg";
 import { formatBytes, formatRelativeTime, groupHfFilesByTier, HF_PAGE_SIZE, type HfQuantChip } from "./hfSearch";
 import { machine, settings } from "./machine";
 import { $, el, prefs } from "./page";
-import { chipFits, expandedRepo, filesByRepo, filteredResults, fitAll, fitKey, lastCursor, openChip, pageIndex, pages, readLongHeader, searching, toggleRepo, visibleResults } from "./repoSearch";
+import {
+  chipFits,
+  expandedRepo,
+  filesByRepo,
+  filteredResults,
+  fitAll,
+  fitKey,
+  lastCursor,
+  openChip,
+  pageIndex,
+  pages,
+  readLongHeader,
+  searching,
+  toggleRepo,
+  visibleResults,
+} from "./repoSearch";
 
 // One toaster per repo, kept across renders so its animations run on instead of restarting.
 const toasters = new Map<string, HTMLElement>();
@@ -39,7 +54,8 @@ function repoToaster(repo: string, reading: boolean): HTMLElement {
 }
 
 const hfRepoUrl = (repo: string) => `https://huggingface.co/${repo}`;
-const hfFileUrl = (repo: string, file: string) => `https://huggingface.co/${repo}/blob/main/${file.split("/").map(encodeURIComponent).join("/")}`;
+const hfFileUrl = (repo: string, file: string) =>
+  `https://huggingface.co/${repo}/blob/main/${file.split("/").map(encodeURIComponent).join("/")}`;
 
 interface FitView {
   mark: MarkupNode;
@@ -57,9 +73,11 @@ function uncheckedMark(): MarkupNode {
 function chipFit(repo: string, chip: HfQuantChip): FitView {
   const f = chipFits.get(fitKey(repo, chip.file));
   if (!f) return { mark: uncheckedMark(), headline: "Reading the header…", lines: [] };
-  if (f.error || !f.facts) return { mark: f.long ? "⚠️" : uncheckedMark(), headline: f.error ?? "Unreadable header", lines: [] };
+  if (f.error || !f.facts)
+    return { mark: f.long ? "⚠️" : uncheckedMark(), headline: f.error ?? "Unreadable header", lines: [] };
   const mem = machine();
-  if (mem.vramUnknown) return { mark: uncheckedMark(), headline: "Type the VRAM size to check this", lines: [], facts: f.facts };
+  if (mem.vramUnknown)
+    return { mark: uncheckedMark(), headline: "Type the VRAM size to check this", lines: [], facts: f.facts };
   const s = settings();
   const a = evaluateFit(f.facts, mem, s, deviceBudget(mem, s));
   return {
@@ -92,12 +110,16 @@ function renderChip(repo: string, chip: HfQuantChip): HTMLElement {
     });
     box.append(mark);
   }
-  if (chip.kind === "mmproj" || chip.kind === "imatrix" || chip.aux) box.append(el("span", "tag", chip.aux?.label ?? chip.kind));
+  if (chip.kind === "mmproj" || chip.kind === "imatrix" || chip.aux)
+    box.append(el("span", "tag", chip.aux?.label ?? chip.kind));
   const a = el("a", "q", chip.label);
   a.href = hfFileUrl(repo, chip.file);
   a.target = "_blank";
   a.rel = "noopener";
-  box.append(a, el("span", "size", `${formatBytes(chip.sizeBytes)}${chip.files.length > 1 ? ` · ${chip.files.length} parts` : ""}`));
+  box.append(
+    a,
+    el("span", "size", `${formatBytes(chip.sizeBytes)}${chip.files.length > 1 ? ` · ${chip.files.length} parts` : ""}`)
+  );
   return box;
 }
 
@@ -127,10 +149,20 @@ function renderRepoBody(repo: string): HTMLElement {
   // The model's shape and the header progress on the left, the app's "Will it fit?" on the right.
   const top = el("div", "repo-top");
   if (quants.length) top.append(repoToaster(repo, read < quants.length));
-  top.append(el("div", "repo-facts", [
-    first ? `${first.expertCount ? "MoE" : "Dense"} · ${transformerLayers(first)} layers${first.trainedCtx ? ` · max context ${ctxLabel(first.trainedCtx)}` : ""}` : "",
-    read < quants.length ? `Reading headers: ${read} of ${quants.length}` : "",
-  ].filter(Boolean).join(" · ")));
+  top.append(
+    el(
+      "div",
+      "repo-facts",
+      [
+        first
+          ? `${first.expertCount ? "MoE" : "Dense"} · ${transformerLayers(first)} layers${first.trainedCtx ? ` · max context ${ctxLabel(first.trainedCtx)}` : ""}`
+          : "",
+        read < quants.length ? `Reading headers: ${read} of ${quants.length}` : "",
+      ]
+        .filter(Boolean)
+        .join(" · ")
+    )
+  );
   if (quants.length && !prefs.moreDetails) {
     const all = el("button", `fit-all${fitAll.has(repo) ? " on" : ""}`, "Will it fit? ");
     all.type = "button";
@@ -172,7 +204,13 @@ function renderRepoBody(repo: string): HTMLElement {
   if (!prefs.hideNotices && quants.length && read === quants.length) {
     const fits = quants.map((c) => chipFit(repo, c)).filter((f) => f.facts);
     if (!machine().vramUnknown && fits.length && fits.every((f) => f.noFit)) {
-      body.append(el("p", "note warn notice", "None of these quants fits this machine's memory. Try a smaller model, a shorter context, or less memory kept free."));
+      body.append(
+        el(
+          "p",
+          "note warn notice",
+          "None of these quants fits this machine's memory. Try a smaller model, a shorter context, or less memory kept free."
+        )
+      );
     }
   }
   return body;
@@ -203,7 +241,8 @@ export function renderRepos() {
       r.downloads ? `${r.downloads.toLocaleString()} downloads` : "",
       r.likes ? `${r.likes.toLocaleString()} likes` : "",
       formatRelativeTime(r.created_at) && `added ${formatRelativeTime(r.created_at)}`,
-    ]) if (part) meta.append(el("span", "fact", part));
+    ])
+      if (part) meta.append(el("span", "fact", part));
     meta.append(el("span", "chev"));
     head.append(name, meta);
     item.append(head);
@@ -211,7 +250,8 @@ export function renderRepos() {
     list.append(item);
   }
   $<HTMLButtonElement>("prev").disabled = pageIndex === 0 || searching;
-  $<HTMLButtonElement>("next").disabled = searching || !(filteredResults().length > (pageIndex + 1) * HF_PAGE_SIZE || lastCursor());
+  $<HTMLButtonElement>("next").disabled =
+    searching || !(filteredResults().length > (pageIndex + 1) * HF_PAGE_SIZE || lastCursor());
   $("pager").hidden = !pages.length;
   $("pageNo").textContent = `Page ${pageIndex + 1}`;
 }

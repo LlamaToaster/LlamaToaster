@@ -41,7 +41,8 @@ afterAll(async () => {
   }
 });
 
-const legacyLines = () => lines.map((l) => JSON.parse(l) as { legacy?: string; route?: string; machine_id?: string }).filter((l) => l.legacy);
+const legacyLines = () =>
+  lines.map((l) => JSON.parse(l) as { legacy?: string; route?: string; machine_id?: string }).filter((l) => l.legacy);
 
 describe("legacy use logging", () => {
   it("logs a caller of a /api/runs/... alias once a day, and leaves /api/tests/... alone", async () => {

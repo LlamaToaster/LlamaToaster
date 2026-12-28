@@ -7,10 +7,33 @@ import { detectMoe } from "../../../../../shared/moePlacement.js";
 
 function pt(over: Partial<FitPoint>): FitPoint {
   return {
-    ctx: 4096, fa: "on", ctk: "f16", ctv: "f16", margin_mib: 1024, verdict: "partial", reason: null, ngl: 16, layers_gpu: 16,
-    layers_total: 65, overflow_layers: 0, ot: null, dev_used_mib: 6000, dev_free_mib: 1100, host_used_mib: 14000, total_mib: 20000,
-    kv_mib: 500, compute_mib: 500, need_all_gpu_mib: 20000, splits: 2, fa_disabled: false, n_expert: 0, n_expert_used: 0,
-    inferred: false, raw_args: null, error: null, ...over,
+    ctx: 4096,
+    fa: "on",
+    ctk: "f16",
+    ctv: "f16",
+    margin_mib: 1024,
+    verdict: "partial",
+    reason: null,
+    ngl: 16,
+    layers_gpu: 16,
+    layers_total: 65,
+    overflow_layers: 0,
+    ot: null,
+    dev_used_mib: 6000,
+    dev_free_mib: 1100,
+    host_used_mib: 14000,
+    total_mib: 20000,
+    kv_mib: 500,
+    compute_mib: 500,
+    need_all_gpu_mib: 20000,
+    splits: 2,
+    fa_disabled: false,
+    n_expert: 0,
+    n_expert_used: 0,
+    inferred: false,
+    raw_args: null,
+    error: null,
+    ...over,
   };
 }
 
@@ -28,7 +51,15 @@ describe("FitPathsChart", () => {
     const series = buildFitSeries(points, []);
     const onSelect = vi.fn();
     render(
-      <FitPathsChart series={series} selection={{ seriesId: "f16-on", ctx: 32768 }} onSelect={onSelect} moe={null} machine="dgpu" targetCtx={32768} layersTotal={65} />
+      <FitPathsChart
+        series={series}
+        selection={{ seriesId: "f16-on", ctx: 32768 }}
+        onSelect={onSelect}
+        moe={null}
+        machine="dgpu"
+        targetCtx={32768}
+        layersTotal={65}
+      />
     );
     expect(screen.getByText("32k · target")).toBeTruthy();
     expect(screen.getByText(/LAYERS ON GPU \(OF 65\)/)).toBeTruthy();
@@ -51,13 +82,33 @@ describe("FitPathsChart", () => {
       ],
       []
     );
-    render(<FitPathsChart series={series} selection={null} onSelect={() => undefined} moe={moe} machine="dgpu" targetCtx={null} layersTotal={41} />);
+    render(
+      <FitPathsChart
+        series={series}
+        selection={null}
+        onSelect={() => undefined}
+        moe={moe}
+        machine="dgpu"
+        targetCtx={null}
+        layersTotal={41}
+      />
+    );
     expect(screen.getByText(/dense layers only/)).toBeTruthy();
     expect(screen.getByText(/MOE LAYERS WITH EXPERTS ON GPU \(OF 40\)/)).toBeTruthy();
   });
 
   it("shows an empty state", () => {
-    render(<FitPathsChart series={[]} selection={null} onSelect={() => undefined} moe={null} machine="dgpu" targetCtx={null} layersTotal={null} />);
+    render(
+      <FitPathsChart
+        series={[]}
+        selection={null}
+        onSelect={() => undefined}
+        moe={null}
+        machine="dgpu"
+        targetCtx={null}
+        layersTotal={null}
+      />
+    );
     expect(screen.getByText("No answers to plot yet.")).toBeTruthy();
   });
 });

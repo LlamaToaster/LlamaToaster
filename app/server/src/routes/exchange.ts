@@ -111,27 +111,24 @@ function buildBundle(run: Test, rows: ResultRow[]): Bundle {
 // comment in auth-middleware.ts.
 export const exportTestHandler =
   (scope: UserScope) =>
-  async (
-    request: FastifyRequest<{ Params: { id: string }; Querystring: { scope?: string } }>,
-    reply: FastifyReply
-  ) => {
-      const userId = scope(request);
-      const run = repo.getTest(userId, request.params.id);
-      if (!run) return reply.code(404).send({ error: "run not found" });
+  async (request: FastifyRequest<{ Params: { id: string }; Querystring: { scope?: string } }>, reply: FastifyReply) => {
+    const userId = scope(request);
+    const run = repo.getTest(userId, request.params.id);
+    if (!run) return reply.code(404).send({ error: "run not found" });
 
-      const rows: ResultRow[] = [];
-      if (request.query.scope === "root") {
-        for (const member of repo.listTestsUnderRoot(userId, run.root_run_id ?? run.id)) {
-          rows.push(...repo.getResultsForTest(member.id));
-        }
-      } else {
-        rows.push(...repo.getResultsForTest(run.id));
+    const rows: ResultRow[] = [];
+    if (request.query.scope === "root") {
+      for (const member of repo.listTestsUnderRoot(userId, run.root_run_id ?? run.id)) {
+        rows.push(...repo.getResultsForTest(member.id));
       }
+    } else {
+      rows.push(...repo.getResultsForTest(run.id));
+    }
 
-      const bundle = buildBundle(run, rows);
-      reply.header("content-type", "application/json; charset=utf-8");
-      reply.header("content-disposition", `attachment; filename="llamatoaster-${run.id}.json"`);
-      return reply.send(JSON.stringify(bundle, null, 2));
+    const bundle = buildBundle(run, rows);
+    reply.header("content-type", "application/json; charset=utf-8");
+    reply.header("content-disposition", `attachment; filename="llamatoaster-${run.id}.json"`);
+    return reply.send(JSON.stringify(bundle, null, 2));
   };
 
 export async function exchangeRoutes(app: FastifyInstance): Promise<void> {
@@ -157,10 +154,7 @@ export async function exchangeRoutes(app: FastifyInstance): Promise<void> {
       }
       for (const verdict of validation.rows) {
         if (!verdict.ok) {
-          request.log.warn(
-            { import_rejected: true, reason: verdict.reason, row_id: verdict.index },
-            "import_rejected"
-          );
+          request.log.warn({ import_rejected: true, reason: verdict.reason, row_id: verdict.index }, "import_rejected");
         }
       }
       if (validation.acceptedRows.length === 0) {

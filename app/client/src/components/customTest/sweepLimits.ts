@@ -29,16 +29,16 @@ export function sweepLimits({
     typeof selectedMtpDraftModel?.metadata.n_layer === "number"
       ? selectedMtpDraftModel.metadata.n_layer + OUTPUT_LAYER
       : null;
-  const draftNglMax = noGpu ? 0 : draftLayerCount ?? NGL_FALLBACK_MAX;
-  const draftNglSuggested = noGpu ? 0 : draftLayerCount ?? NGL_FALLBACK_MAX;
+  const draftNglMax = noGpu ? 0 : (draftLayerCount ?? NGL_FALLBACK_MAX);
+  const draftNglSuggested = noGpu ? 0 : (draftLayerCount ?? NGL_FALLBACK_MAX);
   const draftNglSuggestedLabel = noGpu
     ? "Suggested: 0 -- this worker has no GPU backend"
     : draftLayerCount != null
       ? `Suggested: ${draftLayerCount} -- offload every layer (this draft model has ${draftLayerCount}, including the output layer)`
       : `Suggested: ${NGL_FALLBACK_MAX} -- draft model's layer count isn't known yet, showing the "offload everything" default`;
 
-  const nglMax = noGpu ? 0 : baseLayerCount ?? NGL_FALLBACK_MAX;
-  const nglSuggested = noGpu ? 0 : baseLayerCount ?? NGL_FALLBACK_MAX;
+  const nglMax = noGpu ? 0 : (baseLayerCount ?? NGL_FALLBACK_MAX);
+  const nglSuggested = noGpu ? 0 : (baseLayerCount ?? NGL_FALLBACK_MAX);
   const nglSuggestedLabel = noGpu
     ? "Suggested: 0 -- this worker has no GPU backend"
     : baseLayerCount != null
@@ -52,7 +52,7 @@ export function sweepLimits({
   // counts. Suggested starts at 0 regardless of context (inert by default,
   // per the feature's own "greyed out/disabled until deliberately raised"
   // intent) rather than mirroring nglSuggested's "default to max" posture.
-  const cpuMoeMax = noGpu ? 0 : modelLayerCount ?? NGL_FALLBACK_MAX;
+  const cpuMoeMax = noGpu ? 0 : (modelLayerCount ?? NGL_FALLBACK_MAX);
   const cpuMoeSuggested = 0;
   const cpuMoeSuggestedLabel = noGpu
     ? "Suggested: 0 -- this worker has no GPU backend"

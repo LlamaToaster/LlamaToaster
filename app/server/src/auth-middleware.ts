@@ -120,7 +120,8 @@ function passesAllowlist(identities: { provider: string; providerUserId: string 
   return (
     !repo.appSettingsRepo.registrationAllowlistOnly() ||
     identities.some(
-      (i) => isSuperadminIdentity(i.provider, i.providerUserId) || allowlistRepo.isApproved(i.provider, i.providerUserId)
+      (i) =>
+        isSuperadminIdentity(i.provider, i.providerUserId) || allowlistRepo.isApproved(i.provider, i.providerUserId)
     )
   );
 }

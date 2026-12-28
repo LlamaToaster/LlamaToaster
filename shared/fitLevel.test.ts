@@ -60,20 +60,38 @@ describe("fitLevel", () => {
   });
 
   it("a GPU too small for the margin can still run the model on the CPU", () => {
-    const small = point({ verdict: "doesnt_fit", reason: "vram", layers_gpu: 0, dev_used_mib: 200, dev_free_mib: 300, host_used_mib: 9000 });
+    const small = point({
+      verdict: "doesnt_fit",
+      reason: "vram",
+      layers_gpu: 0,
+      dev_used_mib: 200,
+      dev_free_mib: 300,
+      host_used_mib: 9000,
+    });
     expect(fitLevel(small, gpu)).toBe("partial");
     expect(fitLevel({ ...small, host_used_mib: 40000 }, gpu)).toBe("no_fit");
   });
 
   it("no layers on the GPU is still not enough when the device cannot hold the rest", () => {
     // Measured: gemma-4-26B BF16 with a game holding the card -- 0 layers, needs 2.4 GB, 0.5 GB there.
-    const p = point({ verdict: "doesnt_fit", reason: "vram", layers_gpu: 0, dev_used_mib: 2458, dev_free_mib: -1945, host_used_mib: 9000 });
+    const p = point({
+      verdict: "doesnt_fit",
+      reason: "vram",
+      layers_gpu: 0,
+      dev_used_mib: 2458,
+      dev_free_mib: -1945,
+      host_used_mib: 9000,
+    });
     expect(fitLevel(p, gpu)).toBe("no_fit");
   });
 
   it("layers placed with the device over budget do not fit", () => {
-    expect(fitLevel(point({ verdict: "doesnt_fit", reason: "vram", layers_gpu: 5, dev_free_mib: -200 }), gpu)).toBe("no_fit");
-    expect(fitLevel(point({ verdict: "doesnt_fit", reason: "vram", layers_gpu: 5, dev_free_mib: 300 }), gpu)).toBe("partial");
+    expect(fitLevel(point({ verdict: "doesnt_fit", reason: "vram", layers_gpu: 5, dev_free_mib: -200 }), gpu)).toBe(
+      "no_fit"
+    );
+    expect(fitLevel(point({ verdict: "doesnt_fit", reason: "vram", layers_gpu: 5, dev_free_mib: 300 }), gpu)).toBe(
+      "partial"
+    );
   });
 
   it("a machine with no GPU has one pool and no partial level", () => {
@@ -109,8 +127,12 @@ describe("fitLevel", () => {
 
 describe("fitTargetKey", () => {
   it("shares one key for the same Hugging Face file", () => {
-    expect(fitTargetKey({ id: "abc", hf_repo: "u/r", hf_file: "BF16/m-00001-of-00002.gguf" })).toBe("hf:u/r/BF16/m-00001-of-00002.gguf");
-    expect(fitTargetKey({ hf_repo: "u/r", hf_file: "BF16/m-00001-of-00002.gguf" })).toBe("hf:u/r/BF16/m-00001-of-00002.gguf");
+    expect(fitTargetKey({ id: "abc", hf_repo: "u/r", hf_file: "BF16/m-00001-of-00002.gguf" })).toBe(
+      "hf:u/r/BF16/m-00001-of-00002.gguf"
+    );
+    expect(fitTargetKey({ hf_repo: "u/r", hf_file: "BF16/m-00001-of-00002.gguf" })).toBe(
+      "hf:u/r/BF16/m-00001-of-00002.gguf"
+    );
   });
 
   it("uses the id for a model with no Hugging Face source", () => {

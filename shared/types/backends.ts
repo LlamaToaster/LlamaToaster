@@ -8,15 +8,7 @@ import { COMMUNITY_ROCM_GPUS, gpuNameInList, isRocmSupportedGpu, type RocmSuppor
 // is accepted end-to-end, matched against release asset names generically
 // (see app/server/src/github-releases.ts), so a future llama.cpp release adding
 // a new backend variant works without a code change here.
-export const KNOWN_BACKENDS = [
-  "cpu",
-  "vulkan",
-  "cuda",
-  "rocm",
-  "sycl",
-  "opencl-adreno",
-  "openvino",
-] as const;
+export const KNOWN_BACKENDS = ["cpu", "vulkan", "cuda", "rocm", "sycl", "opencl-adreno", "openvino"] as const;
 
 export type Backend = string;
 
@@ -99,7 +91,10 @@ export function isRocmAssetName(assetName: string): boolean {
 // (COMMUNITY_ROCM_GPUS) -- what the notice on the Workers page names. Only
 // those cards; any other AMD GPU (or a platform with no ROCm builds, i.e.
 // macOS) gets no notice.
-export function findCommunityRocmGpu<T extends { vendor: string; model: string }>(gpu: T[], platform: string): T | null {
+export function findCommunityRocmGpu<T extends { vendor: string; model: string }>(
+  gpu: T[],
+  platform: string
+): T | null {
   if (platform !== "win32" && platform !== "linux") return null;
   const markers = COMMUNITY_ROCM_GPUS[platform];
   return gpu.find((g) => /amd|advanced micro devices/i.test(g.vendor) && gpuNameInList(g.model, markers)) ?? null;

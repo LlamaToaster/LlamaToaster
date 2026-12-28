@@ -150,23 +150,52 @@ export interface ParsedFitOutput {
 
 const NUM = String.raw`(-?\d+(?:\.\d+)?)`;
 const DEVICE_ROW_RE = new RegExp(
-  String.raw`\|\s+-\s+(.+?)\s+\|\s+` + NUM + String.raw`\s+=\s+` + NUM + String.raw`\s+\+\s+\(\s*` + NUM +
-    String.raw`\s+=\s+` + NUM + String.raw`\s+\+\s+` + NUM + String.raw`\s+\+\s+` + NUM + String.raw`\s*\)`
+  String.raw`\|\s+-\s+(.+?)\s+\|\s+` +
+    NUM +
+    String.raw`\s+=\s+` +
+    NUM +
+    String.raw`\s+\+\s+\(\s*` +
+    NUM +
+    String.raw`\s+=\s+` +
+    NUM +
+    String.raw`\s+\+\s+` +
+    NUM +
+    String.raw`\s+\+\s+` +
+    NUM +
+    String.raw`\s*\)`
 );
 const HOST_ROW_RE = new RegExp(
-  String.raw`\|\s+-\s+(Host)\s+\|\s+` + NUM + String.raw`\s+=\s+` + NUM + String.raw`\s+\+\s+` + NUM +
-    String.raw`\s+\+\s+` + NUM + String.raw`\s*\|`
+  String.raw`\|\s+-\s+(Host)\s+\|\s+` +
+    NUM +
+    String.raw`\s+=\s+` +
+    NUM +
+    String.raw`\s+\+\s+` +
+    NUM +
+    String.raw`\s+\+\s+` +
+    NUM +
+    String.raw`\s*\|`
 );
 const FINAL_DEVICE_RE = new RegExp(
   // fit pads the count to two places: "( 3 overflowing)".
-  String.raw`common_params_fit_impl:\s+-\s+(.+?):\s+(\d+) layers(?: \(\s*(\d+) overflowing\))?,\s+` + NUM +
-    String.raw` MiB used,\s+` + NUM + String.raw` MiB free`
+  String.raw`common_params_fit_impl:\s+-\s+(.+?):\s+(\d+) layers(?: \(\s*(\d+) overflowing\))?,\s+` +
+    NUM +
+    String.raw` MiB used,\s+` +
+    NUM +
+    String.raw` MiB free`
 );
 const PROJECTED_DEVICE_RE = new RegExp(
-  String.raw`projected to use ` + NUM + String.raw` MiB of device memory vs\. ` + NUM + String.raw` MiB of free device memory`
+  String.raw`projected to use ` +
+    NUM +
+    String.raw` MiB of device memory vs\. ` +
+    NUM +
+    String.raw` MiB of free device memory`
 );
 const PROJECTED_HOST_RE = new RegExp(
-  String.raw`projected to use ` + NUM + String.raw` MiB of host memory vs\. ` + NUM + String.raw` MiB of total host memory`
+  String.raw`projected to use ` +
+    NUM +
+    String.raw` MiB of host memory vs\. ` +
+    NUM +
+    String.raw` MiB of total host memory`
 );
 const SPLITS_RE = /sched_reserve: graph(?: \([^)]*\))?: nodes = [^,]+, splits = (\d+)/;
 const PRINT_INFO_RE = /print_info: (n_layer|n_ctx_train|n_expert|n_expert_used)\s+=\s+(\d+)/;
@@ -330,9 +359,7 @@ export function parseFitOutput(stdout: string, log: string): ParsedFitOutput {
     out.chosen =
       [...out.breakdowns]
         .reverse()
-        .find((b) =>
-          out.finalDevices.every((f) => b.devices.some((d) => d.selfMib === f.usedMib))
-        ) ?? null;
+        .find((b) => out.finalDevices.every((f) => b.devices.some((d) => d.selfMib === f.usedMib))) ?? null;
   } else if (out.breakdowns.length > 0) {
     out.chosen = out.breakdowns[0];
   }
@@ -482,7 +509,10 @@ export function fitPointFromOutput(parsed: ParsedFitOutput, c: FitVerdictContext
     // Fit's summary line only counts "(N overflowing)" when every layer is on
     // a GPU; once it also drops layers, the experts it keeps off the GPU show
     // only in the -ot it prints.
-    base.overflow_layers = Math.max(fin.reduce((a, f) => a + f.overflowing, 0), cpuExpertBlocks(parsed.ot));
+    base.overflow_layers = Math.max(
+      fin.reduce((a, f) => a + f.overflowing, 0),
+      cpuExpertBlocks(parsed.ot)
+    );
     base.dev_used_mib = fin.reduce((a, f) => a + f.usedMib, 0);
     base.dev_free_mib = fin.reduce((a, f) => a + f.freeMib, 0);
     const shortOnDevice = fin.some((f) => f.freeMib < c.marginMib);

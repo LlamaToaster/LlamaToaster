@@ -214,10 +214,10 @@ export function SweepFields({
       </div>
 
       <div className="rounded-lg border border-warning/30 bg-warning-bg px-3.5 py-2.5 text-xs text-warning">
-        <span className="font-semibold">Experimental — MTP (multi-token prediction).</span> Support isn't
-        detected reliably for every model. Check the model's page on Hugging Face first to confirm it
-        actually has MTP support (or a matching MTP/draft companion file) before turning this on --
-        triggering it against an unsupported model or mismatched pairing will fail the run.
+        <span className="font-semibold">Experimental — MTP (multi-token prediction).</span> Support isn't detected
+        reliably for every model. Check the model's page on Hugging Face first to confirm it actually has MTP support
+        (or a matching MTP/draft companion file) before turning this on -- triggering it against an unsupported model or
+        mismatched pairing will fail the run.
       </div>
     </>
   );

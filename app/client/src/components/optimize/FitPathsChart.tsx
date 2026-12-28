@@ -1,7 +1,14 @@
 import { useEffect, useMemo, useState } from "react";
 import type { FitPoint } from "../../../../../shared/fitParams.js";
 import type { MoeInfo } from "../../../../../shared/moePlacement.js";
-import { ctxLabel, fits, pointY, type FitSelection, type FitSeries, type MachineClass } from "../../../../../shared/optimizeFlow.js";
+import {
+  ctxLabel,
+  fits,
+  pointY,
+  type FitSelection,
+  type FitSeries,
+  type MachineClass,
+} from "../../../../../shared/optimizeFlow.js";
 
 // The fit map as design 2a "Fit paths" (docs/plans/fit-map-options.dc.html):
 // x = total memory a setup needs, y = layers on the GPU, one path per cache
@@ -9,14 +16,23 @@ import { ctxLabel, fits, pointY, type FitSelection, type FitSeries, type Machine
 // Hand-written SVG rather than the app's Chart.js wrapper: merged point
 // labels, the MoE broken axis and per-point hit targets don't fit Chart.js.
 
-const RAMP = ["var(--color-rank-2)", "var(--color-rank-3)", "var(--color-accent)", "var(--color-rank-4)", "var(--color-rank-5)"];
+const RAMP = [
+  "var(--color-rank-2)",
+  "var(--color-rank-3)",
+  "var(--color-accent)",
+  "var(--color-rank-4)",
+  "var(--color-rank-5)",
+];
 const DASHES = ["none", "2 3", "6 3", "1 3", "8 3 2 3"];
 
 export function seriesStyle(s: FitSeries): { color: string; dash: string } {
   if (s.kind === "default") return { color: "var(--color-fg)", dash: "none" };
   if (s.kind === "fa_off") return { color: "var(--color-muted)", dash: "5 4" };
   const i = s.rampIndex ?? 0;
-  return { color: RAMP[Math.min(RAMP.length - 1, i % RAMP.length)], dash: DASHES[Math.floor(i / RAMP.length + i) % DASHES.length] };
+  return {
+    color: RAMP[Math.min(RAMP.length - 1, i % RAMP.length)],
+    dash: DASHES[Math.floor(i / RAMP.length + i) % DASHES.length],
+  };
 }
 
 function niceStep(span: number, target: number): number {
@@ -66,7 +82,15 @@ export interface FitPathsChartProps {
   layersTotal: number | null;
 }
 
-export function FitPathsChart({ series, selection, onSelect, moe, machine, targetCtx, layersTotal }: FitPathsChartProps) {
+export function FitPathsChart({
+  series,
+  selection,
+  onSelect,
+  moe,
+  machine,
+  targetCtx,
+  layersTotal,
+}: FitPathsChartProps) {
   const [wrapRef, width] = useWidth<HTMLDivElement>();
   const narrow = width < 560;
   const H = narrow ? 340 : 430;
@@ -227,7 +251,14 @@ export function FitPathsChart({ series, selection, onSelect, moe, machine, targe
         </text>
         {hasDense && (
           <g>
-            <line x1={left} x2={right} y1={mainBottom + 4} y2={mainBottom + 4} stroke="var(--color-border-strong)" strokeDasharray="6 4" />
+            <line
+              x1={left}
+              x2={right}
+              y1={mainBottom + 4}
+              y2={mainBottom + 4}
+              stroke="var(--color-border-strong)"
+              strokeDasharray="6 4"
+            />
             <text x={right} y={mainBottom + 16} textAnchor="end" className="fill-muted" fontSize={11}>
               dense layers only (all experts on CPU)
             </text>
@@ -244,7 +275,13 @@ export function FitPathsChart({ series, selection, onSelect, moe, machine, targe
           return (
             <g key={s.id} opacity={selId == null || isSel ? 1 : 0.45}>
               {fitting.length > 1 && (
-                <polyline points={line} fill="none" stroke={st.color} strokeWidth={isSel ? 3 : 1.5} strokeDasharray={st.dash} />
+                <polyline
+                  points={line}
+                  fill="none"
+                  stroke={st.color}
+                  strokeWidth={isSel ? 3 : 1.5}
+                  strokeDasharray={st.dash}
+                />
               )}
               {pts.map((p) => {
                 const x = X(p.total_mib! / 1024);

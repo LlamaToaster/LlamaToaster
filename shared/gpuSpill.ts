@@ -324,10 +324,16 @@ const UNMEASURED_GROWTH: GrowthSpillVerdict = {
   contextGrowthMib: null,
 };
 
-function judgePhase(load: MeasuredLoad, anchor: SpillAnchor, phase: Phase, atSmallestContext: boolean): GrowthSpillVerdict {
+function judgePhase(
+  load: MeasuredLoad,
+  anchor: SpillAnchor,
+  phase: Phase,
+  atSmallestContext: boolean
+): GrowthSpillVerdict {
   const a = phase === "ready" ? anchor.ready : anchor.work;
   const readings = phaseReadings(load, phase);
-  if (a == null || readings.length === 0 || load.buffers == null || load.buffers.deviceMib <= 0) return UNMEASURED_GROWTH;
+  if (a == null || readings.length === 0 || load.buffers == null || load.buffers.deviceMib <= 0)
+    return UNMEASURED_GROWTH;
   // Pinned memory refused in an unknown amount (Vulkan): the shared side is off
   // by up to whole gigabytes, and the dedicated side alone has no measured
   // tolerance (it scatters ~10-20 MiB between placements, so a zero tolerance
@@ -344,7 +350,10 @@ function judgePhase(load: MeasuredLoad, anchor: SpillAnchor, phase: Phase, atSma
   const s = sSeries ? pick(sSeries, phase) : null;
   const spill = s == null ? d : Math.min(s, d);
   const tolerance =
-    (s == null ? 0 : Math.abs(s - d)) + Math.max(range(dSeries), sSeries ? range(sSeries) : 0) + a.movementMib + a.noiseMib;
+    (s == null ? 0 : Math.abs(s - d)) +
+    Math.max(range(dSeries), sSeries ? range(sSeries) : 0) +
+    a.movementMib +
+    a.noiseMib;
   const excess = spill - tolerance;
   const contextGrowthMib = load.buffers.contextMib - anchor.contextMib;
   const spilled = excess > 0;
@@ -430,7 +439,8 @@ export function measureSpillOverBaseline(input: {
   baseline: SpillBaseline;
 }): GpuSpillVerdict {
   const { buffers, baseline, sharedMib } = input;
-  if (buffers == null || buffers.deviceMib <= 0 || sharedMib == null || (buffers.pinnedRefusalsUnsized ?? 0) > 0) return UNMEASURED_GPU_SPILL;
+  if (buffers == null || buffers.deviceMib <= 0 || sharedMib == null || (buffers.pinnedRefusalsUnsized ?? 0) > 0)
+    return UNMEASURED_GPU_SPILL;
   const d = buffers.deviceMib + baseline.mib - input.dedicatedMib;
   const s = sharedMib - (buffers.hostPinnedMib ?? 0) - baseline.sharedMib;
   const spill = Math.min(s, d);
@@ -446,6 +456,11 @@ export function measureSpillOverBaseline(input: {
 }
 
 /** Where a baseline is kept: it holds for one file, backend, GPU and build only. */
-export function spillBaselineKey(parts: { modelPath: string; backend: string; gpuName: string | null; buildTag: string }): string {
+export function spillBaselineKey(parts: {
+  modelPath: string;
+  backend: string;
+  gpuName: string | null;
+  buildTag: string;
+}): string {
   return [parts.modelPath, parts.backend, parts.gpuName ?? "", parts.buildTag].join("|");
 }
