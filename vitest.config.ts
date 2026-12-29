@@ -33,10 +33,11 @@ const windowsCi = Boolean(process.env.CI) && process.platform === "win32";
 export default defineConfig({
   test: {
     // `npm run test:coverage` (CI runs it on Linux). A report for the whole
-    // tree, and a floor for shared/: the fit logic the app and the extension
-    // both ship. The floor sits a little under where shared/ was when it was
-    // set (2026-12-27: 94.8% lines, 83.9% branches), so it catches a drop
-    // rather than every new line.
+    // tree, and a floor for each area. Every floor sits about 3 points under
+    // where the area was when it was set, so it catches a real drop rather
+    // than every new line; raise it when coverage rises. Set at (lines /
+    // branches): shared/ 94.8 / 83.9 on 2026-12-27; server 81.5 / 73.8,
+    // worker 69.5 / 58.2 and client 46.8 / 35.7 on 2026-12-29.
     coverage: {
       provider: "v8",
       include: ["app/server/src/**/*.ts", "app/worker/src/**/*.ts", "shared/**/*.ts", "app/client/src/**/*.{ts,tsx}"],
@@ -45,6 +46,9 @@ export default defineConfig({
       reportsDirectory: "coverage",
       thresholds: {
         "shared/**": { lines: 92, statements: 90, functions: 92, branches: 80 },
+        "app/server/src/**": { lines: 78, statements: 76, functions: 83, branches: 70 },
+        "app/worker/src/**": { lines: 66, statements: 64, functions: 61, branches: 55 },
+        "app/client/src/**": { lines: 44, statements: 42, functions: 36, branches: 33 },
       },
     },
     projects: [
