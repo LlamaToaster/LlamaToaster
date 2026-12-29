@@ -76,7 +76,7 @@ function migrate(database: Database.Database): void {
   createResultsItemUniqueIndex(database);
   createWorkerEnrolmentIndexes(database);
   createMultiTenancyIndexes(database);
-  createHfGgufIndexSha256Index(database);
+  dropRedundantHfGgufIndexSha256Index(database);
   createHfGgufIndexDeletedAtIndex(database);
   createV8Indexes(database);
   raiseStoredProbeMaxLoads(database);
@@ -690,12 +690,21 @@ function migrateHfGgufIndexPk(database: Database.Database): void {
   `);
 }
 
-function createHfGgufIndexSha256Index(database: Database.Database): void {
-  database.exec(`CREATE INDEX IF NOT EXISTS idx_hf_gguf_index_sha256 ON hf_gguf_index(sha256)`);
+// sha256 leads the primary key (sha256, repo_id, filename), so the key's own
+// index already serves every lookup by hash; a separate one on sha256 only
+// cost space (323 MB of 2.4 GB on the live DB, 2026-12-29) and slowed every
+// write the indexer makes. Earlier builds created it; this drops it once.
+function dropRedundantHfGgufIndexSha256Index(database: Database.Database): void {
+  const exists = database
+    .prepare(`SELECT 1 FROM sqlite_schema WHERE type = 'index' AND name = 'idx_hf_gguf_index_sha256'`)
+    .get();
+  if (!exists) return;
+  database.exec(`DROP INDEX idx_hf_gguf_index_sha256`);
+  log.warn("[migrate] dropped idx_hf_gguf_index_sha256 -- the primary key covers lookups by hash");
 }
 
-// Same "must run after applyColumnMigrations" ordering rule as the function
-// above -- deleted_at only exists as a column once that migration has
+// Same "must run after applyColumnMigrations" ordering rule as
+// migrateHfGgufIndexPk -- deleted_at only exists as a column once that migration has
 // applied (COLUMN_MIGRATIONS), so an index on it in schema.sql's static
 // CREATE TABLE block would fail on any DB that already had hf_gguf_index
 // before this column was added.
@@ -704,7 +713,7 @@ function createHfGgufIndexDeletedAtIndex(database: Database.Database): void {
 }
 
 // Per-user ownership indexes, under the same "must run after
-// applyColumnMigrations" ordering rule as the two index functions above:
+// applyColumnMigrations" ordering rule as createHfGgufIndexDeletedAtIndex:
 // user_id/created_by only exist as columns once that migration has applied.
 // idx_runs_worker lives here too: runs.worker_id is added via
 // COLUMN_MIGRATIONS, so its index has the same ordering constraint.

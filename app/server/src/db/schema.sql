@@ -453,7 +453,8 @@ CREATE TABLE IF NOT EXISTS hf_gguf_index (
   PRIMARY KEY (sha256, repo_id, filename)
 );
 
-CREATE INDEX IF NOT EXISTS idx_hf_gguf_index_sha256 ON hf_gguf_index(sha256);
+-- No separate index on sha256: it leads the primary key, whose index serves
+-- lookups by hash (migrate.ts drops the one earlier builds created).
 CREATE INDEX IF NOT EXISTS idx_hf_gguf_index_repo ON hf_gguf_index(repo_id);
 CREATE INDEX IF NOT EXISTS idx_hf_gguf_index_last_seen ON hf_gguf_index(last_seen);
 
