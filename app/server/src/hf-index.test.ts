@@ -609,7 +609,6 @@ describe("getStaleRefreshMode", () => {
 
 describe("recent sweep catch-up", () => {
   it("walks down to a bookmark further back than one tick's batch, then advances it", async () => {
-    const { getDb } = await import("./db/migrate.js");
     const day = (n: number) => Date.UTC(2026, 0, n);
     // Newest first, as HF lists them; "r1" is where the last finished sweep got to.
     const catalog = [6, 5, 4, 3, 2, 1, 0].map((n) => ({

@@ -118,6 +118,25 @@ describe("refresh tokens", () => {
     expect((await refresh(s.refresh!)).statusCode).toBe(401);
   });
 
+  it("one address gets 30 refresh attempts a minute", async () => {
+    const send = () =>
+      app.inject({
+        method: "POST",
+        url: "/api/auth/refresh",
+        remoteAddress: "203.0.113.7",
+        headers: { authorization: "Bearer not-a-token" },
+      });
+    for (let i = 0; i < 30; i++) expect((await send()).statusCode).toBe(401);
+    expect((await send()).statusCode).toBe(429);
+    const other = await app.inject({
+      method: "POST",
+      url: "/api/auth/refresh",
+      remoteAddress: "203.0.113.8",
+      headers: { authorization: "Bearer not-a-token" },
+    });
+    expect(other.statusCode).toBe(401);
+  });
+
   it("an expired refresh token stays expired on the second try", async () => {
     const u = user("expired");
     const s = workerSession(u.id, ownedWorker(u.id));

@@ -2,8 +2,8 @@
 // only ever writing it on a poll would leave a powered-off machine reading as
 // whatever it last reported forever. Deriving it fresh from last_heartbeat_at on
 // every read means a dead worker can never lie about being alive.
-
-export const HEARTBEAT_INTERVAL_MS = 10_000;
+//
+// Workers send a heartbeat every 10 s (app/worker/src/process/heartbeat.ts).
 export const OFFLINE_AFTER_MS = 35_000; // ~3 missed heartbeats
 export const LEASE_MS = 60_000; // ~6 missed heartbeats
 

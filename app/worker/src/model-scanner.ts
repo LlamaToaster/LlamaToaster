@@ -1,5 +1,5 @@
 import { statSync, existsSync, readdirSync } from "node:fs";
-import { join, relative, sep, resolve } from "node:path";
+import { join, relative, sep, resolve as resolvePath } from "node:path";
 import { createHash } from "node:crypto";
 import { createReadStream } from "node:fs";
 import { log } from "./log.js";
@@ -58,8 +58,8 @@ export async function scanModelDirectory(
   cache: LocalModelCache,
   rawJsonDir?: string
 ): Promise<ScanResult> {
-  const root = resolve(modelDir);
-  const rawDir = rawJsonDir ? resolve(rawJsonDir) : resolve(root, "raw");
+  const root = resolvePath(modelDir);
+  const rawDir = rawJsonDir ? resolvePath(rawJsonDir) : resolvePath(root, "raw");
 
   // Get all cached entries
   const cachedEntries = await cache.getAll();
@@ -70,9 +70,9 @@ export async function scanModelDirectory(
   const scannedPaths = new Set<string>();
 
   function walk(dir: string): void {
-    if (resolve(dir) === rawDir) return;
+    if (resolvePath(dir) === rawDir) return;
     // Skip worker's own cache directory (model_dir/.cache) - contains DB, not models
-    if (resolve(dir) === resolve(root, ".cache")) return;
+    if (resolvePath(dir) === resolvePath(root, ".cache")) return;
     try {
       for (const entry of readdirSync(dir, { withFileTypes: true })) {
         const full = join(dir, entry.name);
@@ -207,7 +207,7 @@ export class HashingQueue {
     while (this.queue.length > 0) {
       const item = this.queue.shift()!;
       try {
-        const fullPath = resolve(this.modelDir, item.file.path);
+        const fullPath = resolvePath(this.modelDir, item.file.path);
         const { sha256, byteLength } = await hashFile(fullPath);
 
         // Re-stat after hashing to capture final mtime/size (file may have been modified during hashing)
@@ -463,7 +463,7 @@ export async function backfillGgufMetadata(modelDir: string, cache: LocalModelCa
     // not after the daily window (shared/fitSimulate.ts needs them).
     const preKinds = entry.kv_layout != null && entry.kv_layout.kinds === undefined;
     if (!preKinds && !isGgufCheckStale(entry.gguf_checked_at)) continue;
-    const fullPath = resolve(modelDir, entry.path);
+    const fullPath = resolvePath(modelDir, entry.path);
     if (!existsSync(fullPath)) continue;
     const info = await readGgufInfo(fullPath);
     await cache.upsert({
@@ -634,21 +634,6 @@ export async function runStartupReconciliation(
   };
 }
 
-/**
- * Refresh models - can be called manually from the UI
- * Forces a full reconciliation
- */
-export async function refreshModels(
-  modelDir: string,
-  cache: LocalModelCache,
-  apiBaseUrl: string,
-  authToken: TokenSource,
-  rawJsonDir?: string
-): Promise<{ scanned: number; hashed: number; resolved: number; missing: number }> {
-  log.info("[model-scan] Manual refresh triggered");
-  return runStartupReconciliation(modelDir, cache, apiBaseUrl, authToken, rawJsonDir);
-}
-
 // Reconstructs the reported hf_match shape from a cache entry's compact
 // "repo_id/filename" hf_model_id string. Shared by every call site below.
 //
@@ -682,7 +667,7 @@ export async function getModelFilesWithState(cache: LocalModelCache, modelDir: s
   const results: ModelDirFile[] = [];
 
   for (const entry of entries) {
-    const fullPath = resolve(modelDir, entry.path);
+    const fullPath = resolvePath(modelDir, entry.path);
     const exists = existsSync(fullPath);
 
     if (!exists) {

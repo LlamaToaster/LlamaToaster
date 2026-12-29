@@ -112,7 +112,7 @@ export interface ProbeAttemptOutcome {
   gpuSpillJitterMib?: number | null;
   /** What `llama-server --list-devices` reported free on the probe's devices,
    * read once before the ladder's first load (binary-probe.ts's
-   * readListDevicesFreeMib). gpuBuffersMib below it is the probe's second
+   * listDevicesFreeMib). gpuBuffersMib below it is the probe's second
    * target. */
   listDevicesFreeMib?: number | null;
   /** "full" -- loaded, prompted, generated, spill judged. "claim_stop" -- stopped

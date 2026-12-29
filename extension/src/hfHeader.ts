@@ -315,8 +315,8 @@ async function fetchShardHeader(
     held = next;
     let walk = walkHeader(held, Number.isFinite(size) ? size - skipped : Infinity);
     if (walk && walk !== "more" && "to" in walk) {
-      const end = walk.to + skipped;
-      if (end > HEADER_MAX_BYTES && !long) throw tooLarge(end);
+      const cutEnd = walk.to + skipped;
+      if (cutEnd > HEADER_MAX_BYTES && !long) throw tooLarge(cutEnd);
       // The value is cut out, with its key: one key fewer in the count at byte 16.
       skipped += walk.to - walk.from;
       held = held.slice(0, walk.from);

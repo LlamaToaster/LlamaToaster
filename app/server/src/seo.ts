@@ -4,7 +4,6 @@
 // (mounted under /app).
 
 export const SITE_URL = (process.env.SITE_URL ?? "https://llamatoaster.com").replace(/\/+$/, "");
-export const APP_BASE_PATH = "/app";
 
 const SPA_ROUTES = new Set([
   "/app",

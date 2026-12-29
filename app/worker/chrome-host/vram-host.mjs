@@ -258,7 +258,7 @@ function topApps() {
   const rows = psRows();
   const nameOf = new Map();
   const ram = new Map();
-  const mac =
+  const footprint =
     process.platform === "darwin"
       ? parseTopMem(run("top", ["-l", "1", "-o", "mem", "-n", "80", "-stats", "pid,mem"], 10_000))
       : new Map();
@@ -266,7 +266,7 @@ function topApps() {
     const name = basename(m[3]);
     nameOf.set(m[1], name);
     // With a footprint reading only processes it lists count (top shows the biggest 80, the rest are small).
-    const bytes = mac.size ? mac.get(m[1]) : Number(m[2]) * 1024;
+    const bytes = footprint.size ? footprint.get(m[1]) : Number(m[2]) * 1024;
     if (bytes != null) ram.set(name, (ram.get(name) ?? 0) + bytes);
   }
   const vram = new Map();

@@ -55,10 +55,10 @@ const STRING_FIELD_OPTIONS = {
 // all, so without the fallback this would throw calling .filter on undefined.
 export function sanitizeSweep(sweep: Sweep): Sweep {
   const cleaned = { ...sweep };
-  for (const field of Object.keys(STRING_FIELD_OPTIONS) as (keyof typeof STRING_FIELD_OPTIONS)[]) {
-    const validOptions: readonly string[] = STRING_FIELD_OPTIONS[field];
-    const filtered = (cleaned[field] ?? []).filter((v) => validOptions.includes(v));
-    cleaned[field] = filtered.length > 0 ? filtered : [validOptions[0]];
+  for (const name of Object.keys(STRING_FIELD_OPTIONS) as (keyof typeof STRING_FIELD_OPTIONS)[]) {
+    const validOptions: readonly string[] = STRING_FIELD_OPTIONS[name];
+    const filtered = (cleaned[name] ?? []).filter((v) => validOptions.includes(v));
+    cleaned[name] = filtered.length > 0 ? filtered : [validOptions[0]];
   }
   // Same missing-key issue as "mtp" above, but for a numeric field a remembered
   // sweep predating it -- falls back to the same [0] "not applicable yet"
