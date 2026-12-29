@@ -20,9 +20,9 @@
     "serve:web": "node web/build.mjs --serve"
   },
   "devDependencies": {
-    "@fontsource/barlow": "^5.3.1",
-    "@fontsource/barlow-condensed": "^5.3.1",
-    "@fontsource/ibm-plex-mono": "^5.3.2",
+    "@fontsource/barlow": "^6.0.1",
+    "@fontsource/barlow-condensed": "^6.0.1",
+    "@fontsource/ibm-plex-mono": "^6.0.1",
     "@huggingface/hub": "^2.19.0",
     "@types/chrome": "^0.3.10",
     "@webgpu/types": "^0.1.60",
