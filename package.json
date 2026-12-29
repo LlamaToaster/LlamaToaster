@@ -42,19 +42,18 @@
     "@fastify/cookie": "^11.1.6",
     "@fastify/rate-limit": "^11.3.1",
     "@fastify/static": "^11.0.0",
-    "adm-zip": "^0.6.1",
+    "adm-zip": "^0.7.2",
     "better-sqlite3": "^13.2.0",
     "fastify": "^5.12.10",
-    "systeminformation": "^6.3.2",
+    "systeminformation": "^6.6.1",
     "tsx": "4.23.16",
     "uuid": "^14.0.3"
   },
   "devDependencies": {
-    "@types/adm-zip": "^0.6.0",
     "@types/better-sqlite3": "^9.6.0",
     "@vitest/coverage-v8": "^5.1.2",
     "jsdom": "^31.3.0",
-    "oxlint": "^1.99.0",
+    "oxlint": "^1.100.0",
     "prettier": "3.10.3",
     "typescript": "^7.1.2",
     "vitest": "^5.1.2"

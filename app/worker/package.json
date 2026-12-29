@@ -12,9 +12,9 @@
     "start": "cd .. && tsx worker/src/index.ts"
   },
   "dependencies": {
-    "adm-zip": "^0.6.1",
+    "adm-zip": "^0.7.2",
     "better-sqlite3": "^13.2.0",
-    "systeminformation": "^6.3.2",
+    "systeminformation": "^6.6.1",
     "tsx": "4.23.16"
   }
 }
