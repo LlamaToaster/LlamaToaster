@@ -24,7 +24,9 @@ public Internet:
    from "Accounts & multi-user" in the README.
 5. Back up the DB on a schedule — [`app/scripts/backup-db.sh`](../app/scripts/backup-db.sh)
    (WAL-safe `sqlite3 .backup`, integrity-checked, retention-pruned) is meant
-   to run daily from cron.
+   to run from cron, daily or a few times a week. Without `DB_PATH` it takes
+   the one in `app/deploy/orchestrator.env`, and it refuses a file with no
+   `runs` table.
 
 ## Context tests v2 (Sep 2026)
 
