@@ -76,4 +76,29 @@ describe("migrate", () => {
     const cols = getDb().prepare(`PRAGMA table_info(hf_gguf_index)`).all() as { name: string }[];
     expect(cols.some((c) => c.name === "deleted_at")).toBe(true);
   });
+  it("drops the old index on sha256 and looks hashes up through the primary key", async () => {
+    const dbPath = makeTmpDbPath();
+    const preexisting = new Database(dbPath);
+    preexisting.exec(`
+      CREATE TABLE hf_gguf_index (
+        sha256 TEXT NOT NULL,
+        repo_id TEXT NOT NULL,
+        filename TEXT NOT NULL,
+        revision TEXT,
+        file_size INTEGER,
+        last_seen INTEGER NOT NULL,
+        PRIMARY KEY (sha256, repo_id, filename)
+      );
+      CREATE INDEX idx_hf_gguf_index_sha256 ON hf_gguf_index(sha256);
+    `);
+    preexisting.close();
+
+    const db = (await freshMigrateModule(dbPath)).getDb();
+    const indexes = db.prepare(`PRAGMA index_list(hf_gguf_index)`).all() as { name: string }[];
+    expect(indexes.map((i) => i.name)).not.toContain("idx_hf_gguf_index_sha256");
+    const plan = db.prepare(`EXPLAIN QUERY PLAN SELECT * FROM hf_gguf_index WHERE sha256 IN (?, ?)`).all("a", "b") as {
+      detail: string;
+    }[];
+    expect(plan.map((r) => r.detail).join(" ")).toMatch(/USING INDEX sqlite_autoindex_hf_gguf_index_1 \(sha256=\?\)/);
+  });
 });
