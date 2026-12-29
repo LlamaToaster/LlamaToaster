@@ -485,14 +485,30 @@ started hidden (`start-hidden.vbs`) or as a background service still leaves a
 trail to inspect after the fact. Set `LOG_LEVEL=debug` (env var) for full
 sweep/command-line detail on top of the default lifecycle logging.
 
+Other environment variables the worker reads:
+
+- `HF_TOKEN` for gated repos and higher Hugging Face rate limits; also
+  accepted under `HF_API_KEY`, `HUGGING_FACE_HUB_TOKEN`, `HUGGINGFACE_TOKEN` and
+  `HUGGINGFACE_HUB_TOKEN`, in that order.
+- `LHM_HTTP_PORT`: the port of LibreHardwareMonitor's web server, read for GPU
+  sensors on Windows with AMD and Intel cards (default `8085`).
+- For manual experiments only; tests never set them:
+  `LLAMATOASTER_LOAD_MODE` (a `--load-mode` value instead of `mlock`),
+  `LLAMATOASTER_FIT=on` (llama-server places the model itself, `--fit on`),
+  `LLAMATOASTER_EXTRA_ARGS` (extra llama-server flags, space-separated),
+  `LLAMATOASTER_DUMP_SERVER_OUTPUT` (append llama-server's output to this file),
+  `LLAMATOASTER_SLICE_MEM_DUMP` (append a memory reading between context-fill
+  slices to this file), and `LLAMATOASTER_PS_SESSION=0` (on Windows, one
+  PowerShell process per query instead of a shared session).
+
 Every run also gets its own structured log file under `logs/runs/<run_id>.log`
 — a header (llama.cpp build/backend, OS, CPU, RAM, GPU, model, total
 tests/runs), one line per test and per repeat as it happens, and an
 end-of-run summary (tests/runs completed vs. failed vs. cancelled, and
 whether the run finished on its own or was stopped early). Downloadable from
 the Test Detail page next to the CSV export whenever a run has at least one
-failed test (`GET /api/tests/:id/log`, proxied from this worker's own local
-log file).
+failed test (`GET /api/tests/:id/log`; the worker uploads the file to the
+server when the run ends).
 
 Then, once `config.json` exists:
 

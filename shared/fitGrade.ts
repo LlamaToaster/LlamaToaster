@@ -103,9 +103,3 @@ export function fitGrades(scale: FitScale, wholeTables = false): FitGrade[] {
   const table: FitGrade[] = wholeTables ? [1] : [];
   return scale === "unified" ? [4, 2, ...table, 0] : [2, ...table, 0];
 }
-
-/** "48k" style context, for tooltips. */
-export function ctxShort(ctx: number): string {
-  if (ctx >= 1048576) return `${+(ctx / 1048576).toFixed(2)}M`;
-  return `${+(ctx / 1024).toFixed(1)}k`;
-}

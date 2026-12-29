@@ -759,6 +759,34 @@ describe("run logs leave with their account", () => {
 });
 
 describe("the trigger route", () => {
+  it("builds only on the caller's own runs: another account's or an ownerless one answers like an unknown id", async () => {
+    const alice = tenant("ref-alice");
+    const mallory = tenant("ref-mallory");
+    const aliceModel = modelFor(alice, "ra");
+    const malloryModel = modelFor(mallory, "rm");
+    const probe = {
+      candidate_ctx: 4096,
+      placement: { ngl: 0, slots: 1 },
+      kv_pair: ["f16", "f16"],
+      mode: "keep_context",
+    };
+    const aliceRun = (await trigger(alice, aliceModel, { kind: "probe", probe })).json().run.id as string;
+    const old = tenant("ref-old");
+    const ownerless = (await trigger(old, modelFor(old, "ro"), { kind: "probe", probe })).json().run.id as string;
+    getDb().prepare(`UPDATE runs SET user_id = NULL WHERE id = ?`).run(ownerless);
+
+    for (const field of ["parent_run_id", "probe_batch_root_id"]) {
+      const extra = field === "probe_batch_root_id" ? { kind: "probe", probe } : {};
+      const unknown = await trigger(mallory, malloryModel, { ...extra, [field]: "no-such-run" });
+      expect(unknown.statusCode).toBe(400);
+      for (const runId of [aliceRun, ownerless]) {
+        const res = await trigger(mallory, malloryModel, { ...extra, [field]: runId });
+        expect({ status: res.statusCode, body: res.json() }).toEqual({ status: 400, body: unknown.json() });
+      }
+    }
+    expect(repo.listTests(mallory.id)).toHaveLength(0);
+  });
+
   it("answers a malformed probe or quality block with a 400", async () => {
     const t = tenant("trigger-shape");
     const modelId = modelFor(t, "s");

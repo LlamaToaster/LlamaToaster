@@ -225,10 +225,6 @@ export function usedListedDevices(devices: readonly ListedDevice[], mainGpu?: nu
 
 /** Total free VRAM on the devices a load will use (usedListedDevices); null
  * when the build lists nothing or names no device at that index. */
-export async function readListDevicesFreeMib(path: string, mainGpu?: number): Promise<number | null> {
-  return listDevicesFreeMib(await readListDevices(path), mainGpu);
-}
-
 export function listDevicesFreeMib(devices: readonly ListedDevice[], mainGpu?: number): number | null {
   const used = usedListedDevices(devices, mainGpu);
   return used.length === 0 ? null : used.reduce((sum, d) => sum + d.freeMib, 0);

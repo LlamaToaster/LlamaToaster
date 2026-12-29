@@ -1,6 +1,6 @@
 // Which GGUF file each of Hugging Face's quant chips stands for.
 
-import { auxKind, auxTags, HF_AUX_KINDS, type AuxTag } from "../../shared/hfAuxFiles";
+import { auxTags, HF_AUX_KINDS, type AuxTag } from "../../shared/hfAuxFiles";
 import type { NotModelKind } from "./headerKind";
 
 function stem(path: string): string {
@@ -17,14 +17,6 @@ const QUANT_IN_NAME = /(?:^|[-_.])(?:i?q\d|tq\d|bf16|f16|mxfp|nvfp)/i;
 function notAQuant(path: string): boolean {
   const base = path.split("/").pop() ?? path;
   return /mmproj/i.test(base) || (IMATRIX_NAME.test(base) && !QUANT_IN_NAME.test(base));
-}
-
-/** Not a model by name: a projector, an importance matrix, an MTP head or a
- * DFlash/DSpark/EAGLE3 draft. For lists that only show models (web/app.ts). */
-export function isAuxiliary(path: string): boolean {
-  const kind = auxKind(path);
-  // "…-MTP-Q4_K_M" mid-name is a model that keeps its head; a lone head is "mtp-…" or in "MTP/".
-  return notAQuant(path) || (kind === "mtp" ? /(^|\/)mtp[-_.]/i.test(path) : kind != null);
 }
 
 const LATER_SHARD = /-0000[2-9]-of-|-000[1-9]\d-of-|-00[1-9]\d\d-of-/i;

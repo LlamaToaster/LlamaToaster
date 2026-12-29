@@ -16,41 +16,11 @@ function Icon(props: SVGProps<SVGSVGElement>) {
   );
 }
 
-export function IconGrid(props: SVGProps<SVGSVGElement>) {
-  return (
-    <Icon {...props}>
-      <rect x="3" y="3" width="7" height="7" rx="1.5" />
-      <rect x="14" y="3" width="7" height="7" rx="1.5" />
-      <rect x="3" y="14" width="7" height="7" rx="1.5" />
-      <rect x="14" y="14" width="7" height="7" rx="1.5" />
-    </Icon>
-  );
-}
-
-export function IconBox(props: SVGProps<SVGSVGElement>) {
-  return (
-    <Icon {...props}>
-      <path d="M21 8l-9-5-9 5 9 5 9-5z" />
-      <path d="M3 8v8l9 5 9-5V8" />
-      <path d="M12 13v8" />
-    </Icon>
-  );
-}
-
 export function IconPlusCircle(props: SVGProps<SVGSVGElement>) {
   return (
     <Icon {...props}>
       <circle cx="12" cy="12" r="9" />
       <path d="M12 8v8M8 12h8" />
-    </Icon>
-  );
-}
-
-export function IconList(props: SVGProps<SVGSVGElement>) {
-  return (
-    <Icon {...props}>
-      <path d="M8 6h13M8 12h13M8 18h13" />
-      <path d="M3 6h.01M3 12h.01M3 18h.01" />
     </Icon>
   );
 }
@@ -178,31 +148,6 @@ export function IconBrain(props: SVGProps<SVGSVGElement>) {
   );
 }
 
-export function IconCloud(props: SVGProps<SVGSVGElement>) {
-  return (
-    <Icon {...props}>
-      <path d="M7 18a4.5 4.5 0 01-.5-8.98A5.5 5.5 0 0117.3 8.1 4 4 0 0117 18H7z" />
-    </Icon>
-  );
-}
-
-export function IconHardDrive(props: SVGProps<SVGSVGElement>) {
-  return (
-    <Icon {...props}>
-      <rect x="3" y="4" width="18" height="16" rx="2" />
-      <path d="M3 10h18M8 4v4" />
-    </Icon>
-  );
-}
-
-export function IconExternalLink(props: SVGProps<SVGSVGElement>) {
-  return (
-    <Icon {...props}>
-      <path d="M14 5h5v5M9 15L19 5M12 5H7a2 2 0 00-2 2v10a2 2 0 002 2h10a2 2 0 002-2v-5" />
-    </Icon>
-  );
-}
-
 export function IconAlertTriangle(props: SVGProps<SVGSVGElement>) {
   return (
     <Icon {...props}>
@@ -224,36 +169,6 @@ export function IconPause(props: SVGProps<SVGSVGElement>) {
   return (
     <Icon {...props}>
       <path d="M8 5v14M16 5v14" />
-    </Icon>
-  );
-}
-
-export function IconSettings(props: SVGProps<SVGSVGElement>) {
-  return (
-    <Icon {...props}>
-      <circle cx="12" cy="12" r="3" />
-      <path d="M19.4 15a1.65 1.65 0 00.33 1.82l.06.06a2 2 0 11-2.83 2.83l-.06-.06a1.65 1.65 0 00-1.82-.33 1.65 1.65 0 00-1 1.51V21a2 2 0 11-4 0v-.09A1.65 1.65 0 009 19.4a1.65 1.65 0 00-1.82.33l-.06.06a2 2 0 11-2.83-2.83l.06-.06A1.65 1.65 0 004.6 15a1.65 1.65 0 00-1.51-1H3a2 2 0 110-4h.09A1.65 1.65 0 004.6 9a1.65 1.65 0 00-.33-1.82l-.06-.06a2 2 0 112.83-2.83l.06.06A1.65 1.65 0 009 4.6a1.65 1.65 0 001-1.51V3a2 2 0 114 0v.09a1.65 1.65 0 001 1.51 1.65 1.65 0 001.82-.33l.06-.06a2 2 0 112.83 2.83l-.06.06A1.65 1.65 0 0019.4 9a1.65 1.65 0 001.51 1H21a2 2 0 110 4h-.09a1.65 1.65 0 00-1.51 1z" />
-    </Icon>
-  );
-}
-
-// The Benchmark console's nav glyph -- a measurement trace, deliberately
-// distinct from IconBarChart (Compare, which reads stored results) and
-// IconPlusCircle (Custom Test, which builds one grid by hand).
-export function IconActivity(props: SVGProps<SVGSVGElement>) {
-  return (
-    <Icon {...props}>
-      <path d="M3 12h4l3 8 4-16 3 8h4" />
-    </Icon>
-  );
-}
-
-// Chain connector between stage cards (Benchmark.tsx) -- a plain
-// left-to-right arrow, reads as "feeds into" rather than a navigational chevron.
-export function IconArrowRight(props: SVGProps<SVGSVGElement>) {
-  return (
-    <Icon {...props}>
-      <path d="M5 12h13M13 6l6 6-6 6" />
     </Icon>
   );
 }

@@ -450,22 +450,22 @@ describe("load history stays bounded", () => {
   beforeAll(() => {
     machineToken = workerToken(MACHINE);
   });
-  const loadRows = (workerId: string) =>
-    getDb().prepare(`SELECT load_hash FROM daemon_loads WHERE worker_id = ?`).all(workerId) as { load_hash: string }[];
-  const workerId = () => repo.workerRepo.getByMachineId(MACHINE)!.id;
+  const loadRows = (id: string) =>
+    getDb().prepare(`SELECT load_hash FROM daemon_loads WHERE worker_id = ?`).all(id) as { load_hash: string }[];
+  const machineWorkerId = () => repo.workerRepo.getByMachineId(MACHINE)!.id;
 
   it("a new load waits out an exhausted budget, and the report still succeeds", async () => {
     const prev = process.env.INGEST_BYTES_PER_HOUR;
     process.env.INGEST_BYTES_PER_HOUR = "1";
     try {
       expect((await telemetry({ status: status({ load_hash: "e6-over-budget" }) })).status).toBe(200);
-      expect(loadRows(workerId()).some((r) => r.load_hash === "e6-over-budget")).toBe(false);
+      expect(loadRows(machineWorkerId()).some((r) => r.load_hash === "e6-over-budget")).toBe(false);
     } finally {
       if (prev === undefined) delete process.env.INGEST_BYTES_PER_HOUR;
       else process.env.INGEST_BYTES_PER_HOUR = prev;
     }
     expect((await telemetry({ status: status({ load_hash: "e6-over-budget" }) })).status).toBe(200);
-    expect(loadRows(workerId()).some((r) => r.load_hash === "e6-over-budget")).toBe(true);
+    expect(loadRows(machineWorkerId()).some((r) => r.load_hash === "e6-over-budget")).toBe(true);
   });
 
   it("a load already on record keeps updating over budget", async () => {
@@ -482,7 +482,7 @@ describe("load history stays bounded", () => {
     }
     const row = getDb()
       .prepare(`SELECT actual_json FROM daemon_loads WHERE worker_id = ? AND load_hash = 'e6-known'`)
-      .get(workerId()) as { actual_json: string };
+      .get(machineWorkerId()) as { actual_json: string };
     expect(JSON.parse(row.actual_json).gpu_layers).toBe(7);
   });
 

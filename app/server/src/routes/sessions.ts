@@ -37,7 +37,10 @@ export async function sessionRoutes(app: FastifyInstance): Promise<void> {
   // token directly (a REFRESH token, a different token space than a normal
   // session's access token) via /api/auth/refresh's own PUBLIC_PATHS entry,
   // same reasoning as /api/worker/* having its own inline auth.
-  app.post("/api/auth/refresh", async (req) => {
+  // Per IP: a worker refreshes only after a 401, so even a few machines behind
+  // one address stay far below the limit, and a 429 is just a failed call the
+  // worker makes again later (only a 401 makes it reconnect).
+  app.post("/api/auth/refresh", { config: { rateLimit: { max: 30, timeWindow: "1 minute" } } }, async (req) => {
     const presented = bearerToken(req);
     if (!presented) throw new UnauthorizedError("no refresh token");
     const hash = hashToken(presented);

@@ -92,25 +92,6 @@ export const WHATIF_STOPS_GB = {
 };
 export type WhatIfScale = keyof typeof WHATIF_STOPS_GB;
 
-/** The stops in MiB, with the own size inserted (rounded to 0.1 GB). */
-export function whatIfStops(scale: WhatIfScale, ownMib: number | null): number[] {
-  const stops = WHATIF_STOPS_GB[scale].map((g) => g * 1024);
-  if (ownMib != null && ownMib > 0) {
-    const own = Math.round(ownMib / 102.4) * 102.4;
-    if (!stops.some((s) => Math.abs(s - own) < 256)) stops.push(own);
-  }
-  return stops.sort((a, b) => a - b);
-}
-
-/** The stop nearest a value (log distance). */
-export function whatIfIndex(stops: number[], mib: number): number {
-  let best = 0;
-  for (let i = 1; i < stops.length; i++) {
-    if (Math.abs(Math.log(stops[i] / mib)) < Math.abs(Math.log(stops[best] / mib))) best = i;
-  }
-  return best;
-}
-
 export * from "./ctxSlider";
 
 // Settings live in storage.local: storage.sync allows ~120 writes a minute,

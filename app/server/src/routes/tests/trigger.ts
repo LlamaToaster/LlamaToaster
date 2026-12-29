@@ -26,6 +26,11 @@ export const triggerTestHandler = async (request: FastifyRequest<{ Body: Trigger
   // scoped call in this route.
   const authed = resolveAuthUser(request);
   const userId = authed?.user.id;
+  // Whether this caller may build on an existing run. With logins on, only
+  // on their own: another account's run, or one nobody owns yet (history
+  // from before logins), answers exactly like an unknown id, so the answer
+  // never tells whether an id exists.
+  const mayReference = (runId: string) => userId == null || repo.getTestOwnerId(runId) === userId;
   const body = request.body;
   if (!body || !body.model_id || !body.worker_id) {
     return reject("model_id and worker_id are required");
@@ -90,12 +95,8 @@ export const triggerTestHandler = async (request: FastifyRequest<{ Body: Trigger
   let batchRoot: Test | undefined;
   if (body.probe_batch_root_id) {
     batchRoot = repo.getTest(undefined, body.probe_batch_root_id);
-    if (!batchRoot || batchRoot.kind !== "probe") {
+    if (!batchRoot || batchRoot.kind !== "probe" || !mayReference(body.probe_batch_root_id)) {
       return reject("unknown or non-probe probe_batch_root_id");
-    }
-    const batchRootOwnerId = repo.getTestOwnerId(body.probe_batch_root_id);
-    if (batchRootOwnerId != null && userId != null && batchRootOwnerId !== userId) {
-      return reply.code(403).send({ error: "that batch belongs to another user" });
     }
   }
 
@@ -145,11 +146,7 @@ export const triggerTestHandler = async (request: FastifyRequest<{ Body: Trigger
     rootRunId = batchRoot.root_run_id ?? batchRoot.id;
   } else if (body.parent_run_id) {
     const parent = repo.getTest(undefined, body.parent_run_id);
-    if (!parent) return reject("unknown parent_run_id");
-    const parentOwnerId = repo.getTestOwnerId(body.parent_run_id);
-    if (parentOwnerId != null && userId != null && parentOwnerId !== userId) {
-      return reply.code(403).send({ error: "parent run belongs to another user" });
-    }
+    if (!parent || !mayReference(body.parent_run_id)) return reject("unknown parent_run_id");
     rootRunId = parent.root_run_id ?? parent.id;
     chainDepth = repo.getChainDepth(rootRunId) + 1;
     if (chainDepth > MAX_CHAIN_DEPTH) {

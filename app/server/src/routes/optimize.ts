@@ -651,12 +651,12 @@ function modelFitTarget(
 function validateModelFitReport(raw: unknown, field: string): ModelFitReport {
   if (!raw || typeof raw !== "object") throw new BadRequestError(`${field} must be an object`);
   const r = raw as Record<string, unknown>;
-  const str = (v: unknown, f: string, max = 256): string => {
+  const reqStr = (v: unknown, f: string, max = 256): string => {
     if (typeof v !== "string" || v.length === 0 || v.length > max)
       throw new BadRequestError(`${field}.${f} must be a non-empty string`);
     return v;
   };
-  const key = str(r.target_key, "target_key", 800);
+  const key = reqStr(r.target_key, "target_key", 800);
   if (!/^(hf|model):./.test(key)) throw new BadRequestError(`${field}.target_key is not a target key`);
   if (typeof r.ctx !== "number" || !Number.isInteger(r.ctx) || r.ctx <= 0)
     throw new BadRequestError(`${field}.ctx must be a positive integer`);
@@ -664,7 +664,7 @@ function validateModelFitReport(raw: unknown, field: string): ModelFitReport {
   if (r.source !== null && r.source !== undefined && r.source !== "local" && r.source !== "header") {
     throw new BadRequestError(`${field}.source must be local, header or null`);
   }
-  const error = r.error === null || r.error === undefined ? null : str(r.error, "error", 2000);
+  const error = r.error === null || r.error === undefined ? null : reqStr(r.error, "error", 2000);
   const point = r.point === null || r.point === undefined ? null : validateFitPoint(r.point, `${field}.point`);
   if (!point && !error) throw new BadRequestError(`${field} needs a point or an error`);
   const fetched =
@@ -675,8 +675,8 @@ function validateModelFitReport(raw: unknown, field: string): ModelFitReport {
     target_key: key,
     ctx: r.ctx,
     margin_mib: r.margin_mib,
-    llama_cpp_build: str(r.llama_cpp_build, "llama_cpp_build", 128),
-    backend: str(r.backend, "backend", 64),
+    llama_cpp_build: reqStr(r.llama_cpp_build, "llama_cpp_build", 128),
+    backend: reqStr(r.backend, "backend", 64),
     source: (r.source as ModelFitReport["source"]) ?? null,
     memory: validateFitMemory(r.memory, `${field}.memory`),
     point,
@@ -746,7 +746,7 @@ function newestInstalledBuild(worker: Worker, backend: Backend | null | undefine
 function validateFitCheckResult(raw: unknown, field: string): FitCheckResult {
   if (!raw || typeof raw !== "object") throw new BadRequestError(`${field} must be an object`);
   const r = raw as Record<string, unknown>;
-  const str = (v: unknown, f: string, max = 256): string => {
+  const reqStr = (v: unknown, f: string, max = 256): string => {
     if (typeof v !== "string" || v.length === 0 || v.length > max)
       throw new BadRequestError(`${field}.${f} must be a non-empty string`);
     return v;
@@ -763,15 +763,15 @@ function validateFitCheckResult(raw: unknown, field: string): FitCheckResult {
   if (!isFitMargin(margin)) throw new BadRequestError(`${field}.margin_mib must be 512, 1024 or 1536`);
   if (r.source !== null && r.source !== "local" && r.source !== "header")
     throw new BadRequestError(`${field}.source must be local, header or null`);
-  const error = r.error === null || r.error === undefined ? null : str(r.error, "error", 2000);
+  const error = r.error === null || r.error === undefined ? null : reqStr(r.error, "error", 2000);
   const point = r.point === null || r.point === undefined ? null : validateFitPoint(r.point, `${field}.point`);
   if (!point && !error) throw new BadRequestError(`${field} needs a point or an error`);
   const fetched = optNum(r.fetched_bytes, "fetched_bytes");
   return {
-    model_id: str(r.model_id, "model_id", 128),
+    model_id: reqStr(r.model_id, "model_id", 128),
     ctx,
     margin_mib: margin,
-    llama_cpp_build: str(r.llama_cpp_build, "llama_cpp_build", 128),
+    llama_cpp_build: reqStr(r.llama_cpp_build, "llama_cpp_build", 128),
     source: (r.source as FitCheckResult["source"]) ?? null,
     vram_free_mib: optNum(r.vram_free_mib, "vram_free_mib"),
     point,
