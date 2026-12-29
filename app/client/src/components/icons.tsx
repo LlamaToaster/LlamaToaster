@@ -1,5 +1,5 @@
 // Minimal hand-rolled stroke icons (feather/lucide-style paths) -- avoids
-// pulling in an icon library for six nav glyphs.
+// pulling in an icon library for a handful of glyphs.
 import type { SVGProps } from "react";
 
 function Icon(props: SVGProps<SVGSVGElement>) {
@@ -13,23 +13,6 @@ function Icon(props: SVGProps<SVGSVGElement>) {
       strokeLinejoin="round"
       {...props}
     />
-  );
-}
-
-export function IconPlusCircle(props: SVGProps<SVGSVGElement>) {
-  return (
-    <Icon {...props}>
-      <circle cx="12" cy="12" r="9" />
-      <path d="M12 8v8M8 12h8" />
-    </Icon>
-  );
-}
-
-export function IconBarChart(props: SVGProps<SVGSVGElement>) {
-  return (
-    <Icon {...props}>
-      <path d="M4 20V10M12 20V4M20 20v-6" />
-    </Icon>
   );
 }
 
