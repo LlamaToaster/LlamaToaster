@@ -1,8 +1,7 @@
 import type { ChangeEvent } from "react";
 
 // Two-handle range filter over a fixed set of parameter-count stops (billions
-// of params), replacing the old single-select "Parameters" dropdown on the
-// Models page. Standard two-overlapping-native-<input type=range> technique:
+// of params) on the Models page. Standard two-overlapping-native-<input type=range> technique:
 // each input's own track is hidden (pointer-events: none, transparent track)
 // so only its thumb is interactive, and a separate div underneath draws the
 // visible track + highlighted selected span -- see the `.params-range-slider`
@@ -14,8 +13,8 @@ export function paramsRangeValues(loIndex: number, hiIndex: number): [number, nu
   return [PARAMS_STOPS[loIndex], PARAMS_STOPS[hiIndex]];
 }
 
-// Whole-range selection (index 0..last) means "no filter" -- matches the old
-// dropdown's "All" option, including models with an unknown paramsB. Any
+// Whole-range selection (index 0..last) means "no filter", including models
+// with an unknown paramsB. Any
 // narrower selection excludes unknown-paramsB models, since there's nothing
 // to compare against a chosen range. With both handles on an end stop there is
 // no second value to range over: that is everything beyond the stop next to it,

@@ -107,9 +107,9 @@ export interface Worker {
   updatedAt: number;
 }
 
-// What a worker reports of itself on every heartbeat/queue poll -- replaces
-// the old live `GET /health` + `GET /llama-cpp` + `GET /hardware` fan-out
-// with one self-reported snapshot. Validated and capped server-side (see
+// What a worker reports of itself on every heartbeat/queue poll: one
+// self-reported snapshot, so the server never has to call the worker for its
+// health, builds or hardware. Validated and capped server-side (see
 // app/server/src/validate-worker-state.ts) before being persisted or trusted.
 export interface WorkerStatePush {
   machine_id: string;

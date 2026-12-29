@@ -33,10 +33,9 @@ export const workerRepo = {
     return getWorkerById(id);
   },
 
-  // A worker's own persisted config.json (app/worker/src/process/config.ts) -- not
-  // anything Tailscale/network-derived, unlike the old config.ts. Used by
-  // routes/queue.ts to resolve a re-enrolling or re-connecting worker's
-  // existing row without creating a duplicate.
+  // The machine_id in a worker's own config.json (app/worker/src/process/config.ts).
+  // POST /api/device/start (routes/device.ts) uses it to find a re-enrolling
+  // worker's existing row instead of creating a duplicate.
   getByMachineId(machineId: string): Worker | undefined {
     const row = getDb().prepare(`${WORKER_SELECT_SQL} WHERE workers.machine_id = ?`).get(machineId) as
       WorkerRow | undefined;

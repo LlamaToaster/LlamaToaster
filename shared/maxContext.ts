@@ -141,7 +141,7 @@ export function maxAffordableContext(input: MaxCtxInput): MaxCtxEstimate {
     // each no matter how large the context gets, so their cost is fixed --
     // pay it out of the budget first, then divide what's left among just the
     // g layers that actually grow. Dividing the whole budget by
-    // (perLayerBytes * effectiveLayers) here (as this used to) instead of by
+    // (perLayerBytes * effectiveLayers) here instead of by
     // (perLayerBytes * g) undercounts each global layer's real share by a
     // factor of effectiveLayers/g -- for a 49-layer model with 1-in-6 global
     // layers, roughly 49x too little.

@@ -10,12 +10,11 @@ export const STOP_GRACE_MS = 5000;
 // proc's own "close" event -- raced against each poll wait so a server that
 // dies almost immediately (e.g. a context-creation error at startup) is
 // reported within a poll interval instead of only after the full
-// READY_TIMEOUT_MS. Previously this looped on a plain timer with no way to
-// notice the process was already gone, so a near-instant crash still burned
-// the whole 120s before failing with a misleading "did not become ready"
-// message -- confirmed live: a quantized-V-cache-without-flash-attn context
-// error killed llama-server in ~3s, but the item still took 2 minutes to
-// report failure.
+// READY_TIMEOUT_MS. A plain timer loop has no way to notice the process is
+// already gone, so a near-instant crash would burn the whole 120s before
+// failing with a misleading "did not become ready" message -- confirmed live:
+// a quantized-V-cache-without-flash-attn context error kills llama-server in
+// ~3s.
 export async function waitForReady(
   port: number,
   deadlineAt: number,

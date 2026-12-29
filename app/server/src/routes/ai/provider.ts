@@ -48,16 +48,13 @@ export async function callProviderWithFallback(
         }
         if (upstream.status === 401 || upstream.status === 403) return { upstream, model };
 
-        // Read the body now, not just the status -- every attempt but the
-        // very last one used to get its body silently .cancel()ed here,
-        // discarded before anything ever logged it, so a failure on model 1
-        // or 2 of a 3-model list only ever showed up as a bare status code
-        // with no way to tell "model not found" apart from "bad request
-        // shape" apart from "provider outage". Rebuild a fresh Response from
-        // the captured text so the rest of this function's (and the route
-        // handler's) `upstream.text()`/`.status`/`.ok` reads still work
-        // exactly as before if this ends up being the one ultimately
-        // returned to the caller.
+        // Read the body now, not just the status: cancelled unread, a failure
+        // on model 1 or 2 of a 3-model list would show up only as a bare
+        // status code, with no way to tell "model not found" apart from "bad
+        // request shape" apart from "provider outage". Rebuild a fresh
+        // Response from the captured text so the rest of this function's (and
+        // the route handler's) `upstream.text()`/`.status`/`.ok` reads still
+        // work if this ends up being the one returned to the caller.
         const bodyText = await upstream.text().catch(() => "");
         lastResponse?.body?.cancel().catch(() => {});
         lastResponse = new Response(bodyText, {

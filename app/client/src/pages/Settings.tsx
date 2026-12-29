@@ -87,13 +87,6 @@ export function Settings() {
     }
   }
 
-  // Security checklist's own "Account deletion ships in v1" item -- a
-  // type-to-confirm text field, not just a window.confirm(), since this is
-  // the one action here with no undo (unlike revoking a session, which a
-  // fresh sign-in immediately reverses). Full navigation on success, not a
-  // client-side route change: the account (and the session backing this
-  // page) no longer exists, so there's nothing left for the SPA's own state
-  // to usefully re-render.
   async function handleSignOut() {
     try {
       await fetch("/auth/logout", { method: "POST" });
@@ -102,6 +95,12 @@ export function Settings() {
     }
   }
 
+  // Account deletion asks for a typed confirmation, not just a
+  // window.confirm(), since this is the one action here with no undo (unlike
+  // revoking a session, which a fresh sign-in immediately reverses). Full
+  // navigation on success, not a client-side route change: the account (and
+  // the session backing this page) no longer exists, so there's nothing left
+  // for the SPA's own state to usefully re-render.
   async function handleDeleteAccount() {
     setDeleting(true);
     setError(null);

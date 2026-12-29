@@ -1,7 +1,6 @@
-// Liveness is DERIVED, never stored. Storing a
-// `workers.status` column and only ever writing it on a poll (the old
-// Tailscale-discovery model) means a powered-off machine reads as whatever
-// it last reported forever. Deriving it fresh from last_heartbeat_at on
+// Liveness is DERIVED, never stored. Storing a `workers.status` column and
+// only ever writing it on a poll would leave a powered-off machine reading as
+// whatever it last reported forever. Deriving it fresh from last_heartbeat_at on
 // every read means a dead worker can never lie about being alive.
 
 export const HEARTBEAT_INTERVAL_MS = 10_000;

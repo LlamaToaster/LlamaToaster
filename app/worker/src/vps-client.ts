@@ -366,8 +366,8 @@ export async function reportJobResult(
 
 // Pushes a completed run's gzipped log file -- see app/server/src/routes/tests/pushLog.ts,
 // POST /api/tests/:id/log. The server checks that this session's machine
-// actually executed that run before accepting it. X-Machine-Id is no longer
-// read (see reportJobResult).
+// actually executed that run before accepting it. X-Machine-Id is not read
+// (see reportJobResult).
 export async function pushTestLog(
   url: string,
   token: string,

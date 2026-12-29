@@ -47,7 +47,7 @@ export const createPostTestItemHandler =
     }
 
     // Every run's items are created at trigger time, so an idx without a row
-    // is a bad report -- it used to update nothing yet still insert results.
+    // is a bad report: it would update nothing yet still insert results.
     if (!repo.hasTestItem(id, idx)) return reply.code(404).send({ error: "no such item in this run" });
 
     const validationError = validateRunItemUpdate(request.body);

@@ -32,10 +32,10 @@ export interface SweepItem {
   // of the first N layers on CPU RAM instead of GPU VRAM, independent of
   // both mtp above and the base model's own -ngl (see app/worker/src/bench.ts
   // and app/worker/src/serverBench/args.ts's buildArgs, which push this on either
-  // path regardless of MTP). 0 omits the flag entirely -- today's behavior.
+  // path regardless of MTP). 0 omits the flag entirely.
   // An always-available manual knob: llama.cpp silently ignores it on a
   // dense model, so the CustomTest.tsx control is enabled for every model (there
-  // is no per-model MoE detection anymore).
+  // is no per-model MoE detection).
   n_cpu_moe: number;
 }
 
@@ -72,9 +72,9 @@ export interface SweepItem {
 // (non-quantized) ggml types; only q8_0/q5_1/q5_0/q4_1/q4_0/iq4_nl actually
 // require flash attention. A sweep that cross-products flash_attn:[on,off]
 // against any quantized cache type (a natural thing to do, e.g. comparing fa
-// on vs off at a fixed cache setting) previously still produced these as
-// real items: each one spawned a whole process just to die in a few seconds
-// with a context-creation error, and produced no usable pp/tg row -- see
+// on vs off at a fixed cache setting) would otherwise produce these as real
+// items: each would spawn a whole process just to die in a few seconds with a
+// context-creation error, and produce no usable pp/tg row -- see
 // app/worker/src/bench.ts and app/worker/src/serverBench.ts, which have no way to
 // know this in advance per-item. Skipped here instead, in the one place both
 // the server (item pre-creation) and worker (item execution) independently

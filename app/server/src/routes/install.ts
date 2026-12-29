@@ -18,19 +18,15 @@ import type { FastifyInstance } from "fastify";
 // Because of that, this route CANNOT inject a per-deployment -Url/--url into
 // the script. It doesn't need to: both bootstrap scripts default that
 // parameter to https://llamatoaster.com, and a self-hoster passes their own
-// explicitly, exactly as before (see app/worker/bootstrap.ps1's header).
+// explicitly (see app/worker/bootstrap.ps1's header).
 //
 // Kept in sync with app/client/src/components/workerCard/setup.tsx's
 // buildSetupScenarios (the single source of truth for the copy-paste
 // commands shown in the UI) and README.md.
-// One repository since the extension moved in (extension/); the old
-// LlamaToaster/extension repository is archived.
 const RAW_APP = "https://raw.githubusercontent.com/LlamaToaster/LlamaToaster";
 
 // The ref the redirect points at. "main" rather than a pinned commit SHA so
-// a fix to the installer reaches new machines without a server deploy --
-// the same tradeoff the previously-documented raw GitHub one-liner already
-// made, since it hardcoded /main/ too.
+// a fix to the installer reaches new machines without a server deploy.
 const REF = "main";
 
 const SCRIPTS: Record<string, { base: string; file: string; shell: string }> = {

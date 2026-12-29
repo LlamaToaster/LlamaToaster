@@ -93,15 +93,14 @@ export async function buildArgs(input: ServerBenchRunInput): Promise<string[]> {
     // verbosity (3, "info") prints none of the "load_tensors: offloaded
     // X/Y layers to GPU" detail app/worker/src/bench.ts's parseOffloadLayers
     // needs. --help documents the scale as 0=generic, 1=error, 2=warning,
-    // 3=info (default), 4=trace, 5=debug. Level 4 was used for a while
-    // (confirmed live against b10405 that it surfaces the offload line plus
-    // every other diagnostic worth keeping while skipping level 5's
-    // per-token/per-draft-candidate trace) but that same trace is the ONLY
-    // level that also prints bench/loadReport.ts's LAYER_DEVICE_LINE_RE lines ("layer N
+    // 3=info (default), 4=trace, 5=debug. Level 4 surfaces the offload line
+    // plus every other diagnostic worth keeping while skipping level 5's
+    // per-token/per-draft-candidate trace (confirmed live against b10405),
+    // but only level 5 also prints bench/loadReport.ts's LAYER_DEVICE_LINE_RE lines ("layer N
     // assigned to device ..."), llama.cpp's own ground truth for how many
-    // layers actually landed on the GPU -- at level 4 that number was always
+    // layers actually landed on the GPU -- at level 4 that number is only
     // a byte-ratio guess. 5 trades a bounded amount of extra per-token noise
-    // (see bench.ts's appendBoundedOutput, which now caps the live capture
+    // (see bench.ts's appendBoundedOutput, which caps the live capture
     // regardless of level) for an exact count instead of an estimate. See
     // logDiagnosticOutput in app/worker/src/benchOutput.ts for how the mirrored worker
     // log stays uncluttered either way.

@@ -5,8 +5,8 @@ import si from "systeminformation";
 import { runPowerShell } from "../psSession.js";
 import { BYTES_PER_MIB, EXEC_TIMEOUT_MS, execFileAsync, type VramSample } from "./common.js";
 
-// No "Dedicated Limit" counter instance exists on this system to read total
-// capacity the same way (confirmed live -- only Shared Usage/Dedicated
+// No "Dedicated Limit" counter instance exists to read total capacity the
+// same way (confirmed live on a Radeon RX 6600 XT -- only Shared Usage/Dedicated
 // Usage/Total Committed are published here, and that counter set is known to
 // vary across Windows builds/drivers), so total still comes from
 // systeminformation's static `vram`/`memoryTotal` fields, which -- unlike
@@ -79,7 +79,7 @@ export function parseLabeledCounterOutput(stdout: string): Record<string, string
 //      child's pid -- the same VidMm data Task Manager's per-process "GPU
 //      memory" column reads,
 //   3. that SAME process's "GPU Process Memory" Shared Usage -- a separate
-//      PDH counter (confirmed live on this machine's Radeon RX 6600 XT: only
+//      PDH counter (confirmed live on a Radeon RX 6600 XT: only
 //      Shared Usage/Dedicated Usage/Total Committed are published under
 //      "GPU Process Memory", see readWindowsTotalMib's own comment) tracking
 //      system RAM WDDM is backing as GPU-accessible memory for this process
@@ -93,7 +93,7 @@ export function parseLabeledCounterOutput(stdout: string): Record<string, string
 // The wildcard is anchored on the trailing underscore (`pid_<pid>_*`, not
 // `pid_<pid>*`) because a bare prefix also matches any LONGER pid sharing
 // those leading digits -- `pid_4*` sums pid 4452's segments into pid 4's
-// total. Confirmed live on this machine, where pid 4 (System) and pid 4452
+// total. Confirmed live on a machine where pid 4 (System) and pid 4452
 // both held GPU allocations at the same time.
 // Caveats: an instance only exists while the process actually holds that
 // kind of GPU allocation (a freshly-spawned llama-bench may not have one yet
@@ -191,7 +191,7 @@ export interface WindowsCudaGpuMemory {
 // adapter is identified by this process's own "GPU Engine" instance whose
 // engtype is cuda -- no LUID is cached, since a driver update renumbers them.
 // When no CUDA engine instance exists yet (a fresh spawn) the sums fall back to
-// every adapter, which is what the Shared Usage reading here always did.
+// every adapter.
 // Same `pid_<pid>_*` trailing-underscore anchoring as readWindowsUsedMib.
 export function windowsCudaMemoryCommand(pid: number): string {
   return [

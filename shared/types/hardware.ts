@@ -49,9 +49,9 @@ export interface HardwareInfo {
   unified_memory?: boolean;
   // Total system RAM in bytes (on Apple Silicon, total *unified* memory --
   // shared with the GPU, not a separate pool) -- see app/worker/src/hardware.ts's
-  // detectHardware, si.mem().total. Optional so a worker process still
-  // running old code (hasn't been restarted since this field was added)
-  // keeps reporting a valid snapshot, just without this one value -- see
+  // detectHardware, si.mem().total. Optional so a worker process started
+  // before this field existed keeps reporting a valid snapshot, just without
+  // this one value -- see
   // that same file's /hardware handler for why a restart is required at all.
   mem_total_bytes?: number;
   // Best-effort NVIDIA driver probe (nvidia-smi's banner, see app/worker/src/

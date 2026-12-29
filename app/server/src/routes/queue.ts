@@ -65,9 +65,8 @@ function backfillParamCountInBackground(modelId: string, hfRepo: string): void {
 // Existence-checked first because heartbeats arrive every ~10s: re-upserting
 // an already-correct row each beat would be pure write churn. Still
 // re-registers when the stored hf_repo/hf_file disagree with this beat's
-// hf_match (e.g. a row written by a since-fixed reconstruction bug) so a
-// worker code fix self-heals previously-corrupted catalog rows on their next
-// scan instead of leaving them wrong forever. Never throws -- catalog
+// hf_match, so a catalog row written wrong (by a worker bug, say) heals on
+// the next scan instead of staying wrong forever. Never throws -- catalog
 // bookkeeping must not break heartbeat ingestion.
 //
 // Nothing here is trusted just because a worker said it (any GitHub account
@@ -152,7 +151,7 @@ function registerHashVerifiedModelFiles(workerId: string, files: WorkerStatePush
         repo.updateModelMetadata(f.sha256, merged);
       }
       // Unlike workers.ts's download-callback route, a scan-discovered match
-      // used to have no file-derived param_count -- fetch one from HF's
+      // may have no file-derived param_count -- fetch one from HF's
       // repo-level API in the background for any row (fresh or pre-existing)
       // still missing it. Skipped when the worker supplied its own count.
       if (typeof merged.param_count !== "number") {

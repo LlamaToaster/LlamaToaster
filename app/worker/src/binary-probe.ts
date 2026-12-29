@@ -126,7 +126,7 @@ export function clearBinaryProbeCache(): void {
 // runtime-detected dispatch, e.g.
 //   system_info: n_threads = 8 | AVX = 1 | AVX2 = 1 | AVX512 = 0 | NEON = 0 |
 // This is the binary's actual dispatch, not the host CPU's marketing sheet:
-// two CPUs running the same build tag are no longer silently comparable.
+// two CPUs running the same build tag are not silently treated as comparable.
 export function parseCpuIsaBanner(output: string): string | null {
   const line = output
     .split("\n")

@@ -267,11 +267,11 @@ export class LocalModelCache {
     // Subsequent startups hit the staleness gate as usual.
     this.db.exec(`UPDATE local_model_cache SET gguf_checked_at = NULL`);
 
-    // gguf.ts's readGgufInfo now defaults n_head_kv to head_count when the
+    // gguf.ts's readGgufInfo defaults n_head_kv to head_count when the
     // header omits attention.head_count_kv (a spec-legal omission for any
-    // non-GQA model, previously read back as "unknown"). Existing rows read
-    // by the older reader are stuck at n_head_kv NULL for up to
-    // GGUF_RECHECK_INTERVAL_MS even though the value is now derivable --
+    // non-GQA model). Rows read by an older reader that left it "unknown" are
+    // stuck at n_head_kv NULL for up to GGUF_RECHECK_INTERVAL_MS even though
+    // the value is derivable --
     // same one-time-reset need as above, but gated on user_version (a plain
     // SQLite pragma, not a table column) since no new column exists this
     // time to key the check off of.
@@ -290,9 +290,9 @@ export class LocalModelCache {
       this.db.pragma("user_version = 2");
     }
 
-    // tensor_layer_bytes' expert bucket now also matches the fused
-    // ffn_gate_up_exps / _chexps names (shared/ggufTensors.ts's MOE_EXPERT_TENSOR):
-    // rows read before that counted those experts as dense weights.
+    // tensor_layer_bytes' expert bucket also matches the fused
+    // ffn_gate_up_exps / _chexps names (shared/ggufTensors.ts's MOE_EXPERT_TENSOR);
+    // rows read by an older reader counted those experts as dense weights.
     if (cacheSchemaVersion < 3) {
       this.db.exec(`UPDATE local_model_cache SET gguf_checked_at = NULL`);
       this.db.pragma("user_version = 3");
@@ -425,8 +425,8 @@ export class LocalModelCache {
   // deletedAt: the server's hf_gguf_index.deleted_at for this match (null if
   // live). replacedBySha256: the server's hf_gguf_index.replaced_by_sha256
   // (non-null only when deletedAt is also set, for a superseded-not-gone
-  // match). Both are bound unconditionally on every call, exactly like
-  // deletedAt already was -- this call IS a fresh verification, whether it's
+  // match). Both are bound unconditionally on every call -- this call IS a
+  // fresh verification, whether it's
   // the first match or a periodic re-check of an already-matched entry (see
   // model-scanner.ts's resolveHfMetadata), so a live result must actively
   // clear a previously-set flag, not just leave it because this call didn't

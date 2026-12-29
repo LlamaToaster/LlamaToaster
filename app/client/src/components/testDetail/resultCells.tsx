@@ -35,11 +35,10 @@ export function fmtSpecDecode(
 // MTP path (app/worker/src/serverBench.ts) -- a nonzero count means at least one
 // repeat's reading was computable but outside plausible bounds (see
 // MAX_PLAUSIBLE_*_TOKENS_PER_SECOND there), most often the known
-// llama-server MTP timing bug. Rather than silently averaging those out
-// (the old behavior, which could make an entire test_type vanish if every
-// repeat was suspect), the worker now always reports a real number here --
-// this just makes sure it's visibly flagged rather than looking identical
-// to a clean measurement.
+// llama-server MTP timing bug. The worker reports a real number here even
+// then (dropping those readings could make an entire test_type vanish if
+// every repeat was suspect) -- this makes sure it's visibly flagged rather
+// than looking identical to a clean measurement.
 function resultSuspectTitle(r: ResultRow): string | undefined {
   if (!r.suspect_count) return undefined;
   const raw = r.suspect_samples?.map((v) => v.toFixed(1)).join(", ") ?? "unknown";
@@ -48,9 +47,9 @@ function resultSuspectTitle(r: ResultRow): string | undefined {
   // excludes suspect readings from the average when at least one clean one
   // exists -- if every repeat came back suspect, there's nothing clean left
   // to average, so it falls back to averaging the flagged values anyway
-  // rather than reporting no data at all. The old single-wording tooltip
-  // claimed "excluded from this average" unconditionally, which was simply
-  // false in that all-suspect case -- the shown avg_tps *is* those values.
+  // rather than reporting no data at all. So "excluded from this average"
+  // would be false in that all-suspect case -- the shown avg_tps *is* those
+  // values.
   return r.suspect_count >= total
     ? `All ${total} repeat(s) reported an implausible speed -- no clean reading was available, so this average is ` +
         `derived from those flagged values and should not be trusted (raw: ${raw} tok/s) -- likely the known ` +
@@ -97,9 +96,9 @@ export function gpuMemoryAccuracyTitle(
   return ACCURACY_SOURCE_EXPLANATIONS[source];
 }
 
-// Real SVG circle+"i" (see icons.tsx) in place of the old literal " ⓘ"
-// Unicode glyph, which renders as a distorted/non-circular blob in several
-// UI fonts. The tooltip lives on the wrapping <span>, not the <svg> itself --
+// Real SVG circle+"i" (see icons.tsx) rather than the literal " ⓘ" Unicode
+// glyph, which renders as a distorted/non-circular blob in several UI fonts.
+// The tooltip lives on the wrapping <span>, not the <svg> itself --
 // a bare `title` attribute on an inline SVG root isn't reliably honored as a
 // hover tooltip across browsers the way it is on ordinary HTML elements.
 export function AccuracyIcon({ title }: { title: string | undefined }) {
@@ -156,7 +155,7 @@ export function memoryCells(item: TestItem, result: ResultRow | undefined): Memo
 
   const dash = (v: number | null | undefined) => (v == null ? "—" : String(v));
   // VRAM: once terminal, still-null means genuinely unmeasured on this box
-  // ("n/a", same convention the old final Results table used) -- while
+  // ("n/a") -- while
   // still running, null just means not sampled yet ("—").
   const vramCell = (v: number | null | undefined) => (v == null ? (terminal ? "n/a" : "—") : String(v));
 

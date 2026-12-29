@@ -86,9 +86,9 @@ export function openConfig(configPath: string): { config: WorkerConfig; persistC
       parsed.url = parsed.vps_url;
     }
     delete parsed.vps_url;
-    // The old shared worker token, which servers no longer accept. Dropped
-    // here, so the next persistConfig (enrolment saves its session at once)
-    // writes the file without it.
+    // A shared worker token from an older config, which servers do not
+    // accept. Dropped here, so the next persistConfig (enrolment saves its
+    // session at once) writes the file without it.
     if (parsed.worker_shared_token !== undefined) {
       log.info("config.json's worker_shared_token is no longer used -- this machine connects with an approval code");
       delete parsed.worker_shared_token;

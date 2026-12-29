@@ -76,9 +76,9 @@ export function getStaleRefreshMode(): "background" | "on-demand" {
 // How often a tick runs. HF's rate limit is a true sliding window tracked in
 // hf-rate-limit.ts's module state (persists across ticks, not reset by tick
 // boundaries), so a 5-minute cadence just leaves the window's throughput
-// idle between ticks once a tick finishes early (which it now does --
-// runIndexTick's per-repo loop no longer has an artificial delay, only the
-// real rate-limit throttling). Default 1 minute (the floor this env also
+// idle between ticks once a tick finishes early (which it often does:
+// runIndexTick's per-repo loop has no artificial delay, only the real
+// rate-limit throttling). Default 1 minute (the floor this env also
 // enforces) to keep feeding that window instead of bursting-then-idling.
 // Overridable via HF_INDEX_TICK_INTERVAL_MS env (raw ms).
 export const HF_INDEX_TICK_INTERVAL_MS = (() => {

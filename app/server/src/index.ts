@@ -231,7 +231,7 @@ if (authConfig.enabled) {
 // GET /api/tests/:id and the tick leg of POST /api/tests/:id/items/:idx are
 // polled every ~1-2s by every open Tests/TestDetail tab and by the worker
 // itself while a run is active -- both routes set logLevel: "silent" (see
-// routes/tests.ts) so they no longer emit Fastify's default per-request log
+// routes/tests.ts) so they don't emit Fastify's default per-request log
 // pair. This hook counts them instead and flushes one summary line per
 // minute, so the *volume* of polling traffic is still visible without
 // drowning out every other log line during a run.
@@ -299,11 +299,10 @@ app.addHook("onClose", async () => {
   stopRocmSupportService();
 });
 
-// Public: a bare {ok, db} only -- this used to also
-// echo err.message straight into the response, which is a real information
-// leak once the app is Internet-facing (raw DB error text, e.g. a file path,
-// visible to anyone). The detail still needs to reach someone -- it's logged
-// server-side instead.
+// Public: a bare {ok, db} only -- echoing err.message into the response
+// would be a real information leak once the app is Internet-facing (raw DB
+// error text, e.g. a file path, visible to anyone). The detail still needs to
+// reach someone -- it's logged server-side instead.
 app.get("/health", async (_req, reply) => {
   try {
     getDb().prepare("SELECT 1").get();

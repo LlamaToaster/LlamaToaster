@@ -3,10 +3,8 @@ import { daemonRepo } from "./db/daemonRepo.js";
 import { queueEvents } from "./queue-events.js";
 import { OFFLINE_AFTER_MS } from "./liveness.js";
 
-// Replaces the deleted push-model self-healing path (the old /health probe
-// inside the run-detail GET, and the /stop proxy's 409 handling) -- a crashed
-// or silently-dead worker's claimed job would otherwise sit "claimed"
-// forever with its run stuck "running".
+// Without it, a crashed or silently-dead worker's claimed job would sit
+// "claimed" forever with its run stuck "running".
 export const REAP_INTERVAL_MS = 15_000;
 export const MAX_ATTEMPTS = 2;
 

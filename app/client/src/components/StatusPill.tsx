@@ -422,7 +422,7 @@ function deriveTestType(nPrompt: number, nGen: number): "pp" | "tg" | "pg" {
 // a single tone can't represent "pp done, tg 2/5" for the same repeat.
 // Outside that live+attributable window (queued/done/failed/cancelled, or
 // the older-llama-bench fallback "benchmarking" status with no per-phase
-// marker to key off), falls back to the old single-tone-per-repeat dots.
+// marker to key off), falls back to single-tone-per-repeat dots.
 export function buildItemRepeatUnits(item: TestItem, repeats: number): RepeatUnit[] {
   const n = Math.max(repeats, 1);
   const testType = deriveTestType(item.n_prompt, item.n_gen);

@@ -34,10 +34,11 @@
 // already in system RAM with half the card free. "Was the GPU full" therefore
 // cannot be a precondition -- only the accounting can say.
 //
-// That zero-based difference (measureGpuSpill) is no longer how the context test
-// decides: it judges growth over an anchor load instead -- see "Spill as growth
-// over an anchor" below for why zero is not a usable baseline. measureGpuSpill
-// remains only as probeSucceeded's fallback for a caller that passes no verdict.
+// The context test does not decide on that zero-based difference
+// (measureGpuSpill): it judges growth over an anchor load instead -- see "Spill
+// as growth over an anchor" below for why zero is not a usable baseline.
+// measureGpuSpill is only probeSucceeded's fallback for a caller that passes no
+// verdict.
 //
 // Confirmed on Windows CUDA, and on Vulkan, where memory the process holds
 // outside llama.cpp's buffers pulls clean readings far below zero -- hiding a

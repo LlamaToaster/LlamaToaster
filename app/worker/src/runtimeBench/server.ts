@@ -51,8 +51,8 @@ const NO_HOST_RETRY_PAUSE_MS = 45_000;
 // the process's captured output the instant it's thrown -- spawnRuntimeServer
 // never gets to construct/return a RuntimeServerHandle in this path, so
 // without this the caller has no way to reach stderr()/exit info at all (see
-// jobs/probe/load.ts's runOneProbeLoad, which used to see `server` stuck at
-// null for exactly this reason and so could never classify OOM here).
+// jobs/probe/load.ts's runOneProbeLoad, whose `server` is null in this path
+// and which needs that output to classify OOM).
 export class RuntimeServerStartupError extends Error {
   readonly stderr: string;
   readonly code: number | null;

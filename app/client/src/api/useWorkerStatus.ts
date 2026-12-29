@@ -6,14 +6,14 @@ import type { Worker } from "../types";
 // (full cards) so both read the same machine list the same way. One
 // GET /api/workers read carries everything -- hardware, installed builds,
 // derived status, and (while a job is active) its run id / live progress --
-// no more separate per-worker fetch.
+// with no separate per-worker fetch.
 //
 // Polls on a self-rescheduling timer (same shape as Tests.tsx/TestDetail.tsx)
 // rather than fetching once on mount -- a worker's install/activate actions
-// (WorkerCard.tsx) just enqueue a job and return immediately, so the one
-// refetch that used to follow a POST fired while the job was still
-// queued/running and nothing ever polled again, leaving the page stuck
-// showing "Queued: activate ..." long after the build actually finished.
+// (WorkerCard.tsx) just enqueue a job and return immediately, so a single
+// refetch after the POST would fire while the job is still queued/running,
+// leaving the page stuck showing "Queued: activate ..." long after the build
+// actually finished.
 // Server-side data is already fresh within one heartbeat (~10s); this just
 // needs to keep asking for it.
 const POLL_MS = 5000;

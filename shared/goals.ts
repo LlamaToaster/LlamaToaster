@@ -63,10 +63,9 @@ export function goalsEqualDefaults(goals: GoalsConfig | undefined): boolean {
 // Four curated (K,V) grids, each a strict superset of the one before it --
 // Compact ⊂ Basic ⊂ Extended ⊂ Comprehensive -- so picking a bigger tier is
 // always strictly "more", never a lateral trade against what a smaller tier
-// already covered. Every tier keeps f16/f16 as its baseline, which is why no
-// separate "ensure an unquantized pair survives" fallback is needed here the
-// way the old tolerance-pruning machinery required: there is nothing left to
-// prune at run time, these are exactly the pairs that run.
+// already covered. Every tier keeps f16/f16 as its baseline, so no "ensure an
+// unquantized pair survives" fallback is needed: nothing is pruned at run
+// time, these are exactly the pairs that run.
 export const KV_PRESET_PAIRS: Record<KvPreset, ReadonlyArray<readonly [string, string]>> = {
   // Fast sanity check: baseline, mild (both q8_0), and the popular
   // long-context setup (q8_0 K / q4_0 V).

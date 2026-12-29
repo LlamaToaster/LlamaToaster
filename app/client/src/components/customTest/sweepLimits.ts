@@ -21,7 +21,7 @@ export function sweepLimits({
   // shared/types.ts's ResultRow.total_model_layers comment) -- so the
   // slider's max has to match that, or a fully-offloaded run's own "X/43"
   // result can look like it silently undershot a request that was actually
-  // correct (see -- the exact confusion this fixes).
+  // correct.
   const OUTPUT_LAYER = 1;
   const baseLayerCount = modelLayerCount != null ? modelLayerCount + OUTPUT_LAYER : null;
 

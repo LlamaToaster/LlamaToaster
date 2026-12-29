@@ -380,10 +380,9 @@ export async function executeRunProbeJob(
       attempts.push(attempt);
       worker.sendProbeAttemptTick(payload.run_id, attempts.length - 1, toProbeAttemptReport(attempt));
       // Measured figures alongside the "estimated need" line logged before
-      // this load started, on EVERY rung, pass or fail. The per-process split
-      // used to surface only inside a failure's explanation, so the rung that
-      // became a verdict was the one rung whose real placement no log reader
-      // could see.
+      // this load started, on EVERY rung, pass or fail -- not only inside a
+      // failure's explanation, or the rung that becomes the verdict would be
+      // the one rung whose real placement no log reader could see.
       const actualNote = ` (${describeProbePeak(attempt)})`;
       log.info(
         `${label}: candidate ${rung.ctx}/${rung.ngl} -> ` +
@@ -457,14 +456,12 @@ export async function executeRunProbeJob(
           `it loaded, but part of it may be in system RAM`
       );
     }
-    // Reported EXACTLY as loaded, both axes. This used to snap the context
-    // down to a slider stop before storing it, on the theory that a ceiling
-    // the rest of the app cannot express is not a usable one -- but a `fine`
-    // ladder only ever refines BETWEEN two adjacent stops, so snapping down
-    // always landed back on the lower stop `basic` had already found. That
-    // made every extra `fine` load unable to change the stored number by
-    // construction. The snap now happens where a slider value is actually
-    // needed (the Benchmark page's Apply, via snapToSafeCtx) instead of
+    // Reported EXACTLY as loaded, both axes. Snapping the context down to a
+    // slider stop before storing it would defeat a `fine` ladder: it only
+    // ever refines BETWEEN two adjacent stops, so snapping down would always
+    // land back on the lower stop `basic` had already found, and no extra
+    // `fine` load could change the stored number. The snap happens where a
+    // slider value is actually needed (the Benchmark page's Apply, via snapToSafeCtx) instead of
     // where the measurement is recorded. The layer count goes with it: the
     // ladder routinely resolves an ngl far from the one the probe was
     // requested at, and a ceiling filed under the requested placement is a

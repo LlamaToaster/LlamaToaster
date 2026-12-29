@@ -32,9 +32,9 @@ export function useDownloads({
   // True while a download job sits behind the worker's max_concurrent_downloads
   // cap (worker_jobs.status still 'pending', never claimed) -- set/cleared by
   // the poll effect below. Drives showing "Queued" with a static bar instead
-  // of "Starting…" with the indeterminate animation, which used to show for
-  // both cases identically even though "queued, worker hasn't touched it yet"
-  // and "claimed, about to report its first byte" are different states.
+  // of "Starting…" with the indeterminate animation: "queued, worker hasn't
+  // touched it yet" and "claimed, about to report its first byte" are
+  // different states.
   const [queuedKeys, setQueuedKeys] = useState<Record<string, boolean>>({});
   const prevSampleRef = useRef<Record<string, { bytes: number; time: number }>>({});
   // Exponential moving average of each download's speed, keyed by path --
@@ -53,15 +53,14 @@ export function useDownloads({
   }, [downloading]);
 
   // Cleans up a download once the worker stops reporting progress for it --
-  // the only signal available that it's done, since the worker's download
-  // now runs fully in the background (see app/worker/src/index.ts's POST
-  // /models/download) and doesn't distinguish "finished" from "failed" via
-  // this progress endpoint, only "no longer in flight". Refreshing the model
-  // list either way is harmless: it either surfaces the newly-registered
-  // model or changes nothing. This is the *only* completion path now -- the
-  // POST that starts a download resolves as soon as the worker acks it, long
-  // before the transfer itself finishes, so there's no blocking call left to
-  // hang cleanup off of.
+  // the only signal available that it's done, since the download runs as a
+  // background worker job (app/worker/src/jobs/download.ts) whose heartbeat
+  // progress doesn't distinguish "finished" from "failed", only "no longer in
+  // flight". Refreshing the model list either way is harmless: it either
+  // surfaces the newly-registered model or changes nothing. This is the
+  // *only* completion path -- the POST that starts a download resolves as
+  // soon as the job is queued, long before the transfer itself finishes, so
+  // there's no blocking call to hang cleanup off of.
   // Shared by finalizeDownload (genuine completion/failure) and
   // handleCancelDownload (user-discarded) -- just the bookkeeping common to
   // both, since only the messaging/loadModels behavior after differs.
@@ -161,11 +160,11 @@ export function useDownloads({
           // (app/worker/src/process/heartbeat.ts's HEARTBEAT_INTERVAL_MS/_ACTIVE_DOWNLOAD_MS),
           // which can still be slower than this 2s poll. Only recompute speed
           // when bytes actually advanced since the last real sample --
-          // treating an unchanged poll as "0 B/s just now" (the old
-          // behavior) fed a false near-zero reading into the EMA below on
-          // every poll that re-read stale data, then a compensating spike
-          // (delta measured over just the last ~2s) the moment fresh data
-          // landed, which is exactly the "speed drops then jumps" jitter.
+          // treating an unchanged poll as "0 B/s just now" would feed a false
+          // near-zero reading into the EMA below on every poll that re-reads
+          // stale data, then a compensating spike (delta measured over just
+          // the last ~2s) the moment fresh data lands: "speed drops then
+          // jumps" jitter.
           // Leaving prevSample untouched on a no-change poll instead keeps
           // the window anchored to the last genuine reading, so the next
           // real delta is measured over its true elapsed time.
@@ -190,13 +189,13 @@ export function useDownloads({
           // A short grace period first, since the worker's heartbeat cadence
           // means "just changed" and "genuinely done" look identical for a
           // tick or two -- but past that grace period, confirm with the
-          // server (same getDownloadStatus check the "never seen" branch
-          // below always used) instead of trusting the miss count alone. A
+          // server (same getDownloadStatus check as the "never seen" branch
+          // below) instead of trusting the miss count alone. A
           // job can legitimately vanish from activeDownloads while still
           // genuinely in progress -- e.g. its lease got reaped back to
           // 'pending' for retry (app/server/src/reaper.ts) while the worker
           // itself is still actually mid-transfer -- and blindly finalizing
-          // after 3 misses used to drop a real in-progress download from the
+          // after 3 misses would drop a real in-progress download from the
           // UI (most visible right after a page reload, when seenRef has
           // just been freshly re-established and hasn't built up any slack).
           const misses = (missesRef.current[key] ?? 0) + 1;

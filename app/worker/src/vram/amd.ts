@@ -57,9 +57,9 @@ export async function readAmdgpuFdinfoVram(pid: number): Promise<GpuMemoryValue 
 // WDDM "Shared Usage": a buffer the scheduler couldn't place in VRAM lands
 // here instead of failing, over the same DRM fdinfo interface readAmdgpuFdinfoVram
 // already reads for the VRAM domain (see GpuMemoryReading.processShared's own
-// doc comment for the fuller picture). Not run live this session -- no Linux
-// AMD hardware available -- verify against a real box before fully trusting,
-// same posture as every other not-yet-run-live path in this file.
+// doc comment for the fuller picture). Not yet run live on Linux AMD
+// hardware -- verify against a real box before fully trusting, same posture
+// as every other not-yet-run-live path in this file.
 export async function readAmdgpuFdinfoGtt(pid: number): Promise<GpuMemoryValue | null> {
   return readAmdgpuFdinfoDomain(pid, "drm-memory-gtt:");
 }
@@ -124,8 +124,8 @@ export async function readAmdgpuSysfsVram(): Promise<VramSample | null> {
 // rocm-smi --showpids (KFD's per-PID VRAM accounting, reliable since ROCm
 // 6.1/6.3 -- earlier releases reported UNKNOWN on some cards), falling back
 // to /proc/<pid>/fdinfo drm-memory-vram when rocm-smi itself is missing.
-// Neither path has been run live this session -- no ROCm install available --
-// verify against a real ROCm worker before fully trusting, especially the
+// Neither path has been run live on a ROCm install yet -- verify against a
+// real ROCm worker before fully trusting, especially the
 // exact rocm-smi JSON/key/column names below.
 export async function readRocmGpuMemory(pid: number | undefined): Promise<GpuMemoryReading> {
   const sample = (await readRocmSmiVram()) ?? (await readAmdgpuSysfsVram());

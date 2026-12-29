@@ -2,9 +2,9 @@ import { existsSync, readdirSync, renameSync, rmSync } from "node:fs";
 import { join, resolve } from "node:path";
 
 // Keeps bytes that don't match a download's expected hash away from the model's
-// path. They used to be renamed into place first and checked afterwards, so a
-// corrupted file sat at the target, and every retry then saw it as "already
-// present", skipped the download and failed on the same hash forever.
+// path. Renamed into place before the check, a corrupted file would sit at the
+// target, and every retry would see it as "already present", skip the download
+// and fail on the same hash forever.
 // Separate from the job itself so it can be tested with real
 // files.
 

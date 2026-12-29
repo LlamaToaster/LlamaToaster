@@ -413,10 +413,10 @@ function parseModelFiles(value: unknown): ModelDirFile[] {
       const row = f as Record<string, unknown>;
 
       // sha256/state/hf_match carry the worker's hash-based identification of
-      // each file (see app/worker/src/model-scanner.ts's resolveHfMetadata). They
-      // used to be silently dropped here, so the server never learned HOW a
-      // local file was identified -- hash-lookup results dead-ended at the
-      // worker and the Models page could only ever match by filename.
+      // each file (see app/worker/src/model-scanner.ts's resolveHfMetadata). Kept
+      // so the server learns HOW a local file was identified: without them,
+      // hash-lookup results dead-end at the worker and the Models page can
+      // only match by filename.
       const rawSha = optionalString(row.sha256, `model_files[${i}].sha256`, 64);
       // Optional, but when present it must actually look like a SHA-256 hex
       // digest -- it keys catalog registration (models.id), not just display.

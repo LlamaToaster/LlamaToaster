@@ -30,7 +30,7 @@ export default function App() {
   const navigate = useNavigate();
   // null = boot check not resolved yet. A failed check (server restarting,
   // network down) is retried rather than guessed at: assuming "auth off"
-  // here used to mount the whole app with no user and the Settings page
+  // here would mount the whole app with no user and the Settings page
   // (and its Sign out) hidden, stuck that way until a reload.
   const [authStatus, setAuthStatus] = useState<AuthStatus | null>(null);
   const [bootFailed, setBootFailed] = useState(false);

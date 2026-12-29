@@ -98,10 +98,9 @@ function validateProbeSpec(p: ProbeTriggerSpec): string | null {
       return `probe.kv_pair contains "${String(t)}" -- allowed: ${CACHE_TYPE_VALUES.join(", ")}`;
     }
   }
-  // A mode is required: the pre-modes single-axis search and the removed
-  // max_gpu/max_context/balanced searches no longer exist, and a worker
-  // refuses a probe without a mode it runs. Granularity is still accepted
-  // so older clients validate, and ignored.
+  // A mode is required: a worker refuses a probe without a mode it runs
+  // (there is no single-axis or max_gpu/max_context/balanced search).
+  // Granularity is still accepted so older clients validate, and ignored.
   if (!isProbeMode(p.mode)) {
     return `probe.mode must be one of ${PROBE_MODES.join(", ")}`;
   }

@@ -31,10 +31,10 @@ import { readDarwinGpuMemory } from "./vram/darwin.js";
 
 // Live VRAM usage has no single cross-platform source, and no single
 // accuracy tier either -- systeminformation's own `memoryTotal`/`memoryUsed`
-// fields (what sampler.ts used to rely on exclusively) are simply absent for
-// some real vendor/OS combos -- confirmed live against a Radeon RX 6600 XT on
-// Windows, where si.graphics() returns `vram: 8176` (a static total) but
-// `memoryTotal`/`memoryUsed` both undefined, so nothing was ever reported.
+// fields are simply absent for some real vendor/OS combos -- confirmed live
+// against a Radeon RX 6600 XT on Windows, where si.graphics() returns
+// `vram: 8176` (a static total) but `memoryTotal`/`memoryUsed` both
+// undefined, so relying on them alone reports nothing.
 // readGpuMemory below dispatches per declared backend (not just per OS) so
 // each gets the collection strategy -- and the honest accuracy/provenance
 // label -- it actually deserves. See shared/types.ts's
@@ -61,8 +61,8 @@ export async function readGpuMemory(backend: Backend, pid: number | undefined): 
     // ROCm collection (rocm-smi CLI, amdgpu sysfs) is Linux-only -- neither
     // exists on a Windows box running a win-rocm/win-hip llama.cpp build
     // (the HIP SDK/TheRock tarball ships no rocm-smi; /sys/class/drm is a
-    // Linux path), so every probe silently returned "unavailable" there and
-    // the UI showed n/a for all VRAM columns. Route win32 through the same
+    // Linux path), so every probe there would return "unavailable" and the UI
+    // would show n/a for all VRAM columns. Route win32 through the same
     // vendor-agnostic WDDM "GPU Adapter Memory" counter the vulkan/generic
     // path uses -- confirmed live against a Radeon RX 6600 XT on Windows --
     // rather than letting the ROCm-only probes dead-end.
@@ -82,15 +82,14 @@ export async function readGpuMemory(backend: Backend, pid: number | undefined): 
 // NVIDIA, AMD, Intel all expose it), which is why this is used instead of a
 // vendor-specific tool even on an NVIDIA box running the vulkan backend.
 // Confirmed live: `Get-Counter '\GPU Adapter Memory(*)\Dedicated Usage'`
-// returns real, per-adapter byte counts on this machine's Radeon RX 6600 XT
+// returns real, per-adapter byte counts on a Radeon RX 6600 XT
 // with no elevation required, taking ~1-1.5s per call (a real PDH subsystem
 // cost, not just process-spawn overhead -- reproduced identically from a
 // warm, already-running PowerShell host). Labeled "high"/driver_reported_memory
 // rather than the spec's own "estimated"/memory_budget_estimate Vulkan
 // example: that example assumes a real VK_EXT_memory_budget Vulkan API call,
-// which this environment can't implement (no native-addon compilation
-// available) and which was never actually built -- what runs here is a
-// genuine driver counter, a real reading, not a budget heuristic.
+// which would need a native addon this worker doesn't build -- what runs here
+// is a genuine driver counter, a real reading, not a budget heuristic.
 async function readGenericGpuMemory(pid: number | undefined): Promise<GpuMemoryReading> {
   const plat = osPlatform();
   let sample: VramSample = NULL_SAMPLE;
@@ -124,8 +123,8 @@ async function readGenericGpuMemory(pid: number | undefined): Promise<GpuMemoryR
 // driver package and is the standard, always-available source), falling
 // back to amdgpu's own sysfs accounting -- exposed by the stock open-source
 // kernel driver with no ROCm/rocm-smi install required. Neither of these
-// has been run live (this session only has Windows hardware available);
-// both are standard, documented interfaces widely relied on by other GPU
+// has been run live on a Linux worker; both are standard, documented
+// interfaces widely relied on by other GPU
 // monitoring tools (nvidia-smi's CSV output; amdgpu's mem_info_vram_* attrs
 // are documented at kernel.org/doc/html/latest/gpu/amdgpu/thermal.html), but
 // should be verified against a real Linux worker before being trusted the

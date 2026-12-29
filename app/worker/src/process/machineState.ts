@@ -69,8 +69,7 @@ export function createMachineState({
     }));
   }
 
-  // One self-reported snapshot sent on every heartbeat/queue poll -- replaces
-  // the old live GET /health + GET /llama-cpp + GET /hardware fan-out.
+  // One self-reported snapshot sent on every heartbeat/queue poll.
   // n_layer/mtp_layers are deliberately NOT read per
   // file here -- that would mean a GGUF header parse for potentially hundreds
   // of files on every 10s heartbeat. The common case (a model downloaded
@@ -81,7 +80,7 @@ export function createMachineState({
   // reports "unknown" rather than paying that cost on every heartbeat.
   //
   // vram is read fresh here too (see shared/types.ts's WorkerVramInfo doc
-  // comment) -- there's no more server->worker proxy to serve CustomTest.tsx's
+  // comment) -- there's no server->worker proxy to serve CustomTest.tsx's
   // pre-flight VRAM-fit banner on demand, so this
   // heartbeat is the only place that reading happens. Skipped entirely while
   // busy: not meaningful for pre-flight fit-checking against a machine that's

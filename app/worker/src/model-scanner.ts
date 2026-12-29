@@ -654,9 +654,9 @@ export async function refreshModels(
 //
 // HF repo ids are always exactly "namespace/name" (two segments) -- so the
 // first two segments are the repo id and everything after is the filename.
-// Splitting on just the first "/" (the old behavior) truncated repo_id down
-// to the bare namespace and dumped the real repo name into the filename,
-// producing broken /blob/main/ links.
+// Splitting on just the first "/" would truncate repo_id down to the bare
+// namespace and dump the real repo name into the filename, producing broken
+// /blob/main/ links.
 function buildHfMatch(entry: LocalCacheEntry): ModelDirFile["hf_match"] {
   if (!entry.hf_model_id) return null;
   const parts = entry.hf_model_id.split("/");

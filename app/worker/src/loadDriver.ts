@@ -284,13 +284,13 @@ export function prefillRate(sample: StreamSample): RateReading | null {
  *
  * Deliberately NOT computed from (e2eMs - ttftMs): that window starts at the
  * first streamed chunk, so it excludes the first token entirely and is empty
- * when only one token was generated. v5 divided the FULL token count by it
- * and published the result, which is how a CPU load whose prefill ran at 15
- * tok/s came to report 1000 tok/s generation -- one token over a 1 ms window
- * that contained no decoding at all.
+ * when only one token was generated. Dividing the FULL token count by it is
+ * how a CPU load whose prefill ran at 15 tok/s can report 1000 tok/s
+ * generation -- one token over a 1 ms window that contained no decoding at
+ * all.
  *
- * A single token IS a legitimate sample here, unlike under the old formula:
- * the server's timer measures that token's own decode, not a leftover span.
+ * A single token IS a legitimate sample here, unlike under that formula: the
+ * server's timer measures that token's own decode, not a leftover span.
  */
 export function generationRate(sample: StreamSample): RateReading | null {
   if (sample.predictedN == null || sample.predictedMs == null) return null;

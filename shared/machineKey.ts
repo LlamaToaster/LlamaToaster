@@ -3,7 +3,7 @@
 // config.json; the server stores the public half on the worker row when the
 // machine is approved. A re-enrolment is then approved automatically only if
 // the worker signs a fresh server nonce with that key -- knowing machine_id is
-// no longer enough.
+// not enough.
 //
 // Both sides build the signed bytes with this one function so they can never
 // drift apart. The domain prefix keeps a signature made for this purpose from

@@ -10,7 +10,7 @@ export type ModelCatalog = ReturnType<typeof useModelCatalog>;
 
 export function useModelCatalog(downloadWorker: string) {
   const [models, setModels] = useState<Model[]>([]);
-  // Keyed by "<model_id>:<worker_name>" since a delete now only ever targets
+  // Keyed by "<model_id>:<worker_name>" since a delete only ever targets
   // one worker's copy, and the same model can appear (with independent
   // in-flight state) under more than one worker's section at once.
   const [deletingKey, setDeletingKey] = useState<string | null>(null);
@@ -93,8 +93,8 @@ export function useModelCatalog(downloadWorker: string) {
 
   // Deletes the file from exactly one worker's model_dir -- the registry row
   // (and every other worker's copy) is left untouched, so this never hits
-  // the "N run result(s) reference it" conflict the old whole-registry
-  // delete could -- there's no DB data being removed here at all.
+  // a "N run result(s) reference it" conflict -- there's no DB data being
+  // removed here at all.
   async function handleDeleteModelFile(m: Model, worker: Worker) {
     // Prefer the worker's own reported path over the model's registered
     // filename -- for a file manually renamed/moved on disk after download,
@@ -119,11 +119,11 @@ export function useModelCatalog(downloadWorker: string) {
       setModelsMsg(`Queued: delete ${m.filename} from ${worker.displayName}`);
       // Poll job status until the worker actually claims and finishes the
       // delete (same pattern as handleRefreshModels above) before refreshing
-      // locations -- an immediate reload here used to race the job: the
+      // locations -- an immediate reload here would race the job: the
       // worker hasn't deleted the file yet (it may not even have claimed the
-      // job), so /api/models/locations still reported this worker as an
-      // owner and the row never disappeared until an unrelated page reload
-      // happened to land after the next heartbeat.
+      // job), so /api/models/locations still reports this worker as an
+      // owner and the row stays until an unrelated page reload happens to
+      // land after the next heartbeat.
       const jobId = res.job_id;
       const workerId = worker.id;
       const maxPolls = 30; // ~30 * 2s = 1 minute max

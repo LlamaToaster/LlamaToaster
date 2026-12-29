@@ -138,7 +138,7 @@ function groupSortValue(g: TestGroup, key: string): string | number {
 // "fa[on,off]" instead of expanding into two full param strings.
 function formatSweepParams(sweep: TestConfig["sweep"]): string {
   const fmt = (arr: (number | string)[]): string => (arr.length > 1 ? `[${arr.join(",")}]` : String(arr[0]));
-  // Normalize + dedupe: a sweep poisoned by the old seeding bug can hold
+  // Normalize + dedupe: a sweep poisoned by a past seeding bug can hold
   // e.g. ["true", "on"], which are the same value twice, not two combinations.
   const faValues = [...new Set(sweep.flash_attn.map((v) => formatFlashAttn(String(v))))];
   return (

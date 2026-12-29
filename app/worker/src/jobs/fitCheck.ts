@@ -151,7 +151,7 @@ export async function executeFitCheckJob(
 }
 
 // The "maximum context" line of a fit check (shared/types.ts FitCeiling; the
-// bread grades no longer depend on it): a second look at the model's
+// bread grades do not depend on it): a second look at the model's
 // maximum context, only when the first answer already fits fully and the model
 // was trained on more than was asked.
 //   gpu scale: -c left unset, so fit shrinks the context before moving any

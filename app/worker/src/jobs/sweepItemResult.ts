@@ -59,7 +59,7 @@ export async function finalizeSweepItemResult(
   repeats = 0,
   // N6 -- the running build's own ISA dispatch, parsed from llama.cpp's
   // startup banner once per binary identity. Recorded on CPU-bound rows so
-  // two CPUs running the same build tag are no longer silently comparable.
+  // two CPUs running the same build tag are not silently treated as comparable.
   cpuIsa: string | null = null
 ): Promise<SweepItemOutcome> {
   // Read from llama.cpp's own runtime output (see bench.ts's
@@ -205,8 +205,8 @@ export async function finalizeSweepItemResult(
   if (bench.code === 0 && bench.results.length > 0) {
     // A single sweep item with both n_prompt and n_gen set (and no -pg)
     // produces two rows -- a pp-only row and a tg-only row -- both kept here
-    // (previously only bench.results[0] was, silently discarding whichever
-    // of pp/tg came second). GPU-memory fields inherit whatever
+    // (keeping only bench.results[0] would silently discard whichever of
+    // pp/tg came second). GPU-memory fields inherit whatever
     // captureFreeMemoryBaseline/MemorySampler already resolved -- both
     // already collapse to null/"unavailable" on the cpu backend via
     // vram.ts's own readGpuMemory short-circuit, so no separate check is
@@ -270,8 +270,8 @@ export async function finalizeSweepItemResult(
       // Always set (not only when the discrepancy check fired) -- see
       // shared/types.ts's ResultRow.gpu_layers_resident_est. The UI renders
       // this as the actual-resident figure, yellow-highlighted whenever it
-      // disagrees with the claimed gpu_layers_loaded above. Now carries the
-      // EXACT per-layer count whenever llama.cpp printed its assignment lines.
+      // disagrees with the claimed gpu_layers_loaded above. Carries the EXACT
+      // per-layer count whenever llama.cpp printed its assignment lines.
       gpu_layers_resident_est: mainResident.layers,
       gpu_layers_resident_est_draft: draftResident.layers,
     }));
@@ -293,16 +293,16 @@ export async function finalizeSweepItemResult(
     const specLine = formatSpecDecodeLine(results);
     if (specLine) summaryLines.push(`  ${specLine}`);
     log.info(summaryLines.join("\n"));
-    // bench.warning (previously only ever set by the llama-server/MTP path,
-    // e.g. a reading rejected as implausible) and vramDiscrepancyWarning
+    // bench.warning (set by the llama-server/MTP path, e.g. a reading
+    // rejected as implausible) and vramDiscrepancyWarning
     // above (either path -- computed once, up front, from data both engines
     // already produce) are combined here into one string -- surfaced via the
     // same `error` field a failed item uses, since recordRunItemTerminal
     // stores it unconditionally regardless of status, and TestDetail.tsx
     // already prefers item.error over the normal detail text for any status.
-    // Without this, a "done" item with a silently dropped tg reading (the
-    // original MTP bug report) or a silently-not-really-offloaded model (the
-    // sysmem-fallback bug report) both looked identical to a clean run.
+    // Without this, a "done" item with a silently dropped tg reading or a
+    // silently-not-really-offloaded model (sysmem fallback) would look
+    // identical to a clean run.
     const combinedWarning = [bench.warning, vramDiscrepancyWarning].filter(Boolean).join(" | ") || undefined;
     if (combinedWarning) log.warn(`${label} completed with warnings: ${combinedWarning}`);
     // When the VRAM discrepancy fired, surface the root-cause evidence llama.cpp

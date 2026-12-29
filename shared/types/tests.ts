@@ -41,7 +41,7 @@ export interface SweepConfig {
   // K x V combination those two axes would otherwise imply). cache_type_k/
   // cache_type_v should still be set to the pairs' own K/V values for
   // callers that only read the plain axis arrays (e.g. display labels);
-  // they no longer independently drive expansion once pairs are given.
+  // they do not drive expansion once pairs are given.
   cache_type_pairs?: Array<readonly [string, string]>;
   flash_attn: string[];
   // "on"/"off" -- whether to run this combo's benchmark via llama-server
@@ -289,9 +289,8 @@ export interface TestItemTickInput {
   vram_free_before_mib?: number | null;
 }
 
-// Terminal per-item outcome -- worker sends these with retry-with-backoff
-// (same posture as the old whole-run ingest they replace), since they're
-// what permanently records history: a "done" result becomes a `results` row,
+// Terminal per-item outcome -- worker sends these with retry-with-backoff,
+// since they're what permanently records history: a "done" result becomes a `results` row,
 // a failure closes out that item with no result.
 export interface TestItemTerminalInput {
   // "skipped": an unsupported flag disables its axis rather than
