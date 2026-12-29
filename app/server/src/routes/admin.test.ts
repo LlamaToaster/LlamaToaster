@@ -4,7 +4,7 @@ import { tmpdir } from "node:os";
 import { join } from "node:path";
 import Fastify, { type FastifyInstance } from "fastify";
 import fastifyCookie from "@fastify/cookie";
-import type { AdminStats, AppSettings } from "../../../../shared/types.js";
+import type { AdminStats, AppSettings, BetaAccessRequest, BetaAllowlistEntry } from "../../../../shared/types.js";
 import { DEFAULT_BREAD_MARK_STYLE } from "../../../../shared/breadMarks.js";
 import { hostFetch } from "../test-host-fetch.js";
 
@@ -919,5 +919,99 @@ describe("admin per-test observation (mirrors of TestDetail's reads)", () => {
     // ...and the test is untouched.
     const still = (await (await adminGet("/api/admin/tests/observe-a-test")).json()) as { run: { status: string } };
     expect(still.run.status).toBe("done");
+  });
+});
+
+describe("admin beta access and subscribers", () => {
+  async function admin(method: string, path: string, body?: unknown) {
+    const adminToken = await superadminSession();
+    const res = await fetch(`${baseUrl}${path}`, {
+      method,
+      headers: {
+        ...(body === undefined ? {} : { "content-type": "application/json" }),
+        ...withHost(ADMIN_HOST, { authorization: `Bearer ${adminToken}` }),
+      },
+      body: body === undefined ? undefined : JSON.stringify(body),
+    });
+    return { status: res.status, json: (await res.json()) as Record<string, unknown> };
+  }
+
+  it("adds allowlist entries by username or numeric id, refuses malformed ones, and removes them", async () => {
+    const byLogin = await admin("POST", "/api/admin/allowlist", { identifier: "@Octo-Cat", note: "  friend  " });
+    expect(byLogin.status).toBe(200);
+    const loginEntry = byLogin.json.entry as BetaAllowlistEntry;
+    expect(loginEntry.providerLogin?.toLowerCase()).toBe("octo-cat");
+    expect(loginEntry.providerUserId).toBeNull();
+    expect(loginEntry.note).toBe("friend");
+
+    const byId = await admin("POST", "/api/admin/allowlist", { identifier: "4242" });
+    expect((byId.json.entry as BetaAllowlistEntry).providerUserId).toBe("4242");
+
+    for (const bad of [{}, { identifier: "  " }, { providerUserId: "abc" }, { providerLogin: "not a name!" }]) {
+      expect((await admin("POST", "/api/admin/allowlist", bad)).status).toBe(400);
+    }
+
+    const listed = (await admin("GET", "/api/admin/allowlist")).json.entries as BetaAllowlistEntry[];
+    expect(listed.map((e) => e.id)).toEqual(expect.arrayContaining([loginEntry.id]));
+    expect((await admin("DELETE", `/api/admin/allowlist/${loginEntry.id}`)).json).toEqual({ ok: true });
+    expect((await admin("DELETE", `/api/admin/allowlist/${loginEntry.id}`)).status).toBe(404);
+  });
+
+  it("approving an access request allowlists that account and clears the request; dismissing just clears it", async () => {
+    const { accessRequestRepo } = await import("../db/betaRepo.js");
+    accessRequestRepo.recordAttempt({
+      provider: "github",
+      providerUserId: "777",
+      providerLogin: "knocker",
+      avatarUrl: null,
+    });
+    accessRequestRepo.recordAttempt({
+      provider: "github",
+      providerUserId: "778",
+      providerLogin: "other",
+      avatarUrl: null,
+    });
+    const requests = (await admin("GET", "/api/admin/access-requests")).json.requests as BetaAccessRequest[];
+    const knocker = requests.find((r) => r.providerUserId === "777")!;
+    const other = requests.find((r) => r.providerUserId === "778")!;
+
+    const approved = await admin("POST", `/api/admin/access-requests/${knocker.id}/approve`, { note: "welcome" });
+    expect(approved.json.entry).toMatchObject({ providerUserId: "777", note: "welcome" });
+    expect((await admin("DELETE", `/api/admin/access-requests/${other.id}`)).json).toEqual({ ok: true });
+
+    const left = (await admin("GET", "/api/admin/access-requests")).json.requests as BetaAccessRequest[];
+    expect(left.some((r) => r.id === knocker.id || r.id === other.id)).toBe(false);
+    const allowlist = (await admin("GET", "/api/admin/allowlist")).json.entries as BetaAllowlistEntry[];
+    expect(allowlist.some((e) => e.providerUserId === "777")).toBe(true);
+    expect(allowlist.some((e) => e.providerUserId === "778")).toBe(false);
+
+    expect((await admin("POST", `/api/admin/access-requests/${knocker.id}/approve`, {})).status).toBe(404);
+    expect((await admin("DELETE", `/api/admin/access-requests/${other.id}`)).status).toBe(404);
+  });
+
+  it("lists subscribers with their counts", async () => {
+    const { subscriberRepo } = await import("../db/betaRepo.js");
+    const { hashToken } = await import("../session.js");
+    subscriberRepo.upsertPending({
+      email: "pending-list@x.example",
+      source: "test",
+      confirmTokenHash: hashToken("list-test-token"),
+      confirmExpiresAt: Date.now() + 60_000,
+      unsubscribeTokenHash: hashToken("list-test-token-unsub"),
+    });
+    const { json } = await admin("GET", "/api/admin/subscribers");
+    const subscribers = json.subscribers as { email: string; status: string }[];
+    expect(subscribers.find((s) => s.email === "pending-list@x.example")?.status).toBe("pending");
+    expect((json.counts as Record<string, number>).pending).toBeGreaterThanOrEqual(1);
+  });
+
+  it("stores the account-deletion and allowlist-only switches, and refuses values that aren't booleans", async () => {
+    for (const key of ["accountDeletionAllowed", "registrationAllowlistOnly"] as const) {
+      expect((await admin("POST", "/api/admin/settings", { [key]: "no" })).status).toBe(400);
+      const before = (await admin("GET", "/api/admin/settings")).json[key] as boolean;
+      expect((await admin("POST", "/api/admin/settings", { [key]: !before })).json[key]).toBe(!before);
+      expect((await admin("GET", "/api/admin/settings")).json[key]).toBe(!before);
+      await admin("POST", "/api/admin/settings", { [key]: before });
+    }
   });
 });
