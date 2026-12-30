@@ -48,7 +48,7 @@ Will this local AI model run on your computer? Marks every GGUF quant on Hugging
 
 **How it works**
 
-LlamaToaster reads only the model file's header, never the model itself, and places it on your GPU and RAM the way llama.cpp's own fit logic does, including the KV cache for your context and MoE layouts.
+LlamaToaster reads only the model file's header, never the model itself, and places it on your GPU and RAM the way llama.cpp's own fit logic does, including the KV cache for your context and MoE layouts. For a model with an n-gram (engram) table on an integrated GPU or other shared memory (not a Mac), it also says when the model fits only if llama.cpp runs with `--lazy-mode on`.
 
 We compared it with llama.cpp's own llama-fit-params on 2,602 GGUF files from about 100 model families, at three context lengths on five machines: the median memory error is 0.18%. A few models are further off.
 

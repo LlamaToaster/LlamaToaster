@@ -43,7 +43,7 @@ Stop downloading 20 GB to find out it crashes with out-of-memory, or quietly slo
 Open a model page, click the toaster, and hover a mark for the verdict. Tick More details to see where the memory goes: layers and MoE experts on the GPU and in RAM, then weights, KV cache and buffers, each against your VRAM and RAM limits.
 
 ▶ HOW IT WORKS
-LlamaToaster reads only the model's own header (a few megabytes per quant, with small HTTP range requests; never the model itself) and places it on your GPU and RAM the way llama.cpp's own fit logic does, including the KV cache for your chosen context and MoE layouts. It covers the architectures llama.cpp supports and works with Windows, macOS and Linux machines.
+LlamaToaster reads only the model's own header (a few megabytes per quant, with small HTTP range requests; never the model itself) and places it on your GPU and RAM the way llama.cpp's own fit logic does, including the KV cache for your chosen context and MoE layouts. For a model with an n-gram (engram) table on an integrated GPU or other shared memory (not a Mac), it also says when the model fits only if llama.cpp runs with --lazy-mode on. It covers the architectures llama.cpp supports and works with Windows, macOS and Linux machines.
 
 ▶ HOW ACCURATE IS IT
 We compared it with llama.cpp's own llama-fit-params on 2,602 GGUF files from about 100 model families, at three context lengths on five machines: the median memory error is 0.18%. A few models are further off. Measured speed and memory on your own hardware will come from the LlamaToaster app (coming soon, llamatoaster.com).
